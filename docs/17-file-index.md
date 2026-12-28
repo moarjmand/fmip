@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3360), grouped by folder, with one line on
+Every file in the repository (3362), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -352,11 +352,11 @@ machine, `docs/18-handover.md`.
 - [`packages/contracts/src`](#packagescontractssrc) — 94
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 255
+- [`packages/db/migrations`](#packagesdbmigrations) — 256
 - [`packages/db/scripts`](#packagesdbscripts) — 14
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 2
 - [`packages/db/seed`](#packagesdbseed) — 7
-- [`packages/db/src`](#packagesdbsrc) — 30
+- [`packages/db/src`](#packagesdbsrc) — 31
 - [`packages/ingestion`](#packagesingestion) — 5
 - [`packages/ingestion/bakeoff`](#packagesingestionbakeoff) — 3
 - [`packages/ingestion/scripts`](#packagesingestionscripts) — 2
@@ -3073,7 +3073,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
-| `page.tsx` | A link is a key: never indexed, and never sent onward in a `Referer` to whatever the page links to. |
+| `page.tsx` | A link is a key: never indexed, and never sent onward in a `Referer` to another site. |
 
 ## apps/web/src/app/[locale]/groups
 
@@ -5203,6 +5203,7 @@ machine, `docs/18-handover.md`.
 | `1765901971000_signup-switch.sql` | Sign-ups closed from the agents console (T-2308, D-592). |
 | `1765901980000_social-insight.sql` | T-2331 (D-600): how our social posts were received, read once or twice a day from the service that sends them, and kept. |
 | `1765901981000_social-learning.sql` | T-2333 (D-602): what the team learns from its social posts, written down by the console's own people. |
+| `1765901990000_account-kind.sql` | An account says whether it is a person or a robot (T-2350, D-610). |
 
 ## packages/db/scripts
 
@@ -5246,6 +5247,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `account-kind.spec.ts` | An account is a person or a robot, and never half of each (T-2350, D-610). |
 | `append-only-guards.spec.ts` | Every table whose rows refuse DELETE refuses TRUNCATE too (T-2262, after T-2059 and T-2069): a TRUNCATE fires no row trigger, so without its own guard one statement empties a record that is otherwise append-only. |
 | `catalog-club-country.spec.ts` | `catalog.mjs --derive-club-country` (T-2014, D-484): a club with no country takes the one country of the domestic competitions it plays in; the exception list by provider id overrides or holds it; two countries, or inte… |
 | `catalog-colour.spec.ts` | `catalog.mjs --set-colour` (T-1416, D-218): an editor's club colour, which the shirts' derivation never overwrites, and `none` to hand the club back to it -- audited with the reason and the colour before (rule 10). |

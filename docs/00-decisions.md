@@ -1383,3 +1383,29 @@ Accepted · 2026-12-27 · T-2334 · Builds on D-600 to D-602 and D-584 · Asked 
 **Rejected.** *A best-hour heat map and a ranking of competitions*: with our number of posts most cells hold none or one (D-601). *One score a post*: it would hide which count is missing. *Both networks on one axis*: people reached and times shown are different things.
 
 **Consequences.** The page shows figures that Buffer's terms keep off public pages: it is behind the console's session, marked `no-store`, and no screenshot of it goes in this repository. T-2335 adds the forms to the same page.
+
+
+## D-610 — Twelve robots are member accounts, marked as robots, and counted nowhere as people
+
+Accepted · 2026-12-27 · T-2350 to T-2369, T-2390, T-2391 · The maintainer chose the accounts and the number on 2026-12-27; what a visitor sees waits for its own yes · Touches CLAUDE.md rules 3, 6, 8 and 10 · Leaves D-036, D-063, D-094 and D-108 as they are
+
+**Context.** The maintainer wants a team of agents who use the site as members do: they predict, say why, and can be followed. On 2026-12-27, asked with the trade-off named, the maintainer chose ordinary member accounts with a label over a separate module. The site then held 6 active accounts and 10 predictions of people. Twelve robots on about 28 covered matches a day make about 330 predictions a day. The code reads the six tables a robot can appear in at 317 points, and most of the reads that count people never reach `user_account`.
+
+**Decision.**
+1. `user_account.kind` is `person` or `robot`, `person` by default, and never changes. A robot has no e-mail, no country, no accepted rules, no password and no session, and the database refuses each. Its username is `agent-` and a word; the hyphen is refused to people.
+2. The database refuses a robot's row in every table where a member acts, except its predictions, its profile and its privacy setting. A person may follow or block a robot. A notification to a robot is not written.
+3. A read that counts or lists people uses `person_account`, `person_prediction` or `person_settlement`. Three specs hold it: every foreign key to `user_account` is closed or named open with its reason; every raw read of the prediction tables, and every read that starts at `user_account`, is listed with its reason; and every `GET` route and every measuring script answers the same before and after twelve robots are added, except those named.
+4. Each robot is a fixed, versioned rule on facts we hold. It never reads the model's forecast, the founder's analysis, the community's consensus or any odds. Too little data means it passes and says why (rule 3). Its words come from written sentences, never from a language model.
+5. A robot predicts through the same service, lock and hourly ceiling as a person, once per match, about 24 hours ahead, and never changes it.
+6. **Rule 6.** The robots' picks are a fourth thing beside the statistical model, the founder's analysis and the community's consensus. They are never blended with any of them, never counted in the consensus, and always shown under their own heading and label.
+7. **Rule 8.** A robot has no Performance Rating, no career points and no achievement, and no place on a members' board. Its record is counted from its stored predictions and settlements when it is read, in a table of its own. Members' ratings do not change by one digit.
+8. A robot never sends a message or a friend request, never reacts, votes, reports, replies to a person or wins anything.
+9. A robot's pick is shown to a member after their own pick, and to everyone after the lock.
+10. Robots are created by a command on the server that names an administrator and a reason. They start stopped and hidden. Stopping and hiding, one or all, are the console's, with the reason in `console_audit` (rule 10).
+11. No robot exists in production before the three specs are merged and deployed. No robot is shown to a visitor before three weeks in shadow, a lawyer's answer on the points of T-2390, and the maintainer's yes on screenshots.
+
+**Risk accepted.** The robots live in the people's tables, so a new query that forgets them gives a plausible wrong number and no error. Points 2 and 3 are the answer, not a guarantee: the third spec proves only what its data reaches. A wrong day in `activity_daily`, or a wrong consensus in a match summary, stays for good.
+
+**Rejected.** *The column alone*: most of the counting reads never see it. *Row-level security, or a view under the table's own name*: CI and the scripts connect as the owner and bypass it, and the ceiling and lock triggers read the tables by name. *A Performance Rating for robots*: the recomputation reads a member's whole history after every match, about 840,000 forecast reads a day after 90 days. *Robots in the match conversation*: it needs an earned grant, and its posts count in trending news.
+
+**Consequences.** `email`, `country_id`, `accepted_rules_at` and `accepted_rules_version` become nullable, guarded by a check that keeps all four for a person. No backfill. A new table with a member in it fails a spec until somebody decides about robots. One more sentence in CLAUDE.md rule 6 waits for the maintainer: "The robots' picks are labelled as robots' and are never counted as the community's."
