@@ -47,6 +47,8 @@ export interface RobotsResponse {
 
 /** How many picks one page of a robot's list has. */
 export const ROBOT_PICKS_PAGE = 20;
+/** The last page it may be asked for: a year of forty matches a day. */
+export const ROBOT_PICKS_LAST_PAGE = 800;
 
 /** One match, what the robot said of it, and how that came out. */
 export interface RobotPick {

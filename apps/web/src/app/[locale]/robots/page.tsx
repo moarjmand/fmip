@@ -3,9 +3,9 @@ import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import type { RobotView } from '@fmip/contracts';
 import { MemberName } from '@/components/member-name';
+import { RobotRecordLine, RobotRuleText } from '@/components/robot-parts';
 import { Translated } from '@/components/translated';
 import { Notice } from '@/components/ui';
-import { formatDate } from '@/i18n/format';
 import { type Locale } from '@/i18n/locales';
 import { message, t } from '@/i18n/messages';
 import { fetchRobots } from '@/lib/api';
@@ -17,8 +17,6 @@ import { formatPercent } from '@/lib/words';
 export const dynamic = 'force-dynamic';
 
 const readRobots = cache(fetchRobots);
-/** A score inside a rule's sentence stays on one line. */
-const SCORE = /(\p{Nd})–(\p{Nd})/gu;
 
 export async function generateMetadata({
   params,
@@ -152,8 +150,7 @@ function Robot({
   coin: number | null;
   locale: Locale;
 }) {
-  const { record, rule } = robot;
-  const persian = locale === 'fa';
+  const { rule } = robot;
   return (
     <li
       className="flex flex-col gap-2 border-t border-default py-4"
@@ -185,53 +182,8 @@ function Robot({
           )}
         </div>
       )}
-      <p className="flex flex-wrap gap-x-3 text-sm text-muted" data-testid="robot-record">
-        <span>
-          {share === null
-            ? richMessage(message(locale, 'robotsPage.soFar'), {
-                settled: plainNumber(locale, record.settled),
-                floor: plainNumber(locale, ROBOT_FLOOR),
-              })
-            : richMessage(message(locale, 'robotsPage.right'), {
-                right: plainNumber(locale, record.outcome_right),
-                settled: plainNumber(locale, record.settled),
-              })}
-        </span>
-        {share !== null && (
-          <span>
-            <Translated locale={locale} message="robotsPage.exact" count={record.score_right} />
-          </span>
-        )}
-        {record.passed > 0 && (
-          <span>
-            <Translated locale={locale} message="robotsPage.passed" count={record.passed} />
-          </span>
-        )}
-        {!robot.acting && (
-          <span data-testid="robot-stopped">
-            <Translated locale={locale} message="robotsPage.stopped" />
-          </span>
-        )}
-      </p>
-      <p lang={persian ? 'fa' : 'en'} dir={persian ? 'rtl' : 'ltr'} data-testid="robot-rule">
-        {(persian ? rule.fa : rule.en).replace(SCORE, '$1\u2060–\u2060$2')}
-      </p>
-      <p className="text-xs text-muted">
-        {richMessage(
-          message(locale, rule.version === 1 ? 'robotsPage.since' : 'robotsPage.sinceVersion'),
-          {
-            date: (
-              <time dateTime={rule.since}>
-                {formatDate(locale, rule.since, 'UTC', {
-                  day: 'numeric',
-                  month: 'long',
-                  year: 'numeric',
-                })}
-              </time>
-            ),
-          },
-        )}
-      </p>
+      <RobotRecordLine locale={locale} robot={robot} share={share} />
+      <RobotRuleText locale={locale} rule={rule} />
     </li>
   );
 }

@@ -50,6 +50,19 @@ export async function setPanelReactionAction(
   );
 }
 
+/** Following one of the site's robots, from its own page (T-2367); the page says how it stands after. */
+export async function setRobotFollowAction(
+  locale: string,
+  username: string,
+  on: boolean,
+): Promise<void> {
+  await apiRequest(`/members/${encodeURIComponent(username)}/follow`, {
+    method: on ? 'PUT' : 'DELETE',
+    cookie: await sessionCookieHeader(),
+  });
+  revalidatePath(`/${locale}/u/${username}`);
+}
+
 export async function setFollowAction(
   locale: string,
   fixtureId: string,
