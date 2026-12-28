@@ -18,6 +18,7 @@ import { Badge, Card, PageTitle, FindingTitle, STATUS_WORDS, SeverityBadge } fro
 import { useT } from '#console-t';
 import { consoleT } from '@/lib/console-t-server';
 import { Own } from '../../../own';
+import { written } from '../../../markdown';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await consoleT();
@@ -35,7 +36,7 @@ function Part({ title, text }: { title: string; text: string }) {
           {t('در این هم‌گام‌سازی نیامده است.', 'Did not come in this sync.')}
         </p>
       ) : (
-        <p dir="auto" className="mt-1 whitespace-pre-wrap break-words text-sm text-muted">
+        <p {...written(text)} className="mt-1 whitespace-pre-wrap break-words text-sm text-muted">
           {text}
         </p>
       )}

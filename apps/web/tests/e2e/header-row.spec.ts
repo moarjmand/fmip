@@ -41,7 +41,7 @@ async function drawLanguagePicker(page: Page, locale: 'en' | 'fa'): Promise<void
         `<li><a href="/${code}/scores" lang="${code}" hreflang="${code}" class="lang-entry" data-testid="language-${code}">${autonym}</a></li>`;
       holder.insertAdjacentHTML(
         'beforebegin',
-        `<details class="relative" data-testid="language-picker"><summary class="lang-toggle cursor-pointer list-none" data-testid="language-toggle"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" class="shrink-0"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18"></path></svg><span class="lg:sr-only">${word}</span><span aria-hidden="true" lang="${locale}">${short}</span><span class="sr-only" lang="${locale}">${name}</span><span aria-hidden="true" class="lg:max-xl:hidden">▾</span></summary><ul class="lang-panel">${entry('en', 'English')}${entry('fa', 'فارسی')}</ul></details>`,
+        `<details class="relative" data-testid="language-picker"><summary class="lang-toggle cursor-pointer list-none" data-testid="language-toggle"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" class="shrink-0"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18"></path></svg><span class="lg:sr-only">${word}</span><span aria-hidden="true" lang="${locale}">${short}</span><span class="sr-only" lang="${locale}">${name}</span><span aria-hidden="true" class="lg:hidden">▾</span></summary><ul class="lang-panel">${entry('en', 'English')}${entry('fa', 'فارسی')}</ul></details>`,
       );
     }, here);
 }
