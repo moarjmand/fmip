@@ -44,5 +44,6 @@ MSYS_NO_PATHCONV=1 docker run --rm -u root \
   -v "$here/vitest.config.mts:/app/packages/social-video/vitest.config.mts:ro" \
   -v "$here/golden:/app/packages/social-video/golden" \
   -v "$repo/apps/web/src/lib:/app/apps/web/src/lib:ro" \
+  -v "$repo/apps/web/src/components/brand-logo.tsx:/app/apps/web/src/components/brand-logo.tsx:ro" \
   -v "$out:/out" \
   fmip-renderer:spec bash -c "$inside"
