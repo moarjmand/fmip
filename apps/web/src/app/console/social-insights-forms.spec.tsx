@@ -15,7 +15,7 @@ import { RESULT_NAME, resultWords } from './social-insights-forms-words';
 const lang = vi.hoisted(() => ({ now: 'en' as ConsoleLang }));
 vi.mock('#console-t', async () => {
   const { CONSOLE_T: made } = await import('@/lib/console-lang');
-  return { useT: () => made[lang.now] };
+  return { useT: () => made[lang.now], useWordedNow: () => true };
 });
 vi.mock('@/lib/social-insights-actions', () => {
   const action = async () => ({ error: null, done: null });
