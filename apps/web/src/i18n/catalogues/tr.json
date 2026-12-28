@@ -110,12 +110,7 @@
     "status": "untranslated"
   },
   "shell.meta.description": {
-    "source": "A forecast model that shows its record in public. Live football scores, match centres and the model’s published accuracy, match by match.",
-    "text": "",
-    "status": "untranslated"
-  },
-  "brand.line": {
-    "source": "A forecast model that shows its record in public.",
+    "source": "Live football scores, match centres and the model’s published accuracy, match by match.",
     "text": "",
     "status": "untranslated"
   },
@@ -3478,7 +3473,7 @@
     "status": "untranslated"
   },
   "summary.reason.rejected": {
-    "source": "No summary is shown: the last draft did not agree with the match record, so it was held back.",
+    "source": "No summary is shown: no text about this match has been read against its record and passed.",
     "text": "",
     "status": "untranslated"
   },
@@ -12742,6 +12737,11 @@
     "text": "",
     "status": "untranslated"
   },
+  "competitionPage.catchUp.title": {
+    "source": "Rearranged matches",
+    "text": "",
+    "status": "untranslated"
+  },
   "competitionPage.day.none": {
     "source": "Nothing is left to play this season.",
     "text": "",
@@ -15307,7 +15307,7 @@
     "status": "untranslated"
   },
   "shared.og.brandAlt": {
-    "source": "Stadiomind: a forecast model that shows its record in public",
+    "source": "Stadiomind: Where football thinks together",
     "text": "",
     "status": "untranslated"
   },

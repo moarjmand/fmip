@@ -465,6 +465,38 @@ export class PostgresNewsStore {
     return rows[0]?.found === true;
   }
 
+  /**
+   * The articles whose story has words and no original: an item that failed
+   * between its words and its place (T-2396). In no order, so that one which
+   * always fails does not stand before the others at every run. A story an
+   * administrator hid is left as it is: joining another would show it again.
+   */
+  async leftOver(after: string, limit: number): Promise<string[]> {
+    const { rows } = await this.pool.query<{ id: string }>(
+      `SELECT a.id
+         FROM story s
+         JOIN article a ON a.story_id = s.id
+        WHERE s.promoted_article_id IS NULL
+          AND NOT EXISTS (SELECT 1 FROM story_hidden h WHERE h.story_id = s.id)
+          AND (SELECT min(v.created_at) FROM article_version v WHERE v.article_id = a.id)
+              < now() - $1::interval
+        ORDER BY random()
+        LIMIT $2`,
+      [after, limit],
+    );
+    return rows.map((r) => r.id);
+  }
+
+  /** Whether the article's story still has no original. */
+  async isLeftOver(articleId: string): Promise<boolean> {
+    const { rows } = await this.pool.query<{ left: boolean }>(
+      `SELECT s.promoted_article_id IS NULL AS left
+         FROM article a JOIN story s ON s.id = a.story_id WHERE a.id = $1`,
+      [articleId],
+    );
+    return rows[0]?.left === true;
+  }
+
   async addVersion(
     articleId: string,
     language: string,

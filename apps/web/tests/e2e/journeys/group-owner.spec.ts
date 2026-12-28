@@ -157,4 +157,31 @@ test.describe("a group's owner runs it from its page", () => {
     await guest.reload();
     await expect(guest.getByTestId('message-removed-reason')).toContainText('Spam.');
   });
+
+  // T-2323 (D-586): a link opened on a slow phone. The browser posts the button's form itself,
+  // and must name the origin it posts from.
+  test('an invite link is followed without the page’s script', async ({ browser }) => {
+    const session = (await guest.context().cookies()).find((c) => c.name === 'fmip_session');
+    const left = await guest.request.delete(`${API}/groups/${SLUG}/members/me`, {
+      headers: { cookie: `fmip_session=${session!.value}` },
+    });
+    expect(left.ok(), 'the member leaves first').toBe(true);
+
+    await owner.goto(`/en/groups/${SLUG}`);
+    await owner.getByTestId('group-link-new-submit').click();
+    const url = owner.getByTestId('group-link-url');
+    await expect(url).toHaveValue(/\/en\/group-invite\/\S+$/);
+    const token = (await url.inputValue()).split('/group-invite/')[1]!;
+
+    const context = await browser.newContext({
+      javaScriptEnabled: false,
+      storageState: await guest.context().storageState(),
+    });
+    const page = await context.newPage();
+    await page.goto(`/en/group-invite/${token}`);
+    await page.getByTestId('invite-link-follow').click();
+    await expect(page).toHaveURL(new RegExp(`/en/groups/${SLUG}$`));
+    await expect(page.getByTestId('group-leave')).toBeVisible();
+    await context.close();
+  });
 });

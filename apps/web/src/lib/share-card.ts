@@ -56,16 +56,15 @@ export function cardAlt(kind: keyof typeof ALT_KEY, locale: string): string {
 }
 
 /**
- * The brand card's words (T-1825, D-419; B10 "Typographic wall"): the brand
- * line (`brand.line`, D-421), with the word that carries it -- "record" --
- * apart so the card can light it, and the strap under it. English on every
+ * The brand card's words (T-1825, D-419; B10 "Typographic wall"): the slogan
+ * (`BRAND_SLOGAN`, D-630; T-2402 took the older line off), its last word apart
+ * so the card can light it, and the strap under it. English on every
  * locale, as every card's words are (T-1309; the Persian spike of 2026-11-13
  * found the same right-to-left fault, see D-419).
  */
 export const BRAND_CARD = {
-  before: 'A forecast model that shows its',
-  lit: 'record',
-  after: 'in public.',
+  before: 'Where football thinks',
+  lit: 'together',
   strap: 'Live scores, match centres and forecasts',
 } as const;
 

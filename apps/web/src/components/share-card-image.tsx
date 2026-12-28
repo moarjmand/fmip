@@ -180,17 +180,16 @@ export function PlainCard(): ReactElement {
 
 /**
  * The brand card (T-1825, D-419; B10 "Typographic wall"): the card of every
- * page with no card of its own. Only type: the brand line at 108px over
- * three lines with "record" lit in saffron, the mark and name above it, the
- * strap and the address under it. Static, so it never goes stale. The
- * renderer does not flow text across differently styled spans, so the line
+ * page with no card of its own. Only type: the slogan at 128px over two
+ * lines with "together" lit in saffron, the mark and name above it, the strap
+ * and the address under it. Static, so it never goes stale. The
+ * renderer does not flow text across differently styled spans, so the slogan
  * is one word per box in a wrapping row, a word space apart.
  */
 export function BrandCardImage({ host }: { host: string }): ReactElement {
   const words = [
     ...BRAND_CARD.before.split(' ').map((word) => ({ word, lit: false })),
     { word: BRAND_CARD.lit, lit: true },
-    ...BRAND_CARD.after.split(' ').map((word) => ({ word, lit: false })),
   ];
   return (
     <Frame padding="52px 64px 44px" gap={0}>
@@ -198,9 +197,9 @@ export function BrandCardImage({ host }: { host: string }): ReactElement {
       <div
         style={flex({
           flexWrap: 'wrap',
-          columnGap: 27,
+          columnGap: 32,
           width: 1072,
-          fontSize: 108,
+          fontSize: 128,
           fontWeight: 800,
           lineHeight: 1.01,
           letterSpacing: -2.5,

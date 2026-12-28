@@ -26,7 +26,7 @@ const ADDRESS = /^[^\s@?&#,;:<>"'()=%]+@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}$/;
 /**
  * Routes whose next path segment is a key (a `[token]` segment): an invite to
  * a group, a "called it" card. The subject names the route, never the key,
- * as those pages keep it out of a `Referer`; `feedback-link.spec.tsx` holds
+ * as those pages keep it out of another site's `Referer`; `feedback-link.spec.tsx` holds
  * this list to every `[token]` segment under `app/[locale]`.
  */
 export const KEYED_ROUTES: readonly string[] = ['called-it', 'group-invite'];

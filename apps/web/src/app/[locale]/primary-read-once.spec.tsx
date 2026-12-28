@@ -4,8 +4,8 @@ import type * as Navigation from 'next/navigation';
 import type * as Api from '@/lib/api';
 
 /**
- * T-2067: the player, team, match and competition pages read their primary
- * data once per request. `generateMetadata` and the page share it through
+ * T-2067: the player, team, match and competition pages (and, T-2404, the
+ * comparison of players) read their primary data once per request. `generateMetadata` and the page share it through
  * React's `cache()`, so the two never disagree (one indexable while the other
  * shows the "cannot be shown right now" state) and the API is asked once.
  *
@@ -51,6 +51,7 @@ const api = (await import('@/lib/api')) as unknown as Record<string, ReturnType<
 
 const pages = {
   player: { load: () => import('./player/[id]/page'), read: 'fetchPlayer' },
+  'player compare': { load: () => import('./player/[id]/compare/page'), read: 'fetchPlayer' },
   team: { load: () => import('./team/[id]/page'), read: 'fetchTeam' },
   match: { load: () => import('./match/[id]/page'), read: 'fetchMatchCentre' },
   competition: { load: () => import('./competition/[id]/page'), read: 'fetchCompetition' },
