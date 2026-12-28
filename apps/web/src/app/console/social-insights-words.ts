@@ -110,11 +110,8 @@ export const minutesWords = (minutes: number, t: ConsoleT): string =>
 export const figureValue = (figure: SocialFigure, value: number, t: ConsoleT): string =>
   figure === 'watch_avg_ms' || figure === 'watch_total_ms' ? lengthWords(value, t) : t.n(value);
 
-/**
- * Digits of one width in a column of numbers, in English only: the Persian face's own tabular
- * digits stand far apart (measured: ten of ۱ are 2.3 times as wide), so 20 reads as 2 and 0.
- */
-export const NUMBERS = '[&:lang(en)]:tabular-nums';
+/** A number's digits: of one width in English, their own in Persian (`globals.css`, D-604). */
+export const NUMBERS = 'tabular-nums';
 
 /** Why a post that was approved did not go out, and what it means. */
 export const LOSS_WORDS: Record<SocialLossCause, { name: Words; means: Words }> = {

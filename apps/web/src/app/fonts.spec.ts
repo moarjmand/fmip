@@ -182,6 +182,13 @@ describe('the site fonts', () => {
     expect(block).toMatch(/--font-serif: var\(--font-naskh\);/);
   });
 
+  it('keep a Persian number’s digits together, and leave every other language’s alone (T-2338)', () => {
+    const block = /:root:is\(:lang\(fa\), :lang\(ar\)\) \{([^}]*)\}/.exec(GLOBALS)?.[1] ?? '';
+    expect(block).toMatch(/font-feature-settings: 'tnum' 0;/);
+    // The one place that says it: drawn, it is measured in `persian.spec.ts`.
+    expect(GLOBALS.match(/font-feature-settings:/g)?.length).toBe(1);
+  });
+
   it('fetch no Persian face for a Latin page: its stacks name none (T-1464)', () => {
     for (const role of ['--font-latin', '--font-serif', '--font-founder']) {
       const stack = new RegExp(`${role}:([^;]*);`).exec(GLOBALS)?.[1] ?? '';

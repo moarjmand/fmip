@@ -123,6 +123,45 @@ for (const width of [390, 1440]) {
 }
 
 /**
+ * A figure's digits, drawn (T-2338, D-604). Vazirmatn's tabular Persian digits all take the
+ * widest one's room, so «۲۰» read as «۲ ۰»; a Persian page draws them at their own widths
+ * whatever `tabular-nums` asks, and an English page keeps its columns of one width.
+ */
+test('a Persian number keeps its digits together, an English one its columns', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await context.addCookies([{ name: 'fmip_lite', value: 'off', url: baseURL ?? '' }]);
+  const widths = (digits: string[]) =>
+    page.evaluate(async (list) => {
+      await document.fonts.ready;
+      const figure = document.createElement('span');
+      figure.className = 'tabular-nums';
+      figure.style.cssText = 'position:absolute;font-size:100px;white-space:nowrap';
+      document.querySelector('main')?.append(figure);
+      const measured = [];
+      for (const digit of list) {
+        figure.textContent = digit.repeat(10);
+        await document.fonts.load(`100px ${getComputedStyle(figure).fontFamily}`, digit);
+        measured.push(figure.getBoundingClientRect().width / 1000);
+      }
+      figure.remove();
+      return measured;
+    }, digits);
+
+  await page.goto('/fa');
+  const [one = 0, three = 0, zero = 0] = await widths(['۱', '۳', '۰']);
+  expect(one).toBeLessThan(0.4);
+  expect(zero).toBeLessThan(0.5);
+  expect(three).toBeGreaterThan(0.6);
+
+  await page.goto('/en');
+  const latin = await widths(['1', '3', '0']);
+  expect(Math.max(...latin) - Math.min(...latin)).toBeLessThan(0.005);
+});
+
+/**
  * The header's language picker leads to the same page in the other language,
  * its query kept (T-1572): a reader who switches loses neither the day nor
  * the filters. The picker is drawn only when the API says Persian is
