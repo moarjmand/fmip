@@ -1,4 +1,5 @@
 import type {
+  SocialExperiment,
   SocialInsightComparison,
   SocialInsightPost,
   SocialInsightsView,
@@ -105,8 +106,27 @@ const onX = (
 const empty = (state: Exclude<SocialInsightPost['reading']['state'], 'counted'>) =>
   ({ state, as_of: null, counting: 'going', figures: {} }) as const;
 
+const MARKS: SocialInsightPost['marks'] = [
+  {
+    by: 'مصطفی',
+    mine: true,
+    verdict: 'good',
+    about: 'angle',
+    note: 'می‌گوید مدل درست گفته بود.',
+    marked_at: daysAgo(0.5),
+  },
+  {
+    by: 'محمد',
+    mine: false,
+    verdict: 'weak',
+    about: 'readability',
+    note: null,
+    marked_at: daysAgo(0.4),
+  },
+];
+
 export const POSTS: SocialInsightPost[] = [
-  insightPost(1, 1),
+  insightPost(1, 1, { marks: MARKS }),
   insightPost(2, 3),
   onX(3, 3, empty('none_yet'), { state: 'counting', from: daysAgo(-4) }),
   onX(4, 5, empty('none_given'), { state: 'counting', from: daysAgo(-2) }),
@@ -284,6 +304,80 @@ export const SUGGESTIONS: SocialSuggestion[] = [
   { kind: 'keep_collecting', network: 'x', by: 'medium', have: 3, need: 8 },
 ];
 
+const side = (posts: number, median: number | null) => ({
+  posts,
+  median,
+  lowest: median === null ? null : 20,
+  highest: median === null ? null : 160,
+});
+/** One of each network that is open, and an ended one: made up, as everything here. */
+export const EXPERIMENTS: SocialExperiment[] = [
+  {
+    id: 'e-open',
+    network: 'instagram',
+    title: 'کلیپ پیش از بازی',
+    change: 'پیش‌نمایش هر بازی به شکل کلیپ می‌رود.',
+    expected: 'میانه‌ی دیده شدن بیشتر شود.',
+    from: '2026-11-25',
+    until: '2026-12-15',
+    by: 'مصطفی',
+    created_at: daysAgo(33),
+    ended_at: null,
+    ended_by: null,
+    conclusion: null,
+    baseline: { from: '2026-11-04', until: '2026-11-24' },
+    result: {
+      state: 'up',
+      published: { before: 12, during: 14 },
+      before: side(11, 60),
+      during: side(14, 90),
+      tangled: ['time', 'competition'],
+      ratio: 1.5,
+      wins: 0.74,
+    },
+  },
+  {
+    id: 'e-planned',
+    network: 'x',
+    title: 'متن کوتاه‌تر',
+    change: 'متن هر پست در یک خط.',
+    expected: 'بازنشر بیشتر شود.',
+    from: '2026-12-29',
+    until: '2027-01-18',
+    by: 'محمد',
+    created_at: daysAgo(1),
+    ended_at: null,
+    ended_by: null,
+    conclusion: null,
+    baseline: { from: '2026-12-08', until: '2026-12-28' },
+    result: { state: 'planned' },
+  },
+  {
+    id: 'e-ended',
+    network: 'x',
+    title: 'پست پیش از ظهر',
+    change: 'پست‌ها پیش از ظهر لندن می‌روند.',
+    expected: 'بیشتر دیده شوند.',
+    from: '2026-10-20',
+    until: '2026-11-10',
+    by: 'محمد',
+    created_at: daysAgo(70),
+    ended_at: daysAgo(35),
+    ended_by: 'مصطفی',
+    conclusion: 'شبکه عددی نداد؛ چیزی یاد نگرفتیم.',
+    baseline: { from: '2026-09-28', until: '2026-10-19' },
+    result: {
+      state: 'not_counted',
+      published: { before: 9, during: 10 },
+      before: side(0, null),
+      during: side(0, null),
+      tangled: [],
+      ratio: null,
+      wins: null,
+    },
+  },
+];
+
 export const INSIGHTS: SocialInsightsView = {
   checked_at: NOW,
   reading: {
@@ -377,8 +471,12 @@ export const INSIGHTS: SocialInsightsView = {
   ],
   posts: POSTS,
   comparisons: COMPARISONS,
-  experiments: [],
-  followers: [],
+  experiments: EXPERIMENTS,
+  followers: [
+    { network: 'instagram', day: '2026-12-13', followers: 118, by: 'محمد' },
+    { network: 'instagram', day: '2026-12-20', followers: 131, by: 'محمد' },
+    { network: 'instagram', day: '2026-12-27', followers: 129, by: 'مصطفی' },
+  ],
   suggestions: SUGGESTIONS,
 };
 
@@ -424,6 +522,8 @@ export const INSIGHTS_EMPTY: SocialInsightsView = {
   waiting: [],
   posts: [],
   comparisons: [],
+  experiments: [],
+  followers: [],
   suggestions: [{ kind: 'turn_on' }],
 };
 

@@ -567,6 +567,17 @@ const AUDIT_ACTIONS: Record<string, Words> = {
     en: 'New-request notifications off',
   },
   // The social posts (T-1836, D-427): a person's actions and the job's own.
+  // T-2335: what people write down about the posts, under names of its own (D-602).
+  'social_learning.mark': { fa: 'نظر درباره‌ی پست', en: 'Mark on a post' },
+  'social_learning.unmark': { fa: 'برداشتن نظر', en: 'Mark taken back' },
+  'social_learning.experiment_start': { fa: 'آزمایش تازه', en: 'New experiment' },
+  'social_learning.experiment_end': { fa: 'پایان آزمایش', en: 'Experiment ended' },
+  'social_learning.followers': { fa: 'تعداد دنبال‌کننده‌ها', en: 'Number of followers' },
+  'social_learning.reading': { fa: 'کلید خواندن آمار', en: 'Switch of the counts' },
+  'social_learning.readings_deleted': {
+    fa: 'پاک کردن آمار پست‌ها',
+    en: 'Posts’ counts deleted',
+  },
   'social.approve': { fa: 'تأیید پست', en: 'Post approved' },
   'social.reject': { fa: 'رد پست', en: 'Post rejected' },
   'social.edit': { fa: 'ویرایش متن پست', en: 'Post text edited' },
@@ -746,6 +757,11 @@ export function auditReasonWords(reason: string, t: ConsoleT): string {
   }
   const system: [RegExp, (m: RegExpExecArray) => string][] = [
     [/^signed in$/, () => 'وارد شد'],
+    [/^post marked on the analytics page$/, () => 'در صفحه‌ی بازخورد پست‌ها'],
+    [/^mark taken back$/, () => 'نظر برداشته شد'],
+    [/^experiment written down before it starts$/, () => 'پیش از شروع نوشته شد'],
+    [/^experiment ended with its conclusion$/, () => 'با نتیجه پایان یافت'],
+    [/^read off the network's page$/, () => 'از صفحه‌ی خودمان در شبکه خوانده شد'],
     [/^looked up by a whole address$/, () => 'با ایمیل کامل'],
     [/^withdrawn on the console$/, () => 'انصراف در کنسول'],
     [/^wrong name or password$/, () => 'نام یا رمز نادرست'],

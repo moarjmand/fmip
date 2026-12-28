@@ -296,7 +296,7 @@ function Losses({ view }: { view: SocialInsightsView }) {
             <ul className="divide-y divide-default">
               {view.losses.map((loss) => (
                 <li key={loss.id} className="flex flex-col py-2">
-                  <Ltr className="text-start font-semibold">{postName(loss)}</Ltr>
+                  <Ltr className="max-w-full self-start font-semibold">{postName(loss)}</Ltr>
                   <span className="text-xs text-muted">
                     <Ltr>{NETWORK_NAME[loss.network]}</Ltr> · {postKind(loss, t)} ·{' '}
                     {t(LOSS_WORDS[loss.cause].name)}
@@ -329,7 +329,7 @@ function Weeks({ view }: { view: SocialInsightsView }) {
   return (
     <Card title={t('هفته به هفته', 'Week by week')}>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[22rem] text-sm">
+        <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-default text-xs text-muted">
               <th scope="col" className="py-2 text-start font-normal">
@@ -451,8 +451,24 @@ function EveryPost({
   );
   const from = Math.max(oldest - DAY_MS, to - SOCIAL_INSIGHT_DAYS * DAY_MS);
   const iso = (at: number) => new Date(at).toISOString();
+  const title = t('هر پست چقدر دیده شد؟', 'How was each post seen?');
+  // Nothing to draw on either side: one line says so, not two empty plots and a legend.
+  if (plots.every((p) => p.dots.length === 0)) {
+    return (
+      <Card title={title}>
+        <p className="rounded-tile border border-dashed border-default p-4 text-sm text-muted">
+          {view.posts.length === 0
+            ? t('در این بازه پستی منتشر نشده است.', 'No post was published in this time.')
+            : t(
+                `برای هیچ‌کدام از ${t.n(view.posts.length)} پست عددی نداریم؛ دلیل هر کدام در فهرست پایین است.`,
+                `We have no count for any of the ${plural(view.posts.length, 'post')}; the list below says why for each.`,
+              )}
+        </p>
+      </Card>
+    );
+  }
   return (
-    <Card title={t('هر پست چقدر دیده شد؟', 'How was each post seen?')}>
+    <Card title={title}>
       <ul className="mb-4 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
         {(
           [

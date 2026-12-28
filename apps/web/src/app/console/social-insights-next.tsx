@@ -55,7 +55,7 @@ function lineOf(s: SocialSuggestion, t: ConsoleT): Line {
           'تا روشن نشود نمی‌دانیم چند نفر پست‌ها را دیده‌اند. سرور روزی یکی‌دو بار از Buffer می‌پرسد.',
           'Until then we do not know how many saw the posts. The server asks Buffer once or twice a day.',
         ),
-        go: null,
+        go: { href: '#reading', words: t('روشن کردن', 'Turn it on') },
       };
     case 'conclude':
       return {

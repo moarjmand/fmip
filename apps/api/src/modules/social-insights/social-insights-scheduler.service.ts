@@ -129,7 +129,7 @@ export class SocialInsightsScheduler implements OnModuleInit, OnApplicationShutd
       since: new Date(oldest - DAY_MS),
     });
     const readAt = new Date(now.getTime() + Math.max(0, Date.now() - startedAt));
-    const report = await this.store.record(opened.run, this.source.source, posts, answer, readAt);
+    const report = await this.store.record(opened, this.source.source, posts, answer, readAt);
     if (report === null) return { kind: 'off' };
     const kind = report.refusal === null ? 'read' : 'refused';
     if (

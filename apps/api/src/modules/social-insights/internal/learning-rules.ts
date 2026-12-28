@@ -24,7 +24,8 @@ import {
 /**
  * What a console person may write down about the posts (T-2333, D-602): each
  * body is judged here, in the words of its own fields, before anything is
- * read or written. The database holds the same limits.
+ * read or written. The database holds the same limits, but for the days it
+ * is written on: those are judged here alone.
  */
 
 export type Checked<T> = { ok: true; value: T } | { ok: false; fields: Record<string, string> };

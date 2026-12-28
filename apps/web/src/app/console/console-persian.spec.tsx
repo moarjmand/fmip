@@ -180,6 +180,18 @@ vi.mock('@/lib/console-actions', () => {
     restoreCanvasCard: async () => ({ ok: true, error: null, id: null }),
   };
 });
+vi.mock('@/lib/social-insights-actions', () => {
+  const action = async () => ({ error: null, done: null });
+  return {
+    markSocialPost: action,
+    unmarkSocialPost: action,
+    startSocialExperiment: action,
+    endSocialExperiment: action,
+    countSocialFollowers: action,
+    setSocialReading: action,
+    deleteSocialReadings: action,
+  };
+});
 vi.mock('@/lib/console-site-actions', () => ({
   changeSite: async () => ({ error: null, done: null, section: null, conflict: false }),
   saveSiteOrder: async () => ({ error: null, done: null, section: null, conflict: false }),
