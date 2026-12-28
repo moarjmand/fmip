@@ -8,8 +8,8 @@ import { type Page, expect, test } from '@playwright/test';
  * holds no line-ups, so both say "not supplied" rather than drawing noughts),
  * the last matches, the next match, and never a sideways scroll of the page.
  *
- * The career table's own scrolling box on a phone is asserted on its markup
- * in `components/player-page.spec.tsx`: the seed has no line-ups to fill it.
+ * The career table's phone layout (T-2285) is asserted on its markup in
+ * `components/player-page.spec.tsx`: the seed has no line-ups to fill it.
  */
 
 const SALAH = '00000000-0000-4000-8000-000000000701';

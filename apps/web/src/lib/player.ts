@@ -304,6 +304,9 @@ export function movedHref(
 /** Matches on the Overview's "last six" (T-1500); the Matches tab has every one the API sent. */
 export const OVERVIEW_PLAYER_MATCHES = 6;
 
+/** Seasons a phone draws of the career on the Overview (T-2285, D-573); the Career tab has them all. */
+export const OVERVIEW_PHONE_SEASONS = 3;
+
 /**
  * The spells' coverage, by the rule the API gives the squad (`TeamPage.squad`):
  * spells come from our own records, so a player with none is `not_supplied`,
