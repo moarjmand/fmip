@@ -50,16 +50,8 @@ export const ROBOT_PICKS_PAGE = 20;
 /** The last page it may be asked for: a year of forty matches a day. */
 export const ROBOT_PICKS_LAST_PAGE = 800;
 
-/** One match, what the robot said of it, and how that came out. */
-export interface RobotPick {
-  match: {
-    id: string;
-    kickoff_at: string;
-    status: string;
-    competition: { id: string; name: string };
-    home: { id: string; name: string };
-    away: { id: string; name: string };
-  };
+/** What a robot said of a match, and how that came out. */
+export interface RobotCall {
   pick: { home: number; away: number; confidence: number };
   /** Its reason, as written then in both languages; null when it kept quiet. */
   said: { en: string; fa: string } | null;
@@ -76,6 +68,18 @@ export interface RobotPick {
         score_right: boolean;
       }
     | null;
+}
+
+/** One of a robot's picks, on its own page. */
+export interface RobotPick extends RobotCall {
+  match: {
+    id: string;
+    kickoff_at: string;
+    status: string;
+    competition: { id: string; name: string };
+    home: { id: string; name: string };
+    away: { id: string; name: string };
+  };
 }
 
 /** `GET /robots/:name?page=`; a robot that is not shown is not found. */
@@ -95,4 +99,23 @@ export interface RobotResponse {
    */
   withheld: number;
   page: number;
+}
+
+/**
+ * `GET /fixtures/:id/robots` (T-2368): the robots' picks on one match. A thing
+ * of its own, in no other answer: never the model's, the founder's or the
+ * members' (rule 6), and never summed into one.
+ */
+export interface MatchRobotsResponse {
+  generated_at: string;
+  /**
+   * `none`: no robot that is shown has picked it, or no robot is shown at all;
+   * then nobody looks whether there is such a match. `held`: some have, and this
+   * reader sees them after their own pick, or at the lock (D-610 point 9).
+   */
+  state: 'none' | 'held' | 'shown';
+  /** How many robots have picked it, held back or not. */
+  count: number;
+  /** Those the reader follows first, then by username; empty unless `shown`. */
+  robots: (RobotCall & { username: string; followed: boolean })[];
 }

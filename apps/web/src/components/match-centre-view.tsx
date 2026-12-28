@@ -59,6 +59,8 @@ export type MatchSlot =
   | 'forecast'
   | 'analysis'
   | 'community'
+  // The robots' picks (T-2368, D-610): a fourth thing, in none of the three.
+  | 'robots'
   | 'discussion'
   | 'watch'
   | 'news'
@@ -187,6 +189,7 @@ export const SECTIONS = {
   forecast: 'predictions',
   analysis: 'predictions',
   community: 'predictions',
+  robots: 'predictions',
   watch: 'watch',
   discussion: 'discussion',
 } as const satisfies Record<string, MatchTab>;
@@ -316,7 +319,7 @@ export function MatchCentreView({
     summary: true,
     lineups: true,
     stats: true,
-    predictions: has('forecast') || has('analysis') || has('community'),
+    predictions: has('forecast') || has('analysis') || has('community') || has('robots'),
     watch: has('watch'),
     discussion: has('discussion'),
   };
@@ -420,6 +423,7 @@ export function MatchCentreView({
           <Region id="predictions" tab="predictions" also="summary">
             <Region id="analysis">{slots.analysis}</Region>
             <Region id="community">{slots.community}</Region>
+            <Region id="robots">{slots.robots}</Region>
           </Region>
         )}
         {matchFirst ? null : coming.length > 0 && (statsLifted || lineupsNamed) ? (
