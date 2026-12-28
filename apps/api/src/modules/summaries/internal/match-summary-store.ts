@@ -55,15 +55,16 @@ export class PostgresMatchSummaryStore {
     return rows[0]?.status ?? null;
   }
 
-  async latestPublished(fixtureId: string): Promise<SummaryRow | null> {
+  /** The latest text a reader may see: one that passed the gate, written under one of these prompts (D-644). */
+  async latestPublished(fixtureId: string, prompts: readonly string[]): Promise<SummaryRow | null> {
     const { rows } = await this.pool.query<SummaryRow>(
       `SELECT id, fixture_id, version_number, language, state, text, rejection, facts,
               prompt_version, model, generated_at
          FROM match_summary
-        WHERE fixture_id = $1 AND state = 'published'
+        WHERE fixture_id = $1 AND state = 'published' AND prompt_version = ANY($2::text[])
         ORDER BY version_number DESC
         LIMIT 1`,
-      [fixtureId],
+      [fixtureId, prompts],
     );
     return rows[0] ?? null;
   }

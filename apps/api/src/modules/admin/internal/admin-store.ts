@@ -308,6 +308,11 @@ export class PostgresAdminStore {
    * account (T-1164): those whose target is the account itself, under either
    * name the writers use for it (`user_account`, and `user` from the role
    * script).
+   *
+   * One record for each save (T-2408): a save of the competitions' order
+   * writes a row for each one that moved, and would push every other action
+   * off a page of fifty. The rows about one member are never put together: the
+   * save's other rows are about somebody else.
    */
   async audit(limit: number, memberId: string | null = null): Promise<AuditRecord[]> {
     const { rows } = await this.pool.query<{
@@ -321,14 +326,30 @@ export class PostgresAdminStore {
       previous: unknown;
       next: unknown;
       created_at: Date;
+      rows: number;
     }>(
-      `SELECT a.id, a.actor_id, u.username AS actor_username, a.action, a.target_type, a.target_id,
-              a.reason, a.previous, a.next, a.created_at
-         FROM audit_log a JOIN user_account u ON u.id = a.actor_id
-        WHERE $2::text IS NULL
-           OR (a.target_type IN ('user_account', 'user') AND a.target_id = $2::text)
-        ORDER BY a.created_at DESC, a.id DESC
-        LIMIT $1`,
+      `WITH listed AS (
+         SELECT a.*
+           FROM audit_log a
+          WHERE CASE WHEN $2::text IS NULL
+                THEN NOT EXISTS (
+                       SELECT 1 FROM audit_log s
+                        WHERE s.created_at = a.created_at AND s.actor_id = a.actor_id
+                          AND s.action = a.action AND s.reason = a.reason AND s.id > a.id)
+                ELSE a.target_type IN ('user_account', 'user') AND a.target_id = $2::text
+                END
+          ORDER BY a.created_at DESC, a.id DESC
+          LIMIT $1
+       )
+       SELECT a.id, a.actor_id, u.username AS actor_username, a.action, a.target_type, a.target_id,
+              a.reason, a.previous, a.next, a.created_at,
+              CASE WHEN $2::text IS NULL
+              THEN (SELECT count(*)::int FROM audit_log s
+                     WHERE s.created_at = a.created_at AND s.actor_id = a.actor_id
+                       AND s.action = a.action AND s.reason = a.reason)
+              ELSE 1 END AS rows
+         FROM listed a JOIN user_account u ON u.id = a.actor_id
+        ORDER BY a.created_at DESC, a.id DESC`,
       [limit, memberId],
     );
     return rows.map((r) => ({
@@ -341,6 +362,7 @@ export class PostgresAdminStore {
       previous: r.previous,
       next: r.next,
       created_at: r.created_at.toISOString(),
+      rows: r.rows,
     }));
   }
 

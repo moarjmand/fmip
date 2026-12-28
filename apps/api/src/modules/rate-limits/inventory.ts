@@ -286,7 +286,7 @@ export const CEILINGS: readonly CeilingDefinition[] = [
     action: 'console_site_change',
     subject: 'console_user',
     enforced: 'api',
-    what: "Changes to the site's settings from the agents console: the chat or the panels opened again, a story hidden or shown, a featured match ended, a language held back or offered again, the competitions' order saved, sign-ups opened again.",
+    what: "Changes to the site's settings from the agents console: the chat or the panels opened again, a story hidden or shown, a featured match ended, a language held back or offered again, the competitions' order saved, sign-ups opened again, a robot started again.",
     routes: [
       'POST /console/site/switches/:name/resume',
       'POST /console/site/stories/:id/hide',
@@ -296,6 +296,7 @@ export const CEILINGS: readonly CeilingDefinition[] = [
       'POST /console/site/languages/:locale/release',
       'PUT /console/site/order',
       'POST /console/site/signups/open',
+      'POST /console/robots/:which/start',
     ],
   },
   // T-2333 (D-602): counted from the person's own audit rows of these five in
@@ -351,6 +352,35 @@ export const CEILINGS: readonly CeilingDefinition[] = [
     enforced: 'api',
     what: 'Pictures added to the teammate requests in the agents console: each is decoded and re-encoded on the server.',
     routes: ['POST /console/requests/:id/images'],
+  },
+  // T-2372 (D-620): the page of competitors. Counted from the person's own
+  // `console_audit` rows this hour, in the change's transaction.
+  {
+    action: 'console_competitor',
+    subject: 'console_user',
+    enforced: 'api',
+    what: "Changes to the agents console's page of competitors: a competitor or a page added or changed, a picture asked for or taken away, notes, and saved comparisons.",
+    routes: [
+      'POST /console/competitors',
+      'PATCH /console/competitors/:id',
+      'POST /console/competitors/:id/pages',
+      'PATCH /console/competitor-pages/:id',
+      'POST /console/competitor-pages/:id/ask',
+      'POST /console/competitor-pictures/:id/remove',
+      'POST /console/competitor-pictures/:id/notes',
+      'POST /console/competitor-notes/:id/request',
+      'DELETE /console/competitor-notes/:id',
+      'POST /console/competitor-comparisons',
+      'PATCH /console/competitor-comparisons/:id',
+      'DELETE /console/competitor-comparisons/:id',
+    ],
+  },
+  {
+    action: 'console_competitor_picture',
+    subject: 'console_user',
+    enforced: 'api',
+    what: "Pictures added to the agents console's page of competitors: each is decoded and re-encoded on the server.",
+    routes: ['POST /console/competitor-pages/:id/pictures'],
   },
   // T-1840 (D-428): the pre-launch checklist. Counted from the person's own
   // `console_checklist_event` and `console_checklist_note` rows this hour,
@@ -551,6 +581,11 @@ export const EXEMPT: Readonly<Record<string, string>> = {
   // T-2308 (D-592): nor is closing the door to new accounts.
   'POST /console/site/signups/close':
     'Closes sign-ups from the agents console: one switch, set in place, so a repeat is refused as already closed; opening them again asks for the console password and is what is counted.',
+  // T-2363 (D-615): nor is stopping or hiding the site's robots, one of them or all.
+  'POST /console/robots/:which/stop':
+    "Stops one of the site's robots, or all of them, from the agents console: a switch each, set in place, so a repeat is refused as already stopped; starting again is what is counted.",
+  'POST /console/robots/:which/hide':
+    "Hides one of the site's robots, or all of them, from visitors: set in place, so a repeat is refused as already hidden; no page shows one again.",
   // T-1908: withdrawing a finding's triage command still in the queue; it creates nothing.
   'DELETE /console/commands/:id': CONSOLE_PERSON,
   'POST /console/board': CONSOLE_PERSON,

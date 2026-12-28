@@ -11,6 +11,7 @@ import type {
 } from '@fmip/contracts';
 import type { PoolClient } from 'pg';
 import { CompetitionOrderService } from '../../admin/competition-order.service';
+import { type SiteChangeName, ceilingOf } from '../../console-acting/ceilings';
 import {
   type ActOutcome,
   type ActStep,
@@ -21,33 +22,8 @@ import { IdentityService } from '../../identity/identity.service';
 import { IncidentSwitchesService } from '../../incident/incident.service';
 import { LocaleHoldsService } from '../../locale-holds/locale-holds.service';
 
-/**
- * Each change's name in the console's audit, and its ceiling. The one that
- * puts new words before readers has its own; pausing and closing sign-ups have
- * none, since each needs a counted opening between, and a stop is never refused
- * for an hour somebody else used up.
- */
-const ACTIONS = {
-  switch_paused: null,
-  switch_resumed: 'console_site_change',
-  story_hidden: 'console_site_change',
-  story_shown: 'console_site_change',
-  match_featured: 'console_site_publish',
-  feature_ended: 'console_site_change',
-  language_held: 'console_site_change',
-  language_released: 'console_site_change',
-  order_saved: 'console_site_change',
-  signups_closed: null,
-  signups_opened: 'console_site_change',
-} as const;
-type Action = keyof typeof ACTIONS;
-
-const nameOf = (action: string): string => `site.${action}`;
-/** The names a ceiling covers, from the one table above. */
-const coveredBy = (ceiling: string): string[] =>
-  Object.entries(ACTIONS)
-    .filter(([, own]) => own === ceiling)
-    .map(([action]) => nameOf(action));
+/** A change of this page, by its name in the console's audit less `site.`. */
+type Action = SiteChangeName extends infer N ? (N extends `site.${infer A}` ? A : never) : never;
 
 /** Languages are the console owner's to hold back and to offer again. */
 export type SiteRefusal = 'owner_only';
@@ -294,14 +270,13 @@ export class ConsoleSiteActions {
     reason: string,
     change: (client: PoolClient, actorId: string) => Promise<Made>,
   ): Promise<SiteOutcome> {
-    const ceiling = ACTIONS[action];
     const ownerOnly = action === 'language_held' || action === 'language_released';
     const target: { missing: string | null } = { missing: null };
     const outcome = await this.console.act<ConsoleSiteChangedResponse, SiteRefusal>(
       by,
       {
-        action: nameOf(action),
-        ceiling: ceiling === null ? null : { name: ceiling, covers: coveredBy(ceiling) },
+        action: `site.${action}`,
+        ceiling: ceilingOf(`site.${action}`),
         targetType,
         targetId,
         reason,

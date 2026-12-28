@@ -799,6 +799,36 @@ describe('the career by season', () => {
 });
 
 describe('the matches', () => {
+  it('says the year of a match of another year, by the locale’s own calendar (T-2410)', () => {
+    vi.useFakeTimers({ now: new Date('2027-01-10T12:00:00Z') });
+    try {
+      const matches = ['2027-01-03', '2026-12-20', '2025-06-01'].map((day, i) =>
+        match({
+          fixture: { ...match().fixture, id: `y${i}`, kickoff_at: `${day}T14:00:00.000Z` },
+        }),
+      );
+      const years = (locale: string, timeZone: string) =>
+        [
+          ...renderToStaticMarkup(
+            <LastMatchesPanel
+              page={page()}
+              matches={matches}
+              locale={locale}
+              timeZone={timeZone}
+            />,
+          ).matchAll(/([^<>]*)<span class="block" data-testid="player-match-year">([^<]*)</g),
+        ].map((m) => [m[1], m[2]]);
+      expect(years('en', 'UTC')).toEqual([
+        ['20 Dec', '2026'],
+        ['1 Jun', '2025'],
+      ]);
+      // 20 December and 3 January are one Persian year.
+      expect(years('fa', 'Asia/Tehran')).toEqual([['۱۱ خرداد', '۱۴۰۴']]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('lists the last matches with his goals and assists, a dash when none, and the coverage', () => {
     const p = page();
     const matches = [

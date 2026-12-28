@@ -124,7 +124,7 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
  * The round the Overview shows (T-1385): the one a live match belongs to,
- * else the next scheduled match's, with every match of that round played or
+ * the page's own round first when two are being played (D-640 point 5), else the next scheduled match's, with every match of that round played or
  * not; when the season has nothing left to play, its last round. A
  * catch-up match of a round the season has moved past names its round only
  * when nothing else is to come (T-2053, as `defaultRound`). A match
@@ -142,8 +142,10 @@ export function currentMatchweek(
   // zone the rounds are built in does not change the answer (review 2026-12-08, minor 4).
   const rounds = seasonRounds(locale, page, 'UTC');
   const past = new Set([...movedPast(rounds)].flatMap((r) => r.fixtures));
+  const live = (f: SeasonFixture): boolean => f.status === 'live';
   const anchor =
-    page.fixtures.find((f) => f.status === 'live') ??
+    defaultRound(rounds)?.fixtures.find(live) ??
+    page.fixtures.find(live) ??
     page.fixtures.find((f) => toCome(f) && !past.has(f)) ??
     page.fixtures.find((f) => toCome(f)) ??
     page.results[0];
@@ -555,7 +557,10 @@ function inNumberOrder(groups: SeasonFixture[][]): SeasonFixture[][] {
  * Matchweek 11 was played on 30 and 31 October but for three matches moved
  * to 12-14 December, and Matchweeks 12 to 15 have been played since. A
  * round with a match brought forward, the rest of it to come, is not
- * complete, so it never pushes the round before it into the past.
+ * complete, so it never pushes the round before it into the past. Nor is a
+ * round of which only a match or two is stored, or played with the rest
+ * postponed: complete is at least half as many results as the stage's rounds
+ * commonly have matches, their median (D-640 point 4).
  *
  * Only a later round of the same family counts (review rev-2026-12-07-09):
  * the same stage and the same words before the number, so a split league's
@@ -568,20 +573,33 @@ function inNumberOrder(groups: SeasonFixture[][]): SeasonFixture[][] {
 function movedPast(rounds: readonly SeasonRound[]): Set<SeasonRound> {
   const past = new Set<SeasonRound>();
   const completeLater = new Set<string>();
+  const sizes = new Map<string, number[]>();
+  for (const round of rounds) {
+    const family = numbered(round.fixtures[0]!)?.family;
+    if (family === undefined) continue;
+    sizes.set(family, [...(sizes.get(family) ?? []), round.fixtures.length]);
+  }
+  // The median, so that one unusually large round does not raise the bar for the rest.
+  const usual = (family: string): number => {
+    const sorted = [...sizes.get(family)!].sort((a, b) => a - b);
+    return sorted[Math.floor(sorted.length / 2)]!;
+  };
   for (let i = rounds.length - 1; i >= 0; i -= 1) {
     const round = rounds[i]!;
     const n = numbered(round.fixtures[0]!);
     if (n === null) continue;
     const open = round.fixtures.some((f) => f.status === 'live' || toCome(f));
     if (open && completeLater.has(n.family)) past.add(round);
-    if (!open && round.fixtures.some((f) => f.status === 'finished')) completeLater.add(n.family);
+    const results = round.fixtures.filter((f) => f.status === 'finished').length;
+    if (!open && results * 2 >= usual(n.family)) completeLater.add(n.family);
   }
   return past;
 }
 
 /**
  * The round the page opens on (T-1636), as the season's figures name it: the
- * one a match is being played in; else the one whose match comes next (a
+ * one a match is being played in, a round not moved past before one that is
+ * (D-640 point 5); else the one whose match comes next (a
  * match marked to come hours after its kick-off is late news, not the plan,
  * as for the next match day); else the last round with a result. A round of
  * postponed matches alone never sets it. A round the season has moved past
@@ -590,9 +608,10 @@ function movedPast(rounds: readonly SeasonRound[]): Set<SeasonRound> {
  * Null for a season with no match.
  */
 export function defaultRound(rounds: readonly SeasonRound[]): SeasonRound | null {
-  const live = rounds.find((r) => r.fixtures.some((f) => f.status === 'live'));
-  if (live !== undefined) return live;
   const past = movedPast(rounds);
+  const playing = rounds.filter((r) => r.fixtures.some((f) => f.status === 'live'));
+  const live = playing.find((r) => !past.has(r)) ?? playing[0];
+  if (live !== undefined) return live;
   let next: { round: SeasonRound; at: number } | null = null;
   let catchUp: { round: SeasonRound; at: number } | null = null;
   let played: { round: SeasonRound; at: number } | null = null;
@@ -608,6 +627,75 @@ export function defaultRound(rounds: readonly SeasonRound[]): SeasonRound | null
     }
   }
   return next?.round ?? catchUp?.round ?? played?.round ?? rounds[0] ?? null;
+}
+
+/**
+ * The matches put off from rounds the season has moved past that are played
+ * before the page's own round goes on (T-2393, D-640; qa-2026-12-28-01): the
+ * page opens on that round (`defaultRound`), so without them it says nothing
+ * of a match tomorrow. Being played or still to come, by kick-off, each with
+ * its round. "Before" is before the first match still to come of the rounds
+ * the season has not moved past; with none of those left, every one of them.
+ * The round shown (`shown`) lists its own, so it is left out.
+ */
+export interface CatchUpMatch {
+  round: SeasonRound;
+  fixture: SeasonFixture;
+}
+
+export function catchUpMatches(
+  rounds: readonly SeasonRound[],
+  shown: SeasonRound | null,
+): CatchUpMatch[] {
+  const past = movedPast(rounds);
+  const ahead = rounds
+    .filter((r) => !past.has(r))
+    .flatMap((r) => r.fixtures.filter(toCome).map((f) => Date.parse(f.kickoff_at)));
+  const until = ahead.length === 0 ? Infinity : Math.min(...ahead);
+  return [...past]
+    .filter((r) => r !== shown)
+    .flatMap((round) =>
+      round.fixtures
+        .filter((f) => f.status === 'live' || (toCome(f) && Date.parse(f.kickoff_at) < until))
+        .map((fixture) => ({ round, fixture })),
+    )
+    .sort((a, b) => byKickoff(a.fixture, b.fixture));
+}
+
+/**
+ * The catch-up matches a tab shows over its round (D-640): on the Overview and
+ * on the Matches tab's Upcoming, and only beside the round the page opens on.
+ * Another round the reader picked stands alone, and results have none.
+ */
+export function catchUpsOver(
+  tab: CompetitionTab,
+  rounds: readonly SeasonRound[],
+  round: SeasonRound | null,
+  list: MatchList | null,
+): CatchUpMatch[] {
+  const opening = defaultRound(rounds);
+  if (tab === 'overview') return round === opening ? catchUpMatches(rounds, round) : [];
+  if (list === null || list.view !== 'upcoming' || list.round !== opening) return [];
+  return catchUpMatches(rounds, list.round);
+}
+
+/** One heading of the card of catch-up matches: a day and a round (T-2393). */
+export interface CatchUpGroup {
+  day: string;
+  round: SeasonRound;
+  fixtures: SeasonFixture[];
+}
+
+/** The catch-up matches under a heading for each day and round, in the order they are played. */
+export function catchUpGroups(matches: readonly CatchUpMatch[], timeZone: string): CatchUpGroup[] {
+  const groups: CatchUpGroup[] = [];
+  for (const { round, fixture } of matches) {
+    const day = dayKey(fixture.kickoff_at, timeZone);
+    const group = groups.find((g) => g.day === day && g.round === round);
+    if (group === undefined) groups.push({ day, round, fixtures: [fixture] });
+    else group.fixtures.push(fixture);
+  }
+  return groups;
 }
 
 /**

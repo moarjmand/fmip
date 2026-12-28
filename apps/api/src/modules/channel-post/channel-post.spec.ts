@@ -8,6 +8,7 @@ import type {
 } from '@fmip/contracts';
 import { describe, expect, it } from 'vitest';
 import type { FixturesService } from '../fixtures/fixtures.service';
+import type { LocalisedNamesService } from '../localised-names/localised-names.service';
 import type { CountedEvaluation, EvaluationService } from '../forecast/evaluation.service';
 import type { ForecastService } from '../forecast/forecast.service';
 import {
@@ -198,6 +199,7 @@ function harness(
     lists = {} as Record<string, ScoreCard[]>,
     counted = new Map<string, CountedEvaluation>(),
     accuracy = null as PublicModelAccuracyResponse | null,
+    renamed = {} as Record<string, string>,
   } = {},
 ) {
   const store = new MemoryStore();
@@ -239,12 +241,22 @@ function harness(
       return accuracy;
     },
   } as unknown as EvaluationService;
+  // The English pages' names, for the ids given one (T-2398).
+  const names = {
+    localise: async (answer: ScoresResponse, locale: string) => {
+      expect(locale).toBe('en');
+      return JSON.parse(JSON.stringify(answer), (_key, value) =>
+        value?.id in renamed ? { ...value, name: renamed[value.id] } : value,
+      ) as ScoresResponse;
+    },
+  } as unknown as LocalisedNamesService;
   const service = new ChannelPostService(
     { publisher: channel, postHour, origin: 'https://fmip.example' },
     store as unknown as PostgresChannelPostStore,
     fixtures,
     forecasts,
     evaluations,
+    names,
   );
   return { service, store, channel, asked };
 }
@@ -286,6 +298,7 @@ describe('ChannelPostService.run', () => {
       {} as FixturesService,
       {} as ForecastService,
       {} as EvaluationService,
+      {} as LocalisedNamesService,
     );
     expect(await off.run(AFTER_POST_HOUR)).toEqual({ kind: 'off' });
     expect(asked).toHaveLength(0);
@@ -318,6 +331,13 @@ describe('ChannelPostService.run', () => {
       state: 'sent',
     });
     expect(channel.posted).toHaveLength(1);
+  });
+
+  it('names a club as the English pages do, not as the feed spells it (T-2398)', async () => {
+    const { service, channel } = harness([card('f1')], 6, { renamed: { a: 'Chelsea Town' } });
+    await service.run(AFTER_POST_HOUR);
+    expect(channel.posted[0]).toContain('Arsenal');
+    expect(channel.posted[0]).toContain('Chelsea Town');
   });
 
   it('posts nothing and records nothing on a day with no match', async () => {

@@ -3473,7 +3473,7 @@
     "status": "untranslated"
   },
   "summary.reason.rejected": {
-    "source": "No summary is shown: the last draft did not agree with the match record, so it was held back.",
+    "source": "No summary is shown: no text about this match has been read against its record and passed.",
     "text": "",
     "status": "untranslated"
   },
@@ -12734,6 +12734,11 @@
   },
   "competitionPage.day.modelHead": {
     "source": "model %",
+    "text": "",
+    "status": "untranslated"
+  },
+  "competitionPage.catchUp.title": {
+    "source": "Rearranged matches",
     "text": "",
     "status": "untranslated"
   },

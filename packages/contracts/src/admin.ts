@@ -109,9 +109,15 @@ export interface AuditRecord {
   previous: unknown;
   next: unknown;
   created_at: string;
+  /**
+   * How many rows the same save wrote, this one included (T-2408): one person,
+   * one action, one reason, one instant. Above 1 the record is one of them and
+   * the others are not listed; `audit_log` keeps every row.
+   */
+  rows: number;
 }
 
-/** `GET /admin/audit?limit=`, newest first. */
+/** `GET /admin/audit?limit=`, newest first, one record for each save. */
 export interface AuditResponse {
   records: AuditRecord[];
 }

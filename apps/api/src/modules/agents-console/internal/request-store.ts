@@ -16,9 +16,11 @@ import {
 import { CONSOLE_REQUEST_IMAGES_MAX, CONSOLE_REQUEST_STATUSES } from '@fmip/contracts/console';
 import { Pool, type PoolClient } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
+import type { RequestFiled } from '../console-requests.service';
 import { writeConsoleAudit } from './console-store';
 import { imageKeys } from './request-image-files';
-import { IMAGE_CEILING, STORED_TYPE, type ProcessedImage, type UploadType } from './request-images';
+import { STORED_TYPE, type ProcessedImage, type UploadType } from '../../../pictures/upload';
+import { IMAGE_CEILING } from './request-images';
 
 /**
  * Teammate requests (T-1728, D-354) and their pictures (T-1731, D-357): the
@@ -300,19 +302,30 @@ export class PostgresRequestStore {
 
   async create(input: Required<ConsoleRequestCreate>, me: ConsoleMe): Promise<RequestOutcome> {
     return this.transaction(async (client) => {
-      const limited = await this.overCeiling(client, me);
-      if (limited !== null) return limited;
-      const { rows } = await client.query<{ id: string }>(
-        `INSERT INTO console_request (title, body, priority, created_by) VALUES ($1, $2, $3, $4)
-         RETURNING id`,
-        [input.title, input.body, input.priority, me.id],
-      );
-      const id = rows[0]!.id;
-      await this.record(client, id, { kind: 'person', me }, 'created', null, 'new', null, {
-        next: input,
-      });
-      return { kind: 'ok', request: (await this.byId(client, id))! };
+      const made = await this.fileOn(client, input, me);
+      if (made.kind === 'limited') return made;
+      return { kind: 'ok', request: (await this.byId(client, made.request.id))! };
     });
+  }
+
+  /** A new request inside a transaction that is already open; its commit is the caller's. */
+  async fileOn(
+    client: PoolClient,
+    input: Required<ConsoleRequestCreate>,
+    me: ConsoleMe,
+  ): Promise<RequestFiled> {
+    const limited = await this.overCeiling(client, me);
+    if (limited !== null) return { ...limited, ceiling: REQUEST_CEILING };
+    const { rows } = await client.query<{ id: string }>(
+      `INSERT INTO console_request (title, body, priority, created_by) VALUES ($1, $2, $3, $4)
+       RETURNING id`,
+      [input.title, input.body, input.priority, me.id],
+    );
+    const id = rows[0]!.id;
+    await this.record(client, id, { kind: 'person', me }, 'created', null, 'new', null, {
+      next: input,
+    });
+    return { kind: 'filed', request: { id, title: input.title, filer: me } };
   }
 
   /**

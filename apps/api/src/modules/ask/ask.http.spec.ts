@@ -174,6 +174,13 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('ask', () => 
     expect(asked[asked.length - 1]!.retryWhenBusy).toBe(false);
   });
 
+  it('asks no model about signs alone (T-2409)', async () => {
+    const before = asked.length;
+    for (const signs of ['??', '\u0640\u0640'])
+      expect((await ask(app, signs)).body).toMatchObject({ reason: 'nothing_named', results: [] });
+    expect(asked.length).toBe(before);
+  });
+
   it('falls back to keywords with the reason when the answer is unreadable, refused, or the call fails', async () => {
     script = { ...script, text: 'Liverpool are playing Everton.', stop: 'end_turn' };
     expect((await ask(app, 'Liverpool players')).body).toMatchObject({

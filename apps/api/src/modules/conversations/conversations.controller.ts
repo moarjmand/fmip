@@ -34,6 +34,7 @@ import type {
 } from '@fmip/contracts';
 import { IdentityService, SESSION_COOKIE, parseCookies } from '../identity/identity.service';
 import { IncidentSwitchesService } from '../incident/incident.service';
+import { localeOf } from '../localised-names/localised-names.service';
 import { type ConversationOutcome, ConversationsService } from './conversations.service';
 
 const UNAUTHENTICATED: ApiError = { error: 'unauthenticated', message: 'Sign in to continue.' };
@@ -69,9 +70,12 @@ export class ConversationsController {
   }
 
   @Get()
-  async list(@Req() request: FastifyRequest): Promise<ConversationsResponse> {
+  async list(
+    @Req() request: FastifyRequest,
+    @Query('locale') locale?: unknown,
+  ): Promise<ConversationsResponse> {
     const viewer = await this.requireViewer(request);
-    return { conversations: await this.conversations.list(viewer.id) };
+    return { conversations: await this.conversations.list(viewer.id, localeOf(locale)) };
   }
 
   @Post('direct/:username')
@@ -92,6 +96,7 @@ export class ConversationsController {
     @Param('id') id: string,
     @Req() request: FastifyRequest,
     @Query('before') before?: string,
+    @Query('locale') locale?: unknown,
   ): Promise<ConversationPage> {
     const viewer = await this.requireViewer(request);
     const parsed = Number.parseInt(before ?? '', 10);
@@ -99,6 +104,7 @@ export class ConversationsController {
       viewer.id,
       id,
       Number.isInteger(parsed) && parsed > 0 ? parsed : null,
+      localeOf(locale),
     );
     // A conversation the viewer is not in is "not found" rather than
     // "forbidden": a 403 would confirm that this id names a real conversation.
@@ -111,9 +117,10 @@ export class ConversationsController {
     @Param('id') id: string,
     @Req() request: FastifyRequest,
     @Query('q') q?: string,
+    @Query('locale') locale?: unknown,
   ): Promise<ConversationSearchResponse> {
     const viewer = await this.requireViewer(request);
-    const found = await this.conversations.search(viewer.id, id, q ?? '');
+    const found = await this.conversations.search(viewer.id, id, q ?? '', localeOf(locale));
     if (found === null) throw new NotFoundException(NOT_FOUND);
     return found;
   }
@@ -378,12 +385,18 @@ export class GroupDiscussionsController {
   ) {}
 
   @Get()
-  async list(@Req() request: FastifyRequest): Promise<GroupDiscussionsResponse> {
+  async list(
+    @Req() request: FastifyRequest,
+    @Query('locale') locale?: unknown,
+  ): Promise<GroupDiscussionsResponse> {
     const viewer = await this.identity.authenticate(
       parseCookies(request.headers.cookie)[SESSION_COOKIE],
     );
     if (viewer === null) throw new UnauthorizedException(UNAUTHENTICATED);
-    const { discussions, since } = await this.conversations.activeGroupDiscussions(viewer.id);
+    const { discussions, since } = await this.conversations.activeGroupDiscussions(
+      viewer.id,
+      localeOf(locale),
+    );
     return { discussions, since: since.toISOString() };
   }
 }
@@ -408,9 +421,10 @@ export class GroupThreadsController {
   async list(
     @Param('slug') slug: string,
     @Req() request: FastifyRequest,
+    @Query('locale') locale?: unknown,
   ): Promise<GroupThreadsResponse> {
     const viewer = await this.requireViewer(request);
-    const outcome = await this.conversations.threads(viewer.id, slug);
+    const outcome = await this.conversations.threads(viewer.id, slug, localeOf(locale));
     return { threads: unwrapThreads(outcome) };
   }
 

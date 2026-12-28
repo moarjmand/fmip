@@ -13,9 +13,11 @@ import {
   newsArticleJsonLd,
   notFoundMetadata,
   pageMetadata,
+  playerBreadcrumbJsonLd,
   playerJsonLd,
   shownLocales,
   siteUrl,
+  teamBreadcrumbJsonLd,
   teamJsonLd,
   websiteJsonLd,
 } from './seo';
@@ -439,6 +441,76 @@ describe('news articles and breadcrumbs (T-2024)', () => {
     expect(crumbs(false)[1]).toBe(
       `${ORIGIN}/fa/competition/${f.competition.id}?season=${f.season.id}`,
     );
+  });
+});
+
+describe('the trails of a team and a player (T-2403)', () => {
+  const items = (ld: Record<string, unknown>) =>
+    (ld.itemListElement as { position: number; name: string; item: string }[]).map((i) => [
+      i.position,
+      i.name,
+      i.item,
+    ]);
+  const player = (over: Record<string, unknown>) =>
+    playerBreadcrumbJsonLd(
+      'fa',
+      {
+        person: { id: 'p1', full_name: 'Full Name', known_as: 'Known', localised_name: null },
+        current_spell: null,
+        ...over,
+      } as unknown as Parameters<typeof playerBreadcrumbJsonLd>[1],
+      ORIGIN,
+    );
+
+  it('leads from the home page to the team', () => {
+    const t = { id: 't1', name: 'Club', localised_name: null };
+    expect(items(teamBreadcrumbJsonLd('en', t, ORIGIN))).toEqual([
+      [1, 'Stadiomind', `${ORIGIN}/en`],
+      [2, 'Club', `${ORIGIN}/en/team/t1`],
+    ]);
+    const fa = teamBreadcrumbJsonLd('fa', { ...t, localised_name: 'باشگاه' }, ORIGIN);
+    expect(items(fa)[1]).toEqual([2, 'باشگاه', `${ORIGIN}/fa/team/t1`]);
+  });
+
+  it('leads through the club a player is at now, and names none when none is held', () => {
+    const club = (coverage: string, basis: string) => ({
+      club: { coverage, data: { team: { id: 't1', name: 'Club' }, basis } },
+    });
+    const through = [
+      [1, 'Stadiomind', `${ORIGIN}/fa`],
+      [2, 'Club', `${ORIGIN}/fa/team/t1`],
+      [3, 'Known', `${ORIGIN}/fa/player/p1`],
+    ];
+    expect(items(player(club('available', 'squad')))).toEqual(through);
+    // The header leads to a line-up's club too, and so does the trail.
+    expect(items(player(club('limited', 'lineup')))).toEqual(through);
+    const alone = [
+      [1, 'Stadiomind', `${ORIGIN}/fa`],
+      [2, 'Known', `${ORIGIN}/fa/player/p1`],
+    ];
+    expect(items(player({ club: { coverage: 'not_supplied', data: null } }))).toEqual(alone);
+    expect(items(player({}))).toEqual(alone);
+    // The person's own record states a membership, so a line-up is not enough.
+    const described = (coverage: string, basis: string) =>
+      playerJsonLd(
+        'en',
+        {
+          person: { id: 'p1', known_as: null, date_of_birth: null, nationality: null },
+          current_spell: null,
+          ...club(coverage, basis),
+        } as unknown as Parameters<typeof playerJsonLd>[1],
+        ORIGIN,
+      ).memberOf;
+    expect(described('available', 'squad')).toMatchObject({ name: 'Club' });
+    expect(described('limited', 'lineup')).toBeUndefined();
+    // The Persian name stands in the Persian trail.
+    const person = {
+      id: 'p1',
+      full_name: 'Full Name',
+      known_as: 'Known',
+      localised_name: 'بازیکن',
+    };
+    expect(items(player({ person }))[1]?.[1]).toBe('بازیکن');
   });
 });
 

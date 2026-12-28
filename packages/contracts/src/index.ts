@@ -624,6 +624,20 @@ export type {
   ConsoleSiteStory,
   ConsoleSiteTakeBackRequest,
 } from './console-site';
+// The agents console's page of the site's robots (T-2363, D-615); its runtime constants are in './console'.
+export type {
+  ConsoleRobot,
+  ConsoleRobotCall,
+  ConsoleRobotMark,
+  ConsoleRobotOutcome,
+  ConsoleRobotRecord,
+  ConsoleRobotResponse,
+  ConsoleRobotRule,
+  ConsoleRobotStartRequest,
+  ConsoleRobotStopRequest,
+  ConsoleRobotsChangedResponse,
+  ConsoleRobotsResponse,
+} from './console-robots';
 // The agents console's server page (T-2274, D-566); its runtime constants are in './console'.
 export type {
   ConsoleServerApi,
@@ -1550,3 +1564,23 @@ export type {
   ConsoleSnapshot,
   ConsoleSnapshotResponse,
 } from './agents-console';
+export type {
+  Competitor,
+  CompetitorComparison,
+  CompetitorComparisonsResponse,
+  CompetitorDevice,
+  CompetitorField,
+  CompetitorMade,
+  CompetitorNote,
+  CompetitorNoteKind,
+  CompetitorNotesResponse,
+  CompetitorPage,
+  CompetitorPageKind,
+  CompetitorPageMode,
+  CompetitorPageResponse,
+  CompetitorPicture,
+  CompetitorPictureOf,
+  CompetitorPicturesResponse,
+  CompetitorTopic,
+  CompetitorsResponse,
+} from './console-competitors';

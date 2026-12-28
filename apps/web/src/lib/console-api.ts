@@ -26,6 +26,8 @@ import type {
   ConsoleServerRange,
   ConsoleServerReport,
   ConsoleSiteOrderResponse,
+  ConsoleRobotResponse,
+  ConsoleRobotsResponse,
   ConsoleSiteResponse,
   ConsoleSnapshotResponse,
   SocialConsoleView,
@@ -181,6 +183,12 @@ export const consoleSite = (lang: ConsoleLang) =>
 export const consoleSiteOrder = (of: string | null, lang: ConsoleLang) =>
   consoleCall<ConsoleSiteOrderResponse>(
     `site/order?locale=${lang}${of === null ? '' : `&for=${encodeURIComponent(of)}`}`,
+  );
+/** The site's robots (T-2363): all of them, and one with a page of its answers. */
+export const consoleRobots = () => consoleCall<ConsoleRobotsResponse>('robots');
+export const consoleRobot = (name: string, query: string, lang: ConsoleLang) =>
+  consoleCall<ConsoleRobotResponse>(
+    `robots/${encodeURIComponent(name)}?locale=${lang}${query === '' ? '' : `&${query}`}`,
   );
 /** The site's members (T-2288): a page of the list, and one of them. */
 export const consoleMembers = (query: string) =>

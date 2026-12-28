@@ -9,6 +9,7 @@ import type {
 } from '@fmip/contracts';
 import { CONSOLE_SITE_REASON_MAX } from '@fmip/contracts/console';
 import { CONSOLE_T, type ConsoleT, type Words, plural } from '@/lib/console-lang';
+import { ROBOT_CHANGE_REASONS } from './robot-words';
 
 /**
  * The words of the console's page «مدیریت سایت» (T-2306, D-590), in both of its
@@ -167,12 +168,17 @@ export const REASON_HINT: Words = {
   en: `Stays in the log under your name; readers do not see it. Up to ${CONSOLE_T.en.n(CONSOLE_SITE_REASON_MAX)} characters.`,
 };
 
+/** Every reason that one tap gives, on the settings' page and on the robots'. */
+export const TAPPED_REASONS: readonly Words[] = [
+  ...SIGNUP_REASONS,
+  ...Object.values(ROBOT_CHANGE_REASONS).flat(),
+];
 /** One tap is one reason in the audit, in Persian whichever language it was tapped in (D-584). */
 export const storedReason = (typed: string): string =>
-  SIGNUP_REASONS.find(({ en }) => en === typed.trim())?.fa ?? typed;
+  TAPPED_REASONS.find(({ en }) => en === typed.trim())?.fa ?? typed;
 export const reasonWords = (reason: string, t: ConsoleT): string =>
   t.or(
-    SIGNUP_REASONS.find(({ fa }) => fa === reason),
+    TAPPED_REASONS.find(({ fa }) => fa === reason),
     reason,
   );
 

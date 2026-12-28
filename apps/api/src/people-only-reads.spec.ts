@@ -236,6 +236,18 @@ const READS: [file: string, table: Table, count: number, why: string][] = [
     'whether the one member on a board settled a pick lately',
   ],
   [
+    `${MODULES}/robots/internal/robots-desk-store.ts`,
+    'prediction_version',
+    1,
+    'the pick a robot’s own answer names',
+  ],
+  [
+    `${MODULES}/robots/internal/robots-desk-store.ts`,
+    'settlement',
+    2,
+    'how the picks came out that a robot’s own answers name: its record, for the team alone',
+  ],
+  [
     `${MODULES}/search/internal/community-search-store.ts`,
     'user_account',
     1,

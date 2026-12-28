@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { PicturesModule } from '../../pictures/pictures.module';
 import { sessionSecretFromEnv } from '../identity/identity.service';
 import {
   AgentsConsoleController,
@@ -12,6 +13,7 @@ import { ConsoleCalendarService } from './console-calendar.service';
 import { ConsoleAudit } from './console-audit.service';
 import { ConsolePeople } from './console-people.service';
 import { ConsoleRequestEvents } from './console-request-events.service';
+import { ConsoleRequests } from './console-requests.service';
 import { ConsoleSessions } from './console-sessions.service';
 import { PostgresCalendarStore } from './internal/calendar-store';
 import { PostgresCanvasStore } from './internal/canvas-store';
@@ -19,7 +21,6 @@ import { PostgresChecklistStore } from './internal/checklist-store';
 import { PostgresConsoleStore } from './internal/console-store';
 import { PostgresDeskStore } from './internal/desk-store';
 import { PostgresRequestStore } from './internal/request-store';
-import { ImageBodyParser } from './internal/image-body';
 import {
   REQUEST_IMAGE_FILES,
   RequestImageFiles,
@@ -32,6 +33,7 @@ import {
  * helpers, through its public file; nothing else reads these tables.
  */
 @Module({
+  imports: [PicturesModule],
   controllers: [
     AgentsConsoleController,
     ConsoleCalendarController,
@@ -56,10 +58,11 @@ import {
     ConsolePeople,
     // T-1832 (D-425): a new request, told to console-reminders' sender.
     ConsoleRequestEvents,
+    // T-2376 (D-620): a request made from another page of the console.
+    ConsoleRequests,
     // T-1838 (D-427): the audit writer, for the social posts' console actions.
     ConsoleAudit,
     // T-1731 (D-357): the requests' pictures, private on the media volume.
-    ImageBodyParser,
     {
       provide: REQUEST_IMAGE_FILES,
       useFactory: (): RequestImageFiles => new RequestImageFiles(consoleMediaDir()),
@@ -80,6 +83,7 @@ import {
     ConsolePeople,
     ConsoleSessions,
     ConsoleRequestEvents,
+    ConsoleRequests,
     ConsoleAudit,
     REQUEST_IMAGE_FILES,
   ],

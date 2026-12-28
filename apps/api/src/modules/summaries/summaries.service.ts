@@ -4,6 +4,7 @@ import { ConsensusService } from '../consensus/consensus.service';
 import { FixturesService } from '../fixtures/fixtures.service';
 import { ForecastService } from '../forecast/forecast.service';
 import { IntelligenceService } from '../intelligence/intelligence.service';
+import { LocalisedNamesService } from '../localised-names/localised-names.service';
 import { checkGrounding } from './internal/grounding';
 import {
   FACTS_VERSION,
@@ -33,6 +34,17 @@ export const SYSTEM = [
 ].join(' ');
 
 const MAX_TOKENS = 1_200;
+/**
+ * The prompts whose texts a reader may see. None today (D-644): the gate
+ * checks that every name and number is in the record, never what is said with
+ * them, and ten of the last twelve texts it passed misstated their match, one
+ * of them the winner. A prompt joins this list once a person has read its
+ * texts against their records. The version stands for the model too: another
+ * model takes a new version, or the old one's texts would come back with it.
+ */
+export const SHOWN_PROMPTS: readonly string[] = [];
+/** The reason on a version that passed the gate and is still not shown. */
+export const WITHHELD = 'held back: no text of this prompt is shown yet';
 /** The reason on a `skipped` version. */
 export const THIN_RECORD = 'the record holds only the score';
 const LANGUAGE = 'en';
@@ -61,6 +73,7 @@ export class SummariesService implements OnModuleInit, OnModuleDestroy {
     private readonly forecasts: ForecastService,
     private readonly consensus: ConsensusService,
     private readonly intelligence: IntelligenceService,
+    private readonly names: LocalisedNamesService,
   ) {}
 
   /** Full time's mechanism: a periodic catch-up, only when there is a model to ask. */
@@ -80,11 +93,18 @@ export class SummariesService implements OnModuleInit, OnModuleDestroy {
     if (this.timer !== null) clearInterval(this.timer);
   }
 
+  /** A field, so a spec can show a prompt's texts; nothing else writes it. */
+  shownPrompts: readonly string[] = SHOWN_PROMPTS;
+
+  private get withheld(): boolean {
+    return !this.shownPrompts.includes(PROMPT_VERSION);
+  }
+
   async current(fixtureId: string): Promise<MatchSummaryResponse | null> {
     const status = await this.store.fixtureStatus(fixtureId);
     if (status === null) return null;
     const [published, versions, latest, skipped] = await Promise.all([
-      this.store.latestPublished(fixtureId),
+      this.store.latestPublished(fixtureId, this.shownPrompts),
       this.store.versions(fixtureId),
       this.store.latestState(fixtureId),
       this.store.latestSkippedVersion(fixtureId),
@@ -126,7 +146,9 @@ export class SummariesService implements OnModuleInit, OnModuleDestroy {
           ? 'no_model'
           : latest === 'skipped' || superseded
             ? 'thin_record'
-            : versions > 0
+            : // Held back is said as a draft turned down is: the web that serves
+              // while a release replaces it breaks on a reason it does not know.
+              this.withheld || versions > 0
               ? 'rejected'
               : 'not_generated';
     return {
@@ -143,8 +165,11 @@ export class SummariesService implements OnModuleInit, OnModuleDestroy {
     requestedBy: string | null,
     reason: string | null,
   ): Promise<MatchSummaryOutcome | 'no_fixture'> {
-    const centre = await this.fixtures.matchCentre(fixtureId);
-    if (centre === null) return 'no_fixture';
+    const stored = await this.fixtures.matchCentre(fixtureId);
+    if (stored === null) return 'no_fixture';
+    // The record is given to the writer in the names the English match page has (T-2398): it
+    // spells them as the record does, and its text stands on that page.
+    const centre = await this.names.localise(stored, LANGUAGE);
     if (centre.fixture.status !== 'finished') return { outcome: 'not_finished' };
     const [forecast, consensus] = await Promise.all([
       this.forecasts.versions(fixtureId),
@@ -190,7 +215,10 @@ export class SummariesService implements OnModuleInit, OnModuleDestroy {
     if (answer.outcome === 'absent') return { outcome: 'absent' };
     if (answer.outcome === 'failed') return { outcome: 'failed' };
     const { completion } = answer;
-    const rejection = rejectionOf(completion.stop, completion.text, facts);
+    // An editor may still ask while the texts are held back: that is how a new
+    // prompt is read against its records before anybody else sees it.
+    const rejection =
+      rejectionOf(completion.stop, completion.text, facts) ?? (this.withheld ? WITHHELD : null);
     const state = rejection === null ? 'published' : 'rejected';
     const number = await this.store.add({
       fixtureId,
@@ -218,9 +246,11 @@ export class SummariesService implements OnModuleInit, OnModuleDestroy {
     return { outcome: state, version_number: number, rejection };
   }
 
-  /** Finished matches of the last days with no version yet, a few at a time. */
+  /** Finished matches of the last days with no version yet, a few at a time; none while the texts are held back. */
   async catchUp(now = new Date()): Promise<{ attempted: number; published: number }> {
-    if (this.intelligence.describe().absent) return { attempted: 0, published: 0 };
+    if (this.withheld || this.intelligence.describe().absent) {
+      return { attempted: 0, published: 0 };
+    }
     const since = new Date(now.getTime() - CATCH_UP_DAYS * 24 * 60 * 60 * 1000);
     const ids = await this.store.unsummarised(since, CATCH_UP_LIMIT);
     let published = 0;

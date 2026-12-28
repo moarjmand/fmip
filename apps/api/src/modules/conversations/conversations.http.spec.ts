@@ -58,6 +58,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('conversation
   let competition = '';
   let season = '';
   let fixture = '';
+  // A language no page and no other run has: the two clubs are shared rows of the seed.
+  const LANGUAGE = `qct-${RUN}`;
 
   const register = async (username: string) => {
     const response = await app.inject({
@@ -138,10 +140,15 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('conversation
       [season],
     );
     fixture = fixtures[0]?.id ?? '';
-    for (const [side, team] of [
-      ['home', LIVERPOOL],
-      ['away', ESTEGHLAL],
+    for (const [side, team, called] of [
+      ['home', LIVERPOOL, `Liverpool ${RUN}`],
+      ['away', ESTEGHLAL, `Esteghlal ${RUN}`],
     ] as const) {
+      await pool.query(
+        `INSERT INTO entity_alias (entity_type, entity_id, alias, language, kind, source)
+         VALUES ('team', $1, $2, $3, 'name', 'test')`,
+        [team, called, LANGUAGE],
+      );
       await pool.query(
         `INSERT INTO fixture_participant (fixture_id, team_id, side) VALUES ($1, $2, $3)`,
         [fixture, team, side],
@@ -178,6 +185,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('conversation
       client.release();
     }
     await pool.query(`DELETE FROM user_account WHERE username LIKE $1`, [`ct_${RUN}%`]);
+    await pool.query(`DELETE FROM entity_alias WHERE language = $1`, [LANGUAGE]);
     if (season !== '') await pool.query(`DELETE FROM fixture WHERE season_id = $1`, [season]);
     if (competition !== '') {
       await pool.query(`DELETE FROM season WHERE competition_id = $1`, [competition]);
@@ -346,6 +354,34 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('conversation
       expect(after.messages.length).toBe(before.messages.length);
     });
 
+    it('names its two sides in the reader’s language, wherever the card is read', async () => {
+      const theirs = { home: `Liverpool ${RUN}`, away: `Esteghlal ${RUN}` };
+      const cardIn = (messages: { card: { kind: string } | null }[]) =>
+        messages.find((m) => m.card?.kind === 'fixture')?.card;
+
+      await post(
+        `/me/conversations/${room}/messages`,
+        { body: 'the derby of names', card: { kind: 'fixture', id: fixture } },
+        ada,
+      );
+      const page = (await get(`/me/conversations/${room}?locale=${LANGUAGE}`, bo)).json();
+      expect(cardIn(page.messages)).toMatchObject(theirs);
+      const found = (
+        await get(`/me/conversations/${room}/search?q=derby+of+names&locale=${LANGUAGE}`, bo)
+      ).json();
+      expect(cardIn(found.messages)).toMatchObject(theirs);
+      const list = (await get(`/me/conversations?locale=${LANGUAGE}`, bo)).json();
+      expect(
+        list.conversations.find((c: { id: string }) => c.id === room).last_message.card,
+      ).toMatchObject(theirs);
+
+      // Without a language, or with one that has no names, the stored ones.
+      for (const query of ['', '?locale=xx', '?locale=%27']) {
+        const plain = (await get(`/me/conversations/${room}${query}`, bo)).json();
+        expect(cardIn(plain.messages)).toMatchObject({ home: 'Liverpool', away: 'Esteghlal' });
+      }
+    });
+
     it('shares a team and a person by id, and refuses a kind nothing can produce', async () => {
       const team = await post(
         `/me/conversations/${room}/messages`,
@@ -419,6 +455,13 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('conversation
         outcome: 'home',
         by: bo,
       });
+
+      // Its two sides in the reader's language too (T-2405).
+      const page = (await get(`/me/conversations/${room}?locale=${LANGUAGE}`, ada)).json();
+      expect(
+        page.messages.find((m: { card: { kind: string } | null }) => m.card?.kind === 'prediction')
+          .card,
+      ).toMatchObject({ home: `Liverpool ${RUN}`, away: `Esteghlal ${RUN}` });
     });
 
     it('drops the card when the message is removed', async () => {

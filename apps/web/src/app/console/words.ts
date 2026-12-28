@@ -1,7 +1,7 @@
 import type { ConsoleCommandKind, ConsoleHeartbeat } from '@fmip/contracts';
 import { CONSOLE_SYNC_TIME_ZONE, consolePcState } from '@fmip/contracts/console';
 import { CONSOLE_T, type ConsoleT, type Words } from '@/lib/console-lang';
-import { SIGNUP_REASONS } from './site-words';
+import { TAPPED_REASONS } from './site-words';
 
 /**
  * The console's words for what reaches it in English (T-1725, D-352): the
@@ -615,6 +615,10 @@ const AUDIT_ACTIONS: Record<string, Words> = {
     fa: 'باز کردن گفت‌وگو یا بحث سایت',
     en: 'Site chat or discussion opened',
   },
+  // The site's robots (T-2363, D-615).
+  'robots.stopped': { fa: 'توقف ربات‌های سایت', en: 'Site robots stopped' },
+  'robots.started': { fa: 'روشن کردن ربات‌های سایت', en: 'Site robots started' },
+  'robots.hidden': { fa: 'پنهان کردن ربات‌های سایت', en: 'Site robots hidden' },
   'site.signups_closed': { fa: 'بستن ثبت‌نام سایت', en: 'Site sign-ups closed' },
   'site.signups_opened': { fa: 'باز کردن ثبت‌نام سایت', en: 'Site sign-ups opened' },
   'site.story_hidden': { fa: 'پنهان کردن خبر سایت', en: 'Site story hidden' },
@@ -632,6 +636,27 @@ const AUDIT_ACTIONS: Record<string, Words> = {
   'console.user_disabled': { fa: 'غیرفعال کردن حساب', en: 'Account disabled' },
   'console.user_enabled': { fa: 'فعال کردن دوباره‌ی حساب', en: 'Account enabled again' },
   'console.sessions_ended': { fa: 'پایان دادن به نشست‌های حساب', en: 'Account sessions ended' },
+  // T-2378: the page of competitors.
+  'competitor.added': { fa: 'رقیب تازه', en: 'New competitor' },
+  'competitor.changed': { fa: 'تغییر رقیب', en: 'Competitor changed' },
+  'competitor.page_added': { fa: 'صفحه‌ی تازه‌ی رقیب', en: 'New competitor page' },
+  'competitor.page_changed': { fa: 'تغییر صفحه‌ی رقیب', en: 'Competitor page changed' },
+  'competitor.picture_added': { fa: 'عکس تازه از رقیب', en: 'New competitor picture' },
+  'competitor.picture_asked': { fa: 'خواستن عکس تازه از رقیب', en: 'Competitor picture asked for' },
+  'competitor.picture_removed': { fa: 'برداشتن عکس رقیب', en: 'Competitor picture taken away' },
+  'competitor.pictures_expired': {
+    fa: 'پایان نگهداری عکس‌های رقیب',
+    en: 'Competitor pictures expired',
+  },
+  'competitor.note_added': {
+    fa: 'یادداشت تازه روی عکس رقیب',
+    en: 'Remark on a competitor picture',
+  },
+  'competitor.note_changed': { fa: 'تغییر یادداشت عکس رقیب', en: 'Competitor remark changed' },
+  'competitor.note_removed': { fa: 'پاک کردن یادداشت عکس رقیب', en: 'Competitor remark deleted' },
+  'competitor.compared': { fa: 'ذخیره‌ی مقایسه‌ی رقیب‌ها', en: 'Comparison saved' },
+  'competitor.comparison_changed': { fa: 'تغییر مقایسه‌ی رقیب‌ها', en: 'Comparison changed' },
+  'competitor.comparison_removed': { fa: 'پاک کردن مقایسه‌ی رقیب‌ها', en: 'Comparison deleted' },
   // The site's members (T-2288).
   'member.email_lookup': {
     fa: 'جست‌وجوی عضو سایت با ایمیل',
@@ -749,7 +774,7 @@ export const TRIAGE_REASONS = {
  */
 export function auditReasonWords(reason: string, t: ConsoleT): string {
   if (t.lang === 'en') {
-    const stored = [...REJECT_REASONS, ...Object.values(TRIAGE_REASONS), ...SIGNUP_REASONS].find(
+    const stored = [...REJECT_REASONS, ...Object.values(TRIAGE_REASONS), ...TAPPED_REASONS].find(
       ({ fa }) => reason === fa || reason.startsWith(`${fa}: `),
     );
     if (stored !== undefined) return stored.en + reason.slice(stored.fa.length);

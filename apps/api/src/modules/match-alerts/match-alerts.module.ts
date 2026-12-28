@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { FailureCountsModule } from '../failure-counts/failure-counts.module';
+import { LocalisedNamesModule } from '../localised-names/localised-names.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { MatchAlertsStore } from './internal/match-alerts-store';
 import { MatchAlertsService } from './match-alerts.service';
@@ -12,7 +13,7 @@ import { MatchAlertsService } from './match-alerts.service';
  * way: ingestion → match alerts → notifications.
  */
 @Module({
-  imports: [NotificationsModule, FailureCountsModule],
+  imports: [NotificationsModule, FailureCountsModule, LocalisedNamesModule],
   providers: [MatchAlertsService, MatchAlertsStore],
   exports: [MatchAlertsService],
 })

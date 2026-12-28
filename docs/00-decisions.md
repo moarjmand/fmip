@@ -1497,6 +1497,65 @@ Accepted · 2026-12-28 · T-2362 · Carries out D-610 point 4, adds to D-611
 
 **Rejected.** *Line-ups and injuries for Fresh Legs*: they are known an hour before the match, and a robot answers a day ahead. *Expected goals estimated where none were measured*: a value nobody supplied (rule 3).
 
+## D-615 — The console shows what the robots do, stops them, and hides them
+
+Accepted · 2026-12-28 · T-2363 · Carries out D-610 point 10
+
+**Context.** D-610 lets the team stop and hide the robots at once. Until now that was a command on the server, which one person runs, and nobody could see a robot's record without a query.
+
+**Decision.**
+1. A page of the agents console lists the robots: each one's rule in its newest version, how many matches it picked, passed on and missed, and how its picks came out. A robot's own page has every version of its rule, why it did not pick, and its answers match by match.
+2. The record is counted when the page is read, from the stored answers and the newest settlement of each pick (rule 8). It is right results and exact scores out of settled picks, never a rating or points, and it stands beside no forecast and no member's record (rule 6).
+3. The page changes three things, for one robot or for all: stop, start, hide. Each asks for a reason, is made as the linked site administrator (D-591), and leaves one row a robot in the site's audit and one in the console's, with what was before.
+4. A stopped robot answers on no new match from its next look on, ten minutes at most. What it said stands and is settled. Matches that go by meanwhile are not written down as missed.
+5. Starting is on the page as well as on the server, so that a stop can be taken back by the one who made it. It names the last switch the person saw, and is refused when somebody has stopped or started one since. It is one of the twenty changes of the site an hour, counted together with those of the settings page; stopping and hiding never count.
+6. Hiding all is one statement in one transaction: nobody sees half of them gone. Hiding does not stop, and stopping does not hide: a robot may work unseen, as in its first weeks.
+7. No button shows a robot to visitors. That waits for the pages that name it as a robot (T-2391) and for the maintainer's word.
+8. Making a robot and changing its rule stay with the command: both need the code that has the rule.
+9. A share of right results is written only from thirty settled picks; below that the counts stand alone. Beside the shares stands the coin's, as the mark to compare with, and the page says that with few results ten or twenty points between them may be chance, and that each robot picks its own matches. Thirty is few: with thirty settled picks each, a rule that is right 45 times in 100 is behind the robots' three-sided coin about once in seven, and not ahead of it about once in five.
+10. «On» is a switch, not proof of work. The page says so when a match that came up over five hours ago still waits for a robot that is on, and names the robot. One day's forty matches take under two and a half hours at eighteen an hour, and two days' at once, eighty, up to four and a half. The watchdog sees a job that fails, this sees one that does not run.
+
+**Cost.** The records are counted anew on each read: about forty answers a day a robot. A year of twelve robots is 175,000 rows; when the page takes over a second, the counts get a table of their own.
+
+**Rejected.** *A button that shows a robot*: one press would put it before every visitor before the pages say what it is. *One switch that stops and hides*: the shadow weeks need a robot that works and is not seen. *The records in the members' rating tables*: D-610 keeps the two apart.
+
+## D-620 — The console's page of competitors: pictures taken by people, kept privately for a set time; no automatic capture without a site's written permission
+
+Accepted · 2026-12-27 · T-2370 to T-2378 · Follows D-340, D-357, D-454, D-575 · The business adviser's paper of the day is not legal advice; how the pictures come in is confirmed by the maintainer with the page's screenshots, before it is deployed
+
+**Context.** The maintainer asked for a console page with pictures of competitors' sites and social accounts, seen one by one, side by side and in time, for the console's two people. The business adviser read the terms on 2026-12-27: seven of fourteen sites forbid automatic access or copying, two more refuse programs, none of the other five gives clear permission, and every social network forbids it. The server has 2 cores and about 1.75 GB available, a clip render peaks at 859 MB, and the off-provider backup holds 6.46 of 10 GB and never deletes.
+
+**Decision.**
+1. **People take the pictures** in their own browser and add them on the console, beside a plain link to each page or account. Nothing is embedded, and nothing signs in.
+2. **A picture is stored only with** its page, the day it was seen and a note of what is compared. A source whose terms also restrict copying by hand is `link_only`, and the API refuses its pictures.
+3. **Freshness.** Up to 30 days old `available`, older `delayed`, `link_only` `limited`, none or expired `not_supplied`. The day is always shown.
+4. **Retention.** A site's picture goes after 180 days and a social one after 90, or at once by hand with a reason. The row, its notes and the link stay.
+5. **Storage.** A volume of its own, `competitor-pictures`, at most 1 GB, in neither the nightly off-provider copy nor `pull-copy.sh`, so a deletion is a deletion. Served to a console session only. No command line and no agent reads these pictures. A picture past its day leaves the page that day, whenever the daily pass deletes its files.
+6. **Module.** `competitors` owns the `competitor_*` tables and takes only the session check, the audit writer and, for an idea that becomes a request, `ConsoleRequests` from `agents-console`, and the ceiling count from `console-acting`. Nothing in it opens an address, and a spec reads its source for that. The picture code moves to `apps/api/src/pictures/` with a profile per use and one queue for the process. Every write has its `console_audit` row and its ceiling.
+7. **No automatic capture** unless a site has given written permission, recorded on the page's row, and never for a social network. If one does, it is a browser container on our server with no network but an egress gate and no link to the API but two spool directories, taking one picture at a time while no match is in play and no clip is rendering. It is measured on the server before it is used.
+
+**Rejected.** *A job on the maintainer's computer*: a stranger's page beside the production key. *GitHub Actions*: outside the purpose of its runners, a public write door on the console, and no free minutes left if the repository becomes private. *A paid screenshot service*: money, and the same terms. *The browser on Redis, as the renderer is, or calling the API with a token*: a hostile page would hold a way in. *Reusing the renderer*: it runs without internet on purpose. *The `media` volume*: copied off the server and never deleted there. *Keeping compared pictures for ever*: it would undo point 4.
+
+**Consequences.** Two additive migrations: the tables, and the first nineteen of them (our own site and eighteen rivals the product strategist opened that day, with their pages and the accounts their own sites name); no backfill. A new volume in the compose file and its directory in `apps/api/Dockerfile`. Comparison in time reaches back six months at most. The page is as fresh as the two people keep it; the list of pages due for a picture is what holds that. Losing the server's disk loses the pictures.
+
+**Links only at the start:** the sites of FotMob, OneFootball, the BBC, ESPN and Flashscore, and every X account, whose terms also restrict copying by hand. The page's row says who read which terms and when, and changing it is audited.
+
+## D-640 — Matches put off from earlier rounds stand over the round a league's page opens on
+
+Accepted · 2026-12-28 · T-2393 · Amends D-497 (point 1, and what it calls a round played) · From the walk's finding qa-2026-12-28-01
+
+**Context.** D-497 opens a league's page on the round the season is in, and leaves the matches of a round it has moved past in that round. On 28 December 2026 the Persian Gulf Pro League's page therefore opened on Matchweek 18, on 12 January, while two matches of Matchweek 13 were a day away: they were on the scores page and the home page, and on the league's own page only behind the rounds' menu.
+
+**Decision.**
+1. The page still opens on D-497's round. Over it, on the Overview and on the Matches tab's Upcoming, a card lists the matches of the rounds moved past that are being played, or are to come before the first match to come of the rounds that are not. Each day and round is a heading; the row and the model's bar are the round's own (D-378).
+2. A match with no new date, one awaiting an update, and one to be played after the next match of the rounds not moved past are not in it: they are in their own round, as before.
+3. The round shown is never in the card, since it lists its own matches. Another round the reader picks stands alone. With no such match there is no card and no sentence.
+4. A later round moves the season past the ones before it only when it has at least half as many results as the stage's rounds commonly have matches (their median, so one unusually large round changes nothing). D-497 asked for one result with nothing left to come, so one match brought forward, its round stored with it alone or with the rest postponed, would have headed whole ordinary rounds "Rearranged matches".
+5. While a match of a round moved past and one of a round that is not are both being played, the page opens on the second, its header names that one, and the card holds the first. D-497 opened on the first of the two in the season's order, and the other was on neither list.
+
+**Rejected.** *Opening on the earliest match's round*: D-497 left that for its reasons, a page headed "Matchweek 11" in December. *A line saying "2 matches come sooner"*: it names the lack and sends the reader to a menu for the matches. *Mixing them into the round's list*: a match would stand under a round it is not of.
+
+**Consequences.** Up to one more request for forecasts on a page with such a card.
 
 ## D-641 — A headline cut inside a hyphenated word is told by its address
 
@@ -1509,7 +1568,7 @@ Accepted · 2026-12-28 · T-2394 · Amends D-561 (point 4, and its last conseque
 2. "Ex" or "non" as the last word is taken for a cut without the address's word, unless the address ends there as well.
 3. A pair that also stands in a plain sentence ("stand in", "sell out") is not listed: a cut headline that stays is a smaller fault than a whole one that goes.
 
-**Rejected.** *Every headline whose address goes on*: 742 of 7,937 do, most of them whole headlines with a site's own code or a longer address. *A list of hyphenated words from a dictionary*: most first halves are whole words.
+**Rejected.** *Every headline whose address goes on*: most such headlines are whole, with a site's own code or a longer address. *A list of hyphenated words from a dictionary*: most first halves are whole words.
 
 **Consequences.** Of the 7,937 English headlines of the 40 days to 28 December, fifteen more are left out, each read: fourteen are plainly cut, and one ("... sparks worries for ex") could be read as whole. A cut that neither a listed pair nor the address shows stays in the list.
 
@@ -1521,7 +1580,7 @@ Accepted · 2026-12-28 · T-2395 · Amends D-567 (point 5, and its consequence o
 **Context.** D-567 records whether a network can be posted to when the job is about to send an approved post. On 27 December 2026 at 16:25Z Buffer had no usable X channel, and the console said so. The channel was reconnected, but no post was approved after that, so nothing asked again: the console went on saying that X was not connected, and the maintainer reported it.
 
 **Decision.**
-1. While a network's record names a fault, the job asks again two hours after the last look, with or without a post to send, and while sending is stopped: reading the channels posts nothing. A look Buffer does not answer counts as one. A network with nothing against it is asked about as before, only before a post.
+1. While a network's record names a fault, the job asks again two hours after the last look, with or without a post to send, and while sending is stopped: reading the channels posts nothing. A look of this kind that Buffer does not answer counts as one; before a post it is still tried again every quarter of an hour, as before. A network with nothing against it is asked about as before, only before a post.
 2. The account's organizations are kept for a day, so reading the channels is one request, not two. The list of channels is kept for an hour, as before.
 3. The record's last look is the time the channels were read, not the time the kept list was looked at.
 4. The console's message says that it is looked at again about every two hours and goes by itself.
@@ -1530,7 +1589,7 @@ Accepted · 2026-12-28 · T-2395 · Amends D-567 (point 5, and its consequence o
 
 **Rejected.** *Every half hour*, this change's first version: in a simulated month with X at fault the 2,000 were gone on day 22, and Instagram stopped too (the review of 2026-12-28). *Asking when the page is opened*, as in D-567: a visit would spend the account's requests. *A button to look now*: a route, an audit row and a limit of its own; it can be added if two hours are too long.
 
-**Consequences.** A channel reconnected in Buffer is seen within about two hours, or within an hour when an approved post waits. A network that breaks while nothing is approved is still found only at the next post.
+**Consequences.** A channel reconnected in Buffer is seen within about two hours (140 minutes at most in the review's trials), or within an hour when an approved post waits; one connected under another Buffer organization, within a day. While Buffer has set a pause, or does not answer, the console's last look can be older than that. A network that breaks while nothing is approved is still found only at the next post.
 
 ## D-643 — One news item's error is its own, and a story left without its place is placed later
 
@@ -1547,3 +1606,19 @@ Accepted · 2026-12-28 · T-2396 · From the review of T-2298
 **Rejected.** *A command for the 41 alone*: the next cause would leave others. *Placing on the feed's next reading of the item*: most of the 41 have left their feeds.
 
 **Consequences.** A joined story's own address stops answering, as it does for any joined story; an editor's marks on it would go with it (none of them is hidden, marked breaking, typed or under debate; counted 2026-12-28). A publisher with one bad item shows as partial, not failed, on the news sources page, and its other stories appear. A follower who asked for transfer or injury news is not told of a story whose item failed after its words were written.
+
+## D-644 — A machine-written match summary is not shown until its sentences are checked
+
+Accepted · 2026-12-28 · T-2399 · Amends the gate of T-411 (D-070 stands); takes effect with the maintainer's yes to the deploy
+
+**Context.** Since October a language model has written a short report after each match, and a gate published it when every name and every number in it was in the record. The gate never asked what was said *with* them. On 28 December 2026 the twelve texts published in the last fourteen days were read against their records. Ten say something their record contradicts: Juventus v Monza, 1–2, is told as a 2–1 win for Juventus; corners of 8–2 are given to the wrong side; players who went off are said to have come on; a 1–1 is called restoring a two-goal lead. An eleventh praises the defence of a side that conceded in the second minute. The gate also turned down 238 of the 250 texts, many for a possessive ("Gent’s") or for two names side by side, so a match page almost never had one. A gate rewritten to read names properly passed 147 of the 238, and the six of those read had the same mistakes.
+
+**Decision.**
+1. No text of a prompt is shown until a person has read that prompt's texts against their records. The prompts that passed are listed in the code (`SHOWN_PROMPTS`); today the list is empty, so the 98 published texts are no longer served. Their rows stay as they are.
+2. The model is not asked by itself while the current prompt is not in the list. An editor may still ask for one match: the text is stored as held back, which is how a new prompt or model is tried.
+3. The reader sees the sentence already on most match pages, that there is no written summary; an editor sees that the draft was held back. A prompt's version stands for its model too: another model takes a new version.
+
+**Rejected.** *Correcting the gate for possessives alone*: it would have put about ten times as many wrong texts on the site. *Checking the result only*: the winner was wrong once in twelve, other statements in nine more. *Deleting the texts*: versions are immutable, and they are the evidence. *A reason of its own in the answer*: the web still serving while a release replaces it fails on a reason it does not know, so the page of every finished match would have broken for about a minute (the review of 2026-12-28).
+
+**Consequences.** No match page has a written report for now. The tokens of about eighteen texts a day are saved. What could replace it is a report put together by rule from the timeline, which cannot say what the record does not, or a stronger model tried as in point 2; neither is decided here. Before any trial the record must say which player came on and which end of the recent form is the newest: today it says neither, so no model could know.
+

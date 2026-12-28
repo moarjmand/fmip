@@ -5,7 +5,8 @@ import {
   type OwnPredictionShareResponse,
   type PredictionShare,
 } from '@fmip/contracts';
-import { cardOf, newShareToken } from './internal/share';
+import { LocalisedNamesService } from '../localised-names/localised-names.service';
+import { cardOf, newShareToken, type ShareableRow } from './internal/share';
 import { PostgresShareStore } from './internal/share-store';
 
 export type CreateShareOutcome =
@@ -34,13 +35,39 @@ function code(error: unknown): string | undefined {
 export class PredictionShareService {
   private readonly log = new Logger('PredictionShare');
 
-  constructor(private readonly store: PostgresShareStore) {}
+  constructor(
+    private readonly store: PostgresShareStore,
+    private readonly names: LocalisedNamesService,
+  ) {}
+
+  /**
+   * The row with the names the English pages show, since a card's words are English in every
+   * language (T-1309, T-2405).
+   */
+  private async inEnglish(row: ShareableRow): Promise<ShareableRow> {
+    const named = await this.names.localise(
+      {
+        competition: { id: row.competition_id, name: row.competition },
+        home: { id: row.home_id, name: row.home_name, short_name: row.home_short_name },
+        away: { id: row.away_id, name: row.away_name, short_name: row.away_short_name },
+      },
+      'en',
+    );
+    return {
+      ...row,
+      competition: named.competition.name,
+      home_name: named.home.name,
+      home_short_name: named.home.short_name,
+      away_name: named.away.name,
+      away_short_name: named.away.short_name,
+    };
+  }
 
   /** The owner's view: the card and its live link, or why there is no card. Null: not theirs. */
   async own(userId: string, predictionId: string): Promise<OwnPredictionShareResponse | null> {
     const row = await this.store.shareable(predictionId);
     if (row === null || row.user_id !== userId) return null;
-    const verdict = cardOf(row);
+    const verdict = cardOf(await this.inEnglish(row));
     if (verdict.kind === 'not_called') return verdict;
     return { kind: 'called', card: verdict.card, share: await this.store.live(predictionId) };
   }
@@ -78,7 +105,7 @@ export class PredictionShareService {
     if (predictionId === null) return null;
     const row = await this.store.shareable(predictionId);
     if (row === null || row.account_status !== 'active') return null;
-    const verdict = cardOf(row);
+    const verdict = cardOf(await this.inEnglish(row));
     return verdict.kind === 'called' ? verdict.card : null;
   }
 }
