@@ -305,7 +305,7 @@ describe('a command that waits', () => {
     expect(html).toContain('ثبت شده، ولی رایانه هنوز آن را انجام نداده است.');
     expect(html).toContain('هم‌گام‌سازی بعدی حدود ۱۵:۲۵ است.');
     expect(html).toContain('تا آن‌وقت وضعیت یافته همان است که بود.');
-    expect(html).toContain('مریم ·');
+    expect(html).toContain('<bdi dir="rtl">مریم</bdi> ·');
     // The badges are the snapshot's: still open, with the waiting command beside it.
     expect(html).toContain('>باز</span>');
     expect(html).toContain('در انتظار رایانه');

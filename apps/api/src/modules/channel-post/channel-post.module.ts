@@ -3,6 +3,7 @@ import type { ChannelPostHealth } from '@fmip/contracts';
 import { FailureCountsModule } from '../failure-counts/failure-counts.module';
 import { FixturesModule } from '../fixtures/fixtures.module';
 import { ForecastModule } from '../forecast/forecast.module';
+import { LocalisedNamesModule } from '../localised-names/localised-names.module';
 import {
   CHANNEL_POST_CONFIG,
   type ChannelPostConfig,
@@ -34,7 +35,7 @@ export class ChannelPostHealthController {
  * once; half a configuration stops the process at boot.
  */
 @Module({
-  imports: [FixturesModule, ForecastModule, FailureCountsModule],
+  imports: [FixturesModule, ForecastModule, FailureCountsModule, LocalisedNamesModule],
   controllers: [ChannelPostHealthController],
   providers: [
     ChannelPostService,

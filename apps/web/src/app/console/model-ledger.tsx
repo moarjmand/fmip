@@ -642,7 +642,9 @@ function EntryCard({ entry }: { entry: ConsoleLabEntry }) {
       {entry.missing.length > 0 && (
         <p className="mt-2 text-xs text-caption">
           {t(
-            <>ثبت نشده: {entry.missing.join('؛ ')}</>,
+            <>
+              ثبت نشده: <Own>{entry.missing.join('؛ ')}</Own>
+            </>,
             <>
               Not recorded: <Own>{entry.missing.join('; ')}</Own>
             </>,

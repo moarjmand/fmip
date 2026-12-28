@@ -115,7 +115,12 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('community se
     }
   };
 
-  const story = async (source: string, headline: string, language = 'en') => {
+  const story = async (
+    source: string,
+    headline: string,
+    language = 'en',
+    publishedAt: string | null = '2026-09-20T10:00:00Z',
+  ) => {
     const { rows } = await pool.query<{ id: string }>(
       `INSERT INTO story DEFAULT VALUES RETURNING id`,
     );
@@ -128,8 +133,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('community se
     );
     await pool.query(
       `INSERT INTO article_version (article_id, language, version_number, headline, published_at)
-       VALUES ($1, $2, 1, $3, '2026-09-20T10:00:00Z')`,
-      [article.rows[0]!.id, language, headline],
+       VALUES ($1, $2, 1, $3, $4)`,
+      [article.rows[0]!.id, language, headline, publishedAt],
     );
     await pool.query(`UPDATE story SET promoted_article_id = $2 WHERE id = $1`, [
       storyId,
@@ -276,6 +281,21 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('community se
     });
   });
 
+  it('finds a story whose publisher gave no time, after those with one (T-2409)', async () => {
+    const headline = `Wombat ${RUN} signs a striker`;
+    const untimed = await story(sources[0]!, headline, 'en', null);
+    const timed = await story(sources[0]!, headline);
+    const answer = await search(`q=${encodeURIComponent(`Wombat ${RUN}`)}&types=story`);
+    expect(
+      (answer.stories ?? [])
+        .filter((s) => [timed, untimed].includes(s.story_id))
+        .map((s) => [s.story_id, s.published_at]),
+    ).toEqual([
+      [timed, '2026-09-20T10:00:00.000Z'],
+      [untimed, null],
+    ]);
+  });
+
   it('finds a story by a near miss under the trigram default, the threshold set for the narrowing (T-1845)', async () => {
     // "qokka" against "Quökka ...": word similarity 0.5, under pg_trgm's
     // default 0.6, so only the transaction's own threshold keeps it.
@@ -284,6 +304,32 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('community se
     );
     expect(found.map((s) => s.story_id)).toEqual([stories[0]]);
     expect(found[0]!.score).toBe(0.5);
+  });
+
+  it('reads a wildcard sign as itself in a headline, a group and a member (T-2406)', async () => {
+    // As `LIKE` wildcards both of these start every name of this suite.
+    for (const typed of ['qu_kk', '%kk']) {
+      const found = await search(`q=${encodeURIComponent(typed)}&limit=25`);
+      const whole = [
+        ...(found.stories ?? []).filter((x) => stories.includes(x.story_id)),
+        ...(found.groups ?? []).filter((x) => x.slug.includes(RUN)),
+        ...(found.members ?? []).filter((x) => x.username.includes(RUN)),
+      ].filter((x) => x.score === 1);
+      expect(whole, typed).toEqual([]);
+    }
+  });
+
+  it('answers signs alone with nothing found, in each kind asked for (T-2406)', async () => {
+    for (const typed of ['%%', '\u0640\u0640', '%\u0640'])
+      expect(await search(`q=${encodeURIComponent(typed)}&types=story,group,member`)).toMatchObject(
+        {
+          results: [],
+          stories: [],
+          groups: [],
+          members: [],
+        },
+      );
+    expect((await search('q=%25%25&types=team')).stories).toBeNull();
   });
 
   it('answers null for a kind nobody asked for, and keeps the catalog list its own', async () => {

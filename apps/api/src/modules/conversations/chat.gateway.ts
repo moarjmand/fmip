@@ -73,6 +73,13 @@ export const DEFAULT_CHAT_GATEWAY_OPTIONS: Omit<ChatGatewayOptions, 'allowedOrig
   cardDebounceMs: 300,
 };
 
+/**
+ * The largest frame a client may send (T-2406). What it sends names a conversation and a sequence,
+ * a hundred bytes or so; the library's own limit is 100 MiB, held and parsed for each socket. A
+ * larger one closes the socket with 1009.
+ */
+export const MAX_CLIENT_FRAME_BYTES = 16 * 1024;
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
@@ -139,7 +146,10 @@ interface Connection {
 @Injectable()
 export class ChatGateway implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger('Chat');
-  private readonly server = new WebSocketServer({ noServer: true });
+  private readonly server = new WebSocketServer({
+    noServer: true,
+    maxPayload: MAX_CLIENT_FRAME_BYTES,
+  });
   private readonly connections = new Set<Connection>();
   private readonly store: ConversationsStore;
   private heartbeat: ReturnType<typeof setInterval> | null = null;
