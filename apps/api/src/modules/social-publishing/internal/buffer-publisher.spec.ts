@@ -424,6 +424,43 @@ describe('the Buffer publisher', () => {
     });
   });
 
+  it('reads the channels again in one request, and says when it read them (T-2395)', async () => {
+    let connected = false;
+    let refusing = false;
+    const channels = () =>
+      refusing
+        ? json({}, 500)
+        : json({
+            data: { channels: [{ ...CHANNELS[0], isDisconnected: !connected }, CHANNELS[2]] },
+          });
+    const stub = stubBuffer({ channels });
+    const { buffer, time } = publisher(stub.fetch);
+    const asked = (operation: string) => stub.seen.filter((s) => s.operation === operation).length;
+    expect(buffer.channelsReadAt()).toBeNull();
+    expect(await buffer.readiness(undefined, 'x')).toMatchObject({ fault: 'none' });
+    const read = buffer.channelsReadAt();
+    connected = true;
+    time.advance(59 * 60 * 1000);
+    expect(await buffer.readiness(undefined, 'x')).toMatchObject({ fault: 'none' });
+    expect(buffer.channelsReadAt()).toEqual(read);
+    time.advance(60 * 1000);
+    expect(await buffer.readiness(undefined, 'x')).toEqual({ ready: true });
+    expect(buffer.channelsReadAt()!.getTime()).toBeGreaterThan(read!.getTime());
+    expect([asked('FmipOrganizations'), asked('FmipChannels')]).toEqual([1, 2]);
+    // The organizations are asked again after a day, and after a read that failed.
+    time.advance(24 * 60 * 60 * 1000);
+    await buffer.readiness(undefined, 'x');
+    expect([asked('FmipOrganizations'), asked('FmipChannels')]).toEqual([2, 3]);
+    refusing = true;
+    time.advance(60 * 60 * 1000);
+    expect(await buffer.readiness(undefined, 'x')).toMatchObject({ fault: 'unread' });
+    expect(asked('FmipOrganizations')).toBe(2);
+    refusing = false;
+    time.advance(15 * 60 * 1000);
+    expect(await buffer.readiness(undefined, 'x')).toEqual({ ready: true });
+    expect(asked('FmipOrganizations')).toBe(3);
+  });
+
   describe('the key entered again, and a key Buffer rejects (T-1836)', () => {
     it('asks for the channels at once after the key is entered or cleared, not after the 15-minute wait', async () => {
       const down = stubBuffer({ organizations: json({}, 500) });
