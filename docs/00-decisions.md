@@ -1278,7 +1278,7 @@ Accepted · 2026-12-27 · T-2330, T-2331 · Amends D-427 point 10 (one file knew
 
 **Rejected.** *Instagram's own API*: more metrics and the followers, for a new app, a review and a token to keep; it can be added behind the same port. *X's API*: paid. *Reading when the page is opened*: a person's visit would spend the account's requests and could pause publishing. *A row overwritten each day*: posts could only be compared at whatever age they happen to be.
 
-**Consequences.** Migration `1765901980000`. X may supply little: Buffer says X does not report impressions through its API, and the page says "not supplied" there. The followers are not in it (T-2333).
+**Consequences.** Migration `1765901980000`. X may supply little: Buffer says X does not report impressions through its API, and the page says "not supplied" there. The followers are not in it (T-2333). On 2026-12-28 the maintainer chose this source, with the present key, over asking Buffer first and over reading nothing; the switch stays a person's to turn on the page.
 
 ## D-592 — Sign-ups are closed from the console, and opened with the console password
 
