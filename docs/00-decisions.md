@@ -1297,6 +1297,16 @@ Accepted · 2026-12-27 · T-2308 · The maintainer chose it on 2026-12-27 over c
 
 **Consequences.** Migration `1765901971000`. One short read more for a sign-up refused here, two for one that goes through. A registration already being written when the door closes is finished. The server's command line has no command for this switch: with the console out of reach, `SIGNUPS_CLOSED` closes, and a closing made on the console waits for the console to be opened. A release from before this one does not know the row, so a rollback to it opens what the console had closed: `SIGNUPS_CLOSED=on` goes first (runbook section 6).
 
+## D-586 — A group's invitation names its origin to the site itself
+
+Accepted · 2026-12-28 · T-2323 · Amends the page of an invite link in D-132 (T-1021), as D-585 did the console's
+
+**Context.** D-585 left this page out. A group's invite link is a key as well, so its page asked for no referrer. A browser that posts the button's form itself, before the page's script has loaded or without it, then sends `Origin: null`, and Next refuses the server action: whoever opened the link on a slow phone and pressed the button at once got an error.
+
+**Decision.** The page asks for `same-origin`. Another site still learns nothing, the origin included. Only requests to our own host carry the address, which that host has just served and has in its access log already. The one page that reads a `Referer` is the sign-up page (D-415), which keeps the kind of page for one of ours and never its path.
+
+**Rejected.** *The same change on a "called it" card*: it has no form of its own. Its `no-referrer` costs only the header's sign-out button before the script has loaded, and stays.
+
 ## D-630 — The Stadio Mind logo, the ball on the line, and a stand with the slogan on the home page
 
 Accepted · 2026-12-27 · T-2400 · Supersedes D-262's wordmark and mark in the header and the footer, and D-421's strap on the home page · Amends D-263 and D-267 (turquoise is no longer the model's alone: the logo has its own), D-281 and T-1991 (the header's search field), D-435 point 6 (the results page's own field) and D-376 (the home page's header, point 4) · The maintainer chose the logo, the menu and the slogan's design from pictures on 2026-12-26 and 2026-12-27
