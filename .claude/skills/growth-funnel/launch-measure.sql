@@ -22,6 +22,7 @@
 --     as counts, never as a bare percentage.
 -- Since verified never exceeds signed up and no exact total is left, a verified cell under 5
 -- beside a shown sign-up cell stays anywhere from 0 to 4.
+-- People only: the site's robots are in no number (`person_account`, `person_prediction`, D-610).
 -- Each statement prints one text column, the lines of the report: no id, name, username, e-mail
 -- or message is selected. Numbers are in Persian digits. Times are UTC whatever the server's
 -- setting. apps/api/src/launch-measure.spec.ts runs this file on seeded fixtures.
@@ -33,7 +34,7 @@ WITH params AS (
 ),
 m AS (
   SELECT u.id, u.created_at, u.email_verified_at
-    FROM user_account u CROSS JOIN params p
+    FROM person_account u CROSS JOIN params p
    WHERE u.status = 'active'
      AND u.id <> ALL (p.internal)
      AND NOT EXISTS (SELECT 1 FROM user_role r WHERE r.user_id = u.id)
@@ -55,7 +56,7 @@ joined AS (
 -- One row per member and week with at least one prediction made (first saved) that week.
 pw AS (
   SELECT floor(extract(epoch FROM up.created_at - p.launch) / 604800)::int + 1 AS wk, up.user_id, count(*) AS n
-    FROM user_prediction up JOIN m ON m.id = up.user_id CROSS JOIN params p
+    FROM person_prediction up JOIN m ON m.id = up.user_id CROSS JOIN params p
    WHERE up.created_at >= p.launch
    GROUP BY 1, 2
 ),
@@ -127,7 +128,7 @@ WITH params AS (
 ),
 m AS (
   SELECT u.id, u.created_at, floor(extract(epoch FROM u.created_at - p.launch) / 604800)::int + 1 AS wk
-    FROM user_account u CROSS JOIN params p
+    FROM person_account u CROSS JOIN params p
    WHERE u.status = 'active'
      AND u.id <> ALL (p.internal)
      AND NOT EXISTS (SELECT 1 FROM user_role r WHERE r.user_id = u.id)
@@ -144,7 +145,7 @@ r AS (
          count(*) FILTER (WHERE EXISTS (SELECT 1 FROM session s
                                          WHERE s.user_id = m.id
                                            AND s.last_seen_at >= m.created_at + interval '7 days')) AS seen,
-         count(*) FILTER (WHERE EXISTS (SELECT 1 FROM user_prediction up
+         count(*) FILTER (WHERE EXISTS (SELECT 1 FROM person_prediction up
                                          WHERE up.user_id = m.id
                                            AND up.created_at >= m.created_at + interval '7 days')) AS predicted,
          (SELECT string_agg(translate(wk::text, '0123456789', '۰۱۲۳۴۵۶۷۸۹'), '، ' ORDER BY wk) FROM done) AS weeks

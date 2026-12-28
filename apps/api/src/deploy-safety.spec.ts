@@ -14,6 +14,7 @@ import { delimiter, join } from 'node:path';
 import { promisify } from 'node:util';
 import { Client } from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { insertRobot } from './testing/robot';
 
 /**
  * Deploys and incidents in the invitation weeks (T-1998, D-459).
@@ -819,6 +820,14 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         const from = source[0]!;
         const fans = [await member('f1'), await member('f2')];
 
+        // Two robots with a pick on every one of them: a match only they
+        // called is not listed, and the count beside a listed one is people's
+        // (T-2354, D-610).
+        const robots = [
+          await insertRobot(client, `ds-${RUN}-1`),
+          await insertRobot(client, `ds-${RUN}-2`),
+        ];
+
         // [minutes from now, status, members who predicted, listed]
         const cases: Record<string, [number, string, number, boolean]> = {
           live: [-50, 'live', 2, true],
@@ -849,7 +858,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
              SELECT $1, team_id, side FROM fixture_participant WHERE fixture_id = $2`,
             [id, from.id],
           );
-          for (const fan of fans.slice(0, picks)) {
+          for (const fan of [...fans.slice(0, picks), ...robots]) {
             await client.query(
               `INSERT INTO user_prediction (user_id, fixture_id) VALUES ($1, $2)`,
               [fan, id],
@@ -870,6 +879,37 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         const live = seen.find((r) => ids.get(r[4]!) === 'live')!;
         expect(live[0]).toMatch(/^\d{4}-\d\d-\d\d \d\d:\d\d UTC$/);
         expect(live.slice(1, 4)).toEqual(['live', from.teams, '2']);
+      } finally {
+        await client.query('ROLLBACK');
+      }
+    });
+
+    it('the match guard also runs on the schema the live release left, without the kind (T-2354)', async () => {
+      // A rollout runs the guard before the migration. The table a release
+      // without T-2350 has is stood in for by a temporary one of that name,
+      // which the search path finds first.
+      await client.query('BEGIN');
+      try {
+        const fan = await member('f3');
+        const { rows } = await client.query<{ id: string }>(
+          `INSERT INTO fixture
+           SELECT (jsonb_populate_record(NULL::fixture, to_jsonb(f) || jsonb_build_object(
+                     'id', gen_random_uuid(), 'kickoff_at', now() + interval '10 minutes',
+                     'status', 'scheduled', 'minute', NULL))).*
+             FROM fixture f ORDER BY f.id LIMIT 1
+           RETURNING id`,
+        );
+        await client.query(`INSERT INTO user_prediction (user_id, fixture_id) VALUES ($1, $2)`, [
+          fan,
+          rows[0]!.id,
+        ]);
+        await client.query(
+          `CREATE TEMPORARY TABLE user_account ON COMMIT DROP AS
+           SELECT id, username, status FROM public.user_account`,
+        );
+        const answer = await client.query<unknown[]>({ text: GUARD, rowMode: 'array' });
+        const line = answer.rows.map((r) => r.map(String)).find((r) => r[4] === rows[0]!.id);
+        expect(line?.[3]).toBe('1');
       } finally {
         await client.query('ROLLBACK');
       }

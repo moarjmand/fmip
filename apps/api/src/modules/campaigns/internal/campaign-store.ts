@@ -62,7 +62,7 @@ function parameters(filter: AudienceFilter): unknown[] {
   ];
 }
 
-/** Active members the filter reaches. Every condition present must hold. */
+/** Active members the filter reaches, of `person_account`: a robot is no audience (D-610). Every condition present must hold. */
 const MEMBERS_WHERE = `
        WHERE u.status = 'active'
          AND ($1::uuid IS NULL OR u.country_id = $1::uuid)
@@ -91,7 +91,7 @@ export class PostgresCampaignStore {
 
   async size(filter: AudienceFilter): Promise<number> {
     const { rows } = await this.pool.query<{ n: number }>(
-      `SELECT count(*)::int AS n FROM user_account u ${MEMBERS_WHERE}`,
+      `SELECT count(*)::int AS n FROM person_account u ${MEMBERS_WHERE}`,
       parameters(filter),
     );
     return rows[0]?.n ?? 0;
@@ -99,7 +99,7 @@ export class PostgresCampaignStore {
 
   async members(filter: AudienceFilter): Promise<string[]> {
     const { rows } = await this.pool.query<{ id: string }>(
-      `SELECT u.id FROM user_account u ${MEMBERS_WHERE} ORDER BY u.created_at`,
+      `SELECT u.id FROM person_account u ${MEMBERS_WHERE} ORDER BY u.created_at`,
       parameters(filter),
     );
     return rows.map((row) => row.id);

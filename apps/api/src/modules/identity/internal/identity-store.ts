@@ -21,6 +21,14 @@ export interface UserRow {
   created_at: Date;
 }
 
+/** What anybody may know of the account behind a username: no address, and whether it is a robot (T-2357, D-610). */
+export interface FoundMember {
+  id: string;
+  username: string;
+  display_name: string;
+  kind: 'person' | 'robot';
+}
+
 export interface NewUser {
   username: string;
   displayName: string;
@@ -160,14 +168,14 @@ export class PostgresIdentityStore {
    * By username, or by e-mail in any spelling of the mailbox (T-2069, D-506:
    * one mailbox is one account, so `n.ame+x@gmail.com` signs in to the account
    * `name@gmail.com` opened, through the unique `email_canonical`), with the
-   * password hash if one exists.
+   * password hash if one exists. A person's: nobody signs in as a robot (D-610).
    */
   async findForLogin(
     identifier: string,
   ): Promise<{ user: UserRow; passwordHash: string | null } | null> {
     const { rows } = await this.pool.query<UserRow & { secret_hash: string | null }>(
       `SELECT ${USER_COLUMNS}, c.secret_hash
-         FROM user_account u
+         FROM person_account u
          LEFT JOIN credential c ON c.user_id = u.id AND c.kind = 'password'
         WHERE (u.username = $1 OR u.email_canonical = canonical_email($1))
           AND u.status = 'active'`,
@@ -188,15 +196,16 @@ export class PostgresIdentityStore {
     return rows[0] ?? null;
   }
 
-  async findByUsername(username: string): Promise<UserRow | null> {
-    const { rows } = await this.pool.query<UserRow>(
-      `SELECT ${USER_COLUMNS} FROM user_account u WHERE u.username = $1 AND u.status = 'active'`,
+  async findByUsername(username: string): Promise<FoundMember | null> {
+    const { rows } = await this.pool.query<FoundMember>(
+      `SELECT u.id, u.username, u.display_name, u.kind
+         FROM user_account u WHERE u.username = $1 AND u.status = 'active'`,
       [username],
     );
     return rows[0] ?? null;
   }
 
-  /** Where an account's mail goes, whatever its status but deleted (T-2287). */
+  /** Where a person's mail goes, whatever the account's status but deleted (T-2287); a robot has no address. */
   async mailboxOf(
     userId: string,
   ): Promise<{ email: string; displayName: string; language: string; verified: boolean } | null> {
@@ -207,7 +216,7 @@ export class PostgresIdentityStore {
       verified: boolean;
     }>(
       `SELECT email, display_name, preferred_language, email_verified_at IS NOT NULL AS verified
-         FROM user_account WHERE id = $1 AND status <> 'deleted'`,
+         FROM person_account WHERE id = $1 AND status <> 'deleted'`,
       [userId],
     );
     const row = rows[0];
