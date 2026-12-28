@@ -92,10 +92,16 @@ export class RobotsService {
           kept = await this.store.keepFacts(await this.gather(match, now, await strong));
         }
         const { id, facts } = kept;
+        // Turned round after they looked (T-2392): the facts name the other side first.
+        const turned = facts.home_team_id !== match.home_team_id;
         let answered = 0;
         for (const robot of able.filter((one) => match.robot_ids.includes(one.id)))
           await trying(`${robot.name} on ${match.fixture_id}`, async () => {
-            report[await this.answer(robot, { id, facts }, now)] += 1;
+            report[
+              turned
+                ? await this.unanswered(robot, match.fixture_id, 'sides_turned')
+                : await this.answer(robot, { id, facts }, now)
+            ] += 1;
             answered += 1;
           });
         if (answered > 0) report.matches += 1;
@@ -137,6 +143,8 @@ export class RobotsService {
     return {
       fixture_id: match.fixture_id,
       kickoff_at: match.kickoff_at.toISOString(),
+      home_team_id: match.home_team_id,
+      away_team_id: match.away_team_id,
       at_home: match.at_home,
       home: side(match.home_team_id),
       away: side(match.away_team_id),
@@ -172,7 +180,7 @@ export class RobotsService {
   }
 
   /**
-   * A match with no answer kept and no time left. The pick is written before
+   * A match with no answer kept that gets none any more. The pick is written before
    * the note of it, so a stop between the two leaves a pick that stands: that
    * is no miss, and its note is written now, without the words that were lost.
    * Only where the rule still makes that pick: the note names its version.
@@ -180,7 +188,7 @@ export class RobotsService {
   private async unanswered(
     robot: ActingRobot,
     fixtureId: string,
-    reason: 'late' | 'locked',
+    reason: 'late' | 'locked' | 'sides_turned',
   ): Promise<'picked' | 'missed'> {
     const pick = await this.predictions.own(robot.id, fixtureId);
     if (pick === null) {

@@ -1605,3 +1605,16 @@ Accepted · 2026-12-28 · T-2399 · Amends the gate of T-411 (D-070 stands); tak
 
 **Consequences.** No match page has a written report for now. The tokens of about eighteen texts a day are saved. What could replace it is a report put together by rule from the timeline, which cannot say what the record does not, or a stronger model tried as in point 2; neither is decided here. Before any trial the record must say which player came on and which end of the recent form is the newest: today it says neither, so no model could know.
 
+## D-645 — A match the robots predicted can be turned round: their picks are set aside for good
+
+Accepted · 2026-12-28 · T-2392 · Extends D-531; ends the cost named in D-613
+
+**Context.** `fixture-turn.mjs` swaps a match's home and away when the competition itself says the stored sides are wrong, and refuses while a prediction reads those sides. The robots answer on a day's first forty matches a day ahead, so from the day they start the command would refuse almost every match that needs it.
+
+**Decision.**
+1. The command refuses for a person's pick, as before. A robot's pick is set aside: a void `settlement` row with the reason `sides_turned`, and a `prediction.voided` audit row with who and why. The pick itself is not changed (rule 8).
+2. The other four reasons of a void end when the match is played after all. This one never does: the pick is of a match that was not played that way round. Settlement passes over it whatever the match becomes.
+3. A robot's pick already settled refuses the turn, as an evaluated forecast does: that is history, and undoing it is its own decision.
+4. The facts the robots keep of a match now name its two teams. When the match has been turned since they were gathered, by this command or by the feed, the robots that had not answered yet write a miss with the reason `sides_turned`, and make no pick on them. Facts are gathered once a match, so there are no second ones.
+
+**Rejected.** *Turning the pick round with the match*: Homeside picked the home side because it was at home; the other way round it is not its pick. *Deleting the picks*: a robot's record would lose matches without a word. *Gathering the facts again*: the robots that answered first would stand beside others that answered on something else.

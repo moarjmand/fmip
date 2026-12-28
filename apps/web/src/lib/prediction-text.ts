@@ -42,6 +42,7 @@ export const VOID_REASON_KEY: Record<SettlementVoidReason, MessageKey> = {
   abandoned: 'history.void.abandoned',
   cancelled: 'history.void.cancelled',
   awarded: 'history.void.awarded',
+  sides_turned: 'history.void.sidesTurned',
 };
 
 /**
