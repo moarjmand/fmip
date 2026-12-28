@@ -103,7 +103,7 @@ export function Block({
 }
 
 /** The Stadio Mind logo (T-2414, D-630): one drawing, the same way round in every language. */
-export function Logo({ height = 84 }: { height?: number }): ReactElement {
+export function Logo({ height, style }: { height: number; style?: CSSProperties }): ReactElement {
   return (
     <svg
       viewBox={LOGO_BOX.viewBox}
@@ -111,6 +111,7 @@ export function Logo({ height = 84 }: { height?: number }): ReactElement {
       height={height}
       aria-hidden="true"
       data-logo=""
+      style={style}
     >
       <path d={ROOF} fill={LOGO_DAY.mark} />
       <path d={ROOF_INNER} fill={PAPER.text} />
@@ -142,7 +143,14 @@ export function Logo({ height = 84 }: { height?: number }): ReactElement {
   );
 }
 
-/** The logo, what the clip is, and the rule under them: the model's colour on its clips. */
+/** The head's own height: the scenes under it are placed by it. */
+const HEAD = 64;
+const LOGO = 84;
+
+/**
+ * The logo, what the clip is, and the rule under them: the model's colour on its
+ * clips. The logo's roof rises out of the head, so the rule stays where it is.
+ */
 export function Header({
   top,
   chip,
@@ -164,7 +172,7 @@ export function Header({
         borderBlockEnd: `8px solid ${colour}`,
       })}
     >
-      <Logo />
+      <Logo height={LOGO} style={{ marginBlockStart: HEAD - LOGO }} />
       <div style={{ fontFamily: faceOf(locale), fontSize: 34, fontWeight: 700, color: colour }}>
         {chip}
       </div>
