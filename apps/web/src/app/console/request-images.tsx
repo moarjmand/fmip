@@ -135,7 +135,7 @@ function filesOf(items: DataTransferItemList | null, files: FileList | null): Fi
 
 // --- Uploading -----------------------------------------------------------------
 
-type Uploaded = { ok: true } | { ok: false; message: string };
+type Uploaded = { ok: true; sent: boolean } | { ok: false; message: string };
 
 let last: Promise<unknown> = Promise.resolve();
 /**
@@ -149,34 +149,71 @@ export function inTurn<T>(work: () => Promise<T>): Promise<T> {
   return run;
 }
 
-/** One picture, its bytes as they are, with its progress; the answer's English worded in Persian. */
-function upload(
+/** How long an upload may stand still, the server's own work on the picture included. */
+const SILENT_MS = 120_000;
+
+/**
+ * One picture, its bytes as they are, with its progress; the answer's English
+ * worded in Persian. When its turn comes `begin` says whether it is still
+ * wanted: one taken away while it waited is not sent (T-2413). An upload that
+ * stands still for two minutes is given up, for the next ones wait behind it.
+ */
+export function upload(
   base: string,
   requestId: string,
   file: File,
   caption: string,
-  onProgress: (share: number) => void,
+  step: { begin: () => boolean; progress: (share: number) => void },
   t: ConsoleT,
 ): Promise<Uploaded> {
-  const send = () =>
-    new Promise<Uploaded>((resolve) => {
+  return inTurn(async () => {
+    if (!step.begin()) return { ok: true, sent: false };
+    return new Promise<Uploaded>((resolve) => {
       const xhr = new XMLHttpRequest();
+      let silence: ReturnType<typeof setTimeout> | undefined;
+      const end = (sent: Uploaded) => {
+        clearTimeout(silence);
+        resolve(sent);
+      };
+      const lost = () =>
+        end({
+          ok: false,
+          message: t(
+            'اتصال قطع شد؛ تصویر بارگذاری نشد.',
+            'The connection dropped; the image was not uploaded.',
+          ),
+        });
+      const heard = () => {
+        clearTimeout(silence);
+        silence = setTimeout(() => {
+          xhr.abort();
+          // The API may still be storing it: the page cannot say it was not kept.
+          end({
+            ok: false,
+            message: t(
+              'پاسخی نرسید؛ شاید تصویر ذخیره شده باشد. پیش از فرستادن دوباره، تصویرهای درخواست را ببینید.',
+              'No answer came; the image may have been stored. Look at the request’s images before sending it again.',
+            ),
+          });
+        }, SILENT_MS);
+      };
       const query = caption.trim() === '' ? '' : `?caption=${encodeURIComponent(caption.trim())}`;
       xhr.open('POST', `${base}/request-images/${requestId}${query}`);
       xhr.setRequestHeader('content-type', 'application/octet-stream');
       xhr.setRequestHeader(UPLOAD_HEADER, '1');
       xhr.upload.onprogress = (event) => {
-        if (event.lengthComputable) onProgress(event.loaded / event.total);
+        heard();
+        if (event.lengthComputable) step.progress(event.loaded / event.total);
       };
       xhr.onload = () => {
-        if (xhr.status >= 200 && xhr.status < 300) return resolve({ ok: true });
+        if (xhr.status >= 200 && xhr.status < 300) return end({ ok: true, sent: true });
         let message: string | undefined;
         try {
           message = (JSON.parse(xhr.responseText) as ApiError).message;
         } catch {
           message = undefined;
         }
-        resolve({
+        end({
           ok: false,
           message: apiErrorWords(
             message,
@@ -185,17 +222,11 @@ function upload(
           ),
         });
       };
-      xhr.onerror = () =>
-        resolve({
-          ok: false,
-          message: t(
-            'اتصال قطع شد؛ تصویر بارگذاری نشد.',
-            'The connection dropped; the image was not uploaded.',
-          ),
-        });
+      xhr.onerror = lost;
+      heard();
       xhr.send(file);
     });
-  return inTurn(send);
+  });
 }
 
 interface Pending {
@@ -227,15 +258,25 @@ function usePending() {
     ref.current = pending;
   });
   useEffect(() => () => ref.current.forEach((p) => URL.revokeObjectURL(p.preview)), []);
+  /** The ones taken away: known at once, not with the next drawing. */
+  const gone = useRef(new Set<string>());
   const patch = (key: string, change: Partial<Pending>) =>
     setPending((list) => list.map((p) => (p.key === key ? { ...p, ...change } : p)));
-  const drop = (key: string) =>
+  const drop = (key: string) => {
+    gone.current.add(key);
     setPending((list) => {
-      const gone = list.find((p) => p.key === key);
-      if (gone !== undefined) URL.revokeObjectURL(gone.preview);
+      const dropped = list.find((p) => p.key === key);
+      if (dropped !== undefined) URL.revokeObjectURL(dropped.preview);
       return list.filter((p) => p.key !== key);
     });
-  return { pending, setPending, patch, drop };
+  };
+  /** Its turn to be sent: shown as on its way, unless it was taken away. */
+  const begin = (key: string): boolean => {
+    if (gone.current.has(key)) return false;
+    patch(key, { state: 'uploading', progress: 0, error: null });
+    return true;
+  };
+  return { pending, setPending, patch, drop, begin };
 }
 
 // --- The zone ------------------------------------------------------------------
@@ -510,7 +551,7 @@ function pastedFiles(event: ClipboardEvent | ReactClipboardEvent): File[] {
 export function NewRequestForm({ base }: { base: string }) {
   const t = useT();
   const form = useRef<HTMLFormElement>(null);
-  const { pending, setPending, patch, drop } = usePending();
+  const { pending, setPending, patch, drop, begin } = usePending();
   const [problems, setProblems] = useState<string[]>([]);
   const [status, setStatus] = useState<{ error: string | null; done: string | null }>({
     error: null,
@@ -542,16 +583,17 @@ export function NewRequestForm({ base }: { base: string }) {
         return;
       }
       const failed: string[] = [];
+      let stored = 0;
       for (const p of pending) {
-        patch(p.key, { state: 'uploading', progress: 0, error: null });
         const sent = await upload(
           base,
           created.id,
           p.file,
           p.caption,
-          (share) => patch(p.key, { progress: share }),
+          { begin: () => begin(p.key), progress: (share) => patch(p.key, { progress: share }) },
           t,
         );
+        if (sent.ok && sent.sent) stored += 1;
         if (!sent.ok) failed.push(`«${p.file.name || t('تصویر', 'image')}»: ${sent.message}`);
         drop(p.key);
       }
@@ -562,11 +604,11 @@ export function NewRequestForm({ base }: { base: string }) {
           ? {
               error: null,
               done:
-                pending.length === 0
+                stored === 0
                   ? t('درخواست ثبت شد.', 'Request saved.')
                   : t(
-                      `درخواست با ${t.n(pending.length)} تصویر ثبت شد.`,
-                      `Request saved with ${plural(pending.length, 'image')}.`,
+                      `درخواست با ${t.n(stored)} تصویر ثبت شد.`,
+                      `Request saved with ${plural(stored, 'image')}.`,
                     ),
             }
           : {
@@ -693,7 +735,7 @@ export function CardImages({
   const t = useT();
   const anchor = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLElement | null>(null);
-  const { pending, setPending, patch, drop } = usePending();
+  const { pending, setPending, patch, drop, begin } = usePending();
   const [problems, setProblems] = useState<string[]>([]);
   const [busy, startTransition] = useTransition();
   const room = CONSOLE_REQUEST_IMAGES_MAX - images.length - pending.length;
@@ -712,13 +754,12 @@ export function CardImages({
     startTransition(async () => {
       const failed: string[] = [];
       for (const p of queued) {
-        patch(p.key, { state: 'uploading', progress: 0 });
         const sent = await upload(
           base,
           requestId,
           p.file,
           '',
-          (share) => patch(p.key, { progress: share }),
+          { begin: () => begin(p.key), progress: (share) => patch(p.key, { progress: share }) },
           t,
         );
         if (sent.ok) drop(p.key);
