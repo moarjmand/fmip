@@ -121,7 +121,7 @@ function LastChange({ g }: { g: SocialGenerationState }) {
           {t(
             <>
               <bdi dir="ltr">{g.changed_by ?? '—'}</bdi> · {t.when(g.changed_at)} · دلیل:{' '}
-              {g.reason ?? '—'}
+              <Own>{g.reason ?? '—'}</Own>
             </>,
             <>
               <bdi dir="ltr">{g.changed_by ?? '—'}</bdi> · {t.when(g.changed_at)} · reason:{' '}
@@ -484,7 +484,8 @@ function MatchRow({ m }: { m: SocialGenerationMatch }) {
         <p className="text-xs text-caption">
           {t(
             <>
-              <bdi dir="ltr">{m.choice.by}</bdi> · {t.when(m.choice.at)} · دلیل: {m.choice.reason}
+              <bdi dir="ltr">{m.choice.by}</bdi> · {t.when(m.choice.at)} · دلیل:{' '}
+              <Own>{m.choice.reason}</Own>
             </>,
             <>
               <bdi dir="ltr">{m.choice.by}</bdi> · {t.when(m.choice.at)} · reason:{' '}
@@ -662,7 +663,7 @@ export function DailyLimits({
               <>
                 آخرین تغییر <bdi dir="ltr">{networkWords(l.network)}</bdi>:{' '}
                 <bdi dir="ltr">{l.changed_by ?? '—'}</bdi> · {t.when(l.changed_at)} · دلیل:{' '}
-                {l.reason ?? '—'}
+                <Own>{l.reason ?? '—'}</Own>
               </>,
               <>
                 Last change for <bdi dir="ltr">{networkWords(l.network)}</bdi>:{' '}

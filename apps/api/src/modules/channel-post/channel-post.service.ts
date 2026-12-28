@@ -17,6 +17,7 @@ import type {
 import { Queue, Worker, type ConnectionOptions } from 'bullmq';
 import { FailureCountsService } from '../failure-counts/failure-counts.service';
 import { FixturesService } from '../fixtures/fixtures.service';
+import { LocalisedNamesService } from '../localised-names/localised-names.service';
 import { EvaluationService } from '../forecast/evaluation.service';
 import { ForecastService } from '../forecast/forecast.service';
 import {
@@ -118,6 +119,7 @@ export class ChannelPostService implements OnModuleInit, OnApplicationShutdown {
     private readonly fixtures: FixturesService,
     private readonly forecasts: ForecastService,
     private readonly evaluations: EvaluationService,
+    private readonly names: LocalisedNamesService,
     /** Counts the worker's failed jobs (T-803); absent in the unit tests that build this by hand. */
     @Optional() private readonly failures?: FailureCountsService,
   ) {}
@@ -364,7 +366,9 @@ export class ChannelPostService implements OnModuleInit, OnApplicationShutdown {
       age: null,
     };
     const outcome = await this.fixtures.scores(filters, null);
-    return outcome.kind === 'ok' ? outcome.response.groups : null;
+    if (outcome.kind !== 'ok') return null;
+    // The posts are English: a club is called what the English pages call it (T-2398).
+    return (await this.names.localise(outcome.response, 'en')).groups;
   }
 
   /**

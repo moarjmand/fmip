@@ -222,7 +222,7 @@ export default async function ConsoleFindingPage({ params }: { params: Promise<{
                 <Step>
                   {t(
                     <>
-                      دستور در انتظار رایانه: {view.pending.by} · {view.pending.at}
+                      دستور در انتظار رایانه: <Own>{view.pending.by}</Own> · {view.pending.at}
                     </>,
                     <>
                       Command waiting for the computer: <Own>{view.pending.by}</Own> ·{' '}
