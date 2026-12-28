@@ -2478,10 +2478,10 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
-| `at-once.ts` | How many uploads are read and decoded at the same time (T-2373, D-620). |
+| `at-once.ts` | How many uploads are read and decoded at the same time (T-2373, D-620): one count for every page of the console that takes pictures (T-2412), since they wait in the same queue and the same memory. |
 | `body.ts` | The raw body of a picture upload (T-1731, D-357; shared since T-2370). |
 | `files.ts` | Private pictures on disk (T-1731, D-357; shared since T-2370, D-620): one folder a use, under it one folder an owner (a request, a page), and in it `<picture>.webp` and `<picture>-thumb.webp`. |
-| `pictures.module.ts` | The one body parser of the picture upload routes (T-2370): imported by every module with one. |
+| `pictures.module.ts` | What the picture upload routes share (T-2370), imported by every module with one: the one body parser, and the one count of uploads on their way, two a person and four in all (T-2412). |
 | `pictures.spec.ts` | The shared picture code as the competitors page uses it (T-2370, D-620); how a request's picture is stored is `request-images.spec.ts`'s. |
 | `upload.ts` | A picture somebody uploads to the console (T-1731, D-357; shared since T-2370, D-620): what it may be, and the re-encoding that makes the stored file. |
 

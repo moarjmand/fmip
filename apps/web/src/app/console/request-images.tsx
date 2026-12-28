@@ -137,6 +137,18 @@ function filesOf(items: DataTransferItemList | null, files: FileList | null): Fi
 
 type Uploaded = { ok: true } | { ok: false; message: string };
 
+let last: Promise<unknown> = Promise.resolve();
+/**
+ * One upload of this tab after another, whichever card or form it is from: the
+ * API takes two of a person at a time, and three pictures pasted in a row are
+ * three calls of `add` (T-2412).
+ */
+export function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  const run = last.then(work);
+  last = run.catch(() => undefined);
+  return run;
+}
+
 /** One picture, its bytes as they are, with its progress; the answer's English worded in Persian. */
 function upload(
   base: string,
@@ -146,38 +158,44 @@ function upload(
   onProgress: (share: number) => void,
   t: ConsoleT,
 ): Promise<Uploaded> {
-  return new Promise((resolve) => {
-    const xhr = new XMLHttpRequest();
-    const query = caption.trim() === '' ? '' : `?caption=${encodeURIComponent(caption.trim())}`;
-    xhr.open('POST', `${base}/request-images/${requestId}${query}`);
-    xhr.setRequestHeader('content-type', 'application/octet-stream');
-    xhr.setRequestHeader(UPLOAD_HEADER, '1');
-    xhr.upload.onprogress = (event) => {
-      if (event.lengthComputable) onProgress(event.loaded / event.total);
-    };
-    xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) return resolve({ ok: true });
-      let message: string | undefined;
-      try {
-        message = (JSON.parse(xhr.responseText) as ApiError).message;
-      } catch {
-        message = undefined;
-      }
-      resolve({
-        ok: false,
-        message: apiErrorWords(message, t('تصویر بارگذاری نشد.', 'The image was not uploaded.'), t),
-      });
-    };
-    xhr.onerror = () =>
-      resolve({
-        ok: false,
-        message: t(
-          'اتصال قطع شد؛ تصویر بارگذاری نشد.',
-          'The connection dropped; the image was not uploaded.',
-        ),
-      });
-    xhr.send(file);
-  });
+  const send = () =>
+    new Promise<Uploaded>((resolve) => {
+      const xhr = new XMLHttpRequest();
+      const query = caption.trim() === '' ? '' : `?caption=${encodeURIComponent(caption.trim())}`;
+      xhr.open('POST', `${base}/request-images/${requestId}${query}`);
+      xhr.setRequestHeader('content-type', 'application/octet-stream');
+      xhr.setRequestHeader(UPLOAD_HEADER, '1');
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable) onProgress(event.loaded / event.total);
+      };
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) return resolve({ ok: true });
+        let message: string | undefined;
+        try {
+          message = (JSON.parse(xhr.responseText) as ApiError).message;
+        } catch {
+          message = undefined;
+        }
+        resolve({
+          ok: false,
+          message: apiErrorWords(
+            message,
+            t('تصویر بارگذاری نشد.', 'The image was not uploaded.'),
+            t,
+          ),
+        });
+      };
+      xhr.onerror = () =>
+        resolve({
+          ok: false,
+          message: t(
+            'اتصال قطع شد؛ تصویر بارگذاری نشد.',
+            'The connection dropped; the image was not uploaded.',
+          ),
+        });
+      xhr.send(file);
+    });
+  return inTurn(send);
 }
 
 interface Pending {

@@ -47,6 +47,7 @@ import {
 } from './internal/console-rules';
 import { DISABLED_MESSAGE_FAILURE, PostgresConsoleStore } from './internal/console-store';
 import { PostgresRequestStore } from './internal/request-store';
+import { UploadsAtOnce } from '../../pictures/at-once';
 import { IMAGE_REFUSALS } from '../../pictures/upload';
 
 /**
@@ -1726,6 +1727,26 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('agents conso
       const list = (await get('requests')).json<ConsoleRequestList>();
       const listed = list.requests.find((r) => r.id === request.id)!;
       expect(listed.images.map((i) => i.position)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    });
+
+    it('takes two pictures of one person at a time, in one count with the other pages (T-2412)', async () => {
+      const request = await newRequest('سه تصویر با هم');
+      const picture = await solid(12, 12).png().toBuffer();
+      const me = (await get('me')).json<ConsoleMe>();
+      // The count itself is what every page's upload route asks.
+      const count = app.get(UploadsAtOnce, { strict: false });
+      const [one, two] = [count.take(me.id), count.take(me.id)];
+      expect(one !== null && two !== null).toBe(true);
+      const third = await upload(request.id, picture);
+      expect(third.statusCode).toBe(429);
+      expect(third.headers['retry-after']).toBe('5');
+      expect(third.json<ApiError>().message).toMatch(/^Your other pictures are still being stored/);
+      one!();
+      expect((await upload(request.id, picture)).statusCode).toBe(201);
+      // Stored or refused, a place is given back.
+      expect((await upload(request.id, Buffer.from('no picture'))).statusCode).toBe(400);
+      expect((await upload(request.id, picture)).statusCode).toBe(201);
+      two!();
     });
 
     it('stores and serves a WebP without the EXIF and GPS of the upload', async () => {

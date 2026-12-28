@@ -24,6 +24,7 @@ const {
   NewRequestForm,
   PendingStrip,
   fileProblem,
+  inTurn,
   pictureUrl,
   sniffKind,
 } = await import('./request-images');
@@ -132,6 +133,26 @@ describe('the attachment zone', () => {
     // No × while a picture is on its way.
     expect(html.match(/aria-label="حذف/g)).toHaveLength(2);
     noPhysicalSides(html);
+  });
+});
+
+describe('pictures sent in a row', () => {
+  it('go one after another, also after one that failed (T-2412)', async () => {
+    let [on, most] = [0, 0];
+    const order: number[] = [];
+    const send = (n: number) =>
+      inTurn(async () => {
+        most = Math.max(most, (on += 1));
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        on -= 1;
+        order.push(n);
+        if (n === 2) throw new Error('dropped');
+        return n;
+      });
+    const sent = await Promise.allSettled([1, 2, 3, 4].map(send));
+    expect(most).toBe(1);
+    expect(order).toEqual([1, 2, 3, 4]);
+    expect(sent.map((s) => s.status)).toEqual(['fulfilled', 'rejected', 'fulfilled', 'fulfilled']);
   });
 });
 
