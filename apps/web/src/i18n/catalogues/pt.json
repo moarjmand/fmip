@@ -16168,7 +16168,7 @@
     "status": "untranslated"
   },
   "matchCentre.community.ninety": {
-    "source": "After 90 minutes it was {score}: picks are settled by that result.",
+    "source": "After 90 minutes it was {score}: the picks are read against that result.",
     "text": "",
     "status": "untranslated"
   },

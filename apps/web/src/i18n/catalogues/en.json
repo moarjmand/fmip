@@ -3542,7 +3542,7 @@
   "analysis.founder.verdict.noNinety": "This match went past 90 minutes and its score after 90 minutes is not supplied, so the pick is not set against a result here.",
   "matchCentre.community.verdict.draw": "{share} picked a draw",
   "matchCentre.community.verdict.win": "{share} picked {team} to win",
-  "matchCentre.community.ninety": "After 90 minutes it was {score}: picks are settled by that result.",
+  "matchCentre.community.ninety": "After 90 minutes it was {score}: the picks are read against that result.",
   "matchCentre.community.noNinety": "This match went past 90 minutes and its score after 90 minutes is not supplied, so the picks are not set against a result here.",
   "matchCentre.noEventsYet": "No events recorded yet.",
   "competitions.title": "All competitions",

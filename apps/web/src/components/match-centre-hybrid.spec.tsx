@@ -1223,7 +1223,7 @@ describe('the community against the result', () => {
     const html = community(DRAW, true);
     expect(html).toContain('25.0% picked a draw');
     expect(html.replace(/<[^>]+>/g, '')).toContain(
-      'After 90 minutes it was 1–1: picks are settled by that result.',
+      'After 90 minutes it was 1–1: the picks are read against that result.',
     );
     expect(community(DRAW)).not.toContain('After 90 minutes');
     const none = community(null, true);

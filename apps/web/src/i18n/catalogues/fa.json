@@ -19656,7 +19656,7 @@
   },
   "analysis.founder.verdict.noNinety": {
     "source": "This match went past 90 minutes and its score after 90 minutes is not supplied, so the pick is not set against a result here.",
-    "text": "این بازی از ۹۰ دقیقه گذشت و نتیجه‌ی پایان ۹۰ دقیقه در دسترس نیست. برای همین این انتخاب این‌جا با نتیجه‌ای سنجیده نمی‌شود.",
+    "text": "این بازی از ۹۰ دقیقه گذشت و نتیجه‌ی ۹۰ دقیقه در دسترس نیست. برای همین این انتخاب اینجا با نتیجه‌ای سنجیده نمی‌شود.",
     "status": "translated",
     "note": "Written by the agent for a match that went past ninety minutes (T-2415, D-647); not yet reviewed by a translator."
   },
@@ -19673,14 +19673,14 @@
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
   "matchCentre.community.ninety": {
-    "source": "After 90 minutes it was {score}: picks are settled by that result.",
-    "text": "نتیجه پس از ۹۰ دقیقه {score} بود و پیش‌بینی‌ها با همین نتیجه سنجیده می‌شوند.",
+    "source": "After 90 minutes it was {score}: the picks are read against that result.",
+    "text": "نتیجه پس از ۹۰ دقیقه {score} بود و پیش‌بینی‌ها اینجا با همین نتیجه سنجیده می‌شوند.",
     "status": "translated",
     "note": "Written by the agent for a match that went past ninety minutes (T-2415, D-647); not yet reviewed by a translator."
   },
   "matchCentre.community.noNinety": {
     "source": "This match went past 90 minutes and its score after 90 minutes is not supplied, so the picks are not set against a result here.",
-    "text": "این بازی از ۹۰ دقیقه گذشت و نتیجه‌ی پایان ۹۰ دقیقه در دسترس نیست. برای همین پیش‌بینی‌ها این‌جا با نتیجه‌ای سنجیده نمی‌شوند.",
+    "text": "این بازی از ۹۰ دقیقه گذشت و نتیجه‌ی ۹۰ دقیقه در دسترس نیست. برای همین پیش‌بینی‌ها اینجا با نتیجه‌ای سنجیده نمی‌شوند.",
     "status": "translated",
     "note": "Written by the agent for a match that went past ninety minutes (T-2415, D-647); not yet reviewed by a translator."
   },
