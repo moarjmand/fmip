@@ -5,11 +5,9 @@ import { RobotSentence } from '@/components/robot-parts';
 import { ScorePair } from '@/components/score';
 import { Translated } from '@/components/translated';
 import Link from '@/components/ui/link';
-import { asLocale, confidenceText, scoreText } from '@/lib/prediction-text';
+import { message } from '@/i18n/messages';
+import { asLocale, confidenceText, richMessage, scoreText } from '@/lib/prediction-text';
 import { robotStanding } from '@/lib/robots-page';
-
-/** How many stand in the open; the others are one press away. */
-const IN_THE_OPEN = 4;
 
 /**
  * What the site's robots picked on this match (T-2368, D-610): a fourth thing,
@@ -53,7 +51,10 @@ export function MatchRobots({
               <Robots robots={first} locale={locale} />
               {rest.length > 0 && (
                 <details>
-                  <summary className="text-sm" data-testid="match-robots-rest">
+                  <summary
+                    className="min-h-touch cursor-pointer content-center text-sm md:min-h-0"
+                    data-testid="match-robots-rest"
+                  >
                     <Translated locale={locale} message="matchRobots.rest" count={rest.length} />
                   </summary>
                   <div className="mt-3">
@@ -68,6 +69,9 @@ export function MatchRobots({
     </section>
   );
 }
+
+/** How many stand in the open; the others are one press away. */
+const IN_THE_OPEN = 4;
 
 function Robots({
   robots,
@@ -101,6 +105,18 @@ function Robots({
             {result !== null && (
               <span data-testid="match-robot-result">
                 <Translated locale={locale} message={robotStanding(result, false)} />
+                {result.kind === 'settled' && (
+                  <>
+                    {' · '}
+                    {richMessage(message(locale, 'robotProfile.ninety'), {
+                      score: (
+                        <ScorePair locale={locale}>
+                          {scoreText(locale, result.home, result.away)}
+                        </ScorePair>
+                      ),
+                    })}
+                  </>
+                )}
               </span>
             )}
             {followed && (

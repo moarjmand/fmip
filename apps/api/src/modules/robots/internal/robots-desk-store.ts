@@ -64,6 +64,15 @@ const MAY_READ = `(prediction_lock_reached(f.kickoff_at, f.first_live_at, f.stat
                                WHERE own.fixture_id = f.id AND own.user_id = $2))`;
 
 /**
+ * Not a pick set aside when the match's two sides were turned round (T-2392):
+ * under the sides as they stand now it would say the opposite of what the
+ * robot said, so a visitor is not shown it. The team's page has it, as void.
+ */
+const NOT_TURNED = `NOT EXISTS (SELECT 1 FROM settlement turned
+                                 WHERE turned.prediction_id = c.prediction_id
+                                   AND turned.void_reason = 'sides_turned')`;
+
+/**
  * The robots as the team sees and stops them (T-2363, D-615): each one's rule,
  * what it did, and its record, counted from the stored picks and the newest
  * settlement of each, so that it can be worked out again (rule 8). Nothing
@@ -220,12 +229,12 @@ export class RobotsDeskStore {
       `SELECT count(*) FILTER (WHERE ${MAY_READ})::int AS total,
               count(*) FILTER (WHERE NOT ${MAY_READ})::int AS withheld
          FROM robot_call c JOIN fixture f ON f.id = c.fixture_id
-        WHERE c.robot_id = $1 AND c.outcome = 'picked'`,
+        WHERE c.robot_id = $1 AND c.outcome = 'picked' AND ${NOT_TURNED}`,
       [robotId, viewerId],
     );
     const picks = await this.callsOf(
       `SELECT c.*, f.kickoff_at FROM robot_call c JOIN fixture f ON f.id = c.fixture_id
-        WHERE c.robot_id = $1 AND c.outcome = 'picked' AND ${MAY_READ}
+        WHERE c.robot_id = $1 AND c.outcome = 'picked' AND ${NOT_TURNED} AND ${MAY_READ}
         ORDER BY f.kickoff_at DESC, f.id
         LIMIT ${ROBOT_PICKS_PAGE} OFFSET $3`,
       [robotId, viewerId, (page - 1) * ROBOT_PICKS_PAGE],
@@ -250,7 +259,7 @@ export class RobotsDeskStore {
     const { rows } = await this.pool.query<{ open: boolean; count: number; followed: string[] }>(
       `SELECT ${MAY_READ} AS open,
               (SELECT count(*)::int FROM robot_call c
-                WHERE c.fixture_id = f.id AND c.outcome = 'picked'
+                WHERE c.fixture_id = f.id AND c.outcome = 'picked' AND ${NOT_TURNED}
                   AND c.robot_id = ANY($3::uuid[])) AS count,
               ARRAY(SELECT followed_id::text FROM member_follow
                      WHERE follower_id = $2 AND followed_id = ANY($3::uuid[])) AS followed
@@ -263,7 +272,8 @@ export class RobotsDeskStore {
       found.open && found.count > 0
         ? await this.callsOf(
             `SELECT c.*, f.kickoff_at FROM robot_call c JOIN fixture f ON f.id = c.fixture_id
-              WHERE c.fixture_id = $1 AND c.outcome = 'picked' AND c.robot_id = ANY($2::uuid[])`,
+              WHERE c.fixture_id = $1 AND c.outcome = 'picked' AND ${NOT_TURNED}
+                AND c.robot_id = ANY($2::uuid[])`,
             [fixtureId, robots],
           )
         : [];

@@ -560,6 +560,14 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
             robots: [],
           });
 
+        // A pick that waits for the e-mail to be confirmed is no prediction (D-649).
+        await pool.query(
+          `INSERT INTO pending_pick (user_id, fixture_id, outcome) VALUES ($1, $2, 'home')`,
+          [siteIds[1], open],
+        );
+        expect((await on(open, siteIds[1]!)).body.state).toBe('held');
+        await pool.query(`DELETE FROM pending_pick WHERE user_id = $1`, [siteIds[1]]);
+
         await pool.query(`INSERT INTO user_prediction (user_id, fixture_id) VALUES ($1, $2)`, [
           siteIds[1],
           open,
@@ -595,6 +603,19 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
           count: 1,
           robots: [{ username: `agent-${homeside}` }],
         });
+        // Nor is a pick set aside when the match's sides were turned: it was of the other side.
+        await pool.query(
+          `WITH run AS (INSERT INTO settlement_run (fixture_id) VALUES ($1) RETURNING id)
+           INSERT INTO settlement (run_id, prediction_id, version_id, fixture_id, status,
+                                   void_reason, score_predicted, confidence)
+           SELECT run.id, c.prediction_id, v.id, $1, 'void', 'sides_turned', true, v.confidence
+             FROM run, robot_call c JOIN prediction_version v ON v.prediction_id = c.prediction_id
+            WHERE c.fixture_id = $1 AND c.robot_id = $2`,
+          [open, ids[homeside]],
+        );
+        expect((await on(open, null)).body).toMatchObject({ state: 'none', count: 0, robots: [] });
+        const page = await app.inject({ method: 'GET', url: `/robots/${homeside}` });
+        expect(page.json<RobotResponse>().picks.map((pick) => pick.match.id)).not.toContain(open);
         expect((await on(randomUUID(), null)).status).toBe(404);
         expect((await on('nothing', null)).status).toBe(404);
       } finally {

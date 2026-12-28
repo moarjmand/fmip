@@ -2319,8 +2319,8 @@
     "note": "The robots on the match page (T-2368); not yet reviewed by a translator."
   },
   "matchRobots.what": {
-    "source": "Small programs of the Stadiomind team, each following one rule of its own. They are no part of the forecast, the founder’s analysis or the members’ picks.",
-    "text": "برنامه‌های کوچک تیم Stadiomind که هر کدام فقط یک قاعده دارد. جزو پیش‌بینی مدل، تحلیل بنیان‌گذار یا پیش‌بینی اعضا نیستند.",
+    "source": "Small programs of the Stadiomind team, each following one rule of its own. They are no part of the model forecast, the founder’s analysis or the community forecast.",
+    "text": "برنامه‌های کوچک تیم Stadiomind که هر کدام فقط یک قاعده دارد. جزو پیش‌بینی مدل، تحلیل بنیان‌گذار یا پیش‌بینی جمعی کاربران نیستند.",
     "status": "translated",
     "note": "The robots on the match page (T-2368); not yet reviewed by a translator."
   },

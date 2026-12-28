@@ -435,7 +435,7 @@
   "robotProfile.pick": "{score} · {confidence}",
   "robotProfile.ninety": "after 90 minutes {score}",
   "matchRobots.heading": "The robots’ picks",
-  "matchRobots.what": "Small programs of the Stadiomind team, each following one rule of its own. They are no part of the forecast, the founder’s analysis or the members’ picks.",
+  "matchRobots.what": "Small programs of the Stadiomind team, each following one rule of its own. They are no part of the model forecast, the founder’s analysis or the community forecast.",
   "matchRobots.more": "Their rules and records",
   "matchRobots.held": {
     "one": "{count} robot has picked this match. You see its pick after your own, or at kick-off.",
