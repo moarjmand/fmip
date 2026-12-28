@@ -13,7 +13,7 @@
 /** The sentence a form shows beside the field. */
 export const NAME_IS_KEPT = 'names that begin with this word are kept; choose another';
 
-const INVISIBLE = /[\p{Cf}\u115F\u1160\u180E\u2800\u3164\uFFA0]/gu;
+const INVISIBLE = /[\p{Cf}\p{Default_Ignorable_Code_Point}\u2800]/gu;
 /** Letters drawn like the ones of "agent" and «ربات», by the letter they pass for. */
 const DRAWN_ALIKE: Record<string, string> = {
   a: 'аαɑᴀ',
@@ -31,7 +31,8 @@ const LETTER = new Map(
     [...alike].map((other): [string, string] => [other, letter]),
   ),
 );
-const KEPT = /^[^\p{L}\p{N}]*(?:agent|ربات)(?!\p{L})/u;
+// «ربات» has a second spelling, «روبات».
+const KEPT = /^[^\p{L}\p{N}]*(?:agent|رو?بات)(?!\p{L})/u;
 
 const plain = (text: string): string =>
   [
