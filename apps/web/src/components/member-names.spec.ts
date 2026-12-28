@@ -30,6 +30,8 @@ const STAFF = 'a staff surface, not a member naming a member; it shows the store
 const CONSOLE =
   "the agents console's own accounts (D-340), never a member: no tombstone can reach it";
 
+/** The robots' pages of the console (T-2363): no person stands behind the name, and nobody deletes one. */
+const ROBOTS = 'a robot of the site, not a member';
 /** The console's pages of the site's members (T-2288): the stored record, but a deleted one is named so. */
 const CONSOLE_MEMBERS =
   "the agents console's record of a member, whose `nameWords` names a deleted one in the console's language";
@@ -64,7 +66,7 @@ const FIELDS: Record<string, Rule> = {
   'console-site.ts:ConsoleSiteFeature.by': { exempt: STAFF },
   // The robots on the console (T-2363): a robot's own name; the administrator who
   // changed one is `ConsoleSiteMark.by`, above.
-  'console-robots.ts:ConsoleRobot.display_name': { exempt: 'a robot of the site, not a member' },
+  'console-robots.ts:ConsoleRobot.display_name': { exempt: ROBOTS },
   'console-site.ts:ConsoleSiteStory.source': { exempt: 'a news publisher, not a member' },
   // The business model canvas (T-1856): the console accounts that change it, shown
   // only in the agents console; a card's source is a document or a decision, never a person.
@@ -248,6 +250,8 @@ describe('the web never renders a stored name or a tombstone handle directly', (
   const DISPLAY_NAME_READERS: Record<string, string> = {
     'lib/member-name.ts': 'the rule itself',
     'app/console/member-words.ts': CONSOLE_MEMBERS,
+    'app/console/robot-words.ts': ROBOTS,
+    'app/console/robots.fixture.ts': ROBOTS,
     'app/console/(app)/layout.tsx': CONSOLE,
     'app/console/(app)/requests/page.tsx': CONSOLE,
     'app/console/(app)/checklist/page.tsx': CONSOLE,
@@ -269,6 +273,7 @@ describe('the web never renders a stored name or a tombstone handle directly', (
     'components/member-name.tsx': 'the rule itself',
     'components/match-panel.tsx': '`Standing` branches on isDeletedMember first (T-812)',
     'components/site-header.tsx': 'the signed-in member themself',
+    'app/console/(app)/robots/[name]/page.tsx': ROBOTS,
     'app/[locale]/settings/page.tsx': 'the signed-in member themself',
     'app/[locale]/register/page.tsx': 'the inviter, from a live invite link',
     'app/[locale]/u/[username]/compare/page.tsx': 'a friend: a deleted account has no friendships',
