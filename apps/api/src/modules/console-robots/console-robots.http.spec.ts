@@ -7,6 +7,7 @@ import type {
   ConsoleRobotResponse,
   ConsoleRobotsChangedResponse,
   ConsoleRobotsResponse,
+  RobotsResponse,
 } from '@fmip/contracts';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -74,6 +75,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
     const post = (path: string, payload: object = { reason: WHY }) =>
       app.inject({ method: 'POST', url: `/console/robots/${path}`, payload });
     const list = async () => (await get()).json<ConsoleRobotsResponse>().robots;
+    /** What a visitor is told, signed in to nothing. */
+    const visited = async () =>
+      (await app.inject({ method: 'GET', url: '/robots' })).json<RobotsResponse>().robots;
     const one = async (name: string, query = '') =>
       (await get(`/${name}${query}`)).json<ConsoleRobotResponse>();
     const answers = async () =>
@@ -414,6 +418,29 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         outcome_right: 1,
       });
 
+      // A visitor reads the same record (T-2366), and it is what the stored picks come to when
+      // they are set against the scores here, with no word of who runs the robot.
+      const { rows: recount } = await pool.query<Record<string, unknown>>(
+        `SELECT count(*)::int AS settled,
+                count(*) FILTER (WHERE sign(v.home_goals - v.away_goals) = sign(s.home - s.away))::int
+                  AS outcome_right,
+                count(*) FILTER (WHERE (v.home_goals, v.away_goals) = (s.home, s.away))::int AS score_right
+           FROM user_prediction p
+           JOIN prediction_version v ON v.prediction_id = p.id
+           JOIN fixture f ON f.id = p.fixture_id AND f.status = 'finished'
+           JOIN fixture_score s ON s.fixture_id = f.id AND s.kind = 'full_time'
+          WHERE p.user_id = $1`,
+        [ids[homeside]],
+      );
+      const visitor = (await visited()).find((robot) => robot.username === `agent-${homeside}`);
+      expect(visitor).toEqual({
+        username: `agent-${homeside}`,
+        acting: true,
+        rule: { version: 1, en: 'Rule.', fa: 'قاعده.', since: expect.any(String) },
+        record: { ...recount[0], passed: 0 },
+      });
+      expect(recount[0]).toMatchObject({ settled: 2, outcome_right: 1 });
+
       const passes = await one(wall);
       expect(passes.reasons).toEqual([{ outcome: 'passed', reason: expect.any(String), count: 3 }]);
       expect(passes.calls.every((call) => call.pick === null && call.result === null)).toBe(true);
@@ -560,7 +587,22 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect((await list()).every((robot) => robot.shown)).toBe(true);
       expect(await siteAudit()).toEqual([]);
 
+      expect((await visited()).map((robot) => robot.username)).toEqual(
+        names.map((name) => `agent-${name}`),
+      );
+      // One of them hidden: the others stay, and it is gone.
+      expect((await post(`${homeside}/hide`)).json()).toEqual({ changed: [homeside] });
+      expect((await visited()).map((robot) => robot.username)).toEqual([
+        `agent-${coin}`,
+        `agent-${wall}`,
+      ]);
+      await pool.query(`UPDATE user_account SET status = 'active' WHERE id = $1`, [ids[homeside]]);
+      await withTriggersOff(pool, async (client) => {
+        await client.query(`DELETE FROM console_audit WHERE actor_id = $1`, [OWNER.id]);
+        await client.query(`DELETE FROM audit_log WHERE actor_id = $1`, [siteIds[0]]);
+      });
       expect((await post('all/hide')).json()).toEqual({ changed: names });
+      expect(await visited()).toEqual([]);
       const hidden = await list();
       // Hidden is not stopped: one switch each.
       expect(hidden.map((robot) => [robot.shown, robot.acting])).toEqual([

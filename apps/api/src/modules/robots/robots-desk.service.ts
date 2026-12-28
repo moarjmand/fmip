@@ -3,8 +3,10 @@ import type {
   ConsoleRobotOutcome,
   ConsoleRobotResponse,
   ConsoleRobotsResponse,
+  RobotView,
 } from '@fmip/contracts';
 import type { PoolClient } from 'pg';
+import { ReadCache } from '../../observability/read-cache';
 import { type RobotsChange, RobotsDeskStore, type Which } from './internal/robots-desk-store';
 import { RobotsStore } from './internal/robots-store';
 
@@ -17,6 +19,18 @@ export type { RobotsChange, Which } from './internal/robots-desk-store';
  */
 @Injectable()
 export class RobotsDeskService {
+  /**
+   * A record is a count over every pick of a robot, and anybody may ask: it is
+   * counted once a minute at most. The key is who is shown now, so that a robot
+   * just hidden is gone from the next answer on.
+   */
+  private readonly shownCache = new ReadCache<RobotView[]>({
+    name: 'robots.shown',
+    maxEntries: 4,
+    maxBytes: 256 * 1024,
+    ttlMs: () => 60_000,
+  });
+
   constructor(
     private readonly store: RobotsDeskStore,
     private readonly work: RobotsStore,
@@ -36,6 +50,28 @@ export class RobotsDeskService {
         now,
       ),
     };
+  }
+
+  /**
+   * Those a visitor may see (T-2366). Written field by field: what the team's
+   * page has besides (who changed a robot and why) stays there.
+   */
+  async shown(): Promise<RobotView[]> {
+    const names = await this.store.shownNames();
+    if (names.length === 0) return [];
+    return this.shownCache.get(names.join(' '), async () =>
+      (await this.store.robots(null, true)).map(({ username, acting, rule, record }) => ({
+        username,
+        acting,
+        rule: { version: rule.version, en: rule.en, fa: rule.fa, since: rule.since },
+        record: {
+          settled: record.settled,
+          outcome_right: record.outcome_right,
+          score_right: record.score_right,
+          passed: record.passed,
+        },
+      })),
+    );
   }
 
   /** One robot with a page of its answers; null for a name no robot has. */
