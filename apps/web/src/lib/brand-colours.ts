@@ -42,15 +42,29 @@ export const NIGHT_COLOURS = {
 } as const;
 
 /**
- * The Stadiomind mark's colours (T-1492, D-262), from the Design System's
- * logos and never recoloured: three bars, home, draw and away, in a Day set
- * for the paper ground and a Night set for the ink one. `tile` is that ink
- * ground -- the Night canvas -- under the favicon and the app icons
- * (`public/icons/mark.svg`), and the browser's tint and the manifest's
- * splash on a dark device.
+ * The Stadio Mind logo's colours (T-2401, D-630) for a picture: each key is a
+ * token's name in `app/tokens.css`, the Day set and the Night set, and
+ * `app/tokens.spec.ts` fails if one differs. "Mind" and the inner arc take
+ * the ground's `text`.
  */
-export const MARK_COLOURS = {
-  tile: '#0f1215',
-  day: { home: '#0e7a75', draw: '#626c76', away: '#b87818' },
-  night: { home: '#2bb3ad', draw: '#56616b', away: '#eba53c' },
+export const LOGO_COLOURS = {
+  day: {
+    mark: '#0e7c79',
+    'mark-ball': '#ffffff',
+    'mark-line': '#121518',
+    'mark-panel': '#cff1ee',
+  },
+  night: {
+    mark: '#43bdb9',
+    'mark-ball': '#f4fafb',
+    'mark-line': '#0f1215',
+    'mark-panel': '#cff1ee',
+  },
 } as const;
+
+/**
+ * The ink under the favicon and the app icons (`public/icons/mark.svg`), the
+ * Night canvas; also the browser's tint and the manifest's splash on a dark
+ * device.
+ */
+export const ICON_TILE = '#0f1215';

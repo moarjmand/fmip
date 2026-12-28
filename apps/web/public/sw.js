@@ -5,7 +5,9 @@
  * network; when that fails the offline page is shown. Only the offline page,
  * the manifest, the icons and Next's immutable static assets are cached.
  */
-const VERSION = 'fmip-shell-v3';
+// A new number whenever a file in SHELL changes: a browser that holds the old
+// one never asks for it again. `brand-mark.spec.ts` reminds of it for the icons.
+const VERSION = 'fmip-shell-v4';
 const OFFLINE_PATH = '/en/offline';
 const SHELL = [OFFLINE_PATH, '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
 

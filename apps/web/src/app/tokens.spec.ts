@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BRAND_COLOURS, NIGHT_COLOURS } from '@/lib/brand-colours';
+import { BRAND_COLOURS, ICON_TILE, LOGO_COLOURS, NIGHT_COLOURS } from '@/lib/brand-colours';
 
 /**
  * The colour tokens (T-602, D-089) keep their promises.
@@ -339,6 +339,17 @@ describe('the tokens themselves', () => {
     for (const [name, colour] of entries) {
       expect(colour, name).toBe(value(DARK, `--token-${name}`));
     }
+  });
+
+  it('are what the logo wears in a picture: LOGO_COLOURS mirrors both sets (T-2401)', () => {
+    expect(Object.keys(LOGO_COLOURS.day)).toEqual(Object.keys(LOGO_COLOURS.night));
+    for (const [name, colour] of Object.entries(LOGO_COLOURS.day)) {
+      expect(colour, name).toBe(value(LIGHT, `--token-${name}`));
+    }
+    for (const [name, colour] of Object.entries(LOGO_COLOURS.night)) {
+      expect(colour, name).toBe(value(DARK, `--token-${name}`));
+    }
+    expect(ICON_TILE).toBe(value(DARK, '--token-canvas'));
   });
 
   it('keep saffron for the brand and turquoise for the model alone (D-263)', () => {
