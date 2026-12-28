@@ -58,8 +58,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('conversation
   let competition = '';
   let season = '';
   let fixture = '';
-  // A language no page and no other suite has: the two clubs are shared rows of the seed.
-  const LANGUAGE = 'qct';
+  // A language no page and no other run has: the two clubs are shared rows of the seed.
+  const LANGUAGE = `qct-${RUN}`;
 
   const register = async (username: string) => {
     const response = await app.inject({
@@ -141,8 +141,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('conversation
     );
     fixture = fixtures[0]?.id ?? '';
     for (const [side, team, called] of [
-      ['home', LIVERPOOL, 'Liverpool Q'],
-      ['away', ESTEGHLAL, 'Esteghlal Q'],
+      ['home', LIVERPOOL, `Liverpool ${RUN}`],
+      ['away', ESTEGHLAL, `Esteghlal ${RUN}`],
     ] as const) {
       await pool.query(
         `INSERT INTO entity_alias (entity_type, entity_id, alias, language, kind, source)
@@ -355,7 +355,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('conversation
     });
 
     it('names its two sides in the reader’s language, wherever the card is read', async () => {
-      const theirs = { home: 'Liverpool Q', away: 'Esteghlal Q' };
+      const theirs = { home: `Liverpool ${RUN}`, away: `Esteghlal ${RUN}` };
       const cardIn = (messages: { card: { kind: string } | null }[]) =>
         messages.find((m) => m.card?.kind === 'fixture')?.card;
 
@@ -455,6 +455,13 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('conversation
         outcome: 'home',
         by: bo,
       });
+
+      // Its two sides in the reader's language too (T-2405).
+      const page = (await get(`/me/conversations/${room}?locale=${LANGUAGE}`, ada)).json();
+      expect(
+        page.messages.find((m: { card: { kind: string } | null }) => m.card?.kind === 'prediction')
+          .card,
+      ).toMatchObject({ home: `Liverpool ${RUN}`, away: `Esteghlal ${RUN}` });
     });
 
     it('drops the card when the message is removed', async () => {
