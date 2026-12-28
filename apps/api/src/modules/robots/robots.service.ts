@@ -170,12 +170,14 @@ export class RobotsService {
       robot.id,
       facts.fixture_id,
       bodyOf(verdict.pick),
+      facts.home_team_id,
     );
     if (outcome.kind === 'submitted') {
       await this.store.picked(robot, facts.fixture_id, kept.id, outcome.prediction.id, said);
       return 'picked';
     }
-    if (outcome.kind === 'locked') return this.unanswered(robot, facts.fixture_id, 'locked');
+    if (outcome.kind === 'locked' || outcome.kind === 'sides_turned')
+      return this.unanswered(robot, facts.fixture_id, outcome.kind);
     throw new Error(`the pick was refused: ${outcome.kind}`);
   }
 

@@ -262,6 +262,38 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the robots a
     expect((await predictions.own(ids['form']!, id))?.latest.score).toEqual({ home: 1, away: 2 });
   });
 
+  /** What `fixture-turn.mjs` leaves of the two sides. */
+  const turnRound = async (id: string, home: string, away: string): Promise<void> => {
+    await pool.query(`DELETE FROM fixture_participant WHERE fixture_id = $1`, [id]);
+    await pool.query(
+      `INSERT INTO fixture_participant (fixture_id, side, team_id)
+       VALUES ($1, 'home', $2), ($1, 'away', $3)`,
+      [id, home, away],
+    );
+  };
+
+  it('make no pick on a match turned round while they answer on it', async () => {
+    const id = await match(at(24 * 44 + 12), strong, weak);
+    const real = predictions.submitAsRobot.bind(predictions);
+    // The tick has read the sides; the turn is through before the first pick is written.
+    const turning = vi
+      .spyOn(predictions, 'submitAsRobot')
+      .mockImplementationOnce(async (...asked) => {
+        await turnRound(id, weak, strong);
+        return real(...asked);
+      });
+    await work(at(24 * 44));
+    turning.mockRestore();
+    const answers = await calls(id);
+    expect(answers).toHaveLength(names.length);
+    expect(answers.filter((one) => one.outcome === 'picked')).toEqual([]);
+    expect(await callOf('homeside', id)).toMatchObject({
+      outcome: 'missed',
+      reason: 'sides_turned',
+    });
+    for (const name of names) expect(await predictions.own(ids[name]!, id)).toBeNull();
+  });
+
   it('make no pick on facts of a match that was turned round since', async () => {
     const day = 24 * 40;
     const id = await match(at(day + 12), strong, weak);
@@ -274,12 +306,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the robots a
     await robots.tick();
     const answered = await calls(id);
     expect(answered).toHaveLength(1);
-    await pool.query(`DELETE FROM fixture_participant WHERE fixture_id = $1`, [id]);
-    await pool.query(
-      `INSERT INTO fixture_participant (fixture_id, side, team_id)
-       VALUES ($1, 'home', $2), ($1, 'away', $3)`,
-      [id, weak, strong],
-    );
+    await turnRound(id, weak, strong);
     await work(at(day + 1));
     expect(await calls(id)).toHaveLength(names.length);
     expect(await callOf('homeside', id)).toEqual(answered[0]);
@@ -413,9 +440,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the robots a
     const real = predictions.submitAsRobot.bind(predictions);
     const broken = vi
       .spyOn(predictions, 'submitAsRobot')
-      .mockImplementation(async (robotId, fixtureId, body) => {
+      .mockImplementation(async (robotId, fixtureId, ...rest) => {
         if (robotId === ids['form'] || fixtureId === first) throw new Error('a fault of the spec');
-        return real(robotId, fixtureId, body);
+        return real(robotId, fixtureId, ...rest);
       });
     robots.setClock(() => at(day));
     await expect(robots.tick()).rejects.toThrow(/6 failure\(s\).*a fault of the spec/);
@@ -502,14 +529,17 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the robots a
   it('the way in for a robot refuses a person, and a match that has begun', async () => {
     const body = { outcome: 'home', score: { home: 2, away: 1 }, confidence: 3 };
     const id = await match(at(24 * 12), strong, weak);
-    expect(await predictions.submitAsRobot(person, id, body)).toEqual({ kind: 'not_a_robot' });
+    expect(await predictions.submitAsRobot(person, id, body, strong)).toEqual({
+      kind: 'not_a_robot',
+    });
     expect(await predictions.own(person, id)).toBeNull();
 
     const begun = await match(new Date(Date.now() - 60_000), strong, weak);
-    expect((await predictions.submitAsRobot(ids['homeside']!, begun, body)).kind).toBe('locked');
+    const toBegun = () => predictions.submitAsRobot(ids['homeside']!, begun, body, strong);
+    expect((await toBegun()).kind).toBe('locked');
     // The database refuses it by its own clock, should the service's be behind.
     const clock = vi.spyOn(predictions, 'clock').mockReturnValue(new Date(Date.now() - 86_400_000));
-    expect((await predictions.submitAsRobot(ids['homeside']!, begun, body)).kind).toBe('locked');
+    expect((await toBegun()).kind).toBe('locked');
     clock.mockRestore();
   });
 });
