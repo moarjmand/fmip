@@ -1044,8 +1044,9 @@ export function TableMissingCard({ locale }: { locale: string }) {
 }
 
 /**
- * The matches put off from earlier rounds that are played before the round
- * under this card (T-2393, D-640): each day and round is a heading, then
+ * The matches put off from earlier rounds that come before the season's next
+ * round, or all of them when no other is left (`catchUpMatches`, T-2393,
+ * D-640), over the page's own round: each day and round is a heading, then
  * D-374's row with the model's bar. Nothing at all when there are none, which
  * is most weeks of most leagues. With one in play the card says how fresh its
  * list is (rule 4), as the round's own card does.

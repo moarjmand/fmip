@@ -1378,9 +1378,12 @@ describe('SeasonOutlookLine (T-2009)', () => {
     );
     expect(fa).toContain('در ۱۴ روز آینده بازی‌ای نیست.');
     expect(fa).not.toContain('دی');
-    // The page sets it from the round it opens on.
+    // The page sets it from the round it opens on and the card over it.
     const source = readFileSync(join(__dirname, 'page.tsx'), 'utf8');
-    expect(source).toContain('round.fixtures.some((f) => f.kickoff_at === outlook.at)');
+    expect(source).toContain(
+      '[...(round?.fixtures ?? []), ...catchUps.map((m) => m.fixture)].some(',
+    );
+    expect(source).toContain('(f) => f.kickoff_at === outlook.at,');
   });
 
   it('draws nothing while a match is near or the season has none', () => {

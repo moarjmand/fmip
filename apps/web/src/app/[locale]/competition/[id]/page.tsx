@@ -59,7 +59,7 @@ import {
   type CompetitionTab,
   type LeagueModel,
   availableTabs,
-  catchUpMatches,
+  catchUpsOver,
   currentMatchweek,
   defaultRound,
   hasTable,
@@ -260,13 +260,8 @@ export default async function CompetitionPage({
         .map((f) => f.id),
     );
   // The matches put off from earlier rounds that come first (T-2393, D-640),
-  // beside the round the page opens on: a round the reader picked stands alone.
-  const catchUps =
-    tab === 'overview' && round === opening
-      ? catchUpMatches(rounds, round)
-      : list !== null && list.view === 'upcoming' && list.round === opening
-        ? catchUpMatches(rounds, list.round)
-        : [];
+  // beside the round the page opens on.
+  const catchUps = catchUpsOver(tab, rounds, round, list);
   const [forecasts, catchUpForecasts] = await Promise.all([
     tab === 'overview' && round !== null
       ? asking(round.fixtures)
@@ -336,12 +331,14 @@ export default async function CompetitionPage({
                         outlook={outlook}
                         locale={locale}
                         timeZone={timeZone}
-                        // The round shown already heads the next match's day:
-                        // the date is said once, there (review of #1015).
+                        // The round shown, or the card over it, already heads
+                        // the next match's day: the date is said once, there
+                        // (review of #1015).
                         dateShown={
                           outlook.state === 'next' &&
-                          round !== null &&
-                          round.fixtures.some((f) => f.kickoff_at === outlook.at)
+                          [...(round?.fixtures ?? []), ...catchUps.map((m) => m.fixture)].some(
+                            (f) => f.kickoff_at === outlook.at,
+                          )
                         }
                       />
                     )

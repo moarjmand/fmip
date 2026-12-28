@@ -14,6 +14,7 @@ import {
   currentMatchweek,
   catchUpGroups,
   catchUpMatches,
+  catchUpsOver,
   defaultRound,
   hasTable,
   lastResultDay,
@@ -823,6 +824,7 @@ describe('the season round by round (T-1636, D-298)', () => {
       played({ round: `Regular Season - ${n}`, kickoff_at: at });
     const results = [
       done(17, '2026-12-24T13:00:00.000Z'),
+      done(17, '2026-12-24T15:00:00.000Z'),
       done(16, '2026-12-18T13:00:00.000Z'),
       done(13, '2026-11-19T13:00:00.000Z'),
     ];
@@ -874,6 +876,46 @@ describe('the season round by round (T-1636, D-298)', () => {
       const rounds = at([khorramabad, other]);
       expect(defaultRound(rounds)?.label).toBe('Matchweek 13');
       expect(ids(rounds)).toEqual([['Matchweek 16', 'other']]);
+    });
+
+    it('does not take a round for played by the one match brought forward from it', () => {
+      const week = (n: number, day: number, size: number) =>
+        Array.from({ length: size }, (_, i) =>
+          mw(n, `2027-01-${day}T1${i}:00:00.000Z`, { id: `w${n}-${i}` }),
+        );
+      const early = done(20, '2026-12-20T13:00:00.000Z');
+      const off = Array.from({ length: 3 }, (_, i) =>
+        mw(20, '2027-01-26T13:00:00.000Z', { id: `off${i}`, status: 'postponed' }),
+      );
+      const coming = [...week(18, 12, 4), ...week(19, 19, 4)];
+      // Stored alone, or with the rest of its round postponed and one after it to come.
+      for (const more of [[], [...off, ...week(21, 30, 4)]]) {
+        const rounds = seasonRounds(
+          'en',
+          { results: [early], fixtures: [...coming, ...more] },
+          'Asia/Tehran',
+        );
+        expect(defaultRound(rounds)?.label).toBe('Matchweek 18');
+        expect(ids(rounds)).toEqual([]);
+      }
+    });
+
+    it('stands over the round the page opens on, never over another or over results', () => {
+      const page = { results, fixtures: [khorramabad, babak, january] };
+      const rounds = seasonRounds('en', page, 'Asia/Tehran');
+      const opening = defaultRound(rounds)!;
+      const other = rounds.find((r) => r.label === 'Matchweek 17')!;
+      const over = (...args: Parameters<typeof catchUpsOver>) =>
+        catchUpsOver(...args).map((m) => m.fixture.id);
+      const list = (view: 'upcoming' | 'results', asked: number | null = null) =>
+        matchList(view, rounds, page, asked);
+      expect(over('overview', rounds, opening, null)).toEqual(['cu1', 'cu2']);
+      expect(over('overview', rounds, other, null)).toEqual([]);
+      expect(over('matches', rounds, opening, list('upcoming'))).toEqual(['cu1', 'cu2']);
+      const thirteen = rounds.find((r) => r.label === 'Matchweek 13')!;
+      expect(over('matches', rounds, opening, list('upcoming', thirteen.number))).toEqual([]);
+      expect(over('matches', rounds, opening, list('results'))).toEqual([]);
+      expect(over('table', [], null, null)).toEqual([]);
     });
   });
 

@@ -555,7 +555,10 @@ function inNumberOrder(groups: SeasonFixture[][]): SeasonFixture[][] {
  * Matchweek 11 was played on 30 and 31 October but for three matches moved
  * to 12-14 December, and Matchweeks 12 to 15 have been played since. A
  * round with a match brought forward, the rest of it to come, is not
- * complete, so it never pushes the round before it into the past.
+ * complete, so it never pushes the round before it into the past. Nor is a
+ * round of which only a match or two is stored, or played with the rest
+ * postponed: complete is at least half as many results as the stage's fullest
+ * round has matches (D-640 point 4).
  *
  * Only a later round of the same family counts (review rev-2026-12-07-09):
  * the same stage and the same words before the number, so a split league's
@@ -568,13 +571,20 @@ function inNumberOrder(groups: SeasonFixture[][]): SeasonFixture[][] {
 function movedPast(rounds: readonly SeasonRound[]): Set<SeasonRound> {
   const past = new Set<SeasonRound>();
   const completeLater = new Set<string>();
+  const fullest = new Map<string, number>();
+  for (const round of rounds) {
+    const family = numbered(round.fixtures[0]!)?.family;
+    if (family === undefined) continue;
+    fullest.set(family, Math.max(fullest.get(family) ?? 0, round.fixtures.length));
+  }
   for (let i = rounds.length - 1; i >= 0; i -= 1) {
     const round = rounds[i]!;
     const n = numbered(round.fixtures[0]!);
     if (n === null) continue;
     const open = round.fixtures.some((f) => f.status === 'live' || toCome(f));
     if (open && completeLater.has(n.family)) past.add(round);
-    if (!open && round.fixtures.some((f) => f.status === 'finished')) completeLater.add(n.family);
+    const results = round.fixtures.filter((f) => f.status === 'finished').length;
+    if (!open && results * 2 >= fullest.get(n.family)!) completeLater.add(n.family);
   }
   return past;
 }
@@ -641,6 +651,23 @@ export function catchUpMatches(
         .map((fixture) => ({ round, fixture })),
     )
     .sort((a, b) => byKickoff(a.fixture, b.fixture));
+}
+
+/**
+ * The catch-up matches a tab shows over its round (D-640): on the Overview and
+ * on the Matches tab's Upcoming, and only beside the round the page opens on.
+ * Another round the reader picked stands alone, and results have none.
+ */
+export function catchUpsOver(
+  tab: CompetitionTab,
+  rounds: readonly SeasonRound[],
+  round: SeasonRound | null,
+  list: MatchList | null,
+): CatchUpMatch[] {
+  const opening = defaultRound(rounds);
+  if (tab === 'overview') return round === opening ? catchUpMatches(rounds, round) : [];
+  if (list === null || list.view !== 'upcoming' || list.round !== opening) return [];
+  return catchUpMatches(rounds, list.round);
 }
 
 /** One heading of the card of catch-up matches: a day and a round (T-2393). */
