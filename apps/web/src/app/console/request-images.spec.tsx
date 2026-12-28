@@ -1,6 +1,6 @@
 import type { ConsoleRequestImage } from '@fmip/contracts';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isConsoleUpload, UPLOAD_HEADER } from './request-images/picture-route';
 import { CONSOLE_T } from '@/lib/console-lang';
 
@@ -27,6 +27,7 @@ const {
   inTurn,
   pictureUrl,
   sniffKind,
+  upload,
 } = await import('./request-images');
 const { RequestCard } = await import('./requests');
 
@@ -153,6 +154,87 @@ describe('pictures sent in a row', () => {
     expect(most).toBe(1);
     expect(order).toEqual([1, 2, 3, 4]);
     expect(sent.map((s) => s.status)).toEqual(['fulfilled', 'rejected', 'fulfilled', 'fulfilled']);
+  });
+});
+
+describe('an upload', () => {
+  /** The browser's own request, answered by hand. */
+  class Wire {
+    static made: Wire[] = [];
+    upload: { onprogress: ((e: object) => void) | null } = { onprogress: null };
+    onload: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    status = 0;
+    responseText = '';
+    aborted = false;
+    constructor() {
+      Wire.made.push(this);
+    }
+    open(): void {}
+    setRequestHeader(): void {}
+    send(): void {}
+    abort(): void {
+      this.aborted = true;
+    }
+    answer(status: number, body: object = {}): void {
+      this.status = status;
+      this.responseText = JSON.stringify(body);
+      this.onload!();
+    }
+  }
+  const file = new File(['x'], 'shot.png');
+  const send = (begin: () => boolean, progress: (share: number) => void = () => undefined) =>
+    upload('', REQUEST, file, '', { begin, progress }, CONSOLE_T.fa);
+  const settle = () => vi.advanceTimersByTimeAsync(0);
+
+  beforeEach(() => {
+    Wire.made = [];
+    vi.useFakeTimers();
+    vi.stubGlobal('XMLHttpRequest', Wire);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('sends nothing for a picture taken away before its turn (T-2413)', async () => {
+    let wanted = true;
+    const first = send(() => true);
+    const second = send(() => wanted);
+    const third = send(() => true);
+    await settle();
+    expect(Wire.made).toHaveLength(1);
+    wanted = false;
+    Wire.made[0]!.answer(201);
+    await settle();
+    expect(await second).toEqual({ ok: true, sent: false });
+    // The third is on its way, the second never was.
+    expect(Wire.made).toHaveLength(2);
+    Wire.made[1]!.answer(429, { message: 'Your other pictures are still being stored: x' });
+    expect(await first).toEqual({ ok: true, sent: true });
+    expect(await third).toMatchObject({
+      ok: false,
+      message: expect.stringMatching(/هنوز در حال ذخیره‌اند/),
+    });
+  });
+
+  it('is given up after two silent minutes, not while it moves, and lets the next one go (T-2413)', async () => {
+    const seen: number[] = [];
+    const stuck = send(
+      () => true,
+      (share) => seen.push(share),
+    );
+    const next = send(() => true);
+    await vi.advanceTimersByTimeAsync(100_000);
+    Wire.made[0]!.upload.onprogress!({ lengthComputable: true, loaded: 1, total: 4 });
+    await vi.advanceTimersByTimeAsync(100_000);
+    expect(seen).toEqual([0.25]);
+    expect(Wire.made[0]!.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(20_001);
+    expect(Wire.made[0]!.aborted).toBe(true);
+    expect(await stuck).toEqual({ ok: false, message: 'اتصال قطع شد؛ تصویر بارگذاری نشد.' });
+    Wire.made[1]!.answer(201);
+    expect(await next).toEqual({ ok: true, sent: true });
   });
 });
 
