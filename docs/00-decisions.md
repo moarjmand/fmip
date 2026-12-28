@@ -1371,3 +1371,22 @@ Accepted · 2026-12-27 · T-2333 · Builds on D-600 and D-601 · The maintainer 
 **Rejected.** *Marks as a score that orders the queue*: two people's taste would become a rule nobody decided. *A result kept when the experiment ends*: a second copy of figures the agreement may ask us to delete. *Instagram's API for the followers*: D-600. *A split test*: both halves would need the same match and the same hour, and we post one of each.
 
 **Consequences.** Migration `1765901981000`. The ceiling is counted by `overCeiling` of `console-acting` (D-591), as the console's other writes are.
+
+## D-603 — The page on how the posts were received: first what to do, then the evidence, then each post
+
+Accepted · 2026-12-27 · T-2334 · Builds on D-600 to D-602 and D-584 · Asked of the designer, the growth analyst and the social editor on the same day
+
+**Context.** Two people approve the posts, mostly on a phone, a few minutes at a time. An analytics page usually opens on totals and lines, and leaves "so what?" to its reader. With a few dozen posts the totals say little, and the largest loss we can see today is before a post is ever published.
+
+**Decision.**
+1. **`/social/analytics`, a page of its own** beside the approval queue and linked from its tabs, not a tab: it is read weekly, the queue daily, and it has its own read of the API. Opening it never asks Buffer, and there is no refresh button: the page says that Buffer is read once or twice a day, and when it last was.
+2. **In the order a person asks.** Can I trust the numbers (on, off, refused, older than two days, each in words)? Then **what to try next**, so that a phone's first screen says what to do, with links to the posts and the forms beside it. Four numbers of our own work follow: published, approved and never published, the wait for an approval, waiting now; then **why approved posts did not go out** and the same work week by week. Only then how each post was seen, what is seen more and the list of posts. What a person writes comes after the evidence, and the switch of reading, touched once or twice a year, last.
+3. **Every post is drawn, no average line.** One plot a network with its own scale: a circle for a card, a diamond for a clip, hollow while it has no seventh-day count, a dashed middle only from five comparable posts. The shape and the fill carry it, never a colour alone; the list under it is the same data as a table. Teal stays the model's and amber a warning's.
+4. **A comparison is a question with its posts under it**: both groups on one scale, then one sentence saying what they allow. One with too few posts is a line with how many it has, not a chart.
+5. **A post has an address** (`?post=`): its sheet opens under its own line without a script, with every count the network gives, those it does not named as "not supplied", a 0 that may mean "not reported" said so, its count at days 1, 3 and 7, whether it is still counted, and a link to it on the network.
+6. **Nothing invented to fill a space.** The first day's page says what is off and what is not there yet; an API that does not answer gives one sentence and no zeros; weeks from before any approval show a dash.
+7. **Both languages from the start** (D-584), with the page's words in tables of its own (`social-insights-words.ts`). Time runs left to right on the plots in both.
+
+**Rejected.** *A best-hour heat map and a ranking of competitions*: with our number of posts most cells hold none or one (D-601). *One score a post*: it would hide which count is missing. *Both networks on one axis*: people reached and times shown are different things.
+
+**Consequences.** The page shows figures that Buffer's terms keep off public pages: it is behind the console's session, marked `no-store`, and no screenshot of it goes in this repository. T-2335 adds the forms to the same page.
