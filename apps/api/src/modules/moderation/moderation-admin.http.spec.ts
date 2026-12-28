@@ -1,3 +1,4 @@
+import type { ModerationQueueResponse } from '@fmip/contracts';
 import { Test } from '@nestjs/testing';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Pool } from 'pg';
@@ -645,5 +646,51 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the moderati
       moderator: colleague,
       own_decision: true,
     });
+  });
+
+  it('takes a report of a robot, and neither warns nor restricts it (D-650)', async () => {
+    const robot = `agent-${RUN}`;
+    const { rows } = await pool.query<{ id: string }>(
+      `INSERT INTO user_account (kind, username, display_name, preferred_language, timezone,
+                                 accepted_rules_version, status)
+       VALUES ('robot', $1, 'Queue spec', 'en', 'UTC', NULL, 'suspended') RETURNING id`,
+      [robot],
+    );
+    ids.set(robot, rows[0]!.id);
+    const report = { subject_type: 'member', subject: robot, reason: 'other', detail: 'Rude.' };
+    // Hidden, it is nobody a reader could have met.
+    expect((await post('/reports', report, first)).statusCode).toBe(404);
+    await pool.query(`UPDATE user_account SET status = 'active' WHERE id = $1`, [rows[0]!.id]);
+    expect((await post('/reports', report, first)).statusCode).toBe(200);
+
+    const waiting = async () =>
+      (await get('/admin/moderation/queue', moderator))
+        .json<ModerationQueueResponse>()
+        .subjects.find((subject) => subject.username === robot);
+    const reports = (await waiting())!.reports.map((filed) => filed.id);
+    expect(reports).toHaveLength(1);
+    const decide = (outcome: string, extra: object = {}) =>
+      post(
+        '/admin/moderation/decisions',
+        { subject: robot, outcome, reason: 'Read it.', report_ids: reports, ...extra },
+        moderator,
+      );
+    for (const answer of [
+      await decide('warned'),
+      await decide('sanctioned', { sanction: { scope: 'contact', days: 3 } }),
+      await decide('content_removed', { item: { kind: 'message', id: rows[0]!.id } }),
+    ]) {
+      expect(answer.statusCode).toBe(400);
+      expect(answer.json().fields.outcome).toContain('no_action, content_removed');
+    }
+    expect(await waiting()).toBeDefined();
+    expect((await decide('content_removed')).statusCode).toBe(201);
+    expect(await waiting()).toBeUndefined();
+    // The answer is kept with the moderator's name, and nobody is told: a robot reads nothing.
+    expect((await auditFor(rows[0]!.id)).map((row) => row.reason)).toContain('Read it.');
+    const { rowCount } = await pool.query(`SELECT 1 FROM notification WHERE user_id = $1`, [
+      rows[0]!.id,
+    ]);
+    expect(rowCount).toBe(0);
   });
 });

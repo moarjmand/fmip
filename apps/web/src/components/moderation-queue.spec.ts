@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { ROBOT_OUTCOMES } from '@fmip/contracts';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -36,15 +37,21 @@ describe('the moderation queue page', () => {
   });
 
   it('offers every outcome and scope the contract has, with words for each', () => {
-    expect(QUEUE).toContain('MODERATION_OUTCOMES.map');
+    expect(QUEUE).toContain(': MODERATION_OUTCOMES.map');
     expect(QUEUE).toContain('SANCTION_SCOPES.map');
     // Keyed by the contract's unions, so a value added without words does not compile.
     expect(QUEUE).toContain('Record<ModerationOutcome, string>');
     expect(QUEUE).toContain('Record<(typeof SANCTION_SCOPES)[number], string>');
   });
 
+  it('names a robot as one, and offers it no warning and no restriction (D-650)', () => {
+    expect(QUEUE).toContain('data-testid="moderation-robot"');
+    expect(QUEUE).toContain('? ROBOT_OUTCOMES.map');
+    expect(ROBOT_OUTCOMES).toEqual(['no_action', 'content_removed']);
+  });
+
   it('asks for a reason, says the member reads it, and warns against naming the reporter (T-1973)', () => {
-    expect(QUEUE).toContain('label="Why (the member reads this)"');
+    expect(QUEUE).toContain("'Why (the member reads this)'");
     expect(QUEUE).toContain('Do not name or hint at who reported them.');
     const history = readFileSync(join(HERE, 'member-moderation-history.tsx'), 'utf8');
     expect(history).toContain('label="Why it is being lifted (the member reads this)"');
