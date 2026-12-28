@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3464), grouped by folder, with one line on
+Every file in the repository (3465), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -365,7 +365,7 @@ machine, `docs/18-handover.md`.
 - [`packages/contracts/src`](#packagescontractssrc) — 96
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 261
+- [`packages/db/migrations`](#packagesdbmigrations) — 262
 - [`packages/db/scripts`](#packagesdbscripts) — 15
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 3
 - [`packages/db/seed`](#packagesdbseed) — 7
@@ -2054,7 +2054,7 @@ machine, `docs/18-handover.md`.
 | `lock.ts` | When predictions and pending picks on a match are locked (T-051, T-2026, D-493): kick-off has passed, or the match has ever been in play (`first_live_at`), or its status is anything but scheduled or postponed. |
 | `pending-pick-store.ts` | SQLSTATE raised by `refuse_pending_pick_not_open()` (migration 1765901300000); the hint says why. |
 | `pending-pick.ts` | The rules of a pending pick that are not SQL (T-1740, D-361), pure, so the spec covers them without a database: what a body must be, what the member is told when they choose, what a choice does to the pick already waiti… |
-| `prediction-store.ts` | More versions this hour than the `prediction` ceiling allows (T-2037). |
+| `prediction-store.ts` | The match's home and away were turned since the pick was worked out (T-2392). |
 | `resubmission.ts` | Whether a submission says exactly what the member's newest version already says (T-2037, sec-2026-12-06-02): the same outcome, score, confidence, reason tags in the same order, and explanation -- every field a member su… |
 | `settle.ts` | The settlement rules (blueprint 6.6: "a postponed or abandoned match is void until a valid settlement rule is applied"). |
 | `settlement-store.ts` | One settled prediction as the rating engine reads it (T-053). |
@@ -5378,6 +5378,7 @@ machine, `docs/18-handover.md`.
 | `1765901993000_robots.sql` | The robots, their rules, and what each did with a match (T-2358, D-610). |
 | `1765902000000_competitors.sql` | The agents console's page of the site's competitors (T-2371, D-620): who they are, their pages and accounts, pictures of those that a person took, what was noted on a picture, and saved comparisons. |
 | `1765902001000_competitor-seed.sql` | The first competitors of the console's page, their pages and their accounts (T-2371, D-620), as the product strategist found and opened them on 2026-12-27; our own site is the first. |
+| `1765903000000_settlement-sides-turned.sql` | A pick set aside because its match was turned round (T-2392, D-645). |
 
 ## packages/db/scripts
 

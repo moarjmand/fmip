@@ -88,4 +88,11 @@ describe('settleOne', () => {
     ).toBeNull();
     expect(settleOne(prediction(), { kind: 'not_final' })).toBeNull();
   });
+
+  it('never judges a pick whose match was turned round after it was made', () => {
+    const turned = prediction({ current: { status: 'void', voidReason: 'sides_turned' } });
+    const postponed = verdictFor({ id: 'f', status: 'postponed', fullTime: null });
+    expect(settleOne(turned, settle)).toBeNull();
+    expect(settleOne(turned, postponed)).toBeNull();
+  });
 });

@@ -60,6 +60,8 @@ const met = (scores: string): Score[] =>
 const match = (home: SideFacts, away: SideFacts, over: Partial<MatchFacts> = {}): MatchFacts => ({
   fixture_id: '00000000-0000-4000-8000-000000000001',
   kickoff_at: '2030-05-10T18:00:00.000Z',
+  home_team_id: '00000000-0000-4000-8000-000000000002',
+  away_team_id: '00000000-0000-4000-8000-000000000003',
   at_home: true,
   home,
   away,
