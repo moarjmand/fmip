@@ -99,6 +99,14 @@ export class PredictionLockedError extends Error {
   }
 }
 
+/** The match's home and away were turned since the pick was worked out (T-2392). */
+export class SidesTurnedError extends Error {
+  constructor() {
+    super('the match was turned round');
+    this.name = 'SidesTurnedError';
+  }
+}
+
 /**
  * SQLSTATE raised by `refuse_over_rate()` and `refuse_prediction_over_rate()`
  * (migrations 1760000000000, 1765901902500).
@@ -175,16 +183,32 @@ export class PostgresPredictionStore {
    * writes nothing -- not even `updated_at` -- and answers the prediction as
    * it stands, `appended: false`. A version the hour's ceiling refuses
    * (`prediction_version_volume_guard`, PL005) is `PredictionRateLimitedError`.
+   *
+   * With `homeTeamId`, the pick is written only while that side is at home: under
+   * the lock `fixture-turn.mjs` takes for the match, so that a turn sets it
+   * aside or it is `SidesTurnedError`, never a pick on the old sides.
    */
   async submit(
     userId: string,
     fixtureId: string,
     input: PredictionInput,
+    homeTeamId?: string,
   ): Promise<{ prediction: Prediction; appended: boolean }> {
     const client = await this.pool.connect();
     let appended = true;
     try {
       await client.query('BEGIN');
+      if (homeTeamId !== undefined) {
+        await client.query(`SELECT pg_advisory_xact_lock(hashtext('settlement:' || $1::text))`, [
+          fixtureId,
+        ]);
+        const home = await client.query(
+          `SELECT 1 FROM fixture_participant
+            WHERE fixture_id = $1 AND side = 'home' AND team_id = $2`,
+          [fixtureId, homeTeamId],
+        );
+        if (home.rows.length === 0) throw new SidesTurnedError();
+      }
       const upsert = await client.query<{ id: string }>(
         `INSERT INTO user_prediction (user_id, fixture_id) VALUES ($1, $2)
            ON CONFLICT (user_id, fixture_id) DO UPDATE SET updated_at = now()

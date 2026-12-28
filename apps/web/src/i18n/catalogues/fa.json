@@ -2246,6 +2246,12 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175); T-2107, not yet reviewed by a translator."
   },
+  "auth.api.field.nameKept": {
+    "source": "names that begin with this word are kept; choose another",
+    "text": "نام‌هایی که با این کلمه شروع می‌شوند رزرو شده‌اند؛ نام دیگری بنویسید",
+    "status": "translated",
+    "note": "Written by the agent (T-2364); not yet reviewed by a translator."
+  },
   "auth.api.field.rules": {
     "source": "the platform rules must be accepted",
     "text": "باید قوانین پلتفرم را بپذیرید",
@@ -14283,6 +14289,11 @@
     "text": "نتیجه بیرون از زمین اعلام شد",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "history.void.sidesTurned": {
+    "source": "home and away were corrected after the pick",
+    "text": "میزبان و مهمان پس از پیش‌بینی اصلاح شد",
+    "status": "translated"
   },
   "history.earlier": {
     "source": {

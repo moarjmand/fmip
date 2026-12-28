@@ -31,7 +31,9 @@ The method of the `model-scientist` agent. Read `.claude/skills/team-charter/SKI
      (below): the 300 does not apply to it.
    - **a version with one fixed look:** its decision names the count and the conditions. Before the
      count, report the count only: no log loss, Brier, accuracy, difference or interval of it anywhere.
-     At the count, judge once, record it in `judgements`, and carry the verdict forward unchanged. No
+     At the count, judge once, record it in `judgements`, and carry the verdict forward unchanged; the
+     same day, ask for the look's date in the last column of `one_look` (`model-watch.sql`), or the next
+     run prints the figures again. No
      second look unless the maintainer asks, labelled, on matches played after the first.
      **`dixon-coles-elo@0.9.0` (D-450) has had its look: not met, 2026-12-21, on 1,027 paired
      matches** (mod-2026-12-21-01). Its retirement is a question on the desk (d-2026-12-21-02): until

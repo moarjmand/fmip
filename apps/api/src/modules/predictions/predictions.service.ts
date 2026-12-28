@@ -17,6 +17,7 @@ import {
   PostgresPredictionStore,
   PredictionLockedError,
   PredictionRateLimitedError,
+  SidesTurnedError,
 } from './internal/prediction-store';
 import { validateSubmission } from './internal/validation';
 
@@ -135,14 +136,22 @@ export class PredictionsService {
    * A robot's prediction (T-2361, D-610 point 5): the same check, lock and
    * hourly ceiling as a person's. It has no e-mail address to confirm and no
    * friends to tell. Whose account it is, the database says, not the caller.
+   * It worked the pick out with `homeTeamId` at home, and is told when that is
+   * no longer so (T-2392).
    */
   async submitAsRobot(
     robotId: string,
     fixtureId: string,
     body: unknown,
-  ): Promise<SubmitOutcome | { kind: 'not_a_robot' }> {
+    homeTeamId: string,
+  ): Promise<SubmitOutcome | { kind: 'not_a_robot' | 'sides_turned' }> {
     if (!(await this.store.isRobot(robotId))) return { kind: 'not_a_robot' };
-    return (await this.write(robotId, fixtureId, body)).outcome;
+    try {
+      return (await this.write(robotId, fixtureId, body, homeTeamId)).outcome;
+    } catch (error: unknown) {
+      if (error instanceof SidesTurnedError) return { kind: 'sides_turned' };
+      throw error;
+    }
   }
 
   /** The one way a prediction is written; `first` when the match had none of theirs before. */
@@ -150,6 +159,7 @@ export class PredictionsService {
     userId: string,
     fixtureId: string,
     body: unknown,
+    homeTeamId?: string,
   ): Promise<{ outcome: SubmitOutcome; first: boolean }> {
     const refused = (outcome: SubmitOutcome) => ({ outcome, first: false });
     const fixture = await this.store.fixtureLock(fixtureId);
@@ -162,7 +172,12 @@ export class PredictionsService {
     const validated = validateSubmission(body);
     if (!validated.ok) return refused({ kind: 'invalid', fields: validated.fields });
     try {
-      const { prediction, appended } = await this.store.submit(userId, fixtureId, validated.value);
+      const { prediction, appended } = await this.store.submit(
+        userId,
+        fixtureId,
+        validated.value,
+        homeTeamId,
+      );
       return {
         outcome: { kind: 'submitted', prediction },
         first: appended && prediction.versions.length === 1,

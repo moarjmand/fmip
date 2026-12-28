@@ -40,6 +40,10 @@ const RULES: readonly Rule[] = [
     key: 'auth.api.field.username',
   },
   { pattern: /^1 to 50 characters$/, key: 'auth.api.field.displayName' },
+  {
+    pattern: /^names that begin with this word are kept; choose another$/,
+    key: 'auth.api.field.nameKept',
+  },
   { pattern: /^the platform rules must be accepted$/, key: 'auth.api.field.rules' },
   { pattern: /^must be a country id$/, key: 'auth.api.field.country' },
   { pattern: /^unknown country$/, key: 'auth.api.field.unknownCountry' },

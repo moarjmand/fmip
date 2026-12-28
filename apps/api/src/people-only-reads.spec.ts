@@ -322,12 +322,15 @@ const READS: [file: string, table: Table, count: number, why: string][] = [
     1,
     'the name of a queue, not of the table',
   ],
+  [`${SCRIPTS}/fixture-turn.mjs`, NAME, 1, AUDITED],
   [
     `${SCRIPTS}/fixture-turn.mjs`,
-    NAME,
+    'user_prediction',
     1,
-    'every pick on the match: a robot’s pick would be turned round as well',
+    'the robots’ picks on the match, to set them aside; a person’s is read from person_prediction',
   ],
+  [`${SCRIPTS}/fixture-turn.mjs`, 'prediction_version', 1, ONE_PICK],
+  [`${SCRIPTS}/fixture-turn.mjs`, 'settlement', 1, 'whether those picks are settled already'],
   [
     `${SCRIPTS}/migration-check.mjs`,
     NAME,

@@ -18,6 +18,12 @@ describe('the identity API refusals in the reader’s language (T-2107)', () => 
     expect(apiWords('fa', 'Too many attempts. Try again in 42 minutes.')).toContain('۴۲');
   });
 
+  it('says that a name is kept as the API words it (T-2364)', () => {
+    expect(apiWords('fa', 'names that begin with this word are kept; choose another')).toBe(
+      'نام‌هایی که با این کلمه شروع می‌شوند رزرو شده‌اند؛ نام دیگری بنویسید',
+    );
+  });
+
   it('translates every field of a refusal and keeps the field names', () => {
     expect(
       apiFieldWords('fa', {

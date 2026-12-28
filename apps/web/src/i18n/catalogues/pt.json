@@ -1865,6 +1865,11 @@
     "text": "",
     "status": "untranslated"
   },
+  "auth.api.field.nameKept": {
+    "source": "names that begin with this word are kept; choose another",
+    "text": "",
+    "status": "untranslated"
+  },
   "auth.api.field.rules": {
     "source": "the platform rules must be accepted",
     "text": "",
@@ -11734,6 +11739,11 @@
   },
   "history.void.awarded": {
     "source": "result awarded off the pitch",
+    "text": "",
+    "status": "untranslated"
+  },
+  "history.void.sidesTurned": {
+    "source": "home and away were corrected after the pick",
     "text": "",
     "status": "untranslated"
   },

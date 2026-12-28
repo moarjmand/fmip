@@ -128,7 +128,7 @@ describe('every key is a key something renders', () => {
   it('has a call site for every key in the catalogue', () => {
     const keys = Object.keys(EN) as MessageKey[];
     // Every quoted word of the app once, rather than the whole app once a key:
-    // 3,400 keys over 6 MB took the test past its twenty seconds (T-2414).
+    // 3,400 keys over 6 MB took the test past its twenty seconds (T-2417).
     const named = new Set(
       sources(SRC).flatMap((file) =>
         [...readFileSync(file, 'utf8').matchAll(/(['"])(?=([\w.-]+)\1)/g)].map((m) => m[2]!),

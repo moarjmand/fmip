@@ -28,7 +28,11 @@ describe("a render's measure (T-2146)", () => {
     const dir = cgroup('usage_usec 1000000\n', '100\n');
     const measure = await startMeasure(dir, 5);
     writeFileSync(join(dir, 'memory.current'), '900\n');
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    // Many short waits, not one: a sample's read needs turns of the event loop, and on a
+    // loaded machine one wait of 30 ms can end before the sampler has had any (T-2337).
+    for (let turn = 0; turn < 40; turn += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
     writeFileSync(join(dir, 'memory.current'), '300\n');
     writeFileSync(join(dir, 'cpu.stat'), 'usage_usec 3500000\n');
     const figures = await measure.stop();
