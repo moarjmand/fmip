@@ -421,8 +421,9 @@ export default async function AdminPage({
             {audit.data.records.map((record) => (
               <li key={record.id} className="py-2" data-testid="audit-record">
                 <time dateTime={record.created_at}>{record.created_at}</time> · @
-                {record.actor.username} · {record.action} · {record.target_type} {record.target_id}{' '}
-                — {record.reason}
+                {record.actor.username} · {record.action} · {record.target_type} {record.target_id}
+                {record.rows > 1 && ` and ${record.rows - 1} more in the same save`} —{' '}
+                {record.reason}
                 <span className="block text-xs text-muted">
                   {JSON.stringify(record.previous)} → {JSON.stringify(record.next)}
                 </span>

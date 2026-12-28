@@ -215,6 +215,34 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('group thread
     expect(thread?.members).toEqual([]);
   });
 
+  it('names its match in the reader’s language, in the group and on the home page (T-2405)', async () => {
+    const language = `qgt-${RUN}`;
+    for (const [team, called] of [
+      [LIVERPOOL, `Liverpool G${RUN}`],
+      [ESTEGHLAL, `Esteghlal G${RUN}`],
+    ])
+      await pool.query(
+        `INSERT INTO entity_alias (entity_type, entity_id, alias, language, kind, source)
+         VALUES ('team', $1, $2, $3, 'name', 'test')`,
+        [team, called, language],
+      );
+    try {
+      const theirs = { home: `Liverpool G${RUN}`, away: `Esteghlal G${RUN}` };
+      const listed = await get(`/groups/${slug}/threads?locale=${language}`, ada);
+      const [thread] = (listed.json() as GroupThreadsResponse).threads;
+      expect(thread?.fixture).toMatchObject(theirs);
+
+      await post(`/me/conversations/${thread?.id}/messages`, { body: 'kick-off soon' }, ada);
+      const home = await get(`/me/group-discussions?locale=${language}`, bo);
+      expect(
+        (home.json() as GroupDiscussionsResponse).discussions.find((d) => d.id === thread?.id)
+          ?.fixture,
+      ).toMatchObject(theirs);
+    } finally {
+      await pool.query(`DELETE FROM entity_alias WHERE language = $1`, [language]);
+    }
+  });
+
   it('gives two members reaching for the same match the same room', async () => {
     const first = await post(`/groups/${slug}/threads`, { fixture_id: other }, ada);
     const second = await post(`/groups/${slug}/threads`, { fixture_id: other }, bo);

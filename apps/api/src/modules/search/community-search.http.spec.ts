@@ -286,6 +286,32 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('community se
     expect(found[0]!.score).toBe(0.5);
   });
 
+  it('reads a wildcard sign as itself in a headline, a group and a member (T-2406)', async () => {
+    // As `LIKE` wildcards both of these start every name of this suite.
+    for (const typed of ['qu_kk', '%kk']) {
+      const found = await search(`q=${encodeURIComponent(typed)}&limit=25`);
+      const whole = [
+        ...(found.stories ?? []).filter((x) => stories.includes(x.story_id)),
+        ...(found.groups ?? []).filter((x) => x.slug.includes(RUN)),
+        ...(found.members ?? []).filter((x) => x.username.includes(RUN)),
+      ].filter((x) => x.score === 1);
+      expect(whole, typed).toEqual([]);
+    }
+  });
+
+  it('answers signs alone with nothing found, in each kind asked for (T-2406)', async () => {
+    for (const typed of ['%%', '\u0640\u0640', '%\u0640'])
+      expect(await search(`q=${encodeURIComponent(typed)}&types=story,group,member`)).toMatchObject(
+        {
+          results: [],
+          stories: [],
+          groups: [],
+          members: [],
+        },
+      );
+    expect((await search('q=%25%25&types=team')).stories).toBeNull();
+  });
+
   it('answers null for a kind nobody asked for, and keeps the catalog list its own', async () => {
     const onlyGroups = await search(`${q}&types=group`);
     expect(onlyGroups.types).toEqual(['group']);

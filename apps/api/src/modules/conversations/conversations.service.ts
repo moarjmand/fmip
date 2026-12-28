@@ -25,9 +25,11 @@ import {
   type SharedCard,
 } from '@fmip/contracts';
 import { PG_POOL } from '../../database/database.module';
+import { LocalisedNamesService } from '../localised-names/localised-names.service';
 import { ModerationService } from '../moderation/moderation.service';
 import { CHAT_BUS, type ChatBus } from './internal/chat-bus';
 import {
+  type CardSides,
   CardStore,
   type ConversationRow,
   ConversationsStore,
@@ -179,6 +181,7 @@ export class ConversationsService {
     @Inject(PG_POOL) pool: Pool,
     private readonly moderation: ModerationService,
     @Inject(CHAT_BUS) private readonly bus: ChatBus,
+    private readonly names: LocalisedNamesService,
   ) {
     this.store = new ConversationsStore(pool);
     this.cards = new CardStore(pool);
@@ -191,9 +194,14 @@ export class ConversationsService {
    * score copied into a message when it was sent would be a stale number shown
    * as a current one, permanently, in a place nobody would think to go and fix
    * (rules 1 and 4).
+   *
+   * `locale` is the reader's language: a match and a prediction name their two
+   * sides in it (T-2405). A shared team or player needs nothing here, since it
+   * is an entity of its own and the answer's interceptor names it.
    */
   private async resolveCards(
     rows: Pick<MessageRow, 'card_kind' | 'card_id'>[],
+    locale: string | null = null,
   ): Promise<CardLookup> {
     const wanted = new Map<string, string[]>();
     for (const row of rows) {
@@ -208,6 +216,8 @@ export class ConversationsService {
       this.cards.people(wanted.get('person') ?? []),
       this.cards.predictions(wanted.get('prediction') ?? []),
     ]);
+
+    await this.nameSides([...fixtures.values(), ...predictions.values()], locale);
 
     const lookup: CardLookup = new Map();
     for (const [id, row] of fixtures) {
@@ -250,11 +260,31 @@ export class ConversationsService {
    * thread's subject is the fixture as it stands now rather than as it stood
    * when somebody opened the thread.
    */
-  private async subjectsFor(rows: ConversationRow[]): Promise<Map<string, FixtureCard>> {
+  private async subjectsFor(
+    rows: ConversationRow[],
+    locale: string | null,
+  ): Promise<Map<string, FixtureCard>> {
     const ids = [...new Set(rows.map((row) => row.fixture_id).filter((id) => id !== null))];
     if (ids.length === 0) return new Map();
     const fixtures = await this.cards.fixtures(ids);
+    await this.nameSides([...fixtures.values()], locale);
     return new Map([...fixtures].map(([id, row]) => [id, fixtureCard(id, row)]));
+  }
+
+  /** Puts the reader's names on the sides of rows just read (T-2405), in one look for all. */
+  private async nameSides(rows: CardSides[], locale: string | null): Promise<void> {
+    if (rows.length === 0 || locale === null) return;
+    const named = await this.names.localise(
+      rows.map((row) => ({
+        home: { id: row.home_id, name: row.home },
+        away: { id: row.away_id, name: row.away },
+      })),
+      locale,
+    );
+    rows.forEach((row, i) => {
+      row.home = named[i]!.home.name;
+      row.away = named[i]!.away.name;
+    });
   }
 
   /** The reactions, mentions and pins on a set of messages, in three queries. */
@@ -265,8 +295,8 @@ export class ConversationsService {
     return collectMarks(reactions, mentions, pinned, removals);
   }
 
-  async list(viewerId: string): Promise<ConversationSummary[]> {
-    return this.summarise(await this.store.conversationsFor(viewerId), viewerId);
+  async list(viewerId: string, locale: string | null = null): Promise<ConversationSummary[]> {
+    return this.summarise(await this.store.conversationsFor(viewerId), viewerId, locale);
   }
 
   /**
@@ -278,6 +308,7 @@ export class ConversationsService {
    */
   async activeGroupDiscussions(
     viewerId: string,
+    locale: string | null = null,
     now: Date = new Date(),
   ): Promise<{ discussions: ConversationSummary[]; since: Date }> {
     const since = new Date(now.getTime() - GROUP_DISCUSSIONS_HOURS * 3_600_000);
@@ -286,12 +317,13 @@ export class ConversationsService {
       since,
       GROUP_DISCUSSIONS_LIMIT,
     );
-    return { discussions: await this.summarise(rows, viewerId), since };
+    return { discussions: await this.summarise(rows, viewerId, locale), since };
   }
 
   private async summarise(
     rows: ConversationRow[],
     viewerId: string,
+    locale: string | null,
   ): Promise<ConversationSummary[]> {
     const ids = rows.map((row) => row.id);
     const [participants, latest] = await Promise.all([
@@ -308,9 +340,9 @@ export class ConversationsService {
 
     const newest = [...latest.values()];
     const [cards, marks, subjects] = await Promise.all([
-      this.resolveCards(newest),
+      this.resolveCards(newest, locale),
       this.marksFor(newest, viewerId),
-      this.subjectsFor(rows),
+      this.subjectsFor(rows, locale),
     ]);
     return rows.map((row) =>
       summary(row, members.get(row.id) ?? [], latest.get(row.id) ?? null, cards, marks, subjects),
@@ -327,6 +359,7 @@ export class ConversationsService {
   async threads(
     viewerId: string,
     slug: string,
+    locale: string | null = null,
   ): Promise<ConversationOutcome<ConversationSummary[]>> {
     const group = await this.store.groupBySlug(slug, viewerId);
     if (group === null) return { ok: false, reason: 'not_found' };
@@ -337,9 +370,9 @@ export class ConversationsService {
     const latest = await this.store.latest(ids);
     const newest = [...latest.values()];
     const [cards, marks, subjects] = await Promise.all([
-      this.resolveCards(newest),
+      this.resolveCards(newest, locale),
       this.marksFor(newest, viewerId),
-      this.subjectsFor(rows),
+      this.subjectsFor(rows, locale),
     ]);
     return {
       ok: true,
@@ -410,6 +443,7 @@ export class ConversationsService {
     viewerId: string,
     conversationId: string,
     before: number | null,
+    locale: string | null = null,
   ): Promise<ConversationPage | null> {
     const row = await this.store.participation(conversationId, viewerId);
     if (row === null) return null;
@@ -422,9 +456,9 @@ export class ConversationsService {
     const pins = await this.store.pins(conversationId);
     const everything = [...messages, ...latest.values(), ...pins];
     const [cards, marks, subjects] = await Promise.all([
-      this.resolveCards(everything),
+      this.resolveCards(everything, locale),
       this.marksFor(everything, viewerId),
-      this.subjectsFor([row]),
+      this.subjectsFor([row], locale),
     ]);
 
     return {
@@ -522,6 +556,7 @@ export class ConversationsService {
     viewerId: string,
     conversationId: string,
     rawTerm: string,
+    locale: string | null = null,
   ): Promise<ConversationSearchResponse | null> {
     const term = rawTerm.trim();
     const row = await this.store.participation(conversationId, viewerId);
@@ -530,7 +565,7 @@ export class ConversationsService {
 
     const { messages, more } = await this.store.search(conversationId, term, SEARCH_RESULT_LIMIT);
     const [cards, marks] = await Promise.all([
-      this.resolveCards(messages),
+      this.resolveCards(messages, locale),
       this.marksFor(messages, viewerId),
     ]);
     return { term, messages: messages.map((m) => message(m, cards, marks)), more };
