@@ -1,7 +1,7 @@
 import type { ConsoleCommandKind, ConsoleHeartbeat } from '@fmip/contracts';
 import { CONSOLE_SYNC_TIME_ZONE, consolePcState } from '@fmip/contracts/console';
 import { CONSOLE_T, type ConsoleT, type Words } from '@/lib/console-lang';
-import { SIGNUP_REASONS } from './site-words';
+import { TAPPED_REASONS } from './site-words';
 
 /**
  * The console's words for what reaches it in English (T-1725, D-352): the
@@ -615,6 +615,10 @@ const AUDIT_ACTIONS: Record<string, Words> = {
     fa: 'باز کردن گفت‌وگو یا بحث سایت',
     en: 'Site chat or discussion opened',
   },
+  // The site's robots (T-2363, D-615).
+  'robots.stopped': { fa: 'توقف ربات‌های سایت', en: 'Site robots stopped' },
+  'robots.started': { fa: 'روشن کردن ربات‌های سایت', en: 'Site robots started' },
+  'robots.hidden': { fa: 'پنهان کردن ربات‌های سایت', en: 'Site robots hidden' },
   'site.signups_closed': { fa: 'بستن ثبت‌نام سایت', en: 'Site sign-ups closed' },
   'site.signups_opened': { fa: 'باز کردن ثبت‌نام سایت', en: 'Site sign-ups opened' },
   'site.story_hidden': { fa: 'پنهان کردن خبر سایت', en: 'Site story hidden' },
@@ -770,7 +774,7 @@ export const TRIAGE_REASONS = {
  */
 export function auditReasonWords(reason: string, t: ConsoleT): string {
   if (t.lang === 'en') {
-    const stored = [...REJECT_REASONS, ...Object.values(TRIAGE_REASONS), ...SIGNUP_REASONS].find(
+    const stored = [...REJECT_REASONS, ...Object.values(TRIAGE_REASONS), ...TAPPED_REASONS].find(
       ({ fa }) => reason === fa || reason.startsWith(`${fa}: `),
     );
     if (stored !== undefined) return stored.en + reason.slice(stored.fa.length);

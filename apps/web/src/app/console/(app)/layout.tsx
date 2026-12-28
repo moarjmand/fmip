@@ -8,6 +8,7 @@ import { ConsoleNav, type ConsoleNavGroup } from '@/app/console/console-nav';
 import { LangSwitch } from '@/app/console/lang-switch';
 import { DESK_TITLE, menuBadge } from '@/app/console/desks';
 import { LiveHeartbeat } from '@/app/console/heartbeat-clock';
+import { ROBOTS_PATH, ROBOTS_TITLE } from '@/app/console/robot-words';
 import { SITE_PATH, SITE_TITLE } from '@/app/console/site-words';
 import { consoleT } from '@/lib/console-t-server';
 
@@ -52,6 +53,7 @@ const NAV = [
     links: [
       [SITE_PATH, SITE_TITLE],
       ['/members', { fa: 'کاربران سایت', en: 'Site members' }],
+      [ROBOTS_PATH, ROBOTS_TITLE],
       ['/server', { fa: 'وضعیت سرور', en: 'Server status' }],
       ['/providers', { fa: 'ارائه‌دهنده‌های داده', en: 'Data providers' }],
       ['/audit', { fa: 'کارنامه‌ی کنسول', en: 'Console log' }],
