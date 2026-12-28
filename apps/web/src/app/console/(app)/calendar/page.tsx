@@ -32,6 +32,7 @@ import { CalendarTabs } from '../../calendar-tabs';
 import { Card, PageTitle } from '../../ui';
 import { plural, type ConsoleT } from '@/lib/console-lang';
 import { consoleT } from '@/lib/console-t-server';
+import { written } from '../../markdown';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await consoleT();
@@ -435,7 +436,7 @@ export default async function ConsoleCalendarPage({ searchParams }: Props) {
               <ul className="flex flex-col text-sm [&>li+li]:border-t [&>li+li]:border-default">
                 {data.recent_reminders.map((r) => (
                   <li key={`${r.event_id}-${r.occurs_on}`} className="flex flex-col py-1.5">
-                    <span className="truncate font-bold" dir="auto">
+                    <span className="truncate font-bold" {...written(r.title)}>
                       {r.title}
                     </span>
                     <span className="text-xs text-muted">

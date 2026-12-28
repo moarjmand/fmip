@@ -10,12 +10,12 @@ const BARS = [
 
 /**
  * The Stadiomind mark (T-1492, D-262): three rounded bars, home, draw and
- * away, the forecast bar turned into a sign. Drawn inline so the header and
- * the share cards need no request for it.
+ * away, the forecast bar turned into a sign. Since T-2400 (D-630) the pages
+ * carry the Stadio Mind logo (`brand-logo.tsx`); this one stays on the share
+ * cards, the social pictures and the icons until T-2401.
  *
  * - `day` and `night` are the Design System's logos: the bars alone, in the
- *   colours for a paper or an ink ground. The header is on paper in either
- *   theme (D-198), and so are the share cards, so both take `day`.
+ *   colours for a paper or an ink ground.
  * - `tile` is `public/icons/mark.svg`, the source `scripts/make-icons.mjs`
  *   draws the favicon and the app icons from: the Night bars on an ink tile,
  *   at twice the logo's scale and centred (64 units = 2 x 24 + 16).
@@ -30,11 +30,9 @@ const BARS = [
 export function BrandMark({
   size,
   ground = 'day',
-  className,
 }: {
   size: number;
   ground?: 'day' | 'night' | 'tile';
-  className?: string;
 }): ReactElement {
   const tile = ground === 'tile';
   const colours = tile ? MARK_COLOURS.night : MARK_COLOURS[ground];
@@ -46,7 +44,6 @@ export function BrandMark({
       viewBox={tile ? '0 0 64 64' : '0 0 24 24'}
       width={size}
       height={size}
-      className={className}
       aria-hidden="true"
       focusable="false"
     >
