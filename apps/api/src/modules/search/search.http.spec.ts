@@ -132,6 +132,16 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('entity searc
     expect(ours(await search('q=zql'))[0]).toMatchObject({ id: COMPETITION, type: 'competition' });
   });
 
+  it('reads a per cent sign and an underscore as themselves, never as any letters (T-2406)', async () => {
+    // As wildcards each of these would start "Zebrafish Athletic".
+    for (const q of ['z%', 'z_b', '%ebrafish', '％ebrafish'])
+      expect(
+        ours(await search(`q=${encodeURIComponent(q)}`)).filter((r) => r.score === 1),
+        q,
+      ).toEqual([]);
+    expect(ours(await search('q=zebrafish'))[0]).toMatchObject({ id: TEAM, score: 1 });
+  });
+
   it('ranks the closer name first, keeps one row per entity and honours the type filter', async () => {
     const both = ours(await search(`q=${encodeURIComponent('zeb')}`));
     const ids = both.map((r) => r.id);

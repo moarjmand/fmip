@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { SearchEntityType, SearchResult, SearchTeamContext } from '@fmip/contracts';
 import { Pool, type QueryResultRow } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
+import { prefixOf } from './prefix';
 
 /**
  * How close a query must come to a name or alias to count (pg_trgm
@@ -192,7 +193,7 @@ const SEARCH_SQL = `
            'name'::text AS matched_on, NULL::text AS alias,
            GREATEST(
              word_similarity(search_key($1), search_key(t.name)),
-             CASE WHEN search_key(t.name) LIKE search_key($1) || '%' THEN 1 ELSE 0 END,
+             CASE WHEN search_key(t.name) LIKE ${prefixOf('search_key($1)')} THEN 1 ELSE 0 END,
              CASE WHEN t.short_name IS NOT NULL AND search_key(t.short_name) = search_key($1) THEN 1 ELSE 0 END,
              CASE WHEN t.code IS NOT NULL AND lower(t.code) = search_key($1) THEN 1 ELSE 0 END
            ) AS score,
@@ -200,7 +201,7 @@ const SEARCH_SQL = `
       FROM team t
      WHERE 'team' = ANY($2::text[]) AND t.is_active
        AND (search_key($1) <% search_key(t.name)
-            OR search_key(t.name) LIKE search_key($1) || '%'
+            OR search_key(t.name) LIKE ${prefixOf('search_key($1)')}
             OR (t.short_name IS NOT NULL AND search_key(t.short_name) = search_key($1))
             OR (t.code IS NOT NULL AND lower(t.code) = search_key($1)))
     UNION ALL
@@ -208,7 +209,7 @@ const SEARCH_SQL = `
     SELECT 'competition', c.id, c.name, 'name', NULL,
            GREATEST(
              word_similarity(search_key($1), search_key(c.name)),
-             CASE WHEN search_key(c.name) LIKE search_key($1) || '%' THEN 1 ELSE 0 END,
+             CASE WHEN search_key(c.name) LIKE ${prefixOf('search_key($1)')} THEN 1 ELSE 0 END,
              CASE WHEN c.short_name IS NOT NULL AND search_key(c.short_name) = search_key($1) THEN 1 ELSE 0 END
            ),
            search_key(c.name) = search_key($1)
@@ -232,8 +233,8 @@ const SEARCH_SQL = `
            GREATEST(
              word_similarity(search_key($1), search_key(p.full_name)),
              COALESCE(word_similarity(search_key($1), search_key(p.known_as)), 0),
-             CASE WHEN search_key(p.full_name) LIKE search_key($1) || '%' THEN 1 ELSE 0 END,
-             CASE WHEN p.known_as IS NOT NULL AND search_key(p.known_as) LIKE search_key($1) || '%' THEN 1 ELSE 0 END
+             CASE WHEN search_key(p.full_name) LIKE ${prefixOf('search_key($1)')} THEN 1 ELSE 0 END,
+             CASE WHEN p.known_as IS NOT NULL AND search_key(p.known_as) LIKE ${prefixOf('search_key($1)')} THEN 1 ELSE 0 END
            ),
            search_key(p.full_name) = search_key($1) OR COALESCE(search_key(p.known_as) = search_key($1), false)
       FROM person p
@@ -241,9 +242,9 @@ const SEARCH_SQL = `
       LEFT JOIN person sv ON sv.id = pm.into_person_id
      WHERE 'person' = ANY($2::text[])
        AND (search_key($1) <% search_key(p.full_name)
-            OR search_key(p.full_name) LIKE search_key($1) || '%'
+            OR search_key(p.full_name) LIKE ${prefixOf('search_key($1)')}
             OR search_key($1) <% search_key(p.known_as)
-            OR search_key(p.known_as) LIKE search_key($1) || '%')
+            OR search_key(p.known_as) LIKE ${prefixOf('search_key($1)')})
     UNION ALL
     -- Aliases of any kind, each resolved to its entity's canonical name.
     SELECT a.entity_type, a.entity_id,
@@ -255,13 +256,13 @@ const SEARCH_SQL = `
            'alias', a.alias,
            GREATEST(
              word_similarity(search_key($1), search_key(a.alias)),
-             CASE WHEN search_key(a.alias) LIKE search_key($1) || '%' THEN 1 ELSE 0 END
+             CASE WHEN search_key(a.alias) LIKE ${prefixOf('search_key($1)')} THEN 1 ELSE 0 END
            ),
            search_key(a.alias) = search_key($1)
       FROM entity_alias a
      WHERE a.entity_type = ANY($2::text[])
        AND (search_key($1) <% search_key(a.alias)
-            OR search_key(a.alias) LIKE search_key($1) || '%')
+            OR search_key(a.alias) LIKE ${prefixOf('search_key($1)')})
   ),
   best AS (
     SELECT DISTINCT ON (type, id) type, id, name, matched_on, alias, score, exact
