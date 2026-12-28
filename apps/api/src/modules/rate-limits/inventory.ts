@@ -272,6 +272,47 @@ export const CEILINGS: readonly CeilingDefinition[] = [
       'POST /console/members/:id/verification',
     ],
   },
+  // T-2304 (D-590): what the console changes of the site's settings. Counted
+  // from the person's own `console_audit` rows this hour, in the change's
+  // transaction; pausing and closing sign-ups have none (`EXEMPT`).
+  {
+    action: 'console_site_publish',
+    subject: 'console_user',
+    enforced: 'api',
+    what: "Matches put first on the site's home page from the agents console, each with a note every reader sees.",
+    routes: ['POST /console/site/matches/:id/feature'],
+  },
+  {
+    action: 'console_site_change',
+    subject: 'console_user',
+    enforced: 'api',
+    what: "Changes to the site's settings from the agents console: the chat or the panels opened again, a story hidden or shown, a featured match ended, a language held back or offered again, the competitions' order saved, sign-ups opened again.",
+    routes: [
+      'POST /console/site/switches/:name/resume',
+      'POST /console/site/stories/:id/hide',
+      'POST /console/site/stories/:id/show',
+      'POST /console/site/matches/:id/clear',
+      'POST /console/site/languages/:locale/hold',
+      'POST /console/site/languages/:locale/release',
+      'PUT /console/site/order',
+      'POST /console/site/signups/open',
+    ],
+  },
+  // T-2333 (D-602): counted from the person's own audit rows of these five in
+  // the clock hour, in the write's transaction.
+  {
+    action: 'console_social_learning',
+    subject: 'console_user',
+    enforced: 'api',
+    what: "What the agents console's people write down about the social posts: a mark on a post, an experiment and its end, a network's followers.",
+    routes: [
+      'PUT /console/social/insights/posts/:id/mark',
+      'DELETE /console/social/insights/posts/:id/mark',
+      'POST /console/social/insights/experiments',
+      'POST /console/social/insights/experiments/:id/end',
+      'PUT /console/social/insights/followers',
+    ],
+  },
   // T-1880: a test message is a request from the API to a push service for each
   // of the caller's browsers. Counted from the person's own `calendar.push_test`
   // audit rows this hour, before anything is sent.
@@ -504,6 +545,12 @@ export const EXEMPT: Readonly<Record<string, string>> = {
   'DELETE /console/session': "Ends the caller's own console session; nothing is created.",
   'POST /console/invitations/accept':
     'Opens a console account from a one-time invitation made on the server: the token is 256 random bits and is spent by the first use.',
+  // T-2304 (D-590): stopping the members' writing is never refused by a count.
+  'POST /console/site/switches/:name/pause':
+    'Pauses the chat or the match panels from the agents console: one of two switches, set in place, so a repeat is refused as already paused; opening it again is what is counted.',
+  // T-2308 (D-592): nor is closing the door to new accounts.
+  'POST /console/site/signups/close':
+    'Closes sign-ups from the agents console: one switch, set in place, so a repeat is refused as already closed; opening them again asks for the console password and is what is counted.',
   // T-1908: withdrawing a finding's triage command still in the queue; it creates nothing.
   'DELETE /console/commands/:id': CONSOLE_PERSON,
   'POST /console/board': CONSOLE_PERSON,
@@ -535,6 +582,9 @@ export const EXEMPT: Readonly<Record<string, string>> = {
   // Either person (D-427 as built in T-1836: the teammate owns the Buffer
   // account and enters its key); only a kind's level is the owner's alone.
   'POST /console/social/key': `${CONSOLE_PERSON} Either of the two; the key is sealed in place, one row, and never returned.`,
+  // T-2333 (D-602): never held to an hour's ceiling, so reading can always be stopped.
+  'POST /console/social/insights/reading': `${CONSOLE_PERSON} One switch, set in place; a repeat is refused.`,
+  'POST /console/social/insights/delete': `${CONSOLE_PERSON} It deletes the counts that were read and turns reading off, with a reason.`,
   'POST /console/social/key/clear': `${CONSOLE_PERSON} Either of the two, with a reason; it clears the one row.`,
 };
 

@@ -710,13 +710,13 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         expect([...PUBLIC_WRITES].filter((r) => !routes.has(r))).toEqual([]);
       });
 
-      it('the agents console canvas and member writes refuse a body a cross-site form can send (T-1856, T-2289)', async () => {
-        // The canvas (D-441) and the members (D-575) are the console's posture:
+      it('the agents console canvas, member and site writes refuse a body a cross-site form can send (T-1856, T-2289, T-2304)', async () => {
+        // The canvas (D-441), the members (D-575) and the site (D-590) are the console's posture:
         // SameSite cookie, no change on GET, no form-encoded body reaches a handler.
         const writes = [...routes].filter(
-          (r) => isWrite(r) && / \/console\/(canvas|members)\//.test(r),
+          (r) => isWrite(r) && / \/console\/(canvas|members|site|social)\//.test(r),
         );
-        expect(writes.length).toBeGreaterThanOrEqual(10);
+        expect(writes.length).toBeGreaterThanOrEqual(19);
         const accepted: string[] = [];
         for (const route of writes) {
           const { method, path } = parts(route);
@@ -726,6 +726,22 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
           if (response.statusCode !== 415) accepted.push(`${route} -> ${response.statusCode}`);
         }
         expect(accepted, 'console writes that took a form-encoded body').toEqual([]);
+      });
+
+      it('every read of the agents console refuses a guest and a member of the site (T-2332)', async () => {
+        // Read before there is an account: its 256-bit token is the right to it.
+        const byToken = 'GET /console/invitations/:token';
+        const reads = [...routes].filter((r) => /^GET \/console(\/|$)/.test(r) && r !== byToken);
+        expect(reads.length).toBeGreaterThanOrEqual(20);
+        const accepted: string[] = [];
+        for (const route of reads) {
+          const { method, path } = parts(route);
+          for (const who of [undefined, 'member'] as const) {
+            const { statusCode } = await inject(method, concrete(path), who);
+            if (statusCode !== 401) accepted.push(`${route} -> ${who ?? 'guest'} ${statusCode}`);
+          }
+        }
+        expect(accepted, 'console reads somebody without a console session got').toEqual([]);
       });
 
       it('every /me route refuses a guest', async () => {

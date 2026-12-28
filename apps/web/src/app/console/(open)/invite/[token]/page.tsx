@@ -5,10 +5,14 @@ import { ConsoleForm } from '../../../console-form';
 import { inputClass } from '../../../ui';
 import { consoleT } from '@/lib/console-t-server';
 import { Own } from '../../../own';
+import { LangSwitch } from '../../../lang-switch';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await consoleT();
-  return { title: t('دعوت', 'Invitation'), referrer: 'no-referrer' };
+  // `no-referrer` makes a browser name no origin with a form it posts itself, and
+  // Next refuses such a form: before the page's script had loaded, nothing here
+  // worked (T-2322). The address, a key, still reaches no other site.
+  return { title: t('دعوت', 'Invitation'), referrer: 'same-origin' };
 }
 export const dynamic = 'force-dynamic';
 
@@ -98,6 +102,9 @@ export default async function ConsoleInvitationPage({
             </ConsoleForm>
           </>
         )}
+        <div className="mt-5 flex justify-center border-t border-default pt-4">
+          <LangSwitch />
+        </div>
       </div>
     </main>
   );

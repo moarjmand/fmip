@@ -2,9 +2,10 @@
 
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { type ConsoleFormState, queueCommand } from '@/lib/console-actions';
-import { inline } from './markdown';
+import { inline, written } from './markdown';
 import { inputClass } from './ui';
 import { useT } from '#console-t';
+import { useWordedNow } from './lang-context';
 
 /** One option as the form draws it: a radio card with its label, what it does, and the asker's mark. */
 export interface DecisionOption {
@@ -48,6 +49,7 @@ export function DecisionForm({
     { error: null, done: null },
   );
   const [choice, setChoice] = useState<string | null>(null);
+  const worded = useWordedNow(state);
   const form = useRef<HTMLFormElement>(null);
   const confirmHeading = useRef<HTMLParagraphElement>(null);
   const success = useRef<HTMLDivElement>(null);
@@ -77,7 +79,7 @@ export function DecisionForm({
             <>Decision recorded{chosen ? `: ${chosen.label}` : ''}</>,
           )}
         </p>
-        <p className="mt-1 text-xs text-muted">{state.done}</p>
+        {worded && <p className="mt-1 text-xs text-muted">{state.done}</p>}
       </div>
     );
   }
@@ -117,7 +119,7 @@ export function DecisionForm({
             />
             <span className="flex min-w-0 flex-col gap-1">
               <span className="flex flex-wrap items-center gap-2">
-                <span className="text-sm leading-6 font-bold text-fg" dir="auto">
+                <span className="text-sm leading-6 font-bold text-fg" {...written(option.label)}>
                   {option.label}
                 </span>
                 {option.recommended && (
@@ -130,7 +132,10 @@ export function DecisionForm({
                 )}
               </span>
               {option.detail !== null && (
-                <span className="text-sm leading-6 text-muted" dir="auto">
+                <span
+                  className="text-start text-sm leading-6 text-muted"
+                  {...written(option.detail)}
+                >
                   {inline(option.detail)}
                 </span>
               )}
@@ -190,7 +195,7 @@ export function DecisionForm({
           <p ref={confirmHeading} tabIndex={-1} className="text-sm font-bold text-fg">
             {t('این تصمیم ثبت شود؟', 'Record this decision?')}
           </p>
-          <p className="text-sm text-fg" dir="auto">
+          <p className="text-sm text-fg" {...written(chosen.label)}>
             {chosen.label}
           </p>
           <p className="text-xs text-muted">
@@ -230,7 +235,7 @@ export function DecisionForm({
       )}
 
       <p role="status" aria-live="polite" className="text-sm">
-        {state.error !== null && <span className="text-danger">{state.error}</span>}
+        {worded && state.error !== null && <span className="text-danger">{state.error}</span>}
       </p>
     </form>
   );

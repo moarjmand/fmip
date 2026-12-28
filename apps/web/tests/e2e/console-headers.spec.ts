@@ -122,11 +122,66 @@ test.describe('the console’s sign-in page in a browser', () => {
       // The form is a server action: its answer comes back under the policy.
       await page.locator('input[name="username"]').fill('nobody');
       await page.locator('input[name="password"]').fill('not-a-password');
-      await page.locator('button[type="submit"]').click();
+      await page.locator('form:has(input[name="username"]) button[type="submit"]').click();
       await expect(page.locator('form [role="status"] span')).not.toBeEmpty();
       await expect(page).toHaveURL(/\/login$/);
 
       expect(await refused()).toEqual([]);
+    });
+
+    // T-2320 (D-584): the choice is the browser's, kept in the console's own cookie.
+    test(`${name}: in English at the press of a button, still after a reload, and back`, async ({
+      page,
+      baseURL,
+    }) => {
+      const refused = await watchPolicy(page);
+      await page.goto(typeof url === 'string' ? url : `${url(baseURL!)}/login`);
+      const html = page.locator('html');
+      await page.getByRole('button', { name: 'English', exact: true }).click();
+      await expect(html).toHaveAttribute('lang', 'en');
+      await expect(html).toHaveAttribute('dir', 'ltr');
+      // T-2322: in the face the console loads, not the site's Latin one that it does not.
+      await expect(page.locator('body')).toHaveCSS('font-family', /^"?Vazirmatn/);
+      await expect(page.locator('h1')).toHaveText('Sign in to the agents console');
+      await page.reload();
+      await expect(html).toHaveAttribute('dir', 'ltr');
+      // The form in the browser speaks the same language as the page around it.
+      await page.locator('input[name="username"]').fill('nobody');
+      await page.locator('input[name="password"]').fill('not-a-password');
+      await page.locator('form:has(input[name="username"]) button[type="submit"]').click();
+      await expect(page.locator('form [role="status"] span')).toHaveText(/[a-z]{3}/);
+      await page.getByRole('button', { name: 'فارسی', exact: true }).click();
+      await expect(html).toHaveAttribute('dir', 'rtl');
+      // T-2322: the answer was worded in English, so it goes; what was typed stays.
+      await expect(page.locator('form [role="status"] span')).toHaveCount(0);
+      await expect(page.locator('input[name="username"]')).toHaveValue('nobody');
+      // Back in the answer's language, it stays gone: it was read.
+      await page.getByRole('button', { name: 'English', exact: true }).click();
+      await expect(html).toHaveAttribute('dir', 'ltr');
+      await expect(page.locator('form [role="status"] span')).toHaveCount(0);
+      expect(await refused()).toEqual([]);
+    });
+  }
+});
+
+// T-2322: an invitation is opened from a mail, often on a phone: its forms work before the page's
+// script has loaded. A browser posts them itself then, and must name the origin it posts from.
+test.describe('an invitation without the page’s script', () => {
+  test.use({ javaScriptEnabled: false });
+  for (const { name, url } of [
+    { name: 'under the path', url: () => '/agents/invite/no-such-token' },
+    {
+      name: 'on its own host',
+      url: (base: string) => `${base.replace('127.0.0.1', CONSOLE_HOST)}/invite/no-such-token`,
+    },
+  ]) {
+    test(`${name}: its button is answered`, async ({ page, baseURL }) => {
+      await page.goto(url(baseURL!));
+      const html = page.locator('html');
+      await expect(html).toHaveAttribute('lang', 'fa');
+      await page.getByRole('button', { name: 'English', exact: true }).click();
+      await expect(html).toHaveAttribute('lang', 'en');
+      await expect(page).toHaveURL(/\/invite\/no-such-token/);
     });
   }
 });

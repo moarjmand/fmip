@@ -27,11 +27,38 @@
   }
 
   /*
+   * The English console is drawn in the Persian one's face (T-2322): it holds
+   * both scripts and is what the console loads. The site's Latin faces
+   * (`site-fonts.css`) are not, so its English stood in the device's Arial.
+   */
+  html:root:lang(en):has(> .console-root) {
+    --font-sans: 'Vazirmatn Variable', 'Vazirmatn Fallback', system-ui, sans-serif;
+    --font-mono: var(--font-sans);
+  }
+
+  /*
    * On the English console a box still holds Persian (T-2299): each line of
    * it runs the way it was written, and starts at that side.
    */
   html[lang='en'] .console-root :is(input, textarea):not([dir]) {
     unicode-bidi: plaintext;
     text-align: start;
+  }
+
+  /*
+   * And a name, a title or a line of it stands where the page's own lines
+   * start, while its words run their own way. A text of several lines
+   * (`whitespace-pre-*`, `text-start`) keeps its own side.
+   */
+  .console-root:lang(en)
+    :is([dir='auto'], [data-written]):not(
+      input,
+      textarea,
+      [class*='whitespace-pre'],
+      [class*='text-center'],
+      [class*='text-start']
+    ) {
+    text-align: -webkit-match-parent;
+    text-align: match-parent;
   }
 }

@@ -4,9 +4,12 @@ import { useActionState, useEffect, useRef, useState } from 'react';
 import type { ConsoleMemberActing } from '@fmip/contracts';
 import { CONSOLE_MEMBER_REASON_MAX } from '@fmip/contracts/console';
 import { type MemberActionState, actOnMember } from '@/lib/console-actions';
+import { DANGER, FIELD, PRIMARY, SECONDARY } from './form-styles';
 import { ACTING_WORDS } from './member-words';
+import { PASSWORD_WORDS } from './password-words';
 import { useT } from '#console-t';
 import type { ConsoleT } from '@/lib/console-lang';
+import { useWordedNow } from './lang-context';
 
 /**
  * What a console person does to a member (T-2289, D-575): see the whole
@@ -43,14 +46,6 @@ interface Row {
   /** Why there is nothing to do now. */
   idle?: string;
 }
-
-const BUTTON =
-  'inline-flex min-h-touch shrink-0 items-center justify-center rounded-control px-4 text-sm font-bold disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
-const PRIMARY = `${BUTTON} bg-brand text-on-brand`;
-const DANGER = `${BUTTON} border border-danger bg-canvas text-danger`;
-const SECONDARY = `${BUTTON} border border-strong bg-canvas text-fg`;
-const FIELD =
-  'w-full rounded-control border border-strong bg-canvas px-3 text-sm text-fg focus:outline-2 focus:outline-focus';
 
 export function rowsOf(view: MemberActionsView, t: ConsoleT): Row[] {
   return [
@@ -129,6 +124,7 @@ export function MemberActions({ view }: { view: MemberActionsView }) {
   });
   const open = choice.under === state || state.error !== null ? choice.open : null;
   const [hidden, setHidden] = useState<MemberActionState | null>(null);
+  const worded = useWordedNow(state);
   const said = useRef<HTMLDivElement>(null);
   const buttons = useRef(new Map<Row['key'], HTMLButtonElement>());
 
@@ -152,9 +148,9 @@ export function MemberActions({ view }: { view: MemberActionsView }) {
         aria-live="polite"
         className="text-sm outline-none [&:not(:empty)]:mb-3"
       >
-        {state.done !== null && hidden !== state && (
+        {state.done !== null && hidden !== state && (worded || state.email !== undefined) && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-tile border border-success p-3 text-fg">
-            <p>{state.done}</p>
+            {worded && <p>{state.done}</p>}
             {state.email !== undefined && (
               <>
                 <bdi dir="ltr" className="font-bold break-all select-all">
@@ -203,7 +199,7 @@ export function MemberActions({ view }: { view: MemberActionsView }) {
                     setChoice({ under: state, open: open === row.key ? null : row.key })
                   }
                 >
-                  {open === row.key ? t('بستن', 'Close') : t('انتخاب…', 'Choose…')}
+                  {open === row.key ? t('بستن', 'Close') : `${row.submit}…`}
                   <span className="sr-only"> {row.title}</span>
                 </button>
               )}
@@ -249,7 +245,8 @@ export function ActionForm({
   useEffect(() => why.current?.focus(), []);
   // An answer from before this form opened was given to another.
   const [before] = useState(state);
-  const refused = state === before ? null : state.error;
+  const worded = useWordedNow(state);
+  const refused = state === before || !worded ? null : state.error;
   useEffect(() => {
     if (refused !== null) (password.current ?? why.current)?.focus();
   }, [state, refused]);
@@ -297,15 +294,8 @@ export function ActionForm({
       </label>
       {row.password && (
         <label className="flex flex-col gap-1 md:max-w-sm">
-          <span className="text-sm font-bold text-fg">
-            {t('رمز کنسول خودتان', 'Your own console password')}
-          </span>
-          <span className="text-xs text-muted">
-            {t(
-              'تا کسی که کنسول باز شما را دارد نتواند این کار را بکند.',
-              'So that someone holding your open console cannot do this.',
-            )}
-          </span>
+          <span className="text-sm font-bold text-fg">{t(PASSWORD_WORDS.label)}</span>
+          <span className="text-xs text-muted">{t(PASSWORD_WORDS.why)}</span>
           <input
             ref={password}
             type="password"

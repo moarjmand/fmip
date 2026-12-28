@@ -1,0 +1,581 @@
+/*
+ * The Stadio Mind header and the home page's stand (T-2400, D-630). The
+ * drawings beside this file are written by `scripts/make-stand.mjs`: masks,
+ * whose colour is given here by a token, so one file serves every theme, and
+ * `ball.svg`, a picture with the ball's own colours, the same on any ground.
+ * They are asked for only where they are drawn, and never by a lite page
+ * (D-205; the end of this file).
+ */
+
+/* ---- The bar: the line, the ball on it, the logo and the search field ---- */
+
+/* The line the ball lies on: 2px at the header's foot, inside its height. */
+.site-header {
+  --ball: url('./ball.svg');
+
+  background-image: linear-gradient(var(--token-border), var(--token-border));
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  background-size: 100% 2px;
+}
+
+/* The logo, by the header's height: 36px tall on a phone, 35 where the row is
+   tightest, 42 from 1280px. Its arcs are heavier than its foot, so it stands
+   2px above the middle. */
+.site-home > .site-logo {
+  inline-size: auto;
+  block-size: 2.25rem;
+  margin-block-end: 0.25rem;
+}
+
+@media (width >= 64rem) {
+  .site-home > .site-logo {
+    block-size: 2.1875rem;
+  }
+}
+
+@media (width >= 80rem) {
+  .site-home > .site-logo {
+    block-size: 2.625rem;
+  }
+}
+
+/*
+ * From 1024px the current entry is ink and heavier, with the ball under it on
+ * the line and the ball's way there behind it, from the row's start. In the
+ * phone's Menu, and inside More, it stays on the raised surface.
+ */
+@media (width >= 64rem) {
+  .primary-nav {
+    /* From an entry's foot to the header's line. */
+    --to-line: 0.4375rem;
+  }
+
+  /* The match page's bar is half a rem taller. */
+  :root:has([data-match-root]) .primary-nav {
+    --to-line: 0.6875rem;
+  }
+
+  .primary-nav > li > .nav-entry,
+  .primary-nav > li > details > .nav-entry {
+    position: relative;
+    background: none;
+    padding-inline: 0.28rem;
+    font-size: 0.84375rem;
+  }
+
+  .primary-nav:lang(fa) > li > .nav-entry,
+  .primary-nav:lang(fa) > li > details > .nav-entry {
+    padding-inline: 0.5rem;
+  }
+
+  .primary-nav > li > .nav-entry[aria-current='page'],
+  .primary-nav > li > details > .nav-entry[data-on] {
+    font-weight: 800;
+  }
+
+  .primary-nav > li > .nav-entry[aria-current='page']::before,
+  .primary-nav > li > details > .nav-entry[data-on]::before {
+    position: absolute;
+    inset-block-end: calc(-1 * var(--to-line));
+    inset-inline: -1.75rem 50%;
+    block-size: 0.25rem;
+    border-radius: 0.25rem;
+    background: linear-gradient(90deg, transparent, var(--token-brand));
+    content: '';
+    pointer-events: none;
+  }
+
+  [dir='rtl'] .primary-nav > li > .nav-entry[aria-current='page']::before,
+  [dir='rtl'] .primary-nav > li > details > .nav-entry[data-on]::before {
+    background: linear-gradient(270deg, transparent, var(--token-brand));
+  }
+
+  .primary-nav > li > .nav-entry[aria-current='page']::after,
+  .primary-nav > li > details > .nav-entry[data-on]::after {
+    position: absolute;
+    inset-block-end: calc(-0.4375rem - var(--to-line));
+    inset-inline-start: calc(50% - 0.5625rem);
+    inline-size: 1.125rem;
+    block-size: 1.125rem;
+    background: var(--ball) center / contain no-repeat;
+    content: '';
+    pointer-events: none;
+  }
+}
+
+@media (width >= 80rem) {
+  .primary-nav > li > .nav-entry,
+  .primary-nav > li > details > .nav-entry {
+    padding-inline: 0.65rem;
+    font-size: 0.90625rem;
+  }
+
+  .primary-nav:lang(fa) > li > .nav-entry,
+  .primary-nav:lang(fa) > li > details > .nav-entry {
+    padding-inline: 0.75rem;
+  }
+}
+
+/*
+ * Below 1024px the ball rolls along the line as the page is read, by the
+ * browser's own scroll timeline: no script, and nothing at all where the
+ * browser has none, where the reader asked for less motion, or on the match
+ * page, whose header scrolls away. Only transforms move, so nothing is laid
+ * out again while the page scrolls (the lesson of T-2050): the trail is
+ * scaled, and the ball is drawn at the end of a strip as wide as the header,
+ * which slides in from the start.
+ */
+@keyframes header-trail {
+  from {
+    transform: scaleX(0);
+  }
+
+  to {
+    transform: none;
+  }
+}
+
+@keyframes header-ball {
+  from {
+    transform: translateX(calc((1.3125rem - 100%) * var(--toward-end)));
+  }
+
+  to {
+    transform: none;
+  }
+}
+
+@media (width < 64rem) and (height >= 28rem) and (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    :root:not([data-motion='reduce'], :has([data-match-root])) .site-header::before {
+      position: absolute;
+      inset-block-end: -1px;
+      inset-inline: 0;
+      block-size: 0.25rem;
+      transform-origin: 0 50%;
+      border-radius: 0.25rem;
+      background: linear-gradient(90deg, transparent, var(--token-brand));
+      content: '';
+      pointer-events: none;
+      animation: header-trail linear both;
+      animation-timeline: scroll(root);
+    }
+
+    :root[dir='rtl']:not([data-motion='reduce'], :has([data-match-root])) .site-header::before {
+      transform-origin: 100% 50%;
+      background: linear-gradient(270deg, transparent, var(--token-brand));
+    }
+
+    :root:not([data-motion='reduce'], :has([data-match-root])) .site-header::after {
+      --toward-end: 1;
+
+      position: absolute;
+      inset-block-end: -0.375rem;
+      inset-inline: 0;
+      block-size: 0.8125rem;
+      background: var(--ball) calc(100% - 0.25rem) 50% / 0.8125rem no-repeat;
+      content: '';
+      pointer-events: none;
+      animation: header-ball linear both;
+      animation-timeline: scroll(root);
+    }
+
+    :root[dir='rtl']:not([data-motion='reduce'], :has([data-match-root])) .site-header::after {
+      --toward-end: -1;
+
+      background-position: 0.25rem 50%;
+    }
+  }
+}
+
+/*
+ * The search field from 1280px: a magnifier until it is asked for, then a
+ * field of 18rem that opens over the nav's end. It is the same field all
+ * along, a plain GET form with its suggestions; at rest the magnifier's own
+ * box covers it, so its words are not cut short in a narrow one. Nothing here
+ * may clip: the suggestions hang from the label (`home-stand.spec.ts`, e2e).
+ */
+.site-search-slot {
+  position: relative;
+  flex: none;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+}
+
+.site-search {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  z-index: 1;
+  inline-size: 100%;
+  transition: inline-size 0.18s ease-out;
+}
+
+.site-search > label {
+  position: relative;
+  display: flex;
+  block-size: 100%;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  color: var(--token-text-muted);
+}
+
+.site-search-icon {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  display: grid;
+  place-items: center;
+  inline-size: calc(2.75rem - 2px);
+  pointer-events: none;
+}
+
+.site-search-input {
+  inline-size: 100%;
+  padding-inline: calc(2.75rem - 2px) 0;
+  outline: none;
+  background: none;
+  color: var(--token-text);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.site-search-input::placeholder {
+  color: var(--token-caption);
+}
+
+.site-search:focus-within {
+  inline-size: 18rem;
+}
+
+.site-search:focus-within > label {
+  border-color: var(--token-border-strong);
+  background: var(--token-surface);
+}
+
+.site-search:focus-within .site-search-input {
+  padding-inline-end: 0.75rem;
+  cursor: text;
+}
+
+.site-search:not(:focus-within) > label:hover {
+  color: var(--token-text);
+}
+
+/* ---- The stand: the home page's own band over the header ---- */
+
+/* Its layers are its own: under 28rem of height the header has none (T-1759),
+   and on a phone it lies over the stand, whose row must not take its presses. */
+.home-stand {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  block-size: 5.25rem;
+  /* On a phone the header's line is the stand's too. */
+  background: linear-gradient(var(--token-border), var(--token-border)) 0 100% / 100% 2px no-repeat;
+}
+
+/* The seats and the light at the logo's foot, in the logo's turquoise; then the few lit seats. */
+.home-stand::before,
+.home-stand::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  mask-repeat: no-repeat;
+  mask-position: center;
+}
+
+.home-stand::before {
+  background: var(--token-mark);
+  mask-image: url('./seats-phone.svg'), url('./glow.svg');
+  mask-size:
+    auto 100%,
+    52.5rem 100%;
+}
+
+.home-stand::after {
+  background: var(--token-brand);
+  mask-image: url('./seats-phone-lit.svg');
+  mask-size: auto 100%;
+}
+
+.home-stand-row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  block-size: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1875rem;
+}
+
+.home-stand-logo {
+  inline-size: auto;
+  block-size: 2.875rem;
+}
+
+/* The slogan in dots: a mask over its two colours, which meet between "football" and "thinks". */
+.home-stand-slogan {
+  --slogan: url('./slogan-line.svg');
+
+  inline-size: min(20.875rem, calc(100vw - 2.25rem));
+  aspect-ratio: 173 / 7;
+  background: linear-gradient(90deg, var(--token-text) 48.5%, var(--token-mark) 48.5%);
+  mask: var(--slogan) center / contain no-repeat;
+}
+
+@media (width >= 64rem) {
+  .home-stand {
+    block-size: 6.5rem;
+    background: none;
+  }
+
+  .home-stand::before {
+    mask-image: url('./seats-wide.svg'), url('./glow.svg');
+    mask-size:
+      auto 100%,
+      77.5rem 100%;
+  }
+
+  .home-stand::after {
+    mask-image: url('./seats-wide-lit.svg');
+  }
+
+  /* The seats are quiet on the side the words are on: the row's start. */
+  [dir='rtl'] .home-stand::before,
+  [dir='rtl'] .home-stand::after {
+    transform: scaleX(-1);
+  }
+
+  .home-stand-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+
+  .home-stand-logo {
+    grid-area: 1 / 2;
+    block-size: 5rem;
+  }
+
+  .home-stand-slogan {
+    --slogan: url('./slogan-two.svg');
+
+    grid-area: 1 / 1;
+    inline-size: clamp(13.6rem, 20.45vw, 16.3125rem);
+    aspect-ratio: 87 / 16.5;
+    background: linear-gradient(var(--token-text) 50%, var(--token-mark) 50%);
+  }
+}
+
+/* Narrower, the words reach three of the lit seats: those three are out. Measured from the middle, so no seat is cut. */
+@media (64rem <= width < 70rem) {
+  .home-stand::after {
+    mask-image:
+      url('./seats-wide-lit.svg'),
+      linear-gradient(90deg, transparent calc(50% - 16rem), var(--token-text) 0);
+    mask-size:
+      auto 100%,
+      auto;
+    mask-composite: intersect;
+  }
+}
+
+/*
+ * The stand and the header are one picture until the page is scrolled past
+ * it. There is one copy of every link: the header's own home link lies over
+ * the stand's logo (its small logo not drawn), and on a phone the header
+ * itself lies over the stand with its search at the row's start and its Menu
+ * at the end. `data-stuck` is set on the header once the stand has scrolled
+ * away (`home-stand-place.tsx`); the header is then the one every page has.
+ */
+@media (width >= 64rem) {
+  :root:has(.home-stand) .site-header:not([data-stuck]) .site-home {
+    position: absolute;
+    inset-block: -6.5rem 100%;
+    inset-inline: 0;
+    inline-size: 18.125rem;
+    margin-inline: auto;
+  }
+
+  :root:has(.home-stand) .site-header:not([data-stuck]) .site-home > .site-logo {
+    visibility: hidden;
+  }
+
+  :root:has(.home-stand) .site-header[data-stuck] .site-home {
+    overflow: hidden;
+    animation: logo-in 0.22s ease-out;
+  }
+}
+
+@keyframes logo-in {
+  from {
+    max-inline-size: 0;
+    opacity: 0;
+  }
+
+  to {
+    max-inline-size: 12rem;
+    opacity: 1;
+  }
+}
+
+@keyframes header-in {
+  from {
+    transform: translateY(-100%);
+  }
+
+  to {
+    transform: none;
+  }
+}
+
+@media (width < 64rem) {
+  :root:has(.home-stand) .site-header {
+    position: relative;
+    block-size: 5.25rem;
+    margin-block-start: -5.25rem;
+    background: none;
+    pointer-events: none;
+  }
+
+  :root:has(.home-stand) .site-header::before,
+  :root:has(.home-stand) .site-header::after {
+    display: none;
+  }
+
+  :root:has(.home-stand) .site-bar {
+    align-items: start;
+    padding-block-start: 0.75rem;
+  }
+
+  :root:has(.home-stand) .site-bar > * {
+    pointer-events: auto;
+  }
+
+  :root:has(.home-stand) .site-home {
+    order: 1;
+    flex: none;
+    inline-size: 10.5rem;
+    block-size: 3.5rem;
+    margin-block-start: -0.5rem;
+    margin-inline: auto;
+  }
+
+  :root:has(.home-stand) .site-home > .site-logo {
+    visibility: hidden;
+  }
+
+  :root:has(.home-stand) .site-menu {
+    order: 2;
+  }
+
+  :root:has(.home-stand) .site-menu-panel {
+    max-block-size: calc(100dvh - 10.5rem - env(safe-area-inset-bottom));
+  }
+}
+
+/* Scrolled past the stand: the phone's bar comes in from the top edge. */
+@media (width < 64rem) and (height >= 28rem) {
+  :root:has(.home-stand) .site-header[data-stuck] {
+    position: fixed;
+    inset-inline: 0;
+    block-size: auto;
+    margin-block-start: 0;
+    background-color: var(--token-canvas);
+    background-image: linear-gradient(var(--token-border), var(--token-border));
+    background-position: 0 100%;
+    background-repeat: no-repeat;
+    background-size: 100% 2px;
+    pointer-events: auto;
+    animation: header-in 0.2s ease-out;
+  }
+
+  :root:has(.home-stand) .site-header[data-stuck]::before,
+  :root:has(.home-stand) .site-header[data-stuck]::after {
+    display: block;
+  }
+
+  :root:has(.home-stand) .site-header[data-stuck] .site-bar {
+    align-items: center;
+    padding-block-start: 0;
+  }
+
+  :root:has(.home-stand) .site-header[data-stuck] .site-home {
+    order: 0;
+    inline-size: auto;
+    block-size: auto;
+    margin-block-start: 0;
+    margin-inline: 0 auto;
+  }
+
+  :root:has(.home-stand) .site-header[data-stuck] .site-home > .site-logo {
+    visibility: visible;
+  }
+}
+
+/* The competitions menu's panel, under the stand and the bar rather than the bar alone. */
+@media (width >= 64rem) {
+  :root:has(.home-stand) .site-header:not([data-stuck]) #competitions-menu .page-frame {
+    max-block-size: calc(100dvh - 11.5rem);
+  }
+}
+
+/*
+ * ---- Without the drawings ----
+ *
+ * A lite page asks for no picture (D-205): the ball is a disc, the stand has
+ * no seats, and the slogan is words. `content: none` alone would not do: the
+ * browser fetches the mask of a box it does not draw. Where the reader's own
+ * colours are forced a gradient is not painted, so the slogan is words there
+ * too, and the header's line is a border.
+ */
+:root[data-lite='on'] .site-header {
+  --ball: radial-gradient(closest-side, var(--token-brand) 88%, transparent);
+}
+
+:root[data-lite='on'] .home-stand::before,
+:root[data-lite='on'] .home-stand::after {
+  content: none;
+  mask-image: none;
+}
+
+:root[data-lite='on'] .home-stand-slogan {
+  inline-size: auto;
+  aspect-ratio: auto;
+  background: none;
+  font-size: 0.875rem;
+  font-weight: 700;
+  mask: none;
+}
+
+:root[data-lite='on'] .home-stand-slogan > .sr-only {
+  position: static;
+  inline-size: auto;
+  block-size: auto;
+  margin: 0;
+  clip-path: none;
+}
+
+@media (forced-colors: active) {
+  .site-header {
+    border-block-end: 1px solid;
+  }
+
+  .home-stand-slogan {
+    inline-size: auto;
+    aspect-ratio: auto;
+    font-size: 0.875rem;
+    font-weight: 700;
+    mask: none;
+  }
+
+  .home-stand-slogan > .sr-only {
+    position: static;
+    inline-size: auto;
+    block-size: auto;
+    margin: 0;
+    clip-path: none;
+  }
+}

@@ -12,7 +12,7 @@ import {
 import { decideRequest, editRequest, requestAction } from '@/lib/console-actions';
 import { ConsoleForm } from './console-form';
 import { CardImages } from './request-images';
-import { Markdown } from './markdown';
+import { Markdown, written } from './markdown';
 import { Badge, inputClass } from './ui';
 import { useT } from '#console-t';
 import type { ConsoleT, Words } from '@/lib/console-lang';
@@ -173,7 +173,7 @@ function DecisionPanel({ request }: { request: ConsoleRequestDetail }) {
           </span>
         )}
       </div>
-      <p className="whitespace-pre-wrap break-words text-sm text-fg" dir="auto">
+      <p className="whitespace-pre-wrap break-words text-sm text-fg" {...written(question)}>
         {question}
       </p>
       {open && (
@@ -224,7 +224,10 @@ function DecisionPanel({ request }: { request: ConsoleRequestDetail }) {
             </span>
           </p>
           {request.decision_text !== null && (
-            <p className="whitespace-pre-wrap break-words text-sm text-fg" dir="auto">
+            <p
+              className="whitespace-pre-wrap break-words text-sm text-fg"
+              {...written(request.decision_text)}
+            >
               {request.decision_text}
             </p>
           )}
@@ -395,7 +398,10 @@ function History({ events }: { events: ConsoleRequestEvent[] }) {
               </span>
               <span className="text-xs text-caption">{t.when(event.at)}</span>
               {note !== null && (
-                <span className="line-clamp-3 whitespace-pre-wrap text-xs text-muted" dir="auto">
+                <span
+                  className="line-clamp-3 whitespace-pre-wrap text-xs text-muted"
+                  {...written(note)}
+                >
                   {note}
                 </span>
               )}
@@ -418,8 +424,8 @@ export function FilerBadge({ request }: { request: Pick<ConsoleRequestDetail, 'c
     <Badge tone="border-default text-caption">{t(UNKNOWN_FILER)}</Badge>
   ) : (
     <Badge tone="border-strong text-fg">
-      <span className="text-muted">{t('ثبت‌کننده:', 'Filed by:')}</span>
-      <span className="ms-1 font-bold" dir="auto" data-testid="filer">
+      <span className="me-1 text-muted">{t('ثبت‌کننده:', 'Filed by:')}</span>
+      <span className="font-bold" dir="auto" data-testid="filer">
         {name}
       </span>
     </Badge>
@@ -468,12 +474,15 @@ export function RequestCard({
           <h2
             id={`request-${request.id}`}
             className="break-words text-base font-bold text-fg"
-            dir="auto"
+            {...written(request.title)}
           >
             {request.title}
           </h2>
           {request.body !== '' && (
-            <p className="whitespace-pre-wrap break-words text-sm text-muted" dir="auto">
+            <p
+              className="whitespace-pre-wrap break-words text-sm text-muted"
+              {...written(request.body)}
+            >
               {request.body}
             </p>
           )}

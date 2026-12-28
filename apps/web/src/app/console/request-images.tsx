@@ -28,6 +28,8 @@ import {
 import { apiErrorWords } from './words';
 import { useT } from '#console-t';
 import { plural, type ConsoleT } from '@/lib/console-lang';
+import { useWordedNow } from './lang-context';
+import { written } from './markdown';
 
 /**
  * Pictures on the teammate requests (T-1731, D-357), the console's only
@@ -775,10 +777,12 @@ export function Gallery({
   const t = useT();
   const [index, setIndex] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const worded = useWordedNow(message);
   const [, startTransition] = useTransition();
   const remove = (image: ConsoleRequestImage) => {
     if (!window.confirm(t('این تصویر از درخواست حذف شود؟', 'Remove this image from the request?')))
       return;
+    setMessage(null);
     startTransition(async () => {
       const done = await removeRequestImage(requestId, image.id);
       setMessage(done.error);
@@ -786,6 +790,7 @@ export function Gallery({
   };
   const caption = (image: ConsoleRequestImage, value: string) => {
     if (value.trim() === (image.caption ?? '')) return;
+    setMessage(null);
     startTransition(async () => {
       const done = await captionRequestImage(requestId, image.id, value);
       setMessage(done.error);
@@ -858,7 +863,10 @@ export function Gallery({
               />
             ) : (
               image.caption !== null && (
-                <p className="line-clamp-2 break-words text-xs text-muted" dir="auto">
+                <p
+                  className="line-clamp-2 break-words text-xs text-muted"
+                  {...written(image.caption)}
+                >
                   {image.caption}
                 </p>
               )
@@ -866,7 +874,7 @@ export function Gallery({
           </li>
         ))}
       </ul>
-      {message !== null && (
+      {worded && message !== null && (
         <p role="alert" className="text-xs text-danger">
           {message}
         </p>
@@ -997,6 +1005,7 @@ export function Lightbox({
               className="max-h-[78dvh] w-auto max-w-full select-none rounded-control object-contain"
             />
           )}
+          {/* The browser turns these two marks round in a right-to-left text. */}
           {count > 1 && (
             <>
               <button
@@ -1005,7 +1014,7 @@ export function Lightbox({
                 aria-label={t('تصویر قبلی', 'Previous image')}
                 className={`absolute start-1 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full border border-strong bg-surface text-2xl text-fg ${FOCUS}`}
               >
-                {t('›', '‹')}
+                ‹
               </button>
               <button
                 type="button"
@@ -1013,13 +1022,13 @@ export function Lightbox({
                 aria-label={t('تصویر بعدی', 'Next image')}
                 className={`absolute end-1 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full border border-strong bg-surface text-2xl text-fg ${FOCUS}`}
               >
-                {t('‹', '›')}
+                ›
               </button>
             </>
           )}
         </div>
         {shown !== null && shown.caption !== null && (
-          <p className="break-words text-center text-sm text-fg" dir="auto">
+          <p className="break-words text-center text-sm text-fg" {...written(shown.caption)}>
             {shown.caption}
           </p>
         )}

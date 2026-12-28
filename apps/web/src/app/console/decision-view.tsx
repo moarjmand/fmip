@@ -13,7 +13,7 @@ import { direction, inline } from './markdown';
 import { Badge, Chevron, STATUS_WORDS, agentTitle } from './ui';
 import { deciderWords } from './words';
 import { useT } from '#console-t';
-import type { ConsoleT, Words } from '@/lib/console-lang';
+import type { ConsoleLang, ConsoleT, Words } from '@/lib/console-lang';
 import { Own } from './own';
 
 /**
@@ -46,9 +46,12 @@ const ENTITY_WORDS: Record<ConsoleDecisionEntityKind, Words> = {
 
 export const subjectOf = (decision: ConsoleDecision): Subject => decision.subject ?? 'other';
 
-/** The page of an entity on the public site, in Persian, by its canonical id (rule 1). */
-export const entityHref = (site: string, entity: ConsoleDecisionEntity): string =>
-  `${site}/fa/${entity.kind}/${encodeURIComponent(entity.id)}`;
+/** The page of an entity on the public site, in the console's language, by its canonical id (rule 1). */
+export const entityHref = (
+  site: string,
+  entity: ConsoleDecisionEntity,
+  lang: ConsoleLang,
+): string => `${site}/${lang}/${entity.kind}/${encodeURIComponent(entity.id)}`;
 
 /**
  * A long context as paragraphs: its own line breaks first, then a long block
@@ -134,7 +137,7 @@ function Entities({
       {entities.map((entity) => (
         <li key={`${entity.kind}-${entity.id}`}>
           <a
-            href={entityHref(site, entity)}
+            href={entityHref(site, entity, t.lang)}
             target="_blank"
             rel="noopener noreferrer"
             data-entity={entity.kind}
@@ -310,7 +313,7 @@ export function OpenDecision({
                   <span className="font-bold text-success">
                     {t('پاسخ ثبت شد:', 'Answer recorded:')}{' '}
                   </span>
-                  <span dir="auto">{chosen}</span>
+                  <span dir={direction(chosen ?? '')}>{chosen}</span>
                 </p>
                 <p className="mt-1 text-xs text-muted">
                   {t(
@@ -394,7 +397,7 @@ export function DecidedDecision({ decision, site }: { decision: ConsoleDecision;
           </span>
           <span className="text-xs text-muted">
             <span className="text-fg">{t('انتخاب:', 'Choice:')} </span>
-            <span dir="auto">{decision.answer ?? '—'}</span>
+            <span dir={direction(decision.answer ?? '')}>{decision.answer ?? '—'}</span>
             {' · '}
             {deciderWords(decision.decided_by, t) || t('نامشخص', 'Unknown')}
             {decision.decided_at !== null ? ` · ${t.when(decision.decided_at, false)}` : ''}
@@ -417,7 +420,7 @@ export function DecidedDecision({ decision, site }: { decision: ConsoleDecision;
           {decision.options.length > 0 && (
             <ul className="flex flex-col gap-1">
               {decision.options.map((option) => (
-                <li key={option.key} dir="auto">
+                <li key={option.key} dir={direction(option.label)} className="text-start">
                   {option.label === decision.answer ? '● ' : '○ '}
                   {option.label}
                 </li>

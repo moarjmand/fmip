@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { registerReminderDevice, setRequestAlerts } from '@/lib/console-actions';
 import { useT } from '#console-t';
 import type { Words } from '@/lib/console-lang';
+import { useWordedNow } from './lang-context';
 
 /**
  * «اعلان درخواست‌های تازه» (T-1832, D-425): a browser notification when
@@ -100,6 +101,7 @@ export function RequestAlerts({
   const [wanted, setWanted] = useState(initiallyWanted);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const worded = useWordedNow(message);
 
   useEffect(() => {
     let live = true;
@@ -235,7 +237,7 @@ export function RequestAlerts({
           {t('این مرورگر هم اعلان بگیرد', 'Notify this browser too')}
         </button>
       )}
-      {message !== null && <p className="text-sm text-danger">{message}</p>}
+      {worded && message !== null && <p className="text-sm text-danger">{message}</p>}
       <p className="text-xs text-caption">
         {t(
           'فقط درخواست‌هایی که دیگران ثبت می‌کنند اعلان می‌شوند، نه درخواست خود شما؛ در اعلان فقط نام ثبت‌کننده و عنوان درخواست می‌آید. در آیفون، اعلان فقط وقتی می‌رسد که کنسول با «افزودن به صفحهٔ اصلی» نصب شده و از همان باز شده باشد. خاموش کردن، یادآورهای تقویم را خاموش نمی‌کند.',

@@ -18,6 +18,7 @@ import {
 } from '@fmip/contracts/console';
 import { plural, type ConsoleT, type Words } from '@/lib/console-lang';
 import { WITHHELD_WORDS, findingParts, titleWithheld } from './triage';
+import { direction, written } from './markdown';
 
 /**
  * The agents console's building blocks (D-340): drawn on the server and
@@ -655,6 +656,16 @@ export function Stat({
   );
 }
 
+/** A day under a bar: "27 Dec" on one line, where the whole month takes two. */
+const shortDay = (iso: string, t: ConsoleT): string =>
+  Number.isNaN(Date.parse(iso)) || t.lang === 'fa'
+    ? t.when(iso, false)
+    : t.date(new Date(iso), {
+        timeZone: CONSOLE_SYNC_TIME_ZONE,
+        day: 'numeric',
+        month: 'short',
+      });
+
 /** Findings per run, newest at the inline end: a bar a run. */
 export function RunsBars({ runs }: { runs: ConsoleAgent['runs'] }) {
   const t = useT();
@@ -662,13 +673,15 @@ export function RunsBars({ runs }: { runs: ConsoleAgent['runs'] }) {
     return (
       <p className="text-sm text-muted">{t('هنوز اجرایی ثبت نشده.', 'No run recorded yet.')}</p>
     );
-  const ordered = [...runs].reverse();
-  const most = Math.max(1, ...ordered.map((run) => run.findings));
+  const most = Math.max(1, ...runs.map((run) => run.findings));
   // Many runs scroll inside their own box, not the page (T-1906: on a 375 px
-  // phone the agent page went 72 px wide, and its heartbeat bar with it).
+  // phone the agent page went 72 px wide, and its heartbeat bar with it). The
+  // box is laid out from its inline end, so it opens on the newest (T-2322).
   return (
     <div
-      className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-focus"
+      className="flex flex-row-reverse items-end gap-1.5 overflow-x-auto focus-visible:outline-2 focus-visible:outline-focus"
+      style={{ minBlockSize: '7rem' }}
+      data-testid="runs"
       role="group"
       aria-label={t(
         'نمودار اجراها؛ برای دیدن همه به پهلو بلغزانید',
@@ -676,34 +689,35 @@ export function RunsBars({ runs }: { runs: ConsoleAgent['runs'] }) {
       )}
       tabIndex={0}
     >
-      <div className="flex items-end gap-1.5" style={{ blockSize: '7rem' }} data-testid="runs">
-        {ordered.map((run) => (
-          <div key={run.at} className="flex min-w-6 flex-1 flex-col items-center justify-end gap-1">
-            <span className="text-xs text-muted">{t.n(run.findings)}</span>
-            <div
-              className={
-                run.status === 'failed'
-                  ? 'w-full rounded-t-sm bg-danger'
-                  : 'w-full rounded-t-sm bg-brand'
-              }
-              style={{ blockSize: `${Math.max(4, (run.findings / most) * 64)}px` }}
-              title={t(
-                `${t.when(run.at, false)}: ${t.n(run.findings)} یافته`,
-                `${t.when(run.at, false)}: ${plural(run.findings, 'finding')}`,
-              )}
-            />
-            <span className="text-xs text-caption">{t.when(run.at, false)}</span>
-          </div>
-        ))}
-      </div>
+      {runs.map((run) => (
+        <div key={run.at} className="flex min-w-6 flex-1 flex-col items-center justify-end gap-1">
+          <span className="text-xs text-muted">{t.n(run.findings)}</span>
+          <div
+            className={
+              run.status === 'failed'
+                ? 'w-full rounded-t-sm bg-danger'
+                : 'w-full rounded-t-sm bg-brand'
+            }
+            style={{ blockSize: `${Math.max(4, (run.findings / most) * 64)}px` }}
+            title={t(
+              `${t.when(run.at, false)}: ${t.n(run.findings)} یافته`,
+              `${t.when(run.at, false)}: ${plural(run.findings, 'finding')}`,
+            )}
+          />
+          {/* Two lines for every date, wrapped or not, so the bars stand on one line. */}
+          <span className="min-h-[2lh] text-center text-xs text-caption">
+            {shortDay(run.at, t)}
+          </span>
+        </div>
+      ))}
     </div>
   );
 }
 
 /**
  * A finding's title (T-1908, D-456 point 3; the withheld title was decided
- * on 2026-11-22, T-1948): as written, in `bdi dir="auto"` so a title keeps
- * its own direction whichever way the page runs; and for a security
+ * on 2026-11-22, T-1948): as written, in a `bdi` with the direction of its words, so a
+ * title keeps its own whichever way the page runs; and for a security
  * finding whose detail is withheld, a fixed phrase in its place, whatever
  * the snapshot carries.
  */
@@ -712,7 +726,7 @@ export function FindingTitle({ finding }: { finding: ConsoleFinding }) {
   return titleWithheld(finding) ? (
     <span data-withheld="title">{t(WITHHELD_WORDS)}</span>
   ) : (
-    <bdi dir="auto">{finding.title}</bdi>
+    <bdi dir={direction(finding.title)}>{finding.title}</bdi>
   );
 }
 
@@ -729,7 +743,7 @@ export function FindingDetail({ detail }: { detail: string }) {
   return (
     <>
       {parts.evidence !== '' && (
-        <p dir="auto" className={block}>
+        <p {...written(parts.evidence)} className={block}>
           {parts.evidence}
         </p>
       )}
@@ -737,10 +751,10 @@ export function FindingDetail({ detail }: { detail: string }) {
         <p className={block}>
           {t(
             <>
-              علت احتمالی: <bdi dir="auto">{parts.cause}</bdi>
+              علت احتمالی: <bdi dir={direction(parts.cause)}>{parts.cause}</bdi>
             </>,
             <>
-              Likely cause: <bdi dir="auto">{parts.cause}</bdi>
+              Likely cause: <bdi dir={direction(parts.cause)}>{parts.cause}</bdi>
             </>,
           )}
         </p>
@@ -749,10 +763,10 @@ export function FindingDetail({ detail }: { detail: string }) {
         <p className={block}>
           {t(
             <>
-              پیشنهاد: <bdi dir="auto">{parts.proposal}</bdi>
+              پیشنهاد: <bdi dir={direction(parts.proposal)}>{parts.proposal}</bdi>
             </>,
             <>
-              Proposal: <bdi dir="auto">{parts.proposal}</bdi>
+              Proposal: <bdi dir={direction(parts.proposal)}>{parts.proposal}</bdi>
             </>,
           )}
         </p>

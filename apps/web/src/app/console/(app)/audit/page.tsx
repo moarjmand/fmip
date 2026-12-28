@@ -7,6 +7,7 @@ import { Card, PageTitle } from '../../ui';
 import { auditActionWords, auditReasonWords } from '../../words';
 import type { Words } from '@/lib/console-lang';
 import { consoleT } from '@/lib/console-t-server';
+import { written } from '../../markdown';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await consoleT();
@@ -99,12 +100,17 @@ export default async function ConsoleAuditPage({ searchParams }: Search) {
                             </span>
                           </p>
                           {entry.reason !== '' && (
-                            <p className="break-words text-muted" dir="auto">
+                            <p
+                              className="break-words text-muted"
+                              {...written(auditReasonWords(entry.reason, t))}
+                            >
                               {auditReasonWords(entry.reason, t)}
                             </p>
                           )}
                           <p className="text-xs break-all text-caption" dir="ltr">
-                            <span className="block text-end">{entry.target}</span>
+                            <span className={t.lang === 'fa' ? 'block text-end' : undefined}>
+                              {entry.target}
+                            </span>
                           </p>
                         </div>
                       </li>

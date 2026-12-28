@@ -242,7 +242,7 @@ const SECTIONS: { id: string; title: Words }[] = [
 /** The parts of the page; a query alone, so the link holds under any base path. */
 function PageNav({ part }: { part: string }) {
   const t = useT();
-  const parts = [...SECTIONS, { id: 'all', title: { fa: 'همه با هم', en: 'All together' } }];
+  const parts = [...SECTIONS, { id: 'all', title: { fa: 'همه با هم', en: 'All sections' } }];
   return (
     <nav
       aria-label={t('بخش‌های صفحه', 'Parts of the page')}
@@ -466,7 +466,7 @@ function NowSection({
                 )}
                 {record.log_loss !== null && (
                   <Tile
-                    label="log loss"
+                    label={t('log loss', 'Log loss')}
                     estimate={record.log_loss}
                     guess={ref.uniform_log_loss}
                     better="lower"
@@ -554,16 +554,16 @@ function NowSection({
           <p data-testid="unscored">
             {t(
               <>
-                از {t.n(published.unscored.finished)} مسابقه‌ی تمام‌شده‌ی رقابت‌های این نسخه از آن
-                زمان، {t.n(published.unscored.without)} مسابقه هیچ پیش‌بینی منتشرشده‌ی پیش از شروعی
-                ندارد و در کارنامه نیست
+                از وقتی این نسخه روی سایت رفت، {t.n(published.unscored.finished)} مسابقه در
+                رقابت‌هایش تمام شده است؛ {t.n(published.unscored.without)} تای آن‌ها هیچ پیش‌بینی
+                سنجیده‌شده‌ای از پیش از شروع ندارد و در کارنامه نیست
                 {published.unscored.competitions == null ? '.' : '؛ علتش پایین‌تر آمده است.'}
               </>,
               <>
                 Of {plural(published.unscored.finished, 'finished match', 'finished matches')} in
                 this version’s competitions since it went on the site,{' '}
-                {plural(published.unscored.without, 'match has', 'matches have')} no published
-                forecast from before kick-off and no place in the record
+                {plural(published.unscored.without, 'match has', 'matches have')} no scored forecast
+                from before kick-off and no place in the record
                 {published.unscored.competitions == null ? '.' : '; the reason is given below.'}
               </>,
             )}
@@ -1571,7 +1571,7 @@ function RecordsSection({ report, verdicts }: { report: ConsoleModelReport; verd
                       )}
                     </div>
                     <div>
-                      <span className="text-xs text-muted">log loss</span>
+                      <span className="text-xs text-muted">{t('log loss', 'Log loss')}</span>
                       {figureCell(
                         v.record.log_loss,
                         ref.uniform_log_loss,
@@ -2218,7 +2218,7 @@ function PairCard({
                   <th className="p-2 text-start font-normal">
                     {t('درصد درست', 'Percent correct')}
                   </th>
-                  <th className="p-2 text-start font-normal">log loss</th>
+                  <th className="p-2 text-start font-normal">{t('log loss', 'Log loss')}</th>
                   <th className="p-2 text-start font-normal">Brier</th>
                   <th className="p-2 text-start font-normal">RPS</th>
                 </tr>
@@ -2899,8 +2899,8 @@ function UnknownSection({ report, verdicts }: { report: ConsoleModelReport; verd
                       `${t(OUTCOME_WORDS[b.outcome])} ${percent(b.band / 10, t, 0)} تا ${percent((b.band + 1) / 10, t, 0)}، مدل ${percent(b.said, t)} گفته و ${percent(b.seen.mean, t)} رخ داده (${t.n(b.forecasts)} مسابقه)`,
                   )
                   .join('؛ ')}. با این همه باند، یکی دو مورد می‌تواند فقط شانس باشد.`
-        } تنظیم احتمال‌ها یک بار آزموده شد: 0.9.0 برای مساوی بیش از اندازه‌ی پاییز ۲۰۲۶ ساخته شد (D-450) و حکمش در جدول نسخه‌ها است.`,
-        `${judged.length === 0 ? 'No band has the 100 matches it needs to be measured yet.' : off.length === 0 ? `Of ${plural(judged.length, 'band')} with 100 matches or more, none is outside the rule.` : `Of ${plural(judged.length, 'band')} with 100 matches or more: ${off.map((b) => `${t(OUTCOME_WORDS[b.outcome])} ${percent(b.band / 10, t, 0)} to ${percent((b.band + 1) / 10, t, 0)}, the model said ${percent(b.said, t)} and it happened in ${percent(b.seen.mean, t)} (${plural(b.forecasts, 'match', 'matches')})`).join('; ')}. With this many bands, one or two cases can be chance alone.`} Adjusting the probabilities was tried once: 0.9.0 was built for autumn 2026’s excessive draw probabilities (D-450), and its verdict is in the table of versions.`,
+        } تنظیم احتمال‌ها یک بار آزموده شد: در پاییز ۲۰۲۶ مدل برای مساوی احتمالی بیشتر از آنچه رخ می‌داد می‌گفت و 0.9.0 برای اصلاح همین ساخته شد (D-450)؛ حکمش در جدول نسخه‌ها است.`,
+        `${judged.length === 0 ? 'No band has the 100 matches it needs to be measured yet.' : off.length === 0 ? `Of ${plural(judged.length, 'band')} with 100 matches or more, none is outside the rule.` : `Of ${plural(judged.length, 'band')} with 100 matches or more: ${off.map((b) => `${t(OUTCOME_WORDS[b.outcome])} ${percent(b.band / 10, t, 0)} to ${percent((b.band + 1) / 10, t, 0)}, the model said ${percent(b.said, t)} and it happened in ${percent(b.seen.mean, t)} (${plural(b.forecasts, 'match', 'matches')})`).join('; ')}. With this many bands, one or two cases can be chance alone.`} Adjusting the probabilities was tried once: in autumn 2026 the model expected more draws than there were, and 0.9.0 was built to correct that (D-450); its verdict is in the table of versions.`,
       ),
     },
     {
@@ -2954,7 +2954,7 @@ function Glossary() {
       ),
     ],
     [
-      'log loss',
+      t('log loss', 'Log loss'),
       t(
         'منفیِ لگاریتم احتمالی که مدل به نتیجه‌ی واقعی داده بود، میانگین روی مسابقه‌ها. هر چه کمتر بهتر؛ اطمینان زیاد به نتیجه‌ی غلط را سخت جریمه می‌کند.',
         'The negative logarithm of the probability the model gave to the actual outcome, averaged over the matches. Lower is better; it punishes great confidence in a wrong outcome hard.',
@@ -3003,7 +3003,7 @@ function Glossary() {
       ),
     ],
     [
-      'calibration',
+      t('calibration', 'Calibration'),
       t(
         'اینکه احتمال‌ها راست می‌گویند یا نه: از مسابقه‌هایی که مدل به یک نتیجه ۴۰٪ داده، باید حدود ۴۰٪ همان نتیجه را داده باشند.',
         'Whether the probabilities tell the truth: of the matches where the model gave an outcome 40%, about 40% should have ended in that outcome.',
@@ -3017,7 +3017,7 @@ function Glossary() {
       ),
     ],
     [
-      'shadow',
+      t('shadow', 'Shadow'),
       t(
         'نسخه‌ای که پیش‌بینی می‌کند و ثبت و سنجیده می‌شود، ولی روی سایت نمی‌آید.',
         'A version that makes forecasts which are recorded and scored, but not shown on the site.',

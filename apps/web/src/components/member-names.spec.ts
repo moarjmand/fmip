@@ -58,6 +58,11 @@ const FIELDS: Record<string, Rule> = {
   // Who handed an item to the other decision desk (T-2229): one of the console's
   // accounts, shown only in the agents console.
   'console-desks.ts:ConsoleDeskMove.by': { exempt: CONSOLE },
+  // The site's settings on the console (T-2303): the administrator who changed
+  // one, by the stored username, and the publisher of a hidden story.
+  'console-site.ts:ConsoleSiteMark.by': { exempt: STAFF },
+  'console-site.ts:ConsoleSiteFeature.by': { exempt: STAFF },
+  'console-site.ts:ConsoleSiteStory.source': { exempt: 'a news publisher, not a member' },
   // The business model canvas (T-1856): the console accounts that change it, shown
   // only in the agents console; a card's source is a document or a decision, never a person.
   'console-canvas.ts:ConsoleCanvasPerson.display_name': { exempt: CONSOLE },
@@ -170,6 +175,11 @@ const FIELDS: Record<string, Rule> = {
   'search.ts:MemberSearchResult.display_name': {
     rendered: [['app/[locale]/search/page.tsx', 'member={member}']],
   },
+  // Which console account marked a post, wrote an experiment or typed a
+  // network's followers (T-2333): shown only in the agents console.
+  'social-insights.ts:SocialExperiment.by': { exempt: CONSOLE },
+  'social-insights.ts:SocialFollowerCount.by': { exempt: CONSOLE },
+  'social-insights.ts:SocialMark.by': { exempt: CONSOLE },
   'social.ts:SocialMember.display_name': {
     rendered: [
       ['app/[locale]/friends/page.tsx', 'member={request.member}'],

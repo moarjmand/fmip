@@ -12,6 +12,7 @@ import { Card, PageTitle } from '../../../ui';
 import { useT } from '#console-t';
 import { plural } from '@/lib/console-lang';
 import { consoleT } from '@/lib/console-t-server';
+import { written } from '../../../markdown';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await consoleT();
@@ -176,12 +177,12 @@ export default async function ConsoleSubscriptionsPage() {
                 <details open={s.status === 'failing'}>
                   <summary className="cursor-pointer list-none rounded-tile p-4 [&::-webkit-details-marker]:hidden">
                     <span className="flex flex-wrap items-start gap-2">
-                      <h2 className="me-auto text-base font-bold" dir="auto">
-                        {s.name}
+                      <h2 className="me-auto text-base font-bold">
+                        <bdi>{s.name}</bdi>
                       </h2>
                       <SubscriptionStatus subscription={s} />
                     </span>
-                    <span className="mt-1 line-clamp-2 text-sm text-muted" dir="auto">
+                    <span className="mt-1 line-clamp-2 text-sm text-muted" {...written(s.purpose)}>
                       {s.purpose || '—'}
                     </span>
                     <span className="mt-2 inline-block text-xs font-semibold text-accent">
@@ -192,7 +193,7 @@ export default async function ConsoleSubscriptionsPage() {
                     {COLUMNS.map(([key, words]) => (
                       <div key={key} className="contents">
                         <dt className="text-xs font-bold text-muted">{t(words)}</dt>
-                        <dd className="min-w-0 break-words" dir="auto">
+                        <dd className="min-w-0 break-words" {...written(s[key])}>
                           {s[key] || '—'}
                         </dd>
                       </div>

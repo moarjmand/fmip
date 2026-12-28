@@ -16,6 +16,7 @@ import { ConversationsModule } from './modules/conversations/conversations.modul
 import { ModerationModule } from './modules/moderation/moderation.module';
 import { GroupsModule } from './modules/groups/groups.module';
 import { SocialModule } from './modules/social/social.module';
+import { SocialInsightsModule } from './modules/social-insights/social-insights.module';
 import { SocialPublishingModule } from './modules/social-publishing/social-publishing.module';
 import { AnalysisModule } from './modules/analysis/analysis.module';
 import { FollowingFeedModule } from './modules/following-feed/following-feed.module';
@@ -47,6 +48,7 @@ import { AgentsConsoleModule } from './modules/agents-console/agents-console.mod
 import { ConsoleMembersModule } from './modules/console-members/console-members.module';
 import { ConsoleModelModule } from './modules/console-model/console-model.module';
 import { ConsoleServerModule } from './modules/console-server/console-server.module';
+import { ConsoleSiteModule } from './modules/console-site/console-site.module';
 import { ConsoleRemindersModule } from './modules/console-reminders/console-reminders.module';
 import { IncidentModule } from './modules/incident/incident.module';
 import { LocaleHoldsModule } from './modules/locale-holds/locale-holds.module';
@@ -109,10 +111,12 @@ import { RatingThresholdsModule } from './modules/rating-thresholds/rating-thres
     ConsoleMembersModule,
     ConsoleModelModule,
     ConsoleServerModule,
+    ConsoleSiteModule,
     ConsoleRemindersModule,
     LocalisedNamesModule,
     RatingThresholdsModule,
     SocialPublishingModule,
+    SocialInsightsModule,
     AdminModule,
   ],
 })
