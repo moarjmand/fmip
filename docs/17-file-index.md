@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3461), grouped by folder, with one line on
+Every file in the repository (3463), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -339,7 +339,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
-- [`apps/web/src/lib`](#appswebsrclib) — 286
+- [`apps/web/src/lib`](#appswebsrclib) — 288
 - [`apps/web/tests/e2e`](#appswebtestse2e) — 33
 - [`apps/web/tests/e2e/budgets`](#appswebtestse2ebudgets) — 1
 - [`apps/web/tests/e2e/fixtures/match-band`](#appswebtestse2efixturesmatch-band) — 14
@@ -4488,6 +4488,8 @@ machine, `docs/18-handover.md`.
 | `match-meta.spec.ts` | Tests for `match-meta`. |
 | `match-meta.ts` | What the match page's description is built from: the header, nothing else. |
 | `match-note-actions.ts` | An editor's sourced notes on a match from the console (T-1987, D-473), over the audited API. |
+| `match-year.spec.ts` | Tests for `match-year`. |
+| `match-year.ts` | Within half a year, on either side of now, a day and a month name one day only. |
 | `match.spec.ts` | Tests for `match`. |
 | `match.ts` | Pure helpers for the match centre page (T-034): the catalogue keys for incidents and statistics, minutes and statistic values in the reader's digits (T-1309), and the list of blueprint 4.2 modules the platform does not… |
 | `matchday-rail.spec.ts` | The matchday rail's rules (T-1624, D-292): which leagues, in which order, with which status, and which league's matches the drawer opens on. |
