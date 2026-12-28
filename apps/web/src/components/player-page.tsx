@@ -976,7 +976,8 @@ function MatchLink({ match, locale }: { match: PlayerMatch; locale: string }) {
  * The Overview's last six matches (T-1500), newest first, one dense row each:
  * the day, the two sides and the score, the competition and his role, and
  * his goals and assists in the brand's text colour (a dash when he had
- * none). The whole log, with cards and expected goals, is the Matches tab's.
+ * none). A match of another year says which, under its day (T-2410): without
+ * it a June and an August read as if out of order. The whole log, with cards and expected goals, is the Matches tab's.
  */
 export function LastMatchesPanel({
   page,
@@ -991,6 +992,9 @@ export function LastMatchesPanel({
   timeZone: string;
   footer?: ReactNode;
 }) {
+  // By the locale's own calendar: on /fa the Persian year.
+  const yearOf = (iso: string) => formatDate(locale, iso, timeZone, { year: 'numeric' });
+  const thisYear = yearOf(new Date().toISOString());
   return (
     <section
       aria-labelledby="recent-matches-heading"
@@ -1021,14 +1025,23 @@ export function LastMatchesPanel({
             return (
               <li
                 key={m.fixture.id}
-                className="grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-2 border-b border-default px-4 py-2 last:border-b-0"
+                className="grid grid-cols-[4.25rem_minmax(0,1fr)_auto] items-center gap-2 border-b border-default px-4 py-2 last:border-b-0"
                 data-testid="player-match"
               >
-                <time dateTime={m.fixture.kickoff_at} className="text-xs text-caption tabular-nums">
+                {/* One line for the day, the longest Persian month too («۲۸ اردیبهشت»). */}
+                <time
+                  dateTime={m.fixture.kickoff_at}
+                  className="text-xs whitespace-nowrap text-caption tabular-nums"
+                >
                   {formatDate(locale, m.fixture.kickoff_at, timeZone, {
                     day: 'numeric',
                     month: 'short',
                   })}
+                  {yearOf(m.fixture.kickoff_at) !== thisYear && (
+                    <span className="block" data-testid="player-match-year">
+                      {yearOf(m.fixture.kickoff_at)}
+                    </span>
+                  )}
                 </time>
                 <span className="flex min-w-0 flex-col">
                   <MatchLink match={m} locale={locale} />
