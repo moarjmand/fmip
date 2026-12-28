@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3440), grouped by folder, with one line on
+Every file in the repository (3442), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -129,7 +129,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/moments`](#appsapisrcmodulesmoments) — 5
 - [`apps/api/src/modules/moments/internal`](#appsapisrcmodulesmomentsinternal) — 1
 - [`apps/api/src/modules/news`](#appsapisrcmodulesnews) — 55
-- [`apps/api/src/modules/news/internal`](#appsapisrcmodulesnewsinternal) — 24
+- [`apps/api/src/modules/news/internal`](#appsapisrcmodulesnewsinternal) — 26
 - [`apps/api/src/modules/notifications`](#appsapisrcmodulesnotifications) — 13
 - [`apps/api/src/modules/notifications/internal`](#appsapisrcmodulesnotificationsinternal) — 2
 - [`apps/api/src/modules/panel`](#appsapisrcmodulespanel) — 13
@@ -1922,6 +1922,8 @@ machine, `docs/18-handover.md`.
 | `debate-admin-store.ts` | The editor's half of the debate section (blueprint 3.1, T-143): selecting a story and clearing one, each with its `audit_log` row in the same transaction (rule 10). |
 | `feed-probe.ts` | How much of a publisher's summary the preview shows. |
 | `gnews-store.ts` | The GNews row the migration seeds (T-1367, `1765844000000_gnews-source.sql`). |
+| `item-faults.spec.ts` | Tests for `item-faults`. |
+| `item-faults.ts` | So many items failing one after another is the run's fault (the database, the disk), not theirs. |
 | `latest-2026-11-14.fixture.ts` | The source of each of production's newest 600 English stories on 2026-11-14 at about 12:40 UTC, newest first, in runs (T-1833): Yahoo Sports wrote 64% of the day's stories and the second source first appears 71 places d… |
 | `news-coverage-store.ts` | News coverage per competition (T-1010, D-129): for each competition, the carried sources -- not dropped -- with a report linked to it whose first publication falls inside the window, the stories each linked, and the dis… |
 | `news-image-store.ts` | A source's image right (T-1322, D-177); `null` licence means it grants none. |
