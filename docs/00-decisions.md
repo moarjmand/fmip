@@ -1481,6 +1481,22 @@ Accepted · 2026-12-28 · T-2362 · Carries out D-610 point 4, adds to D-611
 **Rejected.** *Line-ups and injuries for Fresh Legs*: they are known an hour before the match, and a robot answers a day ahead. *Expected goals estimated where none were measured*: a value nobody supplied (rule 3).
 
 
+## D-641 — A headline cut inside a hyphenated word is told by its address
+
+Accepted · 2026-12-28 · T-2394 · Amends D-561 (point 4, and its last consequence but one) · From the walk's finding qa-2026-12-25-01
+
+**Context.** D-561 leaves out a searched headline that GNews cut at a hyphen when its lost end is a number's. "Premier League: Joao Pedro's Hat" ends in half a word instead, and D-561 says such a one is not recognised. It was among the first twenty headlines of the English news page on 28 December 2026.
+
+**Decision.**
+1. The end is lost too when the headline ends in a letter and its own address goes on with the other half of a hyphenated word: any word after "ex", "al", "ait", "non", "pre" and "anti", and a listed pair for a first half that can end a headline ("hat-trick", "must-win", "play-off", "match-fixing", "semi-final").
+2. "Ex" or "non" as the last word is taken for a cut without the address's word, unless the address ends there as well.
+3. A pair that also stands in a plain sentence ("stand in", "sell out") is not listed: a cut headline that stays is a smaller fault than a whole one that goes.
+
+**Rejected.** *Every headline whose address goes on*: 742 of 7,937 do, most of them whole headlines with a site's own code or a longer address. *A list of hyphenated words from a dictionary*: most first halves are whole words.
+
+**Consequences.** Of the 7,937 English headlines of the 40 days to 28 December, fifteen more are left out, each read: fourteen are plainly cut, and one ("... sparks worries for ex") could be read as whole. A cut that neither a listed pair nor the address shows stays in the list.
+
+
 ## D-642 — A network at fault is asked about again every two hours, whether or not a post waits
 
 Accepted · 2026-12-28 · T-2395 · Amends D-567 (point 5, and its consequence on the state's age)
