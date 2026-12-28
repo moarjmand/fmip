@@ -1495,3 +1495,22 @@ Accepted · 2026-12-28 · T-2394 · Amends D-561 (point 4, and its last conseque
 **Rejected.** *Every headline whose address goes on*: 742 of 7,937 do, most of them whole headlines with a site's own code or a longer address. *A list of hyphenated words from a dictionary*: most first halves are whole words.
 
 **Consequences.** Of the 7,937 English headlines of the 40 days to 28 December, fifteen more are left out, each read: fourteen are plainly cut, and one ("... sparks worries for ex") could be read as whole. A cut that neither a listed pair nor the address shows stays in the list.
+
+
+## D-642 — A network at fault is asked about again every two hours, whether or not a post waits
+
+Accepted · 2026-12-28 · T-2395 · Amends D-567 (point 5, and its consequence on the state's age)
+
+**Context.** D-567 records whether a network can be posted to when the job is about to send an approved post. On 27 December 2026 at 16:25Z Buffer had no usable X channel, and the console said so. The channel was reconnected, but no post was approved after that, so nothing asked again: the console went on saying that X was not connected, and the maintainer reported it.
+
+**Decision.**
+1. While a network's record names a fault, the job asks again two hours after the last look, with or without a post to send, and while sending is stopped: reading the channels posts nothing. A look Buffer does not answer counts as one. A network with nothing against it is asked about as before, only before a post.
+2. The account's organizations are kept for a day, so reading the channels is one request, not two. The list of channels is kept for an hour, as before.
+3. The record's last look is the time the channels were read, not the time the kept list was looked at.
+4. The console's message says that it is looked at again about every two hours and goes by itself.
+
+**What it costs.** Buffer allows 1,000 requests a channel in 30 days for everything, 2,000 with our two channels: that is the limit a fault standing for weeks meets, not the 600 a day. Twelve looks a day are about 400 a month; an approved post that waits all that time makes it about 750 (the hour of the kept list). Reading the posts' figures (T-2330) may take up to 1,200.
+
+**Rejected.** *Every half hour*, this change's first version: in a simulated month with X at fault the 2,000 were gone on day 22, and Instagram stopped too (the review of 2026-12-28). *Asking when the page is opened*, as in D-567: a visit would spend the account's requests. *A button to look now*: a route, an audit row and a limit of its own; it can be added if two hours are too long.
+
+**Consequences.** A channel reconnected in Buffer is seen within about two hours, or within an hour when an approved post waits. A network that breaks while nothing is approved is still found only at the next post.

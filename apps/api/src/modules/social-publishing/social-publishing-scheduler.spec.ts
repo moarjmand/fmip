@@ -1,10 +1,16 @@
-import type { SocialNetwork, SocialPostKind, SocialPostState } from '@fmip/contracts';
+import type {
+  SocialNetwork,
+  SocialNotReadyReason,
+  SocialPostKind,
+  SocialPostState,
+} from '@fmip/contracts';
 import { describe, expect, it } from 'vitest';
 import type {
   PostgresSocialPostStore,
   SocialFinish,
   SocialPostRecord,
 } from './internal/social-post-store';
+import { type NetworkState, nextNetworkState } from './internal/social-rules';
 import { SocialPublishingScheduler } from './social-publishing-scheduler.service';
 import type { PublishCheck, SocialPublishingService } from './social-publishing.service';
 import {
@@ -57,6 +63,7 @@ function world(clock: { now: Date }) {
   /** T-2276: the day's limit per network, and what was noted of each network. */
   const limits = { x: 5, instagram: 5 };
   const noted: [SocialNetwork, string | null][] = [];
+  const states = new Map<SocialNetwork, NetworkState>();
   const failing = new Set<string>();
   /** The clips still there, by id, as the publisher is handed them. */
   const clips = new Map<string, SocialPublication['medium']>();
@@ -160,9 +167,11 @@ function world(clock: { now: Date }) {
   const social = {
     draftCandidates: async () => ({}),
     dailyLimit: async (network: SocialNetwork) => limits[network],
-    noteNetwork: async (network: SocialNetwork, reason: string | null) => {
+    noteNetwork: async (network: SocialNetwork, reason: SocialNotReadyReason | null, now: Date) => {
       noted.push([network, reason]);
+      states.set(network, nextNetworkState(states.get(network) ?? null, reason, now).state);
     },
+    networkStates: async () => states,
     advanceVideos: async () => null,
     sweepVideoFiles: async () => 0,
     clipMedium: async (post: { video_id: string | null }) =>
@@ -213,6 +222,7 @@ function world(clock: { now: Date }) {
     rows,
     limits,
     noted,
+    states,
     clips,
     add,
     failing,
@@ -242,6 +252,7 @@ function scriptedPublisher(
     readiness: async () => publisher.ready,
     keyState: async () => 'set',
     keyChanged: () => undefined,
+    channelsReadAt: () => null,
     pausedUntil: () => null,
     lookups: [] as SocialLookupQuery[],
     found: (): SocialLookup => ({ found: 'none' }),
@@ -565,6 +576,77 @@ describe('the social posts job', () => {
       throw new Error('no such table');
     };
     expect(await s.publish('x', at('12:05'))).toMatchObject({ kind: 'published', id: 'a' });
+  });
+
+  describe('a network at fault, asked about again with no post approved (T-2395)', () => {
+    function faulty() {
+      const s = setup();
+      const asked: string[] = [];
+      s.publisher.readiness = async (_now, network) => {
+        // Without a network it is the key and the pause alone, and both are fine.
+        if (network === undefined) return { ready: true };
+        if (network === 'x') asked.push(s.clock.now.toISOString().slice(11, 16));
+        return s.publisher.ready;
+      };
+      const tick = (when: Date) => {
+        s.clock.now = when;
+        return s.scheduler.tick(when);
+      };
+      s.states.set('x', { reason: 'channel_none', since: at('00:00'), checked_at: at('00:00') });
+      s.publisher.ready = { ready: false, reason: 'channel', fault: 'none', detail: 'no channel' };
+      const day = async () => {
+        for (let minutes = 0; minutes < 24 * 60; minutes += 5)
+          await tick(new Date(at('00:00').getTime() + minutes * 60_000));
+      };
+      return { ...s, asked, tick, day };
+    }
+
+    it('asks every two hours, and says it is ready once it is, though sending is stopped', async () => {
+      const s = faulty();
+      await s.tick(at('01:55'));
+      expect(s.asked).toEqual([]);
+      await s.tick(at('02:00'));
+      expect(s.asked).toEqual(['02:00']);
+      expect(s.noted).toEqual([['x', 'channel_none']]);
+      s.publisher.ready = { ready: true };
+      s.stop(true);
+      await s.tick(at('04:00'));
+      expect(s.noted.at(-1)).toEqual(['x', null]);
+      // Nothing known against it any more: not asked about without a post.
+      await s.tick(at('06:00'));
+      expect(s.asked).toEqual(['02:00', '04:00']);
+      expect(s.publisher.sent).toEqual([]);
+    });
+
+    it('costs at most twelve looks a day, a publisher that does not answer included', async () => {
+      const standing = faulty();
+      await standing.day();
+      expect(standing.asked).toHaveLength(11);
+      const silent = faulty();
+      silent.publisher.ready = { ready: false, reason: 'channel', fault: 'unread', detail: '500' };
+      await silent.day();
+      expect(silent.asked).toHaveLength(11);
+      // No answer says nothing of the channel: the record's last look stays what it was.
+      expect(silent.states.get('x')!.checked_at).toEqual(at('00:00'));
+    });
+
+    it('still owes the look when the pause of a rate limit ends', async () => {
+      const s = faulty();
+      s.publisher.ready = { ready: false, reason: 'paused', until: at('02:20') };
+      await s.tick(at('02:00'));
+      s.publisher.ready = { ready: true };
+      await s.tick(at('02:20'));
+      expect(s.states.get('x')!.reason).toBeNull();
+    });
+
+    it('records the time the channels were read, not the time the kept list was looked at', async () => {
+      const s = faulty();
+      s.publisher.channelsReadAt = () => at('01:30');
+      await s.tick(at('02:00'));
+      expect(s.states.get('x')!.checked_at).toEqual(at('01:30'));
+      await s.tick(at('03:30'));
+      expect(s.asked).toEqual(['02:00', '03:30']);
+    });
   });
 
   it("stops at the day's limit, except for the verdict of a published forecast (T-2276)", async () => {
