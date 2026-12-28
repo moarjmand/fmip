@@ -158,20 +158,19 @@ describe('all of them (T-2363)', () => {
     expect(text(young)).not.toContain('خط عمودی');
   });
 
-  it('offers what would change something, for one and for all', () => {
-    const usual = buttons(overview());
-    expect(usual[0]).toBe('همه را متوقف کن… همه‌ی ربات‌ها');
-    expect(usual).toHaveLength(13);
-    expect(usual.join()).not.toMatch(/روشن|پنهان/);
-    const mixed = buttons(overview({ robots: without('form', { acting: false, shown: true }) }));
-    expect(mixed.slice(0, 3)).toEqual([
+  it('offers what would change something: for all of them here, for one on its page', () => {
+    expect(buttons(overview())).toEqual(['همه را متوقف کن… همه‌ی ربات‌ها']);
+    expect(buttons(one())).toEqual(['متوقف کن… ربات فرم']);
+    const over = { acting: false, shown: true };
+    expect(buttons(overview({ robots: without('form', over) }))).toEqual([
       'همه را متوقف کن… همه‌ی ربات‌ها',
       'همه را روشن کن… همه‌ی ربات‌ها',
       'همه را پنهان کن… همه‌ی ربات‌ها',
     ]);
-    expect(mixed).toContain('روشن کن… ربات فرم');
-    expect(mixed).toContain('پنهان کن… ربات فرم');
-    expect(mixed).not.toContain('متوقف کن… ربات فرم');
+    expect(buttons(one({ robot: without('form', over)[1]! }))).toEqual([
+      'روشن کن… ربات فرم',
+      'پنهان کن… ربات فرم',
+    ]);
   });
 
   it('is read only without an administrator behind the account, and says why', () => {

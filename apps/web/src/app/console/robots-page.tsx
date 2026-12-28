@@ -116,7 +116,7 @@ export function RobotsOverview({ data }: { data: ConsoleRobotsResponse }) {
         </h2>
         <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {robots.map((robot) => (
-            <RobotCard key={robot.name} robot={robot} may={data.acting === 'ready'} />
+            <RobotCard key={robot.name} robot={robot} />
           ))}
         </ul>
       </section>
@@ -407,7 +407,8 @@ function Changes({ robot }: { robot: ConsoleRobot }) {
   );
 }
 
-function RobotCard({ robot, may }: { robot: ConsoleRobot; may: boolean }) {
+/** Its rule and how it stands; its own buttons are on its page, one tap away. */
+function RobotCard({ robot }: { robot: ConsoleRobot }) {
   const t = useT();
   return (
     <li className="flex flex-col gap-3 rounded-card border border-default bg-surface p-4">
@@ -419,8 +420,6 @@ function RobotCard({ robot, may }: { robot: ConsoleRobot; may: boolean }) {
       </div>
       <p className="flex-1 text-sm text-fg">{t.lang === 'fa' ? robot.rule.fa : robot.rule.en}</p>
       <LastChange robot={robot} />
-      <SiteSaid section={robot.name} />
-      {may && <Changes robot={robot} />}
     </li>
   );
 }
@@ -505,7 +504,7 @@ export function RobotPage({
                 <>
                   {countOf(record.outcome_right, record.settled, t)}
                   {part !== null && (
-                    <span className="ms-2 text-sm font-normal text-muted">
+                    <span className="block text-sm font-normal text-muted">
                       {t.percent(Math.round(part))}
                     </span>
                   )}
@@ -645,7 +644,7 @@ function Call({ call, newest: version }: { call: ConsoleRobotCall; newest: numbe
           {t(OUTCOME_FILTERS[call.outcome])}
         </Badge>
       ) : (
-        <dl className="grid shrink-0 grid-cols-[auto_auto] items-center gap-x-3 gap-y-1 text-sm">
+        <dl className="grid w-52 shrink-0 grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 text-sm">
           <dt className="text-xs text-caption">{t('گفت', 'It said')}</dt>
           <dd className="tabular-nums text-fg">
             <b>
