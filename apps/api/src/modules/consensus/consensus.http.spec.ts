@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DatabaseModule } from '../../database/database.module';
 import { ConsensusModule } from './consensus.module';
 import { withTriggersOff } from '../../testing/cleanup';
+import { insertRobot } from '../../testing/robot';
 
 /**
  * Community consensus over HTTP (T-134, blueprint 6.6).
@@ -24,12 +25,14 @@ const COMPETITION = randomUUID();
 const SEASON = randomUUID();
 /** Six predictors, two of them established raters. */
 const FULL = randomUUID();
-/** Two predictors: below the floor. */
+/** Four predictors: one below the floor. */
 const THIN = randomUUID();
 /** Five predictors, not one established rating between them. */
 const UNRATED = randomUUID();
 
 const MEMBERS = Array.from({ length: 8 }, () => randomUUID());
+/** Robots with a pick on every fixture: no count below may move for them (D-610). */
+const ROBOTS: string[] = [];
 const [M1, M2, M3, M4, M5, M6, M7] = MEMBERS as [
   string,
   string,
@@ -135,12 +138,22 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
 
       await predict(M4, THIN, ['home']);
       await predict(M5, THIN, ['home']);
+      await predict(M6, THIN, ['draw']);
+      await predict(M7, THIN, ['home']);
 
       await predict(M3, UNRATED, ['draw']);
       await predict(M4, UNRATED, ['home']);
       await predict(M5, UNRATED, ['home']);
       await predict(M6, UNRATED, ['away']);
       await predict(M7, UNRATED, ['draw']);
+
+      // Twelve robots say "away" everywhere: enough to lift THIN over the floor
+      // and to turn FULL round, were a robot's pick a vote.
+      for (let index = 0; index < 12; index += 1) {
+        const robot = await insertRobot(pool, `cons-${RUN}-${index}`);
+        ROBOTS.push(robot);
+        for (const fixture of [FULL, THIN, UNRATED]) await predict(robot, fixture, ['away']);
+      }
 
       const moduleRef = await Test.createTestingModule({
         imports: [DatabaseModule, ConsensusModule],
@@ -172,7 +185,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       await pool.query(`DELETE FROM user_prediction WHERE fixture_id = ANY($1)`, [
         [FULL, THIN, UNRATED],
       ]);
-      await pool.query(`DELETE FROM user_account WHERE id = ANY($1)`, [MEMBERS]);
+      await pool.query(`DELETE FROM user_account WHERE id = ANY($1)`, [[...MEMBERS, ...ROBOTS]]);
       await pool.query(`DELETE FROM fixture WHERE id = ANY($1)`, [[FULL, THIN, UNRATED]]);
       await pool.query(`DELETE FROM season WHERE id = $1`, [SEASON]);
       await pool.query(`DELETE FROM competition WHERE id = $1`, [COMPETITION]);
@@ -189,6 +202,16 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       // multiply their own voice by resubmitting.
       expect(payload.data?.crowd.counts).toEqual({ home: 3, draw: 1, away: 2 });
       expect(payload.data?.crowd.shares.home).toBe(0.5);
+    });
+
+    it("hears people only: the robots' picks are in no count, and lift nothing over the floor", async () => {
+      const { rows } = await pool.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM user_prediction WHERE fixture_id = $1`,
+        [THIN],
+      );
+      expect(rows[0]?.n).toBe(16);
+      expect((await consensus(THIN)).data).toBeNull();
+      expect((await consensus(FULL)).data?.sample).toBe(6);
     });
 
     it('weights by established ratings only, and says how many carried it', async () => {

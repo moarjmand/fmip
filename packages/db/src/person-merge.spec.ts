@@ -67,9 +67,10 @@ const POLYMORPHIC_KEPT = [
 
 /**
  * Tables whose CHECK names 'person' as something other than a referenced
- * type: a line-up rule's kind (T-2189, D-533), whose person is a foreign key.
+ * type: a line-up rule's kind (T-2189, D-533), whose person is a foreign key,
+ * and an account's, a member of the site or a robot (T-2350, D-610).
  */
-const NOT_A_REFERENCE = ['lineup_override'];
+const NOT_A_REFERENCE = ['lineup_override', 'user_account'];
 
 const AGED = '2025-01-02T03:04:05.678901+00:00';
 

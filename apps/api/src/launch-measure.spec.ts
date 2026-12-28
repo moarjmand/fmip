@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { insertRobot } from './testing/robot';
 
 /**
  * The launch measure's queries (T-1966, T-1968, D-459 point 4) on hand-counted fixtures.
@@ -265,6 +266,23 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the launch m
         [ours],
       );
       const internal = `{${others.map((r) => r.id).join(',')}}`;
+      // Seven robots as old as the launch, each with a pick, and not named as
+      // internal: over every floor of the report, and in none of its numbers
+      // (T-2354, D-610).
+      for (let k = 0; k < 7; k += 1) {
+        const robot = await insertRobot(client, `lm-${RUN}-${String(k)}`);
+        ids.push(robot);
+        await client.query(`UPDATE user_account SET created_at = ${at} WHERE id = $3`, [
+          launch,
+          60,
+          robot,
+        ]);
+        await client.query(
+          `INSERT INTO user_prediction (user_id, fixture_id, created_at, updated_at)
+           VALUES ($3, $4, ${at}, ${at})`,
+          [launch, 90, robot, fixtures[0]!.id],
+        );
+      }
       const text = SQL.replaceAll(":'launch'", `'${launch}'`).replaceAll(
         ":'internal'",
         `'${internal}'`,

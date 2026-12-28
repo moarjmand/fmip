@@ -24,6 +24,7 @@ import type { PoolClient } from 'pg';
 import { clearSessionCookie, serializeSessionCookie } from './internal/cookies';
 import { canonicalEmail } from './internal/email-identity';
 import {
+  type FoundMember,
   PASSWORD_CHANGE_ACTION,
   PostgresIdentityStore,
   toAuthUser,
@@ -652,10 +653,9 @@ export class IdentityService {
     return row === null ? null : toAuthUser(row);
   }
 
-  /** The public account behind a username (profiles, ratings), or null. */
-  async userByUsername(username: string): Promise<AuthUser | null> {
-    const row = await this.store.findByUsername(username);
-    return row === null ? null : toAuthUser(row);
+  /** The public account behind a username (profiles, ratings), a person's or a robot's, or null. */
+  userByUsername(username: string): Promise<FoundMember | null> {
+    return this.store.findByUsername(username);
   }
 
   /** The active account behind an e-mail address, for an operator's tool (T-502), or null. */
