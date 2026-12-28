@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3359), grouped by folder, with one line on
+Every file in the repository (3360), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -282,7 +282,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/api/search/suggest`](#appswebsrcappapisearchsuggest) — 2
 - [`apps/web/src/app/brand`](#appswebsrcappbrand) — 9
 - [`apps/web/src/app/brand-card.png`](#appswebsrcappbrand-cardpng) — 1
-- [`apps/web/src/app/console`](#appswebsrcappconsole) — 121
+- [`apps/web/src/app/console`](#appswebsrcappconsole) — 122
 - [`apps/web/src/app/console/(app)`](#appswebsrcappconsoleapp) — 4
 - [`apps/web/src/app/console/(app)/[...path]`](#appswebsrcappconsoleapppath) — 1
 - [`apps/web/src/app/console/(app)/agents/[name]`](#appswebsrcappconsoleappagentsname) — 1
@@ -3480,6 +3480,7 @@ machine, `docs/18-handover.md`.
 | `social-insights-forms.tsx` | What a person writes down about the social posts (T-2335, D-602): a mark on a post, an experiment and its end, a network's followers, and whether the counts are read. |
 | `social-insights-next.tsx` | What to try next (T-2334, D-601): each line one thing a person can do, with the numbers it rests on and where it is done. |
 | `social-insights-posts.tsx` | Every published post with its counts (T-2334, D-603): the newest first, one line each, and the chosen one's sheet under its own line (`?post=`), so a post has an address and the page needs no script to open it. |
+| `social-insights-said.tsx` | What a form did, said after the form itself is gone (T-2336): deleting the counts, taking a mark back and ending an experiment each remove the form that was sent, and its answer with it. |
 | `social-insights-words.ts` | The words of the page on how the social posts were received (T-2334, D-603), each in both of the console's languages. |
 | `social-insights.fixture.ts` | The answer of `GET /console/social/insights` for the specs and the console's two-language scan (T-2334): made-up posts and counts, one of every state the page words. |
 | `social-insights.spec.tsx` | What a person reads: the text without the tags. |

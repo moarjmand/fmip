@@ -2,6 +2,7 @@
 
 import { type KeyboardEvent, type PointerEvent, useId, useState } from 'react';
 import { useT } from '#console-t';
+import { NUMBERS } from './social-insights-words';
 
 /**
  * Every post of one network as a mark (T-2334, D-603): when it went out along
@@ -132,7 +133,7 @@ export function PostDots({
               style={{ insetBlockStart: `${String(y(tick.at))}%` }}
             >
               <span
-                className={`absolute start-0 pe-1 text-xs text-caption tabular-nums ${tick.at === 0 ? '-translate-y-full' : ''}`}
+                className={`absolute start-0 pe-1 text-xs text-caption ${NUMBERS} ${tick.at === 0 ? '-translate-y-full' : ''}`}
               >
                 {tick.label}
               </span>
@@ -169,7 +170,7 @@ export function PostDots({
         </div>
         <div
           aria-hidden="true"
-          className="mt-1 flex justify-between text-xs text-caption tabular-nums"
+          className={`mt-1 flex justify-between text-xs text-caption ${NUMBERS}`}
         >
           {times.map((time, i) => (
             <span key={i} dir={t.dir}>
@@ -181,7 +182,7 @@ export function PostDots({
       <p className="flex min-h-touch flex-wrap items-center gap-x-2 text-sm" aria-live="polite">
         {dot === null ? (
           <span className="text-xs text-muted">
-            {t('روی هر نشانه بروید تا پستش را ببینید.', 'Point at a mark to see which post it is.')}
+            {t('برای دیدن هر پست، روی نشانه‌اش بزنید.', 'Tap or point at a mark to see its post.')}
           </span>
         ) : (
           <>

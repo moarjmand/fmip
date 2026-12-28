@@ -63,6 +63,47 @@ describe('the page on how the posts were received (T-2334, D-603)', () => {
     expect(said).toContain('The sending of all posts has been stopped since');
   });
 
+  it('is never green without a count, and speaks of none it does not hold', () => {
+    const bare = (view: SocialInsightsView) =>
+      text(page({ ...view, reading: { ...view.reading, newest_as_of: null } }));
+    // Read again after a deletion, or with a key that is given nothing.
+    const none = { ...INSIGHTS, reading: { ...INSIGHTS.reading, newest_as_of: null } };
+    expect(readingState(none)).toBe('none');
+    expect(bare(INSIGHTS)).toContain('Reading is on; we hold no count yet Last read from Buffer:');
+    expect(bare(INSIGHTS)).not.toContain('up to date');
+    expect(bare(INSIGHTS_REFUSED)).toContain('The Buffer key works, but may not read the counts.');
+    expect(bare(INSIGHTS_REFUSED)).not.toContain('The numbers here');
+    expect(bare(INSIGHTS_OLD)).toContain('Nothing has been read for over two days. ');
+    expect(bare(INSIGHTS_OLD)).not.toContain('The counts are old');
+  });
+
+  it('says of the counts it still holds, when reading was turned off, that they are held', () => {
+    const young = POSTS.find((p) => p.at_week.state === 'counting')!;
+    const off = {
+      ...INSIGHTS,
+      reading: { ...INSIGHTS.reading, on: false },
+      suggestions: [{ kind: 'turn_on' as const }],
+    };
+    const said = text(page(off, { post: young.id }));
+    expect(said).toContain('Nothing is read any more. The counts below are from the last readings');
+    expect(said).toContain('the numbers here no longer change, and new posts get none');
+    // True of a post of eight days too: it speaks of the count, not of the post's age.
+    expect(said).toContain(
+      'No seventh-day count, and reading is off; it is not compared with the rest until that is on.',
+    );
+    expect(said).not.toContain('knows only our own side');
+    expect(said).not.toContain('we do not know how many saw');
+    expect(said).not.toContain('Compared with the other posts from');
+    // The network goes on counting this one, and we no longer hear of it.
+    const going = POSTS.find(
+      (p) => p.reading.state === 'counted' && p.reading.counting === 'going',
+    )!;
+    expect(text(page(INSIGHTS, { post: going.id }))).toContain('Still counting (until');
+    const sheet = text(page(off, { post: going.id }));
+    expect(sheet).toContain('but reading is off, so this number will not change');
+    expect(sheet).not.toContain('Still counting');
+  });
+
   it('claims nothing on the first day', () => {
     expect(readingState(INSIGHTS_EMPTY)).toBe('off');
     const said = text(page(INSIGHTS_EMPTY));
@@ -83,7 +124,7 @@ describe('the page on how the posts were received (T-2334, D-603)', () => {
     // Published 35 of 65 approved, 23 lost: the tiles and the table say the same.
     const said = text(page());
     expect(said).toContain('Published 35 of 65 posts approved in the last 28 days');
-    expect(said).toContain('Approved, never published 23 Mostly: approved too late');
+    expect(said).toContain('Approved, never published 23 Most often: approved too late (');
   });
 
   it('shows a dash, not a zero, for a week from before anything was approved', () => {
@@ -164,6 +205,57 @@ describe('the page on how the posts were received (T-2334, D-603)', () => {
     );
     // One comparison is strong enough to say so.
     expect(said.match(/Clear difference/g)).toHaveLength(1);
+  });
+
+  it('puts what to do before the evidence, and the switch of reading last', () => {
+    const html = renderToStaticMarkup(
+      <SocialInsights view={INSIGHTS} query={QUERY} control={<i id="switch" />}>
+        <i id="written" />
+      </SocialInsights>,
+    );
+    const places = [
+      'State of the counts',
+      'Parts of the page',
+      'What to try next',
+      'Approved, never published',
+      'Why did approved posts not go out?',
+      'How was each post seen?',
+      'What is seen more?',
+      'Posts published in the last 90 days',
+      'id="written"',
+      'id="switch"',
+    ].map((words) => html.indexOf(words));
+    expect(places.every((at) => at > 0)).toBe(true);
+    expect(places).toEqual([...places].sort((a, b) => a - b));
+    // Its links go to parts that are there: without the forms, to none of theirs.
+    const bare = page();
+    const links = bare.split('<nav')[1]!.split('</nav>')[0]!;
+    expect([...links.matchAll(/href="#(\w+)"/g)].map((m) => m[1])).toEqual(['posts', 'compare']);
+    expect(bare).toContain('id="posts"');
+    expect(bare).toContain('id="compare"');
+  });
+
+  it('says so of a network with posts and nothing to compare', () => {
+    const view = {
+      ...INSIGHTS,
+      comparisons: INSIGHTS.comparisons.filter((c) => c.network !== 'x'),
+    };
+    const own = page(view).split('id="compare"')[1]!.split('</section>')[0]!;
+    expect(text(own)).toMatch(
+      / X .*No counts to compare yet; the list says why beside each post\./,
+    );
+  });
+
+  it('counts the posts without a recorded cause, and never calls the largest group most of them', () => {
+    const outcomes = INSIGHTS.outcomes.map((o) => ({
+      ...o,
+      lost: { ...o.lost, not_recorded: 90 },
+    }));
+    expect(text(page({ ...INSIGHTS, outcomes }))).toContain('180 without a recorded cause');
+  });
+
+  it('keeps the wide digits of the Persian face out of its numbers', () => {
+    expect(page().replaceAll('[&amp;:lang(en)]:tabular-nums', '')).not.toContain('tabular-nums');
   });
 
   it('says languages cannot be compared only while every post is in one', () => {

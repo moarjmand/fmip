@@ -11,6 +11,7 @@ import {
 } from './social-insights.fixture';
 import { Experiments, Followers, PostMarks, ReadingControl } from './social-insights-forms';
 import { RESULT_NAME, resultWords } from './social-insights-forms-words';
+import { saidBy } from './social-insights-said';
 
 const lang = vi.hoisted(() => ({ now: 'en' as ConsoleLang }));
 vi.mock('#console-t', async () => {
@@ -87,27 +88,80 @@ describe('what a person writes down about the posts (T-2335, D-602)', () => {
   });
 
   it('says of a result what its posts allow, and never "because of"', () => {
-    const [up, , uncounted] = EXPERIMENTS.map((e) => e.result);
+    const [up, , uncounted] = EXPERIMENTS;
     const said = resultWords(up!, CONSOLE_T.en);
     expect(said).toBe(
-      'Before: 12 posts (1 with no seventh-day count), middle 60; in those days: 14 posts, middle 90. ' +
+      'The 21 days before (from 4 November): 12 posts (1 with no seventh-day count), middle 60; its 21 days: 14 posts, middle 90. ' +
         'The middle became 1.5 times what it was. This is “after” the change, not surely “because of” it: ' +
         'the two sides also differ in time of day, competition.',
     );
     // Ten went out and none has a count: that is not "too few posts".
     expect(resultWords(uncounted!, CONSOLE_T.en)).toBe(
-      'Before: 9 posts (9 with no seventh-day count); in those days: 10 posts (10 with no seventh-day count). ' +
+      'The 22 days before (from 28 September): 9 posts (9 with no seventh-day count); its 22 days: 10 posts (10 with no seventh-day count). ' +
         'These posts went out, but the network gave no count for them or it was not read in time, so nothing can be said.',
     );
   });
 
+  it('never says that posts have no count when most of them have one', () => {
+    const [up] = EXPERIMENTS;
+    const spread = { posts: 7, median: 63, lowest: 40, highest: 90 };
+    const some = {
+      ...up!,
+      result: {
+        ...up!.result,
+        state: 'not_counted',
+        published: { before: 10, during: 10 },
+        before: spread,
+        during: spread,
+      } as SocialExperimentResult,
+    };
+    const said = resultWords(some, CONSOLE_T.en);
+    expect(said).toContain('10 posts (3 with no seventh-day count), middle 63');
+    expect(said).toContain('at least 8 with one are needed on each side');
+    expect(said).not.toContain('gave no count');
+    expect(RESULT_NAME.not_counted.en).toBe('Too few counts');
+  });
+
+  it('names the days that were measured: one ended early, and one longer than what it is read against', () => {
+    const early = { ...EXPERIMENTS[0]!, ended_at: '2026-12-04T10:00:00Z', conclusion: 'So it is.' };
+    const row = text(render(<Experiments view={{ ...INSIGHTS, experiments: [early] }} />));
+    expect(row).toContain('25 November to 4 December (ended early; planned to 15 December) ·');
+    expect(row).toContain('its 10 days: 14 posts');
+    const long = {
+      ...EXPERIMENTS[0]!,
+      from: '2026-10-01',
+      until: '2026-11-25',
+      baseline: { from: '2026-09-03', until: '2026-09-30' },
+    };
+    expect(resultWords(long, CONSOLE_T.en)).toMatch(/^The 28 days before .*; its 56 days: /);
+    expect(text(render(<Experiments view={INSIGHTS} />))).toContain(
+      'as many days before, 28 at most',
+    );
+  });
+
+  it('gives a success to the line that stays, and empties the form; a refusal stays in it', async () => {
+    const said: string[] = [];
+    const say = (words: string) => said.push(words);
+    const before = { error: null, done: null };
+    const done = saidBy(async () => ({ error: null, done: 'Your mark is taken back.' }), say);
+    // `done` that is not null: `ConsoleForm` empties what was typed, and writes nothing itself.
+    expect(await done(before, new FormData())).toEqual({ error: null, done: '' });
+    expect(said).toEqual(['', 'Your mark is taken back.']);
+    const refused = { error: 'It was not saved; try again.', done: null };
+    expect(await saidBy(async () => refused, say)(before, new FormData())).toBe(refused);
+    // What was said before is no longer true of the last act.
+    expect(said.at(-1)).toBe('');
+  });
+
   it('has words for every state of a result in both languages', () => {
     const base: object = EXPERIMENTS[0]!.result;
+    const days = EXPERIMENTS[0]!;
     for (const state of Object.keys(RESULT_NAME) as SocialExperimentResult['state'][]) {
       const result = { ...base, state, from: '2026-12-30T00:00:00Z' } as SocialExperimentResult;
       for (const t of [CONSOLE_T.fa, CONSOLE_T.en]) {
-        expect(resultWords(result, t).length, `${state} ${t.lang}`).toBeGreaterThan(20);
-        expect(resultWords(result, t)).not.toMatch(/undefined|null|NaN/);
+        const said = resultWords({ ...days, result }, t);
+        expect(said.length, `${state} ${t.lang}`).toBeGreaterThan(20);
+        expect(said).not.toMatch(/undefined|null|NaN/);
       }
     }
   });
@@ -128,7 +182,8 @@ describe('what a person writes down about the posts (T-2335, D-602)', () => {
     const on = render(<ReadingControl view={INSIGHTS} />);
     expect(control(on, 'on')).toContain('value="false"');
     expect(control(on, 'sure')).toContain('required');
-    expect(text(on)).toContain('it cannot be undone');
+    expect(text(on)).toContain('Deleted counts cannot be brought back');
+    expect(text(on)).toContain('The backups keep a copy of the counts for up to 90 days.');
   });
 
   it('gives every field a name a screen reader says', () => {

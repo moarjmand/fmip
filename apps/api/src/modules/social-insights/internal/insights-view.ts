@@ -390,7 +390,8 @@ export function suggest(
   }
   for (const o of view.outcomes) {
     const lost = (o.lost.crowded ?? 0) + (o.lost.day_full ?? 0);
-    if (enough(lost, o.approved)) {
+    // Fewer posts is a change too: none is offered beside an open experiment (D-602).
+    if (!trying.has(o.network) && enough(lost, o.approved)) {
       out.push({ kind: 'choose_fewer', network: o.network, lost, approved: o.approved });
     }
   }

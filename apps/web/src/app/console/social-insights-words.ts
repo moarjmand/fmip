@@ -110,6 +110,12 @@ export const minutesWords = (minutes: number, t: ConsoleT): string =>
 export const figureValue = (figure: SocialFigure, value: number, t: ConsoleT): string =>
   figure === 'watch_avg_ms' || figure === 'watch_total_ms' ? lengthWords(value, t) : t.n(value);
 
+/**
+ * Digits of one width in a column of numbers, in English only: the Persian face's own tabular
+ * digits stand far apart (measured: ten of ۱ are 2.3 times as wide), so 20 reads as 2 and 0.
+ */
+export const NUMBERS = '[&:lang(en)]:tabular-nums';
+
 /** Why a post that was approved did not go out, and what it means. */
 export const LOSS_WORDS: Record<SocialLossCause, { name: Words; means: Words }> = {
   too_late: {
@@ -254,12 +260,17 @@ export const COUNTING_WORDS: Record<SocialCounting, Words> = {
   },
 };
 
-/** Why a post is not among those compared, or since when it can be. */
-export function atWeekWords(at: SocialInsightAtWeek, t: ConsoleT): string {
+/** Why a post is not among those compared, or since when it can be; `reading`: whether counts are read now. */
+export function atWeekWords(at: SocialInsightAtWeek, t: ConsoleT, reading: boolean): string {
   switch (at.state) {
     case 'known':
       return t(`${t.n(at.value)} در روز هفتم`, `${t.n(at.value)} on the seventh day`);
     case 'counting':
+      if (!reading)
+        return t(
+          'عدد روز هفتم ندارد و خواندن آمار خاموش است؛ تا روشن نشود با بقیه مقایسه نمی‌شود.',
+          'No seventh-day count, and reading is off; it is not compared with the rest until that is on.',
+        );
       return t(
         `از ${t.when(at.from, false)} با پست‌های دیگر مقایسه می‌شود.`,
         `Compared with the other posts from ${t.when(at.from, false)}.`,

@@ -25,8 +25,11 @@ function wholeNumber(typed: string): number | null {
   const plain = typed
     .replace(/[\u06f0-\u06f9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
     .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
-    .replace(/[\s,\u066c\u060c]/g, '');
-  return /^\d{1,10}$/.test(plain) ? Number(plain) : null;
+    .trim();
+  // A separator stands between threes only: "12,5" is no 125.
+  return /^(\d{1,10}|\d{1,3}([\s,\u066c\u060c]\d{3}){1,3})$/.test(plain)
+    ? Number(plain.replace(/\D/g, ''))
+    : null;
 }
 
 async function send<T = unknown>(
@@ -46,7 +49,9 @@ async function send<T = unknown>(
         ? FORM_WORDS.signedOut
         : result.status === 429
           ? FORM_WORDS.tooMany
-          : not;
+          : result.status === 0 || result.status >= 500
+            ? FORM_WORDS.noAnswer
+            : not;
     return {
       error:
         fieldWords(Object.keys(error?.fields ?? {})[0], t) ??
@@ -158,8 +163,8 @@ export async function setSocialReading(
     (t) =>
       on
         ? t(
-            'خواندن روشن شد؛ نخستین آمار تا یک ساعت دیگر می‌رسد.',
-            'Reading is on; the first counts come within the hour.',
+            'خواندن روشن شد؛ آمار در خواندن بعدی می‌رسد، معمولاً تا نیم روز دیگر.',
+            'Reading is on; the counts come with the next reading, normally within half a day.',
           )
         : t('خواندن خاموش شد.', 'Reading is off.'),
   );

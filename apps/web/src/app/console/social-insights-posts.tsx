@@ -4,7 +4,6 @@ import { SOCIAL_COUNTED_DAYS, SOCIAL_HEADLINE } from '@fmip/contracts/console';
 import { useT } from '#console-t';
 import type { ConsoleT } from '@/lib/console-lang';
 import { ConsoleLink } from './console-link';
-import { PostMark } from './social-insights-dots';
 import {
   COUNTING_WORDS,
   EXPECTED,
@@ -12,6 +11,7 @@ import {
   MEDIUM_WORDS,
   NETWORK_NAME,
   NETWORK_ORDER,
+  NUMBERS,
   NO_COUNTS_SHORT,
   NO_COUNTS_WORDS,
   SUBJECT_WORDS,
@@ -82,11 +82,14 @@ export function headlineOf(
 
 export function InsightPosts({
   posts,
+  reading,
   query,
   base,
   mark,
 }: {
   posts: SocialInsightPost[];
+  /** Whether counts are read now: a young post is promised a comparison only then. */
+  reading: boolean;
   query: InsightsQuery;
   base: string;
   /** What a person says of a post, in its sheet (T-2335). */
@@ -133,6 +136,7 @@ export function InsightPosts({
               <PostRow
                 key={post.id}
                 post={post}
+                reading={reading}
                 open={post.id === query.post}
                 query={query}
                 base={base}
@@ -156,12 +160,14 @@ export function InsightPosts({
 
 function PostRow({
   post,
+  reading,
   open,
   query,
   base,
   mark,
 }: {
   post: SocialInsightPost;
+  reading: boolean;
   open: boolean;
   query: InsightsQuery;
   base: string;
@@ -197,7 +203,7 @@ function PostRow({
           )}
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
-          <Ltr className="max-w-full self-start truncate text-sm font-semibold">
+          <Ltr className="line-clamp-2 max-w-full self-start text-sm font-semibold">
             {postName(post)}
           </Ltr>
           <span className="text-xs text-muted">{postKind(post, t)}</span>
@@ -212,23 +218,25 @@ function PostRow({
             </span>
           )}
         </span>
-        <span className="flex w-20 shrink-0 md:w-28 flex-col items-end text-end">
+        <span className="flex w-20 shrink-0 flex-col md:w-28 items-end text-end">
           {headline.value !== null && (
-            <span className="text-base font-bold tabular-nums">{headline.value}</span>
+            <span className={`text-base font-bold ${NUMBERS}`}>{headline.value}</span>
           )}
           <span className="text-xs text-muted">{headline.words}</span>
         </span>
       </ConsoleLink>
-      {open && <PostSheet post={post} mark={mark} />}
+      {open && <PostSheet post={post} reads={reading} mark={mark} />}
     </li>
   );
 }
 
 function PostSheet({
   post,
+  reads,
   mark,
 }: {
   post: SocialInsightPost;
+  reads: boolean;
   mark?: (post: SocialInsightPost) => ReactNode;
 }) {
   const t = useT();
@@ -291,10 +299,15 @@ function PostSheet({
                 <>Counts of {t.when(reading.as_of)}, from Buffer</>,
               )}
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <PostMark medium={post.medium} open={reading.counting === 'going'} />
-              {t(COUNTING_WORDS[reading.counting])}
+            <span>
+              {reading.counting === 'going' && !reads
+                ? t(
+                    'شبکه هنوز می‌شمارد، ولی خواندن خاموش است؛ این عدد عوض نمی‌شود',
+                    'The network still counts, but reading is off, so this number will not change',
+                  )
+                : t(COUNTING_WORDS[reading.counting])}
               {reading.counting === 'going' &&
+                reads &&
                 t(
                   ` (تا ${t.n(SOCIAL_COUNTED_DAYS[post.network])} روز پس از انتشار)`,
                   ` (until ${t.n(SOCIAL_COUNTED_DAYS[post.network])} days after publishing)`,
@@ -345,7 +358,7 @@ function PostSheet({
         <h3 className="text-sm font-bold">
           {t('در سن برابر با پست‌های دیگر', 'At the same age as the other posts')}
         </h3>
-        <p className="text-muted">{atWeekWords(post.at_week, t)}</p>
+        <p className="text-muted">{atWeekWords(post.at_week, t, reads)}</p>
         {post.trail.length > 0 && (
           <ul className="flex flex-wrap gap-x-4 text-muted">
             {post.trail.map((step) => (
