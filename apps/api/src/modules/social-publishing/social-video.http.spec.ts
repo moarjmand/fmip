@@ -257,11 +257,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
 
     /**
      * The two waits of T-2283 end with posts still waiting, which the later clock of
-     * `social-publishing.http.spec.ts` would expire: they are in 2047, past both files' clocks,
-     * and expire nobody's posts in return.
+     * `social-publishing.http.spec.ts` would expire: they are in 2047, past both files' clocks.
      */
-    const afterEverySpec = () =>
-      vi.spyOn(moduleRef.get(PostgresSocialPostStore), 'expireDue').mockResolvedValue(0);
     /** A console person of this run's own, who decides on a card (T-2283). */
     const actor = { id: randomUUID(), name: `sv-person-${RUN}` };
     const expiry = async (id: string): Promise<string> =>
@@ -376,6 +373,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         .compile();
       await moduleRef.init();
       social = moduleRef.get(SocialPublishingService);
+      // This file's clock is in 2045: it would expire the posts of every file running beside it,
+      // and fail on one whose forecast that file is taking away. No test here is about expiry.
+      vi.spyOn(moduleRef.get(PostgresSocialPostStore), 'expireDue').mockResolvedValue(0);
       // The fixtures list read in full an hour before "now": forecast posts are fresh.
       vi.spyOn(moduleRef.get(IngestRunsService), 'lastGlobalRead').mockResolvedValue({
         at: new Date(at('12:00')),
@@ -976,7 +976,6 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       { timeout: 20_000 },
       async () => {
         const day = (d: number, hhmm: string): Date => new Date(`2047-03-${d}T${hhmm}:00Z`);
-        afterEverySpec();
         live.inPlay = 4; // an evening full of matches: no quiet window
         await fixture(f.busy, 'finished', day(20, '15:00').toISOString(), [2, 1]);
         await fixture(f.edited, 'finished', day(20, '15:00').toISOString(), [0, 0]);
@@ -1047,7 +1046,6 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
     );
 
     it('gives a result’s clip up when the morning window closes, and keeps its card (T-2283)', async () => {
-      afterEverySpec();
       live.inPlay = 4;
       const id = f.late;
       await fixture(id, 'finished', '2047-03-24T15:00:00.000Z', [1, 0]);

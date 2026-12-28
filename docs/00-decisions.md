@@ -1278,7 +1278,7 @@ Accepted · 2026-12-27 · T-2330, T-2331 · Amends D-427 point 10 (one file knew
 
 **Rejected.** *Instagram's own API*: more metrics and the followers, for a new app, a review and a token to keep; it can be added behind the same port. *X's API*: paid. *Reading when the page is opened*: a person's visit would spend the account's requests and could pause publishing. *A row overwritten each day*: posts could only be compared at whatever age they happen to be.
 
-**Consequences.** Migration `1765901980000`. X may supply little: Buffer says X does not report impressions through its API, and the page says "not supplied" there. The followers are not in it (T-2333).
+**Consequences.** Migration `1765901980000`. X may supply little: Buffer says X does not report impressions through its API, and the page says "not supplied" there. The followers are not in it (T-2333). On 2026-12-28 the maintainer chose this source, with the present key, over asking Buffer first and over reading nothing; the switch stays a person's to turn on the page.
 
 ## D-592 — Sign-ups are closed from the console, and opened with the console password
 
@@ -1296,6 +1296,16 @@ Accepted · 2026-12-27 · T-2308 · The maintainer chose it on 2026-12-27 over c
 **Rejected.** *A third name in `incident_switch`*: that module asks identity who is signed in, so identity cannot ask it back, and its readers keep a copy for five seconds. *The console writing the environment file*: it would give a page the server's secrets. *The password for closing too*: a stop would then wait for whoever locked the name. *Opening from here what the server closed*: the server's switch is what is left when the console itself is not trusted.
 
 **Consequences.** Migration `1765901971000`. One short read more for a sign-up refused here, two for one that goes through. A registration already being written when the door closes is finished. The server's command line has no command for this switch: with the console out of reach, `SIGNUPS_CLOSED` closes, and a closing made on the console waits for the console to be opened. A release from before this one does not know the row, so a rollback to it opens what the console had closed: `SIGNUPS_CLOSED=on` goes first (runbook section 6).
+
+## D-586 — A group's invitation names its origin to the site itself
+
+Accepted · 2026-12-28 · T-2323 · Amends the page of an invite link in D-132 (T-1021), as D-585 did the console's
+
+**Context.** D-585 left this page out. A group's invite link is a key as well, so its page asked for no referrer. A browser that posts the button's form itself, before the page's script has loaded or without it, then sends `Origin: null`, and Next refuses the server action: whoever opened the link on a slow phone and pressed the button at once got an error.
+
+**Decision.** The page asks for `same-origin`. Another site still learns nothing, the origin included. Only requests to our own host carry the address, which that host has just served and has in its access log already. The one page that reads a `Referer` is the sign-up page (D-415), which keeps the kind of page for one of ours and never its path.
+
+**Rejected.** *The same change on a "called it" card*: it has no form of its own. Its `no-referrer` costs only the header's sign-out button before the script has loaded, and stays.
 
 ## D-630 — The Stadio Mind logo, the ball on the line, and a stand with the slogan on the home page
 
@@ -1315,6 +1325,9 @@ Accepted · 2026-12-27 · T-2400 · Supersedes D-262's wordmark and mark in the 
 **Rejected.** *The logo as a picture file for each theme*: a request more, and a flash when the theme changes. *The seats as markup*: 20 KB in every page; they are masks a page asks for only where they are drawn. The logo is markup all the same, 3 kB of it in the header, because it follows the theme; the footer points at the header's paths instead of repeating them. *A second header for the home page's phone*: every link twice for a keyboard and a screen reader.
 
 **Consequences.** The favicon, the app icons, the share cards, the social pictures and the clips still wear D-262's mark (T-2401). The origin of the drawing and the likeness to other marks are open questions on the decision desk (d-2026-12-27-03 to -05, -07, -08): a changed letter or ball changes `brand-logo.tsx` alone.
+
+**Addition 2026-12-28 (T-2402, the maintainer's word: "yes, take it off").** The line of point 6 leaves the rest of the site too, which ends D-421 but for the home page's title (its point 3). About opens with the paragraph that stood under it; the site's description is what followed it, "Live football scores, match centres and the model's published accuracy, match by match."; the brand card (D-419, B10) says the slogan, with "together" lit, over the same strap. Nothing new is claimed in its place, and the model's record stays where it was, on its own pages. The card's alt text names the slogan in English inside each language's words. The card keeps D-262's mark until T-2401.
+
 
 ## D-601 — How our posts' counts are read against each other: few claims, each with its posts
 
@@ -1488,3 +1501,86 @@ Accepted · 2026-12-28 · T-2363 · Carries out D-610 point 10
 **Cost.** The records are counted anew on each read: about forty answers a day a robot. A year of twelve robots is 175,000 rows; when the page takes over a second, the counts get a table of their own.
 
 **Rejected.** *A button that shows a robot*: one press would put it before every visitor before the pages say what it is. *One switch that stops and hides*: the shadow weeks need a robot that works and is not seen. *The records in the members' rating tables*: D-610 keeps the two apart.
+
+## D-640 — Matches put off from earlier rounds stand over the round a league's page opens on
+
+Accepted · 2026-12-28 · T-2393 · Amends D-497 (point 1, and what it calls a round played) · From the walk's finding qa-2026-12-28-01
+
+**Context.** D-497 opens a league's page on the round the season is in, and leaves the matches of a round it has moved past in that round. On 28 December 2026 the Persian Gulf Pro League's page therefore opened on Matchweek 18, on 12 January, while two matches of Matchweek 13 were a day away: they were on the scores page and the home page, and on the league's own page only behind the rounds' menu.
+
+**Decision.**
+1. The page still opens on D-497's round. Over it, on the Overview and on the Matches tab's Upcoming, a card lists the matches of the rounds moved past that are being played, or are to come before the first match to come of the rounds that are not. Each day and round is a heading; the row and the model's bar are the round's own (D-378).
+2. A match with no new date, one awaiting an update, and one to be played after the next match of the rounds not moved past are not in it: they are in their own round, as before.
+3. The round shown is never in the card, since it lists its own matches. Another round the reader picks stands alone. With no such match there is no card and no sentence.
+4. A later round moves the season past the ones before it only when it has at least half as many results as the stage's rounds commonly have matches (their median, so one unusually large round changes nothing). D-497 asked for one result with nothing left to come, so one match brought forward, its round stored with it alone or with the rest postponed, would have headed whole ordinary rounds "Rearranged matches".
+5. While a match of a round moved past and one of a round that is not are both being played, the page opens on the second, its header names that one, and the card holds the first. D-497 opened on the first of the two in the season's order, and the other was on neither list.
+
+**Rejected.** *Opening on the earliest match's round*: D-497 left that for its reasons, a page headed "Matchweek 11" in December. *A line saying "2 matches come sooner"*: it names the lack and sends the reader to a menu for the matches. *Mixing them into the round's list*: a match would stand under a round it is not of.
+
+**Consequences.** Up to one more request for forecasts on a page with such a card.
+
+## D-641 — A headline cut inside a hyphenated word is told by its address
+
+Accepted · 2026-12-28 · T-2394 · Amends D-561 (point 4, and its last consequence but one) · From the walk's finding qa-2026-12-25-01
+
+**Context.** D-561 leaves out a searched headline that GNews cut at a hyphen when its lost end is a number's. "Premier League: Joao Pedro's Hat" ends in half a word instead, and D-561 says such a one is not recognised. It was among the first twenty headlines of the English news page on 28 December 2026.
+
+**Decision.**
+1. The end is lost too when the headline ends in a letter and its own address goes on with the other half of a hyphenated word: any word after "ex", "al", "ait", "non", "pre" and "anti", and a listed pair for a first half that can end a headline ("hat-trick", "must-win", "play-off", "match-fixing", "semi-final").
+2. "Ex" or "non" as the last word is taken for a cut without the address's word, unless the address ends there as well.
+3. A pair that also stands in a plain sentence ("stand in", "sell out") is not listed: a cut headline that stays is a smaller fault than a whole one that goes.
+
+**Rejected.** *Every headline whose address goes on*: most such headlines are whole, with a site's own code or a longer address. *A list of hyphenated words from a dictionary*: most first halves are whole words.
+
+**Consequences.** Of the 7,937 English headlines of the 40 days to 28 December, fifteen more are left out, each read: fourteen are plainly cut, and one ("... sparks worries for ex") could be read as whole. A cut that neither a listed pair nor the address shows stays in the list.
+
+
+## D-642 — A network at fault is asked about again every two hours, whether or not a post waits
+
+Accepted · 2026-12-28 · T-2395 · Amends D-567 (point 5, and its consequence on the state's age)
+
+**Context.** D-567 records whether a network can be posted to when the job is about to send an approved post. On 27 December 2026 at 16:25Z Buffer had no usable X channel, and the console said so. The channel was reconnected, but no post was approved after that, so nothing asked again: the console went on saying that X was not connected, and the maintainer reported it.
+
+**Decision.**
+1. While a network's record names a fault, the job asks again two hours after the last look, with or without a post to send, and while sending is stopped: reading the channels posts nothing. A look of this kind that Buffer does not answer counts as one; before a post it is still tried again every quarter of an hour, as before. A network with nothing against it is asked about as before, only before a post.
+2. The account's organizations are kept for a day, so reading the channels is one request, not two. The list of channels is kept for an hour, as before.
+3. The record's last look is the time the channels were read, not the time the kept list was looked at.
+4. The console's message says that it is looked at again about every two hours and goes by itself.
+
+**What it costs.** Buffer allows 1,000 requests a channel in 30 days for everything, 2,000 with our two channels: that is the limit a fault standing for weeks meets, not the 600 a day. Twelve looks a day are about 400 a month; an approved post that waits all that time makes it about 750 (the hour of the kept list). Reading the posts' figures (T-2330) may take up to 1,200.
+
+**Rejected.** *Every half hour*, this change's first version: in a simulated month with X at fault the 2,000 were gone on day 22, and Instagram stopped too (the review of 2026-12-28). *Asking when the page is opened*, as in D-567: a visit would spend the account's requests. *A button to look now*: a route, an audit row and a limit of its own; it can be added if two hours are too long.
+
+**Consequences.** A channel reconnected in Buffer is seen within about two hours (140 minutes at most in the review's trials), or within an hour when an approved post waits; one connected under another Buffer organization, within a day. While Buffer has set a pause, or does not answer, the console's last look can be older than that. A network that breaks while nothing is approved is still found only at the next post.
+
+## D-643 — One news item's error is its own, and a story left without its place is placed later
+
+Accepted · 2026-12-28 · T-2396 · From the review of T-2298
+
+**Context.** A news run wrote its feed's items one after another with no guard between them: one item's error closed the publisher's run as failed, with nothing seen and nothing written, and the items after it were not read, hour after hour while the item stayed in the feed. In December Mehr News' runs failed so twenty times in two days over one photo (T-2298). An item that failed after its words were written also left its story with no original: the next run found the same words and passed it by. On 28 December 2026 there were 41 such stories, the oldest of 11 October.
+
+**Decision.**
+1. An item that cannot be written is counted and logged, and the run goes on. Such a run is `partial`, with the count and the first reason in its record.
+2. The run stops after five failures in a row: that is the database or the disk, not the items. It keeps the count of what it had written, and is `failed` only when every item it tried failed.
+3. After each hourly reading of the publishers, stories whose words are fifteen minutes old and that have no original are placed as a first-seen report is: an original of their own, or joined to the report they repeat. Fifty a run, in no order, and the first failure ends it for that hour. One that another has joined meanwhile stays where it is. No follower is told of them, and a story an administrator hid is left alone: joined to another it would be shown again.
+4. The same guard holds for GNews' run.
+
+**Rejected.** *A command for the 41 alone*: the next cause would leave others. *Placing on the feed's next reading of the item*: most of the 41 have left their feeds.
+
+**Consequences.** A joined story's own address stops answering, as it does for any joined story; an editor's marks on it would go with it (none of them is hidden, marked breaking, typed or under debate; counted 2026-12-28). A publisher with one bad item shows as partial, not failed, on the news sources page, and its other stories appear. A follower who asked for transfer or injury news is not told of a story whose item failed after its words were written.
+
+## D-644 — A machine-written match summary is not shown until its sentences are checked
+
+Accepted · 2026-12-28 · T-2399 · Amends the gate of T-411 (D-070 stands); takes effect with the maintainer's yes to the deploy
+
+**Context.** Since October a language model has written a short report after each match, and a gate published it when every name and every number in it was in the record. The gate never asked what was said *with* them. On 28 December 2026 the twelve texts published in the last fourteen days were read against their records. Ten say something their record contradicts: Juventus v Monza, 1–2, is told as a 2–1 win for Juventus; corners of 8–2 are given to the wrong side; players who went off are said to have come on; a 1–1 is called restoring a two-goal lead. An eleventh praises the defence of a side that conceded in the second minute. The gate also turned down 238 of the 250 texts, many for a possessive ("Gent’s") or for two names side by side, so a match page almost never had one. A gate rewritten to read names properly passed 147 of the 238, and the six of those read had the same mistakes.
+
+**Decision.**
+1. No text of a prompt is shown until a person has read that prompt's texts against their records. The prompts that passed are listed in the code (`SHOWN_PROMPTS`); today the list is empty, so the 98 published texts are no longer served. Their rows stay as they are.
+2. The model is not asked by itself while the current prompt is not in the list. An editor may still ask for one match: the text is stored as held back, which is how a new prompt or model is tried.
+3. The reader sees the sentence already on most match pages, that there is no written summary; an editor sees that the draft was held back. A prompt's version stands for its model too: another model takes a new version.
+
+**Rejected.** *Correcting the gate for possessives alone*: it would have put about ten times as many wrong texts on the site. *Checking the result only*: the winner was wrong once in twelve, other statements in nine more. *Deleting the texts*: versions are immutable, and they are the evidence. *A reason of its own in the answer*: the web still serving while a release replaces it fails on a reason it does not know, so the page of every finished match would have broken for about a minute (the review of 2026-12-28).
+
+**Consequences.** No match page has a written report for now. The tokens of about eighteen texts a day are saved. What could replace it is a report put together by rule from the timeline, which cannot say what the record does not, or a stronger model tried as in point 2; neither is decided here. Before any trial the record must say which player came on and which end of the recent form is the newest: today it says neither, so no model could know.
+

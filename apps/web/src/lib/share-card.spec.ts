@@ -9,7 +9,7 @@ import type {
   TableRow,
   TeamPage,
 } from '@fmip/contracts';
-import { t } from '@/i18n/messages';
+import { BRAND_SLOGAN } from './brand';
 import {
   aheadOfKickoff,
   BRAND_CARD,
@@ -415,21 +415,14 @@ describe('the member card', () => {
 });
 
 describe('the brand card (B10, T-1825)', () => {
-  it('says the brand line, with "record" apart to be lit', () => {
-    // The catalogue's line (T-1827) and the card's are one sentence.
-    expect(`${BRAND_CARD.before} ${BRAND_CARD.lit} ${BRAND_CARD.after}`).toBe(
-      t('en', 'brand.line'),
-    );
-    expect(BRAND_CARD.lit).toBe('record');
+  it('says the slogan, with "together" apart to be lit (T-2402)', () => {
+    expect(`${BRAND_CARD.before} ${BRAND_CARD.lit}`).toBe(BRAND_SLOGAN);
+    expect(BRAND_CARD.lit).toBe('together');
   });
 
   it('is described in the reader’s language, an unknown one in English', () => {
-    expect(cardAlt('brand', 'en')).toBe(
-      'Stadiomind: a forecast model that shows its record in public',
-    );
-    expect(cardAlt('brand', 'fa')).toBe(
-      'Stadiomind: مدل پیش‌بینی‌ای که کارنامه‌اش را علنی نشان می‌دهد',
-    );
+    expect(cardAlt('brand', 'en')).toBe(`Stadiomind: ${BRAND_SLOGAN}`);
+    expect(cardAlt('brand', 'fa')).toBe(`Stadiomind با شعار «${BRAND_SLOGAN}»`);
     expect(cardAlt('brand', 'xx')).toBe(cardAlt('brand', 'en'));
   });
 });

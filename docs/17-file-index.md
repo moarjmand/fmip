@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3404), grouped by folder, with one line on
+Every file in the repository (3406), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -128,7 +128,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/moments`](#appsapisrcmodulesmoments) — 5
 - [`apps/api/src/modules/moments/internal`](#appsapisrcmodulesmomentsinternal) — 1
 - [`apps/api/src/modules/news`](#appsapisrcmodulesnews) — 55
-- [`apps/api/src/modules/news/internal`](#appsapisrcmodulesnewsinternal) — 24
+- [`apps/api/src/modules/news/internal`](#appsapisrcmodulesnewsinternal) — 26
 - [`apps/api/src/modules/notifications`](#appsapisrcmodulesnotifications) — 13
 - [`apps/api/src/modules/notifications/internal`](#appsapisrcmodulesnotificationsinternal) — 2
 - [`apps/api/src/modules/panel`](#appsapisrcmodulespanel) — 13
@@ -1905,6 +1905,8 @@ machine, `docs/18-handover.md`.
 | `debate-admin-store.ts` | The editor's half of the debate section (blueprint 3.1, T-143): selecting a story and clearing one, each with its `audit_log` row in the same transaction (rule 10). |
 | `feed-probe.ts` | How much of a publisher's summary the preview shows. |
 | `gnews-store.ts` | The GNews row the migration seeds (T-1367, `1765844000000_gnews-source.sql`). |
+| `item-faults.spec.ts` | Tests for `item-faults`. |
+| `item-faults.ts` | So many items failing one after another is the run's fault (the database, the disk), not theirs. |
 | `latest-2026-11-14.fixture.ts` | The source of each of production's newest 600 English stories on 2026-11-14 at about 12:40 UTC, newest first, in runs (T-1833): Yahoo Sports wrote 64% of the day's stories and the second source first appears 71 places d… |
 | `news-coverage-store.ts` | News coverage per competition (T-1010, D-129): for each competition, the carried sources -- not dropped -- with a report linked to it whose first publication falls inside the window, the stories each linked, and the dis… |
 | `news-image-store.ts` | A source's image right (T-1322, D-177); `null` licence means it grants none. |
@@ -2854,7 +2856,7 @@ machine, `docs/18-handover.md`.
 | `not-found-body.tsx` | The body of a page that does not exist, inside the locale (T-809): a page's own `notFound()` (a malformed id, an unknown competition) and any unknown path under a locale (`[...missing]/page.tsx`) land here, so the docum… |
 | `not-found.tsx` | The head of a page that does not exist (T-2195, qa-2026-12-04-07): Next builds a 404's metadata from the layouts and this file only, never from the page that called `notFound()`, so the page's own `generateMetadata` nev… |
 | `page.tsx` | The home page in the Stadiomind design (T-1495, D-263, D-270; the canvas boards Home and HomePhone): the day's heading, the big match with the model's forecast and the other two voices kept apart, the first run's strip,… |
-| `primary-read-once.spec.tsx` | T-2067: the player, team, match and competition pages read their primary data once per request. |
+| `primary-read-once.spec.tsx` | T-2067: the player, team, match and competition pages (and, T-2404, the comparison of players) read their primary data once per request. |
 | `unavailable-metadata.spec.tsx` | T-2067 (D-505): when the primary read of a player, team, match or competition page fails for any reason but 404 -- the API busy (503), failing (500, 502) or not answering (status 0) -- the page's "cannot be shown right… |
 
 ## apps/web/src/app/[locale]/[...missing]
@@ -3119,7 +3121,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
-| `page.tsx` | A link is a key: never indexed, and never sent onward in a `Referer` to whatever the page links to. |
+| `page.tsx` | A link is a key: never indexed, and never sent onward in a `Referer` to another site. |
 
 ## apps/web/src/app/[locale]/groups
 
@@ -3239,7 +3241,7 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `compare-page.spec.tsx` | The compare page names each player's club, national team, position and age (T-1630). |
-| `page.tsx` | One player's identity beside the other's (T-1630): position, the club with its crest and what says so (T-1629), the national team when a line-up names one, and the age. |
+| `page.tsx` | One read a request for the metadata and the page: each API read is its own fetch otherwise (T-2404). |
 
 ## apps/web/src/app/[locale]/predictions
 
