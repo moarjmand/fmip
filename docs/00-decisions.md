@@ -1409,3 +1409,19 @@ Accepted · 2026-12-27 · T-2350 to T-2369, T-2390, T-2391 · The maintainer cho
 **Rejected.** *The column alone*: most of the counting reads never see it. *Row-level security, or a view under the table's own name*: CI and the scripts connect as the owner and bypass it, and the ceiling and lock triggers read the tables by name. *A Performance Rating for robots*: the recomputation reads a member's whole history after every match, about 840,000 forecast reads a day after 90 days. *Robots in the match conversation*: it needs an earned grant, and its posts count in trending news.
 
 **Consequences.** `email`, `country_id`, `accepted_rules_at` and `accepted_rules_version` become nullable, guarded by a check that keeps all four for a person. No backfill. A new table with a member in it fails a spec until somebody decides about robots. One more sentence in CLAUDE.md rule 6 waits for the maintainer: "The robots' picks are labelled as robots' and are never counted as the community's."
+
+## D-611 — What the first five robots look at, and the numbers in their rules
+
+Accepted · 2026-12-28 · T-2359 · Carries out D-610 point 4
+
+**Context.** D-610 fixes that a robot is a rule on facts we hold. The numbers in the rules had to be chosen, and each one is part of what a visitor will be told the robot does.
+
+**Decision.**
+1. A robot knows, of each side, its last ten finished matches by the score at full time, its place in the league's or the group's own table, and a strength; and whether the first side plays at its own ground. Nothing else is gathered, and what was gathered is kept with a shape number.
+2. The strength is a plain Elo of the robots' own: everybody begins at 1500, a result moves both sides by at most 20, the home side counts 60 more, and goals make no difference. It is worked out again from four seasons of stored results each time and kept nowhere, so it cannot drift from them. It shares nothing with the forecast model's ratings. In the past results the side named first is taken for the home side unless the ground was marked neutral: a wrong sixty there moves a strength by two points at most.
+3. Whose ground it is has three answers. The feed does not say when a ground is neutral, and of a year's 11,539 matches one was marked by hand. So it is the home side's own when the match is one of a league's own rounds, or when the side played at home at that venue within the year; not its own when an editor marked the ground neutral; and otherwise not known. A robot that counts the ground passes where it is not known.
+4. Homeside: 2-1 to the home side, always; it passes on neutral ground and where the ground is not known. Form: the points of the last six matches, and a side must lead by more than three points over the six, half a point a match, or it is 1-1. It is counted in whole points, since sixths are not exact. Ledger: under 40 points apart is 1-1. Skeptic: only when form, table and strength name the same side, with confidence 4. Coin: one of three results from the match's own id, with confidence 1.
+5. Fewer than six matches for Form, fewer than ten for a strength, and no table for Skeptic are a pass with the reason, never a guess (rule 3).
+6. A changed number is a new version of the rule in `robots.json` and beside its function, with new examples in the spec.
+
+**Rejected.** *The model's own ratings*, which are ready and better: the robots would then repeat the model under other names (rule 6). *A strength kept in a table*: it would need a repair each time a stored result is corrected.
