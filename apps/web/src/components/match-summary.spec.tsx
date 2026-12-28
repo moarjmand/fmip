@@ -44,14 +44,6 @@ describe('the match summary when the last draft was held back (T-1799, F4)', () 
     expect(panel(true)).toContain(EN['summary.reason.rejected']);
   });
 
-  it('says the same of a match whose texts are all held back, and why only to an editor (D-644)', () => {
-    const withheld = { ...rejected, reason: 'withheld' as const, versions: 0 };
-    const html = panel(false, 'en', withheld);
-    expect(html).toContain(EN['summary.reason.held']);
-    expect(html).not.toContain(EN['summary.reason.withheld']);
-    expect(panel(true, 'en', withheld)).toContain(EN['summary.reason.withheld']);
-  });
-
   it('keeps the other reasons as they were', () => {
     expect(panel(false, 'en', { ...rejected, reason: 'not_generated' })).toContain(
       EN['summary.reason.notGenerated'],

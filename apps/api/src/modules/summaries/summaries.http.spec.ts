@@ -266,7 +266,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('match summar
       // The text published before is no longer served; its row stays as it was.
       expect((await current(HELD)).body).toMatchObject({
         summary: { coverage: 'not_supplied', data: null },
-        reason: 'withheld',
+        reason: 'rejected',
         versions: 1,
       });
       const before = asked.length;

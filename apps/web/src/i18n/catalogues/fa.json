@@ -4204,12 +4204,6 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
-  "summary.reason.withheld": {
-    "source": "No summary is shown: too many of the texts a language model wrote said something wrong about their match, so they are held back until they can be checked.",
-    "text": "خلاصه‌ای نمایش داده نمی‌شود: بسیاری از متن‌هایی که مدل زبانی می‌نوشت چیزی را درباره‌ی بازی نادرست می‌گفت، پس تا وقتی بتوان درستی‌شان را سنجید کنار گذاشته شده‌اند.",
-    "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
-  },
   "summary.reason.thinRecord": {
     "source": "The record of this match holds only the score, so there is no summary: nothing else would be from the record.",
     "text": "سوابق این بازی فقط شامل نتیجه است، پس خلاصه‌ای وجود ندارد: هر چیز دیگری که نوشته می‌شد، از سوابق بازی نبود.",

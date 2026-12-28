@@ -65,9 +65,7 @@ export type MatchSummaryReason =
   /** The record holds only the score -- no timeline, statistics or line-ups -- and nothing is written from a score alone (T-412). */
   | 'thin_record'
   /** Every attempt so far was turned down -- by the grounding gate, a refusal or a truncation -- and none is shown. */
-  | 'rejected'
-  /** No text of this kind is shown: read against the record, too many misstated the match (D-644). */
-  | 'withheld';
+  | 'rejected';
 
 /** `GET /fixtures/:id/summary`. */
 export interface MatchSummaryResponse {

@@ -38,7 +38,8 @@ const MAX_TOKENS = 1_200;
  * checks that every name and number is in the record, never what is said with
  * them, and ten of the last twelve texts it passed misstated their match, one
  * of them the winner. A prompt joins this list once a person has read its
- * texts against their records.
+ * texts against their records. The version stands for the model too: another
+ * model takes a new version, or the old one's texts would come back with it.
  */
 export const SHOWN_PROMPTS: readonly string[] = [];
 /** The reason on a version that passed the gate and is still not shown. */
@@ -143,11 +144,11 @@ export class SummariesService implements OnModuleInit, OnModuleDestroy {
           ? 'no_model'
           : latest === 'skipped' || superseded
             ? 'thin_record'
-            : this.withheld
-              ? 'withheld'
-              : versions > 0
-                ? 'rejected'
-                : 'not_generated';
+            : // Held back is said as a draft turned down is: the web that serves
+              // while a release replaces it breaks on a reason it does not know.
+              this.withheld || versions > 0
+              ? 'rejected'
+              : 'not_generated';
     return {
       fixture_id: fixtureId,
       summary: { coverage: 'not_supplied', last_updated_at: null, data: null },
