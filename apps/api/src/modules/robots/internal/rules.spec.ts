@@ -366,7 +366,12 @@ describe('what the robots read', () => {
     const importers = files.filter((file) =>
       /robots-desk/.test(code(readFileSync(resolve(HERE, '..', file), 'utf8'))),
     );
-    expect(importers.sort()).toEqual(['robots-desk.service.ts', 'robots.module.ts']);
+    // The desk itself, the module, and what a visitor is told (T-2366): no rule, and no look at a match.
+    expect(importers.sort()).toEqual([
+      'robots-desk.service.ts',
+      'robots.controller.ts',
+      'robots.module.ts',
+    ]);
   });
 
   it('is caught by the words above', () => {
