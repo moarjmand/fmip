@@ -50,6 +50,7 @@ import {
   parseCookies,
   verifyPassword,
 } from '../identity/identity.service';
+import { UploadsAtOnce } from '../../pictures/at-once';
 import { isReadable, readCapped } from '../../pictures/body';
 import { IMAGE_REFUSALS, checkUpload, processUpload } from '../../pictures/upload';
 import { refuseOverRate } from '../rate-limits/rate-limits.service';
@@ -138,6 +139,7 @@ export class AgentsConsoleController {
     @Inject(REQUEST_IMAGE_FILES) private readonly imageFiles: RequestImageFiles,
     private readonly requestEvents: ConsoleRequestEvents,
     private readonly desks: PostgresDeskStore,
+    private readonly uploads: UploadsAtOnce,
   ) {}
 
   @Post('session')
@@ -632,6 +634,22 @@ export class AgentsConsoleController {
     if (!checkedCaption.ok) throw invalid(checkedCaption.reason);
     const stated = Number(request.headers['content-length'] ?? NaN);
     if (Number.isFinite(stated) && stated > CONSOLE_REQUEST_IMAGE_MAX_BYTES) throw tooBig();
+    const done = this.uploads.enter(actor.id, reply);
+    try {
+      return await this.keepImage(id, checkedCaption.value, request, reply, actor);
+    } finally {
+      done();
+    }
+  }
+
+  /** Reads, redraws and stores one picture, once there is a place for it (T-2412). */
+  private async keepImage(
+    id: string,
+    caption: string | null,
+    request: FastifyRequest,
+    reply: FastifyReply,
+    actor: ConsoleMe,
+  ): Promise<ConsoleRequestDetail> {
     const room = await this.requestStore.imageRoom(id, actor);
     if (room !== null) return this.answer(room, reply);
     if (!isReadable(request.body))
@@ -652,7 +670,7 @@ export class AgentsConsoleController {
         id,
         {
           id: imageId,
-          caption: checkedCaption.value,
+          caption,
           originalType: upload.value,
           originalByteSize: bytes.length,
           processed: processed.value,

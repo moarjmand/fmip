@@ -294,6 +294,10 @@ const API_MESSAGES: [RegExp, (m: RegExpExecArray) => string][] = [
     /^Only PNG, JPEG, WebP and GIF pictures/,
     () => 'فقط تصویرهای پی‌ان‌جی، جی‌پگ، وب‌پی و گیف پذیرفته می‌شود.',
   ],
+  [
+    /^Your other pictures are still being stored/,
+    () => 'تصویرهای قبلی هنوز در حال ذخیره‌اند؛ این یکی را چند ثانیه‌ی دیگر دوباره بفرستید.',
+  ],
   [/^The picture could not be read\.$/, () => 'این تصویر خوانده نشد؛ شاید فایل خراب است.'],
   [
     /^The picture has too many pixels\.$/,

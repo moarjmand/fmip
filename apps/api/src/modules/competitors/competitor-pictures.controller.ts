@@ -3,7 +3,6 @@ import {
   Controller,
   Get,
   HttpCode,
-  HttpException,
   Inject,
   Param,
   PayloadTooLargeException,
@@ -44,15 +43,6 @@ const tooBig = (): PayloadTooLargeException =>
     message: IMAGE_REFUSALS.tooBig,
   } satisfies ApiError);
 
-const tooManyAtOnce = (): HttpException =>
-  new HttpException(
-    {
-      error: 'rate_limited',
-      message: 'Your other pictures are still being stored: send this one after them.',
-    } satisfies ApiError,
-    429,
-  );
-
 /**
  * The pictures of the competitors page (T-2373, D-620): a person's own, added
  * with the day they saw the page and what they compare, read only behind a
@@ -60,9 +50,8 @@ const tooManyAtOnce = (): HttpException =>
  */
 @Controller('console')
 export class CompetitorPicturesController {
-  private readonly atOnce = new UploadsAtOnce(2, 4);
-
   constructor(
+    private readonly atOnce: UploadsAtOnce,
     private readonly sessions: ConsoleSessions,
     private readonly reads: CompetitorReads,
     private readonly writes: CompetitorWrites,
@@ -87,11 +76,7 @@ export class CompetitorPicturesController {
     if (!UUID.test(id)) throw nothingThere();
     const stated = Number(request.headers['content-length'] ?? NaN);
     if (Number.isFinite(stated) && stated > COMPETITOR_PICTURE_MAX_BYTES) throw tooBig();
-    const done = this.atOnce.take(by.id);
-    if (done === null) {
-      reply.header('retry-after', '5');
-      throw tooManyAtOnce();
-    }
+    const done = this.atOnce.enter(by.id, reply);
     try {
       return await this.keep(id, query, request, reply, by);
     } finally {

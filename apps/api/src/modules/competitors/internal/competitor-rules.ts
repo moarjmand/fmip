@@ -27,6 +27,7 @@ import type {
   CompetitorPageMode,
   CompetitorTopic,
 } from '@fmip/contracts';
+import { shown } from '../../console-acting/console-reasons';
 
 /**
  * What a console person may send to the competitors page (T-2372, D-620): each
@@ -128,7 +129,9 @@ class Fields {
     }
     const text = clean(value);
     const length = [...text].length;
-    if (length > max) this.refuse(name, `At most ${max} characters.`);
+    // A line of fillers or of signs alone fills a needed text and says nothing (T-2412).
+    if (min > 0 && shown(text) === 0) this.refuse(name, 'This is needed.');
+    else if (length > max) this.refuse(name, `At most ${max} characters.`);
     else if (length < min) this.refuse(name, `At least ${min} characters.`);
     return text;
   }

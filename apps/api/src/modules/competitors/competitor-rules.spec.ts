@@ -8,6 +8,7 @@ import {
   checkPage,
   checkPageChanges,
   checkPicture,
+  checkReason,
   checkUrl,
   dayOf,
   idsOf,
@@ -98,6 +99,24 @@ describe('a competitor and its pages', () => {
     });
     const site = checkPage({ url: 'https://www.goal.com/en', topic: 'home' });
     expect(site.ok && site.value.mode).toBe('by_hand');
+  });
+});
+
+describe('a needed text', () => {
+  it('shows a letter or a digit: fillers, marks and signs alone say nothing (T-2412)', () => {
+    const none = { ok: false, fields: { reason: 'This is needed.' } };
+    for (const reason of [
+      '\u3164\u3164\u3164',
+      '\uFFA0',
+      '\u2800\u2800',
+      '\u200C\u200C',
+      '...',
+      '\uD83D',
+    ])
+      expect(checkReason({ reason }), JSON.stringify(reason)).toEqual(none);
+    expect(checkReason({ reason: 'تکراری بود' })).toEqual({ ok: true, value: 'تکراری بود' });
+    // What may be left out is still nothing, not a refusal.
+    expect(checkCompetitor({ name: 'Bild', field: 'media', summary: '' }).ok).toBe(true);
   });
 });
 
