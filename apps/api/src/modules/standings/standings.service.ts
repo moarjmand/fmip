@@ -9,6 +9,7 @@ import {
   type GroupTable,
   type LeagueZoneEntry,
   type LeagueZones,
+  type TableCount,
   type TableCriterion,
   type TableRow,
 } from '@fmip/contracts';
@@ -64,15 +65,18 @@ export interface SeasonGroupTable {
 export class StandingsService {
   constructor(private readonly store: PostgresStandingsStore) {}
 
-  /** The league table of a season's league stage, or the honest absence of one. */
-  async table(seasonId: string): Promise<Covered<TableRow[]>> {
+  /**
+   * The league table of a season's league stage, or the honest absence of one;
+   * with `counts` (T-2420), counted from the clubs' home, away or last five matches.
+   */
+  async table(seasonId: string, counts: TableCount = 'all'): Promise<Covered<TableRow[]>> {
     const [{ results, lastUpdatedAt }, participants, declared, ranking] = await Promise.all([
       this.store.leagueResults(seasonId),
       this.store.leagueParticipants(seasonId),
       this.store.declared(seasonId, 'standings'),
       this.ranking(seasonId),
     ]);
-    const rows = results.length === 0 ? [] : rankTable(results, participants, ranking);
+    const rows = results.length === 0 ? [] : rankTable(results, participants, ranking, counts);
     return covered(rows, rows.length === 0, declared, lastUpdatedAt);
   }
 

@@ -41,6 +41,61 @@ describe('rankGroup (T-1399)', () => {
   });
 });
 
+describe('what a table is counted from (T-2420)', () => {
+  // a: home 1-0, away 0-3, home 2-2. b: away 0-1, home 3-0, away 2-2.
+  const results = [result(1, 'a', 'b', 1, 0), result(2, 'b', 'a', 3, 0), result(3, 'a', 'b', 2, 2)];
+  const rows = (counts: 'home' | 'away' | 'form', of = results) =>
+    rankTable(of, [], DEFAULT_RANKING, counts).map((r) => [
+      r.position,
+      r.team.id,
+      r.played,
+      r.points,
+      r.goal_difference,
+      r.form.join(''),
+    ]);
+
+  it('counts each club’s home matches, or its away ones, the form with them', () => {
+    expect(rows('home')).toEqual([
+      [1, 'a', 2, 4, 1, 'DW'],
+      [2, 'b', 1, 3, 3, 'W'],
+    ]);
+    expect(rows('away')).toEqual([
+      [1, 'b', 2, 1, -1, 'DL'],
+      [2, 'a', 1, 0, -3, 'L'],
+    ]);
+  });
+
+  it('is the whole table split in two', () => {
+    const whole = rankTable(results);
+    for (const row of whole) {
+      const [home, away] = (['home', 'away'] as const).map((counts) =>
+        rankTable(results, [], DEFAULT_RANKING, counts).find((r) => r.team.id === row.team.id)!,
+      );
+      expect(home!.points + away!.points).toBe(row.points);
+      expect(home!.played + away!.played).toBe(row.played);
+      expect(home!.goals_for + away!.goals_for).toBe(row.goals_for);
+    }
+  });
+
+  it('counts each club’s last five and no more, wherever they were played', () => {
+    // a wins one, then loses five to a side of its own each time.
+    const long = [result(1, 'a', 'z', 9, 0)].concat(
+      [2, 3, 4, 5, 6].map((n) => result(n, 'a', `c${n}`, 0, 1)),
+    );
+    const a = rankTable(long, [], DEFAULT_RANKING, 'form').find((r) => r.team.id === 'a');
+    expect(a).toMatchObject({ played: 5, points: 0, goals_for: 0, goals_against: 5 });
+    expect(rankTable(long).find((r) => r.team.id === 'a')).toMatchObject({ played: 6, points: 3 });
+  });
+
+  it('keeps a club with no such match, at nought', () => {
+    const one = [result(1, 'a', 'b', 1, 0)];
+    expect(rows('home', one)).toEqual([
+      [1, 'a', 1, 3, 1, 'W'],
+      [2, 'b', 0, 0, 0, ''],
+    ]);
+  });
+});
+
 describe('rankTable', () => {
   it('tallies points, goals and results, and ranks by points, then goal difference', () => {
     const rows = rankTable([
