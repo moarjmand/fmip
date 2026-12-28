@@ -46,6 +46,7 @@ function audit(overrides: Partial<AuditRecord> = {}): AuditRecord {
     previous: { label_id: 'l0', type: 'opinion', origin: 'publisher' },
     next: { label_id: 'l1', type: 'transfer', origin: 'editor' },
     created_at: '2026-09-29T10:00:00.000Z',
+    rows: 1,
     ...overrides,
   };
 }
