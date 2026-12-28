@@ -36,17 +36,19 @@ for (const [theme, device, canvas] of [
         canvas,
       );
       // The header follows the theme (D-267): on a wide screen it stands on
-      // the page's own ground, and the mark is drawn in that theme's colours.
+      // the page's own ground, and the logo is drawn in that theme's colours.
       expect(
         await page
           .locator('header')
           .first()
           .evaluate((element) => getComputedStyle(element).backgroundColor),
       ).toBe(canvas);
-      const mark = theme === 'dark' ? 'night' : 'day';
-      const other = theme === 'dark' ? 'day' : 'night';
-      await expect(page.locator(`header .brand-mark-${mark}`)).toBeVisible();
-      await expect(page.locator(`header .brand-mark-${other}`)).toBeHidden();
+      // One logo in the theme's own turquoise (T-2400, D-630).
+      const roof = page.locator('header .site-logo path').first();
+      await expect(roof).toBeVisible();
+      expect(await roof.evaluate((element) => getComputedStyle(element).fill)).toBe(
+        theme === 'dark' ? 'rgb(67, 189, 185)' : 'rgb(14, 124, 121)',
+      );
     });
 
     for (const path of PAGES) {
