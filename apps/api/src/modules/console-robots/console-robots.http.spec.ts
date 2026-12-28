@@ -7,6 +7,7 @@ import type {
   ConsoleRobotResponse,
   ConsoleRobotsChangedResponse,
   ConsoleRobotsResponse,
+  MatchRobotsResponse,
   PredictionHistoryResponse,
   RobotResponse,
   RobotsResponse,
@@ -534,6 +535,70 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         ]);
       } finally {
         session.mockRestore();
+      }
+    });
+
+    it('has the robots’ picks on a match in an answer of their own, and holds them back alike', async () => {
+      const identity = app.get(IdentityService, { strict: false });
+      const session = vi.spyOn(identity, 'authenticate');
+      const on = async (fixture: string, who: string | null) => {
+        session.mockResolvedValue(who === null ? null : ({ id: who } as never));
+        const answer = await app.inject({ method: 'GET', url: `/fixtures/${fixture}/robots` });
+        return { status: answer.statusCode, body: answer.json<MatchRobotsResponse>() };
+      };
+      try {
+        const open = await match(at(22));
+        expect((await on(open, null)).body).toMatchObject({ state: 'none', count: 0, robots: [] });
+        await tick(at(0));
+        // Wall passed on it: two have picked, and nobody is told what.
+        for (const who of [null, siteIds[1]!])
+          expect((await on(open, who)).body).toEqual({
+            generated_at: expect.any(String),
+            state: 'held',
+            count: 2,
+            robots: [],
+          });
+
+        await pool.query(`INSERT INTO user_prediction (user_id, fixture_id) VALUES ($1, $2)`, [
+          siteIds[1],
+          open,
+        ]);
+        await pool.query(`INSERT INTO member_follow (follower_id, followed_id) VALUES ($1, $2)`, [
+          siteIds[1],
+          ids[homeside],
+        ]);
+        const mine = (await on(open, siteIds[1]!)).body;
+        expect([mine.state, mine.count]).toEqual(['shown', 2]);
+        // The one they follow first, though the other comes before it by name.
+        expect(mine.robots.map((robot) => [robot.username, robot.followed])).toEqual([
+          [`agent-${homeside}`, true],
+          [`agent-${coin}`, false],
+        ]);
+        expect(Object.keys(mine.robots[0]!).sort()).toEqual(
+          ['followed', 'picked_at', 'pick', 'result', 'said', 'username'].sort(),
+        );
+        expect((await on(open, null)).body.state).toBe('held');
+
+        await pool.query(
+          `UPDATE fixture SET status = 'live', first_live_at = now() WHERE id = $1`,
+          [open],
+        );
+        const everyone = (await on(open, null)).body;
+        expect(everyone.robots.map((robot) => [robot.username, robot.followed])).toEqual([
+          [`agent-${coin}`, false],
+          [`agent-${homeside}`, false],
+        ]);
+        // A robot that is hidden is in neither the list nor the count.
+        await post(`${coin}/hide`);
+        expect((await on(open, null)).body).toMatchObject({
+          count: 1,
+          robots: [{ username: `agent-${homeside}` }],
+        });
+        expect((await on(randomUUID(), null)).status).toBe(404);
+        expect((await on('nothing', null)).status).toBe(404);
+      } finally {
+        session.mockRestore();
+        await pool.query(`DELETE FROM member_follow WHERE follower_id = $1`, [siteIds[1]]);
       }
     });
 

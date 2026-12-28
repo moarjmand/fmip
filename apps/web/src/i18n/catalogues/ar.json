@@ -1895,6 +1895,37 @@
     "text": "",
     "status": "untranslated"
   },
+  "matchRobots.heading": {
+    "source": "The robots’ picks",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchRobots.what": {
+    "source": "Small programs of the Stadiomind team, each following one rule of its own. They are no part of the forecast, the founder’s analysis or the members’ picks.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchRobots.more": {
+    "source": "Their rules and records",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchRobots.held": {
+    "source": {
+      "one": "{count} robot has picked this match. You see its pick after your own, or at kick-off.",
+      "other": "{count} robots have picked this match. You see their picks after your own, or at kick-off."
+    },
+    "forms": {},
+    "status": "untranslated"
+  },
+  "matchRobots.rest": {
+    "source": {
+      "one": "{count} more robot",
+      "other": "{count} more robots"
+    },
+    "forms": {},
+    "status": "untranslated"
+  },
   "account.export.heading": {
     "source": "Download my data",
     "text": "",

@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import {
   type ApiError,
+  type MatchRobotsResponse,
   ROBOT_PICKS_LAST_PAGE,
   type RobotResponse,
   type RobotsResponse,
@@ -17,6 +18,8 @@ import type { FastifyRequest } from 'fastify';
 import { IdentityService, SESSION_COOKIE, parseCookies } from '../identity/identity.service';
 import { RobotsDeskService } from './robots-desk.service';
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const NO_FIXTURE: ApiError = { error: 'not_found', message: 'No such fixture.' };
 const NO_ROBOT: ApiError = { error: 'not_found', message: 'No such robot.' };
 const NO_PAGE: ApiError = {
   error: 'validation',
@@ -47,11 +50,29 @@ export class RobotsController {
     const page = given === undefined ? 1 : Number(given);
     if (!Number.isInteger(page) || page < 1 || page > ROBOT_PICKS_LAST_PAGE)
       throw new BadRequestException(NO_PAGE);
-    const viewer = await this.identity.authenticate(
-      parseCookies(request.headers.cookie)[SESSION_COOKIE],
-    );
-    const found = await this.desk.shownRobot(name.toLowerCase(), viewer?.id ?? null, page);
+    const viewer = await this.viewer(request);
+    const found = await this.desk.shownRobot(name.toLowerCase(), viewer, page);
     if (found === null) throw new NotFoundException(NO_ROBOT);
     return { generated_at: new Date().toISOString(), ...found };
+  }
+
+  /** What they picked on one match (T-2368). In no other answer about the match. */
+  @Get('fixtures/:fixtureId/robots')
+  async onMatch(
+    @Param('fixtureId') fixtureId: string,
+    @Req() request: FastifyRequest,
+  ): Promise<MatchRobotsResponse> {
+    if (!UUID.test(fixtureId)) throw new NotFoundException(NO_FIXTURE);
+    const viewer = await this.viewer(request);
+    const found = await this.desk.onMatch(fixtureId.toLowerCase(), viewer);
+    if (found === null) throw new NotFoundException(NO_FIXTURE);
+    return { generated_at: new Date().toISOString(), ...found };
+  }
+
+  private async viewer(request: FastifyRequest): Promise<string | null> {
+    const user = await this.identity.authenticate(
+      parseCookies(request.headers.cookie)[SESSION_COOKIE],
+    );
+    return user?.id ?? null;
   }
 }

@@ -2294,6 +2294,48 @@
     "status": "translated",
     "note": "A robot’s own page (T-2367); not yet reviewed by a translator."
   },
+  "matchRobots.heading": {
+    "source": "The robots’ picks",
+    "text": "پیش‌بینی ربات‌ها",
+    "status": "translated",
+    "note": "The robots on the match page (T-2368); not yet reviewed by a translator."
+  },
+  "matchRobots.what": {
+    "source": "Small programs of the Stadiomind team, each following one rule of its own. They are no part of the forecast, the founder’s analysis or the members’ picks.",
+    "text": "برنامه‌های کوچک تیم Stadiomind که هر کدام فقط یک قاعده دارد. جزو پیش‌بینی مدل، تحلیل بنیان‌گذار یا پیش‌بینی اعضا نیستند.",
+    "status": "translated",
+    "note": "The robots on the match page (T-2368); not yet reviewed by a translator."
+  },
+  "matchRobots.more": {
+    "source": "Their rules and records",
+    "text": "قاعده‌ها و کارنامه‌شان",
+    "status": "translated",
+    "note": "The robots on the match page (T-2368); not yet reviewed by a translator."
+  },
+  "matchRobots.held": {
+    "source": {
+      "one": "{count} robot has picked this match. You see its pick after your own, or at kick-off.",
+      "other": "{count} robots have picked this match. You see their picks after your own, or at kick-off."
+    },
+    "forms": {
+      "one": "{count} ربات این بازی را پیش‌بینی کرده است. پیش‌بینی‌اش را پس از پیش‌بینی خودتان، یا با شروع بازی، می‌بینید.",
+      "other": "{count} ربات این بازی را پیش‌بینی کرده‌اند. پیش‌بینی‌هایشان را پس از پیش‌بینی خودتان، یا با شروع بازی، می‌بینید."
+    },
+    "status": "translated",
+    "note": "The robots on the match page (T-2368); not yet reviewed by a translator."
+  },
+  "matchRobots.rest": {
+    "source": {
+      "one": "{count} more robot",
+      "other": "{count} more robots"
+    },
+    "forms": {
+      "one": "{count} ربات دیگر",
+      "other": "{count} ربات دیگر"
+    },
+    "status": "translated",
+    "note": "The robots on the match page (T-2368); not yet reviewed by a translator."
+  },
   "account.export.heading": {
     "source": "Download my data",
     "text": "دریافت داده‌های من",

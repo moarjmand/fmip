@@ -33,6 +33,7 @@ import { Coverage, HeadToHead, MatchForm } from '@/components/match-record';
 import { MatchFollow } from '@/components/match-follow';
 import { MatchToolsRow } from '@/components/match-tools-row';
 import { MatchPanel } from '@/components/match-panel';
+import { MatchRobots } from '@/components/match-robots';
 import { linkChoices } from '@/lib/panel-link';
 import { MatchSummaryPanel } from '@/components/match-summary';
 import { shootoutHero } from '@/components/match-key-events';
@@ -55,6 +56,7 @@ import {
   fetchKeyPlayers,
   fetchMatchCentre,
   fetchMatchPanel,
+  fetchMatchRobots,
   fetchMatchSummary,
   fetchMatchViewing,
   fetchMe,
@@ -169,6 +171,8 @@ export default async function MatchPage({
   const centre = lane(() => matchCentre(id));
   // The key players (T-841), awaited where their section is placed.
   const keyPlayers = lane(() => fetchKeyPlayers(id));
+  // The robots' picks (T-2368), with the reader's cookie: held back until their own.
+  const robots = lane(() => fetchMatchRobots(id, cookie));
   // Related news (T-145): the news page's cards, for this match and its sides.
   const relatedNews = lane(() => fetchFixtureNews(id, locale));
   // No cookie: the discussion is the same document for everybody, and a
@@ -671,6 +675,12 @@ export default async function MatchPage({
                     />
                     {/* Where the three meet on one page, said once (T-1388). */}
                     <ThreeProductsNote locale={locale} />
+                    {/* The robots' picks: a fourth thing, after the three and in none of
+                    them (T-2368, D-610). Nothing while no robot is shown. */}
+                    <MatchRobots
+                      answer={await robots.then((r) => (r.ok ? r.data : null))}
+                      locale={locale}
+                    />
                   </>
                 ),
                 discussion: (

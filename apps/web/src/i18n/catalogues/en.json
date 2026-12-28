@@ -431,6 +431,17 @@
   "robotProfile.none": "It has made no pick yet.",
   "robotProfile.pick": "{score} · {confidence}",
   "robotProfile.ninety": "after 90 minutes {score}",
+  "matchRobots.heading": "The robots’ picks",
+  "matchRobots.what": "Small programs of the Stadiomind team, each following one rule of its own. They are no part of the forecast, the founder’s analysis or the members’ picks.",
+  "matchRobots.more": "Their rules and records",
+  "matchRobots.held": {
+    "one": "{count} robot has picked this match. You see its pick after your own, or at kick-off.",
+    "other": "{count} robots have picked this match. You see their picks after your own, or at kick-off."
+  },
+  "matchRobots.rest": {
+    "one": "{count} more robot",
+    "other": "{count} more robots"
+  },
   "account.export.heading": "Download my data",
   "account.export.contents": "One file (JSON) of what this site holds about you: your account and preferences, follows, friendships, groups, every version of your predictions and how they settled, your rating history and achievements, saved stories, the messages and match panel posts you wrote, your community analysis, the reports you filed and the notifications sent to you.",
   "account.export.others": "Only your own words and rows are in it: never another member's messages, name or predictions. A conversation shows only what you wrote.",
