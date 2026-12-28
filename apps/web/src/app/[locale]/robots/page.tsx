@@ -217,17 +217,20 @@ function Robot({
         {(persian ? rule.fa : rule.en).replace(SCORE, '$1\u2060–\u2060$2')}
       </p>
       <p className="text-xs text-muted">
-        {richMessage(message(locale, rule.version === 1 ? 'robotsPage.since' : 'robotsPage.sinceVersion'), {
-          date: (
-            <time dateTime={rule.since}>
-              {formatDate(locale, rule.since, 'UTC', {
-                day: 'numeric',
-                month: 'long',
-                year: 'numeric',
-              })}
-            </time>
-          ),
-        })}
+        {richMessage(
+          message(locale, rule.version === 1 ? 'robotsPage.since' : 'robotsPage.sinceVersion'),
+          {
+            date: (
+              <time dateTime={rule.since}>
+                {formatDate(locale, rule.since, 'UTC', {
+                  day: 'numeric',
+                  month: 'long',
+                  year: 'numeric',
+                })}
+              </time>
+            ),
+          },
+        )}
       </p>
     </li>
   );
