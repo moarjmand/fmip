@@ -11,18 +11,25 @@ import {
   mix,
   sidesOf,
 } from './colours.ts';
-import { MARK_DAY, PAPER } from './tokens.ts';
+import * as logo from './logo.ts';
+import { LOGO_DAY, PAPER } from './tokens.ts';
 
 const web = (file: string): string =>
   readFileSync(new URL(`../../../apps/web/src/lib/${file}`, import.meta.url), 'utf8');
 
 // The cards' colour rules (T-2140, T-2215), written a second time for the clips.
 describe("the clips' team colours", () => {
-  it("carry the mark's Day bars, value for value", () => {
+  it("carry the logo's Day colours and the pages' own paths, value for value (T-2414)", () => {
     const source = web('brand-colours.ts');
-    expect(source).toContain(
-      `day: { home: '${MARK_DAY.home}', draw: '${MARK_DAY.draw}', away: '${MARK_DAY.away}' }`,
-    );
+    const day = source.slice(source.indexOf('LOGO_COLOURS'), source.indexOf('night: {\n    mark'));
+    for (const [name, value] of Object.entries(LOGO_DAY)) {
+      expect(day, name).toMatch(new RegExp(`'?${name}'?: '${value}'`));
+    }
+    const drawing = web('../components/brand-logo.tsx');
+    const { LOGO_BOX, ...paths } = logo;
+    expect(Object.keys(paths)).toHaveLength(11);
+    for (const [name, d] of Object.entries(paths)) expect(drawing, name).toContain(`'${d}'`);
+    expect(drawing).toContain(`const VIEW_BOX = '${LOGO_BOX.viewBox}';`);
   });
 
   it('follow the cards: the same rule bodies as the web app holds', () => {

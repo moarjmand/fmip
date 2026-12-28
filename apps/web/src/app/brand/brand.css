@@ -471,7 +471,8 @@
     order: 2;
   }
 
-  :root:has(.home-stand) .site-menu-panel {
+  /* Under the stand; once that has scrolled away the panel has its own height back. */
+  :root:has(.home-stand) .site-header:not([data-stuck]) .site-menu-panel {
     max-block-size: calc(100dvh - 10.5rem - env(safe-area-inset-bottom));
   }
 }
@@ -528,8 +529,9 @@
  * A lite page asks for no picture (D-205): the ball is a disc, the stand has
  * no seats, and the slogan is words. `content: none` alone would not do: the
  * browser fetches the mask of a box it does not draw. Where the reader's own
- * colours are forced a gradient is not painted, so the slogan is words there
- * too, and the header's line is a border.
+ * colours are forced neither a ground nor a gradient of ours is painted, so
+ * the stand has no seats and the slogan is words there too, and the header's
+ * line is a border.
  */
 :root[data-lite='on'] .site-header {
   --ball: radial-gradient(closest-side, var(--token-brand) 88%, transparent);
@@ -561,6 +563,12 @@
 @media (forced-colors: active) {
   .site-header {
     border-block-end: 1px solid;
+  }
+
+  .home-stand::before,
+  .home-stand::after {
+    content: none;
+    mask-image: none;
   }
 
   .home-stand-slogan {

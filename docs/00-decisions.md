@@ -1200,7 +1200,7 @@ Accepted · 2026-12-27 · T-2297 · Amends D-284 (the row of four cards, and the
 
 ## D-572 — What a finished match has no data for is one line, not a card each
 
-Accepted · 2026-12-26 · T-2284 · Extends D-366 (the one card before kick-off) to the match that is over; from full time on it supersedes the empty card's own badge in D-384 and its sentence in D-272 and T-1364
+Accepted · 2026-12-26 · T-2284 · Extends D-366 (the one card before kick-off) to the match that is over; from full time on it supersedes the empty card's own badge in D-384 and its sentence in D-272 and T-1364, and with D-644 point 3 a reader finds the missing summary named in this card, on every finished match while no summary is shown
 
 **Context.** A module without data draws its own card to say so (rule 3). A Persian Gulf Pro League match showed seven of them a day after it was played: statistics, player statistics, expected goals, line-ups, absences, key players and the written summary, some 730 px of a desktop page that each said "nothing". Of the 328 matches finished in the two weeks to 2026-12-26, 37 had no statistics. The maintainer approved one line for them with the UI review of 2026-12-25.
 
@@ -1360,6 +1360,15 @@ Accepted · 2026-12-27 · T-2400 · Supersedes D-262's wordmark and mark in the 
 **Consequences.** The favicon, the app icons, the share cards, the social pictures and the clips still wear D-262's mark (T-2401). The origin of the drawing and the likeness to other marks are open questions on the decision desk (d-2026-12-27-03 to -05, -07, -08): a changed letter or ball changes `brand-logo.tsx` alone.
 
 **Addition 2026-12-28 (T-2402, the maintainer's word: "yes, take it off").** The line of point 6 leaves the rest of the site too, which ends D-421 but for the home page's title (its point 3). About opens with the paragraph that stood under it; the site's description is what followed it, "Live football scores, match centres and the model's published accuracy, match by match."; the brand card (D-419, B10) says the slogan, with "together" lit, over the same strap. Nothing new is claimed in its place, and the model's record stays where it was, on its own pages. The card's alt text names the slogan in English inside each language's words. The card keeps D-262's mark until T-2401.
+
+**Addition 2026-12-29 (T-2401, the maintainer's word: "do all of it, all of it is approved").** The logo reaches the icons and the pictures, and D-262's three bars leave the site.
+1. *The small sign.* The whole logo cannot be read at 32px, so the favicon and the app icons are the logo's roof over a football, on the ink tile, in the logo's own turquoise. The ball is a plain one drawn for this file and not the logo's: it is read at 16px, and it does not hang on the desk's open question about where the logo's ball came from (d-2026-12-27-03).
+2. *The cards.* Every share card, the "called it" card and the social pictures carry the logo in fixed colours, Night on ink and Day on paper, from the same paths as the pages; the name in capitals beside it goes, since the logo is the name. A chat shows a card at a third of its size, so its ball is the one with fewer lines under 100px.
+3. *Rule 6.* On a card, too, the logo's turquoise says nothing about the model: the model's words keep their colour and the word "model".
+
+*Rejected:* the logo's own ball in the icon (its lines run into a grey disc at 32px), the letter S under the roof (it is not in the logo as a sign of its own), and an amber ball (amber is the site's accent, not the logo's).
+
+The clips follow (T-2414): they carry the same paths, held to the site's by a test, as template 2.1.0. A clip already rendered keeps the look it was approved in.
 
 
 ## D-601 — How our posts' counts are read against each other: few claims, each with its posts
@@ -1638,6 +1647,18 @@ Accepted · 2026-12-28 · T-2399 · Amends the gate of T-411 (D-070 stands); tak
 
 **Consequences.** No match page has a written report for now. The tokens of about eighteen texts a day are saved. What could replace it is a report put together by rule from the timeline, which cannot say what the record does not, or a stronger model tried as in point 2; neither is decided here. Before any trial the record must say which player came on and which end of the recent form is the newest: today it says neither, so no model could know.
 
+## D-604 — A Persian number is drawn with its digits' own widths, never tabular ones
+
+Accepted · 2026-12-29 · T-2338 · Corrects point 3 of D-498; widens to the whole web app what D-603 did for one page · The designer's review is of the same day
+
+**Context.** The site and the console ask for tabular digits in about ninety files, so that numbers stand in columns and a changing score does not move. In Vazirmatn, tabular Persian digits all take the width of the widest one. Measured in Chromium from the shipped files, at weight 400: ۱ goes from 0.289 to 0.659 em, ۰ from 0.422 and ۲ from 0.523, so «۲۰» reads as «۲ ۰» and «۱۵:۳۰» falls apart, worst in the tables. The Latin digits of the same face are 0.562 em each with or without the feature. D-498 said that the Persian digits are of one width without it, 0.526 em each. They are not: that is the width of a Persian digit in Times New Roman, so a face of the device was most likely measured that day.
+
+**Decision.** `font-feature-settings: 'tnum' 0` on `<html>` of a Persian or an Arabic page, in the base layer of `globals.css`. It is inherited and is applied after `font-variant-numeric`, so no component names a language, and `tabular-nums` keeps its meaning everywhere else. The console's social page drops its own exception.
+
+**Rejected.** *Tabular digits kept inside tables*: that is where the gaps hurt most, and those columns are centred or aligned at one end as they were. *An exception in each file*: ninety places, and the ninety-first would forget it. *A cut of the face with narrower tabular digits*: a font of our own to keep.
+
+**Consequences.** Persian digits no longer stand exactly under one another, which a column of long numbers may miss. A figure that changes on the screen may change its width: a two-digit minute by at most 0.74 em, about 10 px at 14 px, at the moment it changes; in the lists of matches the time stands in a column of fixed width. An English page of the console that holds a Persian number someone typed keeps the wide digits, and so would a tabular number inside `code` or `pre`, where Tailwind's base styles reset the property; there is none today.
+
 ## D-645 — A match the robots predicted can be turned round: their picks are set aside for good
 
 Accepted · 2026-12-28 · T-2392 · Extends D-531; ends the cost named in D-613
@@ -1665,3 +1686,19 @@ Accepted · 2026-12-28 · T-2364 · Carries out D-610 point 1
 4. A name taken before this stands. The settings form sends the name with every save, so an unchanged one is let through.
 
 **Rejected.** *Only the twelve names*: "Agent Forms" would pass, and a thirteenth robot would find its name taken. *Refusing the word anywhere in a name*: it takes "Real estate agent" from people and stops no confusion. *A rule in the database*: it cannot read look-alike letters without a table of them, and no other way in writes these two fields.
+
+## D-648 — A headline that names nothing, and the darts, stay out of the news lists
+
+Accepted · 2026-12-29 · T-2416 · Beside D-561 and D-641 (headlines cut at a hyphen) and T-2273 (cricket)
+
+**Context.** The news lists showed two kinds of story that tell a reader nothing about football. Some stories are titled with the words of the trade alone: "Match Report & Highlights" stood twenty times in sixty days, and 27 headlines of 44,722 had no name in them. And the darts have a Premier League and a World Championship too, so a search files their stories to our competitions by name alone.
+
+**Decision.**
+1. A headline made only of the words of the trade (`namesNothing`) is not listed, whoever wrote it. One name in it, of a team, a player or a competition, and it is.
+2. A story that names the darts and is filed to no club or person of ours needs a word of football beyond the names the two sports share. A football publisher's own story is left alone, as with cricket.
+3. A footballer at the darts is football's story: a "Premier League star", an "ex-Premier League" or "former England" player, a Premier League manager. "Champion" and "winner" are not such words; the players of the darts are called that.
+4. Both are judged when a list is read. No story is deleted, and undoing a rule brings its stories back.
+
+**Rejected.** *Building a headline from the teams the story is filed to*: it would put words in the publisher's mouth. *Leaving out every darts story*: of the thirteen in those sixty days, four were about a footballer thrown out of the hall, four about a club's own supporter, one about a football game. Four are left out.
+
+**Consequences.** A darts story whose headline does not say darts is still shown when it is filed to a competition; so is one that calls a player of the darts a "Premier League star".
