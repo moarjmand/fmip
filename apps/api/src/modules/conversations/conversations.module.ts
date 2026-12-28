@@ -3,6 +3,7 @@ import { FixturesModule } from '../fixtures/fixtures.module';
 import { FixturesService } from '../fixtures/fixtures.service';
 import { IdentityModule } from '../identity/identity.module';
 import { IncidentModule } from '../incident/incident.module';
+import { LocalisedNamesModule } from '../localised-names/localised-names.module';
 import { ModerationModule } from '../moderation/moderation.module';
 import {
   CHAT_GATEWAY_OPTIONS,
@@ -60,7 +61,7 @@ export function chatOriginsFromEnv(env: NodeJS.ProcessEnv = process.env): string
  * having said anything.
  */
 @Module({
-  imports: [IdentityModule, ModerationModule, FixturesModule, IncidentModule],
+  imports: [IdentityModule, ModerationModule, FixturesModule, IncidentModule, LocalisedNamesModule],
   controllers: [
     ConversationsController,
     GroupDiscussionsController,

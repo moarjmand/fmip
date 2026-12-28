@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { GroupsModule } from '../groups/groups.module';
 import { IdentityModule } from '../identity/identity.module';
+import { LocalisedNamesModule } from '../localised-names/localised-names.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { ProfileModule } from '../profile/profile.module';
 import { SocialModule } from '../social/social.module';
@@ -30,7 +31,14 @@ import { SettlementService } from './settlement.service';
  */
 @Module({
   // Social and notifications tell a member's friends they predicted (T-832).
-  imports: [IdentityModule, ProfileModule, GroupsModule, SocialModule, NotificationsModule],
+  imports: [
+    IdentityModule,
+    ProfileModule,
+    GroupsModule,
+    SocialModule,
+    NotificationsModule,
+    LocalisedNamesModule,
+  ],
   controllers: [
     PredictionsController,
     SettlementController,

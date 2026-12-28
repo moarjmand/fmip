@@ -28,9 +28,9 @@ export class PostgresShareStore {
   async shareable(predictionId: string): Promise<ShareableRow | null> {
     const { rows } = await this.pool.query<ShareableRow>(
       `SELECT p.id AS prediction_id, p.user_id, u.username, u.status AS account_status,
-              f.id AS fixture_id, f.kickoff_at, f.round, c.name AS competition,
-              th.name AS home_name, th.short_name AS home_short_name,
-              ta.name AS away_name, ta.short_name AS away_short_name,
+              f.id AS fixture_id, f.kickoff_at, f.round, c.id AS competition_id, c.name AS competition,
+              th.id AS home_id, th.name AS home_name, th.short_name AS home_short_name,
+              ta.id AS away_id, ta.name AS away_name, ta.short_name AS away_short_name,
               s.status AS settlement_status, s.outcome_correct, s.score_correct,
               s.actual_home, s.actual_away,
               v.outcome, v.home_goals, v.away_goals, v.submitted_at
