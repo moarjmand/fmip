@@ -39,8 +39,8 @@ describe('both players are real', () => {
     );
   });
 
-  it('fetches both player pages in parallel', () => {
-    expect(COMPARE).toMatch(/Promise\.all\(\[\s*fetchPlayer\(id, locale\),/);
+  it('fetches both player pages in parallel, for the title as for the page', () => {
+    expect(COMPARE.match(/Promise\.all\(\[\s*playerRead\(id, locale\),/g)).toHaveLength(2);
   });
 
   it('says an unreachable API out loud instead of comparing nothing', () => {
@@ -53,7 +53,7 @@ describe('both players are real', () => {
     expect(metadata).toContain('robots: { index: false, follow: false }');
     expect(metadata).toContain("other.state !== 'id'");
     expect(metadata).toContain('other.id === id.toLowerCase()');
-    expect(metadata).toContain('if (!a.ok || !b.ok) return noindex;');
+    expect(metadata).toContain('if (!a.ok || b === null || !b.ok) return noindex;');
     // Only the one path that has both players goes through pageMetadata.
     expect(metadata.match(/pageMetadata\(/g)).toHaveLength(1);
   });
