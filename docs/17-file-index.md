@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3378), grouped by folder, with one line on
+Every file in the repository (3381), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -143,7 +143,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/reputation/internal`](#appsapisrcmodulesreputationinternal) — 15
 - [`apps/api/src/modules/retention`](#appsapisrcmodulesretention) — 5
 - [`apps/api/src/modules/retention/internal`](#appsapisrcmodulesretentioninternal) — 1
-- [`apps/api/src/modules/robots/internal`](#appsapisrcmodulesrobotsinternal) — 4
+- [`apps/api/src/modules/robots/internal`](#appsapisrcmodulesrobotsinternal) — 7
 - [`apps/api/src/modules/search`](#appsapisrcmodulessearch) — 8
 - [`apps/api/src/modules/search/internal`](#appsapisrcmodulessearchinternal) — 7
 - [`apps/api/src/modules/server-metrics`](#appsapisrcmodulesserver-metrics) — 3
@@ -2146,6 +2146,9 @@ machine, `docs/18-handover.md`.
 | `facts.ts` | What a robot may know of a match (T-2359, D-610 point 4): our own stored results and tables, as they stood when it looked. |
 | `rules.spec.ts` | The robots' rules (T-2359, D-610): each version is held to its examples, a pass included, so that a rule cannot change without its version changing. |
 | `rules.ts` | What each robot makes of a match (T-2359, D-610): a fixed rule on the facts and nothing else, so the same facts and version always give the same pick. |
+| `say.ts` | What a robot says of one pick: which sentence, and how it reads in each language. |
+| `sentences.spec.ts` | What the robots say (T-2360, D-610 point 4): written beforehand in both languages, with no figure that is not one of the facts, no claim to have watched or felt, and no word of betting. |
+| `sentences.ts` | What a robot may say of its pick (T-2360, D-610 point 4): sentences written beforehand in both languages, never a language model's. |
 | `strength.ts` | The robots' own strength ratings (T-2359, D-610): Elo in its plainest form, worked out again from the stored results each time, so nothing is kept that could drift from them. |
 
 ## apps/api/src/modules/search

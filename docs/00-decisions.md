@@ -1425,3 +1425,18 @@ Accepted · 2026-12-28 · T-2359 · Carries out D-610 point 4
 6. A changed number is a new version of the rule in `robots.json` and beside its function, with new examples in the spec.
 
 **Rejected.** *The model's own ratings*, which are ready and better: the robots would then repeat the model under other names (rule 6). *A strength kept in a table*: it would need a repair each time a stored result is corrected.
+
+## D-612 — A robot speaks from a written list, or is quiet
+
+Accepted · 2026-12-28 · T-2360 · Carries out D-610 point 4
+
+**Context.** A robot's pick may carry a sentence. A sentence written by a language model at the moment of the match could claim something nobody checked, and the site would have said it.
+
+**Decision.**
+1. Every sentence is written beforehand in `sentences.ts`, in English and Persian, and reviewed like code. A figure enters only through a named hole filled from the stored facts. The two languages hold the same figures.
+2. A spec refuses a figure written by hand, a number in words that is not the rule's own, "today" (the words are a day older than the match), a word of betting, a claim to have watched, felt or been sure, a word on injuries, referees or suspensions, and the site's own name.
+3. A robot never uses a sentence twice within seven days. With none left it says nothing, and the pick stands without words. Unless the match is known to be on the home side's ground it says nothing, since the sentences speak of hosts and visitors.
+4. A sentence's key is its place in the list: sentences are added at the end, never reordered, and the words said are stored with the pick.
+5. No robot is shown to a visitor before a person has read the Persian.
+
+**Rejected.** *A language model writing each time*: livelier, but it cannot be checked before it is read. *Repeating a sentence sooner*: it makes the robot look like a broken form.
