@@ -1687,6 +1687,30 @@ describe('the Persian-only scan', () => {
     }
   });
 
+  // T-2321: a page is headed by the name its link has, so whoever pressed it knows they arrived.
+  it.each(['fa', 'en'] as const)('heads each page as the menu names it, in %s', async (lang) => {
+    fixtures.lang = lang === 'en' ? lang : undefined;
+    const headed = async (path: string) => {
+      const { default: Page } = (await import(`./(app)${path}/page`)) as {
+        default: (props: { searchParams: Promise<object> }) => Promise<ReactNode>;
+      };
+      const html = await render(Page({ searchParams: params({}) }));
+      return /<h1[^>]*>(.*?)<\/h1>/s.exec(html)?.[1];
+    };
+    const menu = await render((await import('./(app)/layout')).default({ children: null }));
+    for (const path of ['/board', '/calendar', '/checklist', '/canvas', '/providers', '/audit']) {
+      const name = new RegExp(`<a [^>]*href="[^"]*${path}"[^>]*>(.*?)</a>`, 's').exec(menu)?.[1];
+      expect(name, path).toMatch(/\S/);
+      expect(await headed(path), path).toBe(name!.replace(/<[^>]*>/g, ''));
+    }
+  });
+
+  // T-2322: under `no-referrer` a form pressed before the script names no origin, and Next refuses it.
+  it('lets an invitation’s forms name their origin, and no other site the invitation', async () => {
+    const { generateMetadata } = await import('./(open)/invite/[token]/page');
+    expect((await generateMetadata()).referrer).toBe('same-origin');
+  });
+
   it('names each desk in its title (T-2230)', async () => {
     const { generateMetadata } = await import('./(app)/desk/[desk]/page');
     const title = async (desk: string) =>

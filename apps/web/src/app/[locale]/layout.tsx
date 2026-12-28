@@ -39,6 +39,7 @@ import '@fontsource-variable/newsreader';
 import '@fontsource-variable/geist-mono';
 import '../site-fonts.css';
 import '../globals.css';
+import '../brand/brand.css';
 
 /**
  * Every shipped locale is known at build time, so each one is rendered

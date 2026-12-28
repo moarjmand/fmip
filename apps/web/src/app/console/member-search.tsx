@@ -3,6 +3,7 @@
 import { useActionState } from 'react';
 import { type ConsoleFormState, searchMembers } from '@/lib/console-actions';
 import { useT } from '#console-t';
+import { useWordedNow } from './lang-context';
 
 /**
  * The members' search (T-2288): one box for a name or a whole e-mail address.
@@ -15,6 +16,7 @@ export function MemberSearch({ query }: { query: string }) {
     error: null,
     done: null,
   });
+  const worded = useWordedNow(state);
   return (
     <form action={run} role="search" className="flex flex-col gap-1.5">
       <div className="flex items-end gap-2">
@@ -44,7 +46,7 @@ export function MemberSearch({ query }: { query: string }) {
         </button>
       </div>
       <p id="member-search-said" role="status" className="text-sm text-danger empty:hidden">
-        {state.error}
+        {worded && state.error}
       </p>
     </form>
   );

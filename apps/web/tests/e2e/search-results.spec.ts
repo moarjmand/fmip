@@ -2,9 +2,10 @@ import { type Page, expect, test } from '@playwright/test';
 
 /**
  * The search results page after a search (T-1850, D-435's design, option B):
- * the heading names the term, and from 1280px the header's field carries it
- * so the page draws no second field; below 1280px a compact field stays,
- * without the button. The empty page keeps its field and button. The suite
+ * the heading names the term, and a compact field with it stays under the
+ * heading at every width, without the button: the header's own field is a
+ * magnifier until it is asked for (T-2400, D-630), and holds the term too.
+ * The empty page keeps its field and button. The suite
  * runs without the API, so the results themselves say unreachable; the
  * frame around them is what is checked here.
  */
@@ -27,11 +28,13 @@ test.describe('the search results frame', () => {
     await context.addCookies([{ name: 'fmip_lite', value: 'off', url: baseURL ?? '' }]);
   });
 
-  test('names the term and leaves the field to the header from 1280px', async ({ page }) => {
+  test('names the term and shows a field with it from 1280px too', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/en/search?q=man%20utd');
     await expect(page.getByTestId('title')).toHaveText('Results for “man utd”');
-    await expect(page.getByTestId('search-form')).toBeHidden();
+    await expect(page.getByTestId('search-input')).toBeVisible();
+    await expect(page.getByTestId('search-input')).toHaveValue('man utd');
+    await expect(page.getByTestId('search-form').getByRole('button')).toHaveCount(0);
     await expect(page.getByTestId('nav-search-input')).toHaveValue('man utd');
   });
 
