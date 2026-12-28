@@ -19,6 +19,7 @@ import { NEWS_QUEUE } from '../../news/news-scheduler.service';
 import { CONTRIBUTOR_FLAG_QUEUE } from '../../reputation/contributor-flag-scheduler.service';
 import { SETTLEMENT_QUEUE } from '../../reputation/settlement-scheduler.service';
 import { RETENTION_QUEUE } from '../../retention/retention-scheduler.service';
+import { ROBOTS_QUEUE } from '../../robots/robots-scheduler.service';
 import { ServerMetricsService } from '../../server-metrics/server-metrics.service';
 import { SOCIAL_INSIGHTS_QUEUE } from '../../social-insights/social-insights-scheduler.service';
 import { SOCIAL_PUBLISHING_QUEUE } from '../../social-publishing/social-publishing-scheduler.service';
@@ -71,6 +72,7 @@ export const WATCHED_QUEUES = [
   MEDIA_QUEUE,
   CONSOLE_REMINDER_QUEUE,
   RETENTION_QUEUE,
+  ROBOTS_QUEUE,
   COMPETITOR_QUEUE,
   WATCHDOG_QUEUE,
 ];

@@ -606,6 +606,25 @@ docker compose run --rm migrate node scripts/grant-role.mjs \
 `moderator`, `editor`. Your own first grant is in `09-deploy.md` under "The
 first administrator" -- until it exists, `/en/admin` opens for nobody.
 
+**The site's robots (T-2358, D-610).** They are accounts nobody signs in to, so
+no page makes one; a command does, from the list in the repository:
+
+```bash
+docker compose run --rm migrate node scripts/robot.mjs --list
+docker compose run --rm migrate node scripts/robot.mjs --check
+docker compose run --rm migrate node scripts/robot.mjs --create all \
+  --by you@your-domain --reason "why"
+```
+
+A robot is made stopped and hidden. `--start` and `--stop` take the same two
+words, a name or `all`, and decide only whether it predicts new matches.
+`--check` writes nothing: it looks for a robot in every table where only people
+may be, and should find none. After a deploy that changes a rule, `--rule` with the
+same two words writes its new version; until then that robot makes no pick and
+the watchdog says that the `robots` job fails. No
+command shows a robot to visitors: that waits for your yes and for the lawyer's
+answer (T-2390, T-2391).
+
 ## 7. Phase 4: what the agent built and what waits for you
 
 Written on 2026-09-18, when every Phase 4 task that needs nothing from you

@@ -1326,6 +1326,9 @@ Accepted · 2026-12-27 · T-2400 · Supersedes D-262's wordmark and mark in the 
 
 **Consequences.** The favicon, the app icons, the share cards, the social pictures and the clips still wear D-262's mark (T-2401). The origin of the drawing and the likeness to other marks are open questions on the decision desk (d-2026-12-27-03 to -05, -07, -08): a changed letter or ball changes `brand-logo.tsx` alone.
 
+**Addition 2026-12-28 (T-2402, the maintainer's word: "yes, take it off").** The line of point 6 leaves the rest of the site too, which ends D-421 but for the home page's title (its point 3). About opens with the paragraph that stood under it; the site's description is what followed it, "Live football scores, match centres and the model's published accuracy, match by match."; the brand card (D-419, B10) says the slogan, with "together" lit, over the same strap. Nothing new is claimed in its place, and the model's record stays where it was, on its own pages. The card's alt text names the slogan in English inside each language's words. The card keeps D-262's mark until T-2401.
+
+
 ## D-601 — How our posts' counts are read against each other: few claims, each with its posts
 
 Accepted · 2026-12-27 · T-2332 · Builds on D-600 · Asked of the growth analyst, the social editor and the business adviser on the same day
@@ -1383,6 +1386,99 @@ Accepted · 2026-12-27 · T-2334 · Builds on D-600 to D-602 and D-584 · Asked 
 **Rejected.** *A best-hour heat map and a ranking of competitions*: with our number of posts most cells hold none or one (D-601). *One score a post*: it would hide which count is missing. *Both networks on one axis*: people reached and times shown are different things.
 
 **Consequences.** The page shows figures that Buffer's terms keep off public pages: it is behind the console's session, marked `no-store`, and no screenshot of it goes in this repository. T-2335 adds the forms to the same page.
+
+
+## D-610 — Twelve robots are member accounts, marked as robots, and counted nowhere as people
+
+Accepted · 2026-12-27 · T-2350 to T-2369, T-2390, T-2391 · The maintainer chose the accounts and the number on 2026-12-27; what a visitor sees waits for its own yes · Touches CLAUDE.md rules 3, 6, 8 and 10 · Leaves D-036, D-063, D-094 and D-108 as they are
+
+**Context.** The maintainer wants a team of agents who use the site as members do: they predict, say why, and can be followed. On 2026-12-27, asked with the trade-off named, the maintainer chose ordinary member accounts with a label over a separate module. The site then held 6 active accounts and 10 predictions of people. Twelve robots on about 28 covered matches a day make about 330 predictions a day. The code reads the six tables a robot can appear in at 317 points, and most of the reads that count people never reach `user_account`.
+
+**Decision.**
+1. `user_account.kind` is `person` or `robot`, `person` by default, and never changes. A robot has no e-mail, no country, no accepted rules, no password and no session, and the database refuses each. Its username is `agent-` and a word; the hyphen is refused to people.
+2. The database refuses a robot's row in every table where a member acts, except its predictions, its profile and its privacy setting. A person may follow or block a robot. A notification to a robot, or about one, is not written.
+3. A read that counts or lists people uses `person_account`, `person_prediction` or `person_settlement`. Three specs hold it: every foreign key to `user_account` is closed or named open with its reason; every raw read of the prediction tables, and every read that starts at `user_account`, is listed with its reason; and every `GET` route and every measuring script answers the same before and after twelve robots are added, except those named.
+4. Each robot is a fixed, versioned rule on facts we hold. It never reads the model's forecast, the founder's analysis, the community's consensus or any odds. Too little data means it passes and says why (rule 3). Its words come from written sentences, never from a language model.
+5. A robot predicts through the same service, lock and hourly ceiling as a person, once per match, about 24 hours ahead, and never changes it.
+6. **Rule 6.** The robots' picks are a fourth thing beside the statistical model, the founder's analysis and the community's consensus. They are never blended with any of them, never counted in the consensus, and always shown under their own heading and label.
+7. **Rule 8.** A robot has no Performance Rating, no career points and no achievement, and no place on a members' board. Its record is counted from its stored predictions and settlements when it is read, in a table of its own. Members' ratings do not change by one digit.
+8. A robot never sends a message or a friend request, never reacts, votes, reports, replies to a person or wins anything.
+9. A robot's pick is shown to a member after their own pick, and to everyone after the lock.
+10. Robots are created by a command on the server that names an administrator and a reason. They start stopped and hidden. Stopping and hiding, one or all, are the console's, with the reason in `console_audit` (rule 10).
+11. No robot exists in production before the three specs are merged and deployed. No robot is shown to a visitor before three weeks in shadow, a lawyer's answer on the points of T-2390, and the maintainer's yes on screenshots.
+
+**Risk accepted.** The robots live in the people's tables, so a new query that forgets them gives a plausible wrong number and no error. Points 2 and 3 are the answer, not a guarantee: the third spec proves only what its data reaches. A wrong day in `activity_daily`, or a wrong consensus in a match summary, stays for good.
+
+**Rejected.** *The column alone*: most of the counting reads never see it. *Row-level security, or a view under the table's own name*: CI and the scripts connect as the owner and bypass it, and the ceiling and lock triggers read the tables by name. *A Performance Rating for robots*: the recomputation reads a member's whole history after every match, about 840,000 forecast reads a day after 90 days. *Robots in the match conversation*: it needs an earned grant, and its posts count in trending news.
+
+**Consequences.** `email`, `country_id`, `accepted_rules_at` and `accepted_rules_version` become nullable, guarded by a check that keeps all four for a person. No backfill. A new table with a member in it fails a spec until somebody decides about robots. One more sentence in CLAUDE.md rule 6 waits for the maintainer: "The robots' picks are labelled as robots' and are never counted as the community's."
+
+## D-611 — What the first five robots look at, and the numbers in their rules
+
+Accepted · 2026-12-28 · T-2359 · Carries out D-610 point 4
+
+**Context.** D-610 fixes that a robot is a rule on facts we hold. The numbers in the rules had to be chosen, and each one is part of what a visitor will be told the robot does.
+
+**Decision.**
+1. A robot knows, of each side, its last ten finished matches, its place in the league's or the group's own table, and a strength; and whether the first side plays at its own ground. A match counts by the score its own page gives (D-317): after extra time where it was played, and never the shoot-out. Nothing else is gathered, and what was gathered is kept with a shape number.
+2. The strength is a plain Elo of the robots' own: everybody begins at 1500, a result moves both sides by at most 20, the home side counts 60 more, and goals make no difference. Its results are those after ninety minutes, which is what a pick is settled by; of a production's 78,412 results 973 ended otherwise after extra time. It is worked out again from four seasons of stored results each time and kept nowhere, so it cannot drift from them. It shares nothing with the forecast model's ratings. In the past results the side named first is taken for the home side unless the ground was marked neutral: a wrong sixty there moves a strength by two points at most.
+3. Whose ground it is has three answers. The feed does not say when a ground is neutral, and of a year's 11,539 matches one was marked by hand. So it is the home side's own when the match is one of a league's own rounds, when the venue is the club's own in our records, or when the side was at home there in one of its league's own rounds within the year; not its own when an editor marked the ground neutral; and otherwise not known. Only a league's round vouches for a ground: a semi-final on somebody else's would make a home of it for the final. Of a year's cup matches with a stored venue that names nine in ten; a national side's ground is not known unless it is marked. A robot that counts the ground passes where it is not known.
+4. Homeside: 2-1 to the home side, always; it passes on neutral ground and where the ground is not known. Form: the points of the last six matches, and a side must lead by more than three points over the six, half a point a match, or it is 1-1. It is counted in whole points, since sixths are not exact. Ledger: under 40 points apart is 1-1. Skeptic: only when form, table and strength name the same side, with confidence 4. Coin: one of three results from the match's own id, with confidence 1.
+5. Fewer than six matches for Form, fewer than ten for a strength, and no table for Skeptic are a pass with the reason, never a guess (rule 3).
+6. A changed number is a new version of the rule in `robots.json` and beside its function, with new examples in the spec.
+
+**Rejected.** *The model's own ratings*, which are ready and better: the robots would then repeat the model under other names (rule 6). *A strength kept in a table*: it would need a repair each time a stored result is corrected. *A national side's qualifiers as proof of its ground*: a side that may not play in its own country is named first on another's, qualifier after qualifier.
+
+## D-612 — A robot speaks from a written list, or is quiet
+
+Accepted · 2026-12-28 · T-2360 · Carries out D-610 point 4
+
+**Context.** A robot's pick may carry a sentence. A sentence written by a language model at the moment of the match could claim something nobody checked, and the site would have said it.
+
+**Decision.**
+1. Every sentence is written beforehand in `sentences.ts`, in English and Persian, and reviewed like code. A figure enters only through a named hole filled from the stored facts. The two languages hold the same figures.
+2. A spec refuses a figure written by hand, a number in words that is not the rule's own, "today" (the words are a day older than the match), a word of betting, a claim to have watched, felt or been sure, a word on injuries, referees or suspensions, and the site's own name.
+3. A robot never uses a sentence twice within seven days. With none left it says nothing, and the pick stands without words. Unless the match is known to be on the home side's ground it says nothing, since the sentences speak of hosts and visitors.
+4. A sentence's key is its place in the list: sentences are added at the end, never reordered, and the words said are stored with the pick.
+5. No robot is shown to a visitor before a person has read the Persian.
+
+**Rejected.** *A language model writing each time*: livelier, but it cannot be checked before it is read. *Repeating a sentence sooner*: it makes the robot look like a broken form.
+
+## D-613 — When a robot answers, and what is kept of it
+
+Accepted · 2026-12-28 · T-2361 · Carries out D-610 points 4, 5 and 8
+
+**Context.** D-610 fixes that a robot predicts once a match, about a day ahead, through the members' own service. How many matches, how fast, and what happens when the job was down had to be settled before the first robot runs.
+
+**Decision.**
+1. Every ten minutes the job takes three matches at most, the soonest first, of those that begin between one and 24 hours from now. That is 18 picks an hour a robot, under the ceiling a person has. A day's matches are the first forty by the competitions' own order.
+2. A match's facts are gathered once and stored, and every robot answers on the same ones. The answer is a pick, a pass with its reason, or a miss, once a match, and is never changed.
+3. A match not answered on an hour before kick-off is written down as missed and never predicted. Misses are written apart from the three, so that after an outage they hold up no match still in time. Nothing is written of a match that was not the robot's while there was time: one from before it was started, one the feed told us of too late, and one that came into the forty when another was put off. Three rarer cases may still be written down as missed though the match was not the robot's: a match moved to another day, or later in its own, in the last hours leaves no trace of its old place, and the next in line takes it; and a competition made active again brings its last two days with it.
+4. A pick is written before the note of it. Where the note was lost, the pick stands and its note is written at the next look, not a miss, if the rule still makes that pick; if not, the job fails and says so, since a note names the rule's version.
+5. A pick is made by the version of the rule it is kept under. A robot whose rule in the database has another version than the running code makes no pick, and the job fails until `robot.mjs --rule` has written the new one. One robot or one match that fails stops no other.
+6. The words of a pick stand in `robot_call`, in both languages. The prediction's own `explanation` stays empty: it is one text in one language, and a member's.
+7. The job runs where the other scheduled jobs run. It needs no switch of its own: with no robot started, a tick reads one table and ends.
+8. A pick tells no friend and sends no notification.
+
+**Cost.** `fixture-turn.mjs` refuses a match somebody has predicted, and the robots predict a day's first forty a day ahead: a match whose sides the feed turns after that can no longer be turned by the command. Until T-2392 it has to be turned before then, or stands as it is.
+
+**Rejected.** *All of a day's matches at once*: it would meet the hourly ceiling and lose picks. *Predicting late rather than writing a miss*: a pick made with the line-ups known is another kind of pick, and the record would mix them.
+
+## D-614 — What the other seven robots look at, and the numbers in their rules
+
+Accepted · 2026-12-28 · T-2362 · Carries out D-610 point 4, adds to D-611
+
+**Context.** Five robots stand (D-611). The other seven of D-610 needed facts the first five do not: goals, draws, the last meetings, days of rest and expected goals.
+
+**Decision.**
+1. Besides what D-611 names, a robot now knows of each match of a side's last ten its expected goals, made and allowed, where our licensed feed measured them (nought for both sides, four matches on production, is not measured); when the side's match before this one kicked off, one decided at a desk left out; and the two sides' last five meetings. The scores are read as D-611 has it. The shape's number is 2.
+2. Wall: the side that let in fewer over ten matches, 1-0; both under eight is 0-0. Underdog: the weaker side when the gap is 40 to 150 points, 1-1 beyond that. Deadlock: 1-1 when over six of the two sides' last twenty were draws, or their strengths are within 25. Goals: 3-2 to the side with over three goals more in ten matches, or 2-2. Fresh Legs: the side with two days more of rest by the clock, a week at most counted; whole days are for its sentences alone, since twenty-five hours can be two of them. Memory: the side that won more of the last five meetings. Chances: expected goals made less allowed over the last six measured matches, by over half a goal a match.
+3. Every comparison is made in whole numbers: goals and draws over ten matches, expected goals in hundredths. A mean compared with a fraction came out wrong for two pairs of points in Form (D-611).
+4. A robot that lacks what its rule asks for passes, with a reason of its own: `too_even`, `no_sign_of_a_draw`, `rested_alike`, `too_few_meetings`, `chances_not_measured`.
+5. Rest and meetings are counted in our records alone, and the rules and the sentences say so: a cup we do not cover leaves no trace in either.
+6. Two sentences say what most matches do: that they have a winner, and that they have fewer goals than Goals says. Of our 47,851 finished matches of four years, 24.2 per cent ended level and 68 per cent had under four goals.
+
+**Rejected.** *Line-ups and injuries for Fresh Legs*: they are known an hour before the match, and a robot answers a day ahead. *Expected goals estimated where none were measured*: a value nobody supplied (rule 3).
 
 
 ## D-620 — The console's page of competitors: pictures taken by people, kept privately for a set time; no automatic capture without a site's written permission

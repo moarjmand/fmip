@@ -10,7 +10,9 @@ import { DEFAULT_IDENTITY_OPTIONS, IDENTITY_OPTIONS } from '../identity/identity
 import { computeRating, type RatingInput } from './internal/formula';
 import { LEADERBOARD_RULES_V1 } from './internal/leaderboard';
 import { ReputationModule } from './reputation.module';
+import { ReputationService } from './reputation.service';
 import { deleteRatedAccounts, withTriggersOff } from '../../testing/cleanup';
+import { insertRobot } from '../../testing/robot';
 import { SettledPicks } from '../../testing/settled-pick';
 
 // The friends, month and season boards (T-641). Settlements are written
@@ -47,7 +49,9 @@ const SEASON_B = `t641b-${RUN}`;
 const CUP = randomUUID();
 const SEASON_C = `t843c-${RUN}`;
 
-type Name = 'ann' | 'ben' | 'cat' | 'dan' | 'eve' | 'fay' | 'gus';
+// `rob` is a robot with enough settled to be ranked, and is on no board below
+// (T-2352, D-610).
+type Name = 'ann' | 'ben' | 'cat' | 'dan' | 'eve' | 'fay' | 'gus' | 'rob';
 const MEMBERS: Name[] = ['ann', 'ben', 'cat', 'dan', 'eve', 'fay', 'gus'];
 
 function cookieValue(setCookie: string | string[] | undefined): string {
@@ -202,6 +206,12 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('Period leade
       };
     }
 
+    users.rob = {
+      id: await insertRobot(pool, `pb-${RUN}-rob`),
+      username: `agent-pb-${RUN}-rob`,
+      cookie: '',
+    };
+
     // ann: public history. ben: friends only, and ann's friend. cat: private.
     // dan: public, with too few settlements to be ranked. eve, fay and gus
     // settle nothing and hold only the snapshots below: fay is friends only and
@@ -256,6 +266,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('Period leade
     await settle('ann', 'c', '2031-03-02T00:00:00.000Z', FLOOR + 3, 2);
     await settle('cat', 'c', '2031-03-03T00:00:00.000Z', FLOOR + 1, 1);
     await settle('ben', 'c', '2031-03-04T00:00:00.000Z', 5, 0);
+    // The robot reaches the floor in the month, its season and the cup.
+    await settle('rob', 'a', '2031-01-06T00:00:00.000Z', FLOOR + 1, 1);
+    await settle('rob', 'c', '2031-03-05T00:00:00.000Z', FLOOR + 1, 1);
 
     // All-time snapshots for the friends board, which reads snapshots as the
     // global one does, each after any recompute of its member's one pick.
@@ -485,6 +498,15 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('Period leade
     // The whole board carries no language.
     expect((await board('/leaderboard?limit=1')).language).toBeNull();
     expect((await get('/leaderboard?language=arabic')).statusCode).toBe(400);
+  });
+
+  it('recomputes no rating for a robot when its match settles (T-2352, D-610)', async () => {
+    const { rows } = await pool.query<{ fixture_id: string }>(
+      `SELECT fixture_id FROM user_prediction WHERE user_id = $1 LIMIT 1`,
+      [users.rob.id],
+    );
+    const done = await app.get(ReputationService).recomputeForFixture(rows[0]!.fixture_id);
+    expect(done).toEqual({ users: 0, snapshots: 0 });
   });
 
   it('refuses what it does not understand, and the floor, on every board', async () => {

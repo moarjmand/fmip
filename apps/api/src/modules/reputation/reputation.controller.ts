@@ -37,6 +37,11 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const UNAUTHENTICATED: ApiError = { error: 'unauthenticated', message: 'Sign in to continue.' };
 const NO_USER: ApiError = { error: 'not_found', message: 'No such member.' };
+// T-2357 (D-610): said in words, so that a robot is never read as somebody rated zero.
+const NO_ROBOT_RATING: ApiError = {
+  error: 'not_found',
+  message: 'That account is one of the site’s robots: it has no rating, points or achievements.',
+};
 const NO_GROUP: ApiError = { error: 'not_found', message: 'No such group.' };
 const NO_COMPETITION: ApiError = { error: 'not_found', message: 'No such competition.' };
 
@@ -56,6 +61,14 @@ export class ReputationController {
     private readonly profiles: ProfileService,
     private readonly social: SocialService,
   ) {}
+
+  /** The person a public rating route names; nobody, or a robot, is a 404 that says which. */
+  private async rated(username: string) {
+    const user = await this.identity.userByUsername(username.toLowerCase());
+    if (user === null) throw new NotFoundException(NO_USER);
+    if (user.kind === 'robot') throw new NotFoundException(NO_ROBOT_RATING);
+    return user;
+  }
 
   @Get('me/rating')
   async mine(@Req() request: FastifyRequest): Promise<MyRatingResponse> {
@@ -83,8 +96,7 @@ export class ReputationController {
 
   @Get('users/:username/rating')
   async theirs(@Param('username') username: string): Promise<RatingResponse> {
-    const user = await this.identity.userByUsername(username.toLowerCase());
-    if (user === null) throw new NotFoundException(NO_USER);
+    const user = await this.rated(username);
     return {
       username: user.username,
       rating: await this.reputation.current(user.id),
@@ -116,6 +128,7 @@ export class ReputationController {
     @Param('username') username: string,
     @Req() request: FastifyRequest,
   ): Promise<RatingHistoryResponse> {
+    await this.rated(username);
     const viewer = await this.identity.authenticate(
       parseCookies(request.headers.cookie)[SESSION_COOKIE],
     );
@@ -152,6 +165,7 @@ export class ReputationController {
     @Param('username') username: string,
     @Req() request: FastifyRequest,
   ): Promise<AchievementsResponse> {
+    await this.rated(username);
     const viewer = await this.identity.authenticate(
       parseCookies(request.headers.cookie)[SESSION_COOKIE],
     );
@@ -284,8 +298,7 @@ export class ReputationController {
 
   @Get('users/:username/points')
   async theirPoints(@Param('username') username: string): Promise<CareerPointsResponse> {
-    const user = await this.identity.userByUsername(username.toLowerCase());
-    if (user === null) throw new NotFoundException(NO_USER);
+    const user = await this.rated(username);
     const points = await this.points.summary(user.id);
     if (points === null) throw new NotFoundException(NO_USER);
     return { username: user.username, points };
