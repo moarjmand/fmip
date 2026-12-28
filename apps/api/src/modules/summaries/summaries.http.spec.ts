@@ -258,6 +258,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('match summar
 
   it('holds back a text that passes the gate while no prompt is shown, and asks for none by itself (D-644)', async () => {
     const service = app.get(SummariesService);
+    // Nothing written and nothing going to be: a reader is not told "not yet".
+    expect((await current(HELD)).body).toMatchObject({ reason: 'not_generated', versions: 0 });
+    service.shownPrompts = SHOWN_PROMPTS;
+    expect((await current(HELD)).body).toMatchObject({ reason: 'rejected', versions: 0 });
+    service.shownPrompts = [PROMPT_VERSION];
     script = { ...script, text: `${home} and ${away} drew.`, stop: 'end_turn' };
     expect((await generate(HELD, 'before')).body).toMatchObject({ outcome: 'published' });
     expect((await current(HELD)).body.summary.coverage).toBe('available');
