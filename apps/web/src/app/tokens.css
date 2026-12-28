@@ -130,6 +130,12 @@
   --token-logo-edge: #ffffff;
   /* The halo round a crest's own outline: on Day the surface itself, so nothing shows: 1.11 / 1.00 / 1.06. */
   --token-crest-halo: #ffffff;
+  /* The logo's own turquoise (T-2400, D-630): its arc and first word, the stand's seats and the slogan's second line, never a figure or a label of the model's: 4.52 / 5.03 / 4.72. */
+  --token-mark: #0e7c79;
+  /* The logo's football: the ball, the lines on it and its middle panel. */
+  --token-mark-ball: #ffffff;
+  --token-mark-line: #121518;
+  --token-mark-panel: #cff1ee;
 }
 
 /* More contrast on Day (T-621): every text role 7:1 or better. Chosen... */
@@ -188,6 +194,10 @@
   --token-logo-tile: #ffffff;
   --token-logo-edge: #ffffff;
   --token-crest-halo: #ffffff;
+  --token-mark: #0b5c58;
+  --token-mark-ball: #ffffff;
+  --token-mark-line: #121518;
+  --token-mark-panel: #cff1ee;
 }
 
 /* ...or not chosen, and the device asks for it: the same values. */
@@ -225,6 +235,10 @@
     --token-logo-tile: #ffffff;
     --token-logo-edge: #ffffff;
     --token-crest-halo: #ffffff;
+    --token-mark: #0b5c58;
+    --token-mark-ball: #ffffff;
+    --token-mark-line: #121518;
+    --token-mark-panel: #cff1ee;
   }
 }
 
@@ -292,6 +306,12 @@
     --token-logo-edge: #3a424a;
     /* The halo round a crest's own outline, so a navy or black crest keeps its edge: 8.16 / 7.52 / 6.80. */
     --token-crest-halo: #a3acb5;
+    /* The logo's own turquoise (T-2400, D-630): its arc and first word, the stand's seats and the slogan's second line, never a figure or a label of the model's: 8.25 / 7.60 / 6.87. */
+    --token-mark: #43bdb9;
+    /* The logo's football: the ball, the lines on it and its middle panel. */
+    --token-mark-ball: #f4fafb;
+    --token-mark-line: #0f1215;
+    --token-mark-panel: #cff1ee;
   }
 }
 
@@ -329,6 +349,10 @@
   --token-logo-tile: #ffffff;
   --token-logo-edge: #3a424a;
   --token-crest-halo: #a3acb5;
+  --token-mark: #43bdb9;
+  --token-mark-ball: #f4fafb;
+  --token-mark-line: #0f1215;
+  --token-mark-panel: #cff1ee;
 }
 
 /* More contrast on Night (T-621): Night chosen, more chosen. */
@@ -387,6 +411,10 @@
   --token-logo-tile: #ffffff;
   --token-logo-edge: #3a424a;
   --token-crest-halo: #a3acb5;
+  --token-mark: #43bdb9;
+  --token-mark-ball: #f4fafb;
+  --token-mark-line: #0f1215;
+  --token-mark-panel: #cff1ee;
 }
 
 /* The device's Night, more chosen. */
@@ -424,6 +452,10 @@
     --token-logo-tile: #ffffff;
     --token-logo-edge: #3a424a;
     --token-crest-halo: #a3acb5;
+    --token-mark: #43bdb9;
+    --token-mark-ball: #f4fafb;
+    --token-mark-line: #0f1215;
+    --token-mark-panel: #cff1ee;
   }
 }
 
@@ -462,6 +494,10 @@
     --token-logo-tile: #ffffff;
     --token-logo-edge: #3a424a;
     --token-crest-halo: #a3acb5;
+    --token-mark: #43bdb9;
+    --token-mark-ball: #f4fafb;
+    --token-mark-line: #0f1215;
+    --token-mark-panel: #cff1ee;
   }
 }
 
@@ -500,6 +536,10 @@
     --token-logo-tile: #ffffff;
     --token-logo-edge: #3a424a;
     --token-crest-halo: #a3acb5;
+    --token-mark: #43bdb9;
+    --token-mark-ball: #f4fafb;
+    --token-mark-line: #0f1215;
+    --token-mark-panel: #cff1ee;
   }
 }
 

@@ -180,6 +180,11 @@ const FIELDS: Record<string, Rule> = {
   'search.ts:MemberSearchResult.display_name': {
     rendered: [['app/[locale]/search/page.tsx', 'member={member}']],
   },
+  // Which console account marked a post, wrote an experiment or typed a
+  // network's followers (T-2333): shown only in the agents console.
+  'social-insights.ts:SocialExperiment.by': { exempt: CONSOLE },
+  'social-insights.ts:SocialFollowerCount.by': { exempt: CONSOLE },
+  'social-insights.ts:SocialMark.by': { exempt: CONSOLE },
   'social.ts:SocialMember.display_name': {
     rendered: [
       ['app/[locale]/friends/page.tsx', 'member={request.member}'],

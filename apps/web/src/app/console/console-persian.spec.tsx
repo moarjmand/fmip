@@ -33,6 +33,13 @@ import { condition, serverReport } from './server-report.fixture';
 import { ROBOTS, robotAnswer, robotsAnswer } from './robots.fixture';
 import { orderAnswer, siteInTrouble } from './site.fixture';
 import { SOCIAL_VIDEO_VIEW, SOCIAL_VIEW } from './social.fixture';
+import {
+  INSIGHTS,
+  INSIGHTS_EMPTY,
+  INSIGHTS_OLD,
+  INSIGHTS_REFUSED,
+  POSTS,
+} from './social-insights.fixture';
 
 /**
  * The console is Persian, with English a button away (T-1725, D-352; T-2299,
@@ -88,6 +95,8 @@ const fixtures = vi.hoisted(() => ({
   snapshot: null as unknown,
   invitationOk: true,
   social: null as unknown,
+  /** T-2334: null is the API not answering. */
+  insights: null as unknown,
   // T-1906: `undefined` is the API not answering.
   heartbeat: undefined as unknown,
   model: undefined as unknown,
@@ -172,6 +181,18 @@ vi.mock('@/lib/console-actions', () => {
     restoreCanvasCard: async () => ({ ok: true, error: null, id: null }),
   };
 });
+vi.mock('@/lib/social-insights-actions', () => {
+  const action = async () => ({ error: null, done: null });
+  return {
+    markSocialPost: action,
+    unmarkSocialPost: action,
+    startSocialExperiment: action,
+    endSocialExperiment: action,
+    countSocialFollowers: action,
+    setSocialReading: action,
+    deleteSocialReadings: action,
+  };
+});
 vi.mock('@/lib/console-site-actions', () => ({
   changeSite: async () => ({ error: null, done: null, section: null, conflict: false }),
   saveSiteOrder: async () => ({ error: null, done: null, section: null, conflict: false }),
@@ -232,6 +253,11 @@ vi.mock('@/lib/console-api', () => {
     // T-1836: the social tab, with the English the API really sends (captions inside dir=ltr).
     consoleSocial: () => ok(fixtures.social),
     consoleSocialWaiting: () => ok({ posts: 2, deadline: '2026-11-16T10:00:00.000Z' }),
+    // T-2334: how the posts were received, one of every state the page words.
+    consoleSocialInsights: () =>
+      fixtures.insights === null
+        ? Promise.resolve({ ok: false as const, status: 503, error: null, setCookie: null })
+        : ok(fixtures.insights),
     // T-1840: the pre-launch checklist, the seed's Persian text.
     consoleChecklist: () => ok(CHECKLIST),
     // T-1856: the business model canvas in its Persian view, with a card written in English only.
@@ -1068,6 +1094,9 @@ const sentValues = (html: string): string[] =>
   });
 
 /** The social page's every tab (T-2147), and the usage tab at each range, as one markup. */
+const insightsPage = async (query: Record<string, string>): Promise<string> =>
+  render((await import('./(app)/social/analytics/page')).default({ searchParams: params(query) }));
+
 async function socialTabs(): Promise<string> {
   const page = (await import('./(app)/social/page')).default;
   const queries = [
@@ -1086,6 +1115,7 @@ beforeEach(() => {
   fixtures.snapshot = SNAPSHOT;
   fixtures.invitationOk = true;
   fixtures.social = SOCIAL_VIEW;
+  fixtures.insights = INSIGHTS;
   fixtures.heartbeat = { loaded_at: '2026-11-03T05:00:00Z', queued: { commands: 2, messages: 1 } };
 });
 
@@ -1323,6 +1353,35 @@ describe('the Persian-only scan', () => {
           health: { ...SOCIAL_VIEW.health, key: 'rejected', paused_until: '2026-11-16T11:00:00Z' },
         };
         return socialTabs();
+      },
+    ],
+    ...(
+      [
+        ['with every state', INSIGHTS, {}],
+        ['of the network that gives little', INSIGHTS, { net: 'x' }],
+        ['before anything was read', INSIGHTS_EMPTY, {}],
+        ['refused by the publishing service, all sending stopped', INSIGHTS_REFUSED, {}],
+        ['not read for days', INSIGHTS_OLD, {}],
+      ] as const
+    ).map(([name, view, query]): [string, () => Promise<string>] => [
+      `how the posts were received, ${name} (T-2334)`,
+      async () => {
+        fixtures.insights = view;
+        return insightsPage(query);
+      },
+    ]),
+    // One post of every kind of sheet.
+    ...[
+      ...new Map(POSTS.map((p) => [`${p.medium}, ${p.reading.state}, ${p.at_week.state}`, p])),
+    ].map(([name, post]): [string, () => Promise<string>] => [
+      `how the posts were received, one open: ${name} (T-2334)`,
+      () => insightsPage({ post: post.id }),
+    ]),
+    [
+      'how the posts were received, when it cannot be read (T-2334)',
+      async () => {
+        fixtures.insights = null;
+        return insightsPage({});
       },
     ],
     [
@@ -1673,6 +1732,12 @@ describe('the Persian-only scan', () => {
       expect(name, path).toMatch(/\S/);
       expect(await headed(path), path).toBe(name!.replace(/<[^>]*>/g, ''));
     }
+  });
+
+  // T-2322: under `no-referrer` a form pressed before the script names no origin, and Next refuses it.
+  it('lets an invitation’s forms name their origin, and no other site the invitation', async () => {
+    const { generateMetadata } = await import('./(open)/invite/[token]/page');
+    expect((await generateMetadata()).referrer).toBe('same-origin');
   });
 
   it('names each desk in its title (T-2230)', async () => {

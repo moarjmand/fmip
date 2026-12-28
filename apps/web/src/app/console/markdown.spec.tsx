@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { Markdown, blocks } from './markdown';
+import { Markdown, blocks, direction, written } from './markdown';
 
 const html = (text: string) => renderToStaticMarkup(<Markdown text={text} />);
 
@@ -58,6 +58,37 @@ describe("the agents' Markdown (T-2212)", () => {
   it('runs a Persian line right to left though it opens with an identifier', () => {
     expect(html('- qa-2026-12-15 باز است')).toMatch(/<li[^>]*dir="rtl"/);
     expect(html('- all English')).toMatch(/<li[^>]*dir="auto"/);
+  });
+
+  // T-2322: the words decide, not the first letter.
+  it.each([
+    ['PR 1284 در CI رد شد', 'rtl'],
+    ['«PR 1284» و console-headers.spec.ts در CI Verify رد شد', 'rtl'],
+    ['کلید API', 'rtl'],
+    ['«منتشر شد» label stays on the board after the card has moved', 'ltr'],
+    ['The title «نتیجه‌ی زنده» wraps at 375 px on the league page', 'ltr'],
+    ['A header is missing', 'auto'],
+    ['۱۲ → 14', 'rtl'],
+    ['«نتیجه‌ی زنده»', 'rtl'],
+    ['بازبینی PR #1214 · t-2224-not-found-titles (T-2224)', 'rtl'],
+    ['بازبینی PR #916 — `t-1857-ask-known-name` (T-1857، D-442)', 'rtl'],
+    ['PR #901: bare «شطرنج» and «کبدی» hide filed Persian football headlines', 'ltr'],
+    ["fa shows finished FA Cup match as 'وقت اضافه' where en says AET", 'ltr'],
+    ["/fa/news carries promo headlines ('پخش زنده بازی، تماشای رایگان در سایت')", 'ltr'],
+    ['بازبینی PR #1072 — T-2066 (heavy pages at the edge, larger caches)', 'rtl'],
+    ["the page doesn't say «نتیجه» when the feed isn't in", 'ltr'],
+    ['', 'auto'],
+  ])('runs %j by its words: %s', (text, way) => {
+    expect(direction(text)).toBe(way);
+    expect(written(text)).toEqual({ dir: way, 'data-written': '' });
+  });
+
+  it('keeps a Persian report’s lines and numbers on its own side, whatever they quote (T-2322)', () => {
+    expect(html('تسویه (`settleables`، `record`، `due`)')).toMatch(/<p[^>]*dir="rtl"/);
+    expect(html('## حکم: APPROVE WITH NOTES')).toMatch(/<h\d[^>]*dir="rtl"/);
+    expect(html('| نسخه | لاگ‌لاس |\n|---|---|\n| 0.8.0 | ۰٫۹۸ |')).toMatch(
+      /<td[^>]*dir="rtl"[^>]*>۰٫۹۸/,
+    );
   });
 
   it('loses no word, and ends, on text that is not quite Markdown', () => {
