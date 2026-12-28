@@ -76,6 +76,11 @@ D-610): one account of the site's robots, in the only shape the database takes.
 A spec of a number about people puts some beside its members and expects the
 same number.
 
+**The console’s owner in a spec.** `src/testing/console-owner.ts`
+(`holdConsoleOwner(pool)`, T-2419): the console has one owner at a time, and the
+spec files share one database. A file that commits an owner of its own holds this
+lock from a `beforeAll` of its own (`OWNER_TURN_MS`) until it has given it back.
+
 **What it was actually costing.** `ALTER TABLE` takes an `ACCESS EXCLUSIVE` lock
 on every table it names. Under a parallel run that is contention in the
 `afterAll`, and the cleanups were one all-or-nothing transaction, so a blocked
