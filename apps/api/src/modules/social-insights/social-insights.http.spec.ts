@@ -1,9 +1,16 @@
 import { randomUUID } from 'node:crypto';
+import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test, type TestingModule } from '@nestjs/testing';
+import type { SocialInsightsView } from '@fmip/contracts';
+import { SOCIAL_LOSS_CAUSES } from '@fmip/contracts/console';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DatabaseModule } from '../../database/database.module';
 import { withTriggersOff } from '../../testing/cleanup';
+import { CONSOLE_OPTIONS } from '../agents-console/agents-console.controller';
+import { consoleTokenText } from '../agents-console/internal/console-rules';
+import { PostgresConsoleStore } from '../agents-console/internal/console-store';
+import { hashToken, newToken } from '../identity/internal/tokens';
 import {
   SOCIAL_INSIGHTS_SOURCE,
   type SocialInsightsSource,
@@ -11,9 +18,12 @@ import {
   type SocialReadings,
   type SocialReadingsQuery,
 } from '../social-publishing/social-insights-source.port';
+import { PostgresSocialDayStore } from '../social-publishing/internal/social-day-store';
+import { PostgresSocialPostStore } from '../social-publishing/internal/social-post-store';
 import { SocialLedger } from '../social-publishing/social-ledger.service';
 import { REQUESTS_A_DAY } from './internal/read-due';
 import { SocialInsightsModule } from './social-insights.module';
+import { SocialInsightsService } from './social-insights.service';
 import { READ_BACK_DAYS, SocialInsightsScheduler } from './social-insights-scheduler.service';
 
 /**
@@ -27,6 +37,7 @@ const DATABASE_URL = process.env.DATABASE_URL;
 const PL_2025 = '00000000-0000-4000-8000-000000000302';
 const REGULAR_SEASON = '00000000-0000-4000-8000-000000000401';
 const RUN = `${Date.now().toString(36)}${process.pid.toString(36)}`.slice(-8);
+const CONSOLE_SECRET = 'console-secret-'.repeat(4);
 const HOUR_MS = 3_600_000;
 const NOW = new Date('2051-06-20T12:10:00Z');
 const hoursAgo = (hours: number, from = NOW): Date => new Date(from.getTime() - hours * HOUR_MS);
@@ -59,6 +70,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
   () => {
     let pool: Pool;
     let moduleRef: TestingModule;
+    let app: NestFastifyApplication | undefined;
     let scheduler: SocialInsightsScheduler;
     const source = new ScriptedSource();
     const person = { id: randomUUID(), name: `Reader ${RUN}` };
@@ -121,6 +133,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       })
         .overrideProvider(SOCIAL_INSIGHTS_SOURCE)
         .useValue(source)
+        .overrideProvider(CONSOLE_OPTIONS)
+        .useValue({ secret: CONSOLE_SECRET, cookieSecure: false })
         .compile();
       scheduler = moduleRef.get(SocialInsightsScheduler);
       await pool.query(
@@ -161,7 +175,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
     });
 
     afterAll(async () => {
-      await moduleRef?.close();
+      // The app is made of the module: one close ends both.
+      await (app ?? moduleRef)?.close();
       if (pool === undefined) return;
       await pool.query(`DELETE FROM social_insight_run`);
       await pool.query(`DELETE FROM social_post_reading`);
@@ -408,6 +423,463 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         ]);
         expect(await rows(`SELECT at FROM social_insight_run`)).toEqual([
           { at: new Date('2051-04-01T00:00:00Z') },
+        ]);
+      });
+    });
+
+    describe('what the console shows of it (T-2332)', () => {
+      const match = randomUUID();
+      const other = randomUUID();
+      const third = randomUUID();
+      const settledRefused = randomUUID();
+      const out = { id: randomUUID(), ref: `out-${RUN}` };
+      const second = { id: randomUUID(), ref: `second-${RUN}` };
+      const refusedPost = randomUUID();
+      const payload = {
+        kind: 'result',
+        fixture_id: match,
+        competition: { id: randomUUID(), name: 'Spec League' },
+        kick_off: '2051-06-11T09:00:00Z',
+        home: { id: randomUUID(), name: 'Home Town' },
+        away: { id: randomUUID(), name: 'Away City' },
+      };
+      let view: SocialInsightsView;
+
+      /** One post of the match, approved at `approved`, as it stands or ended. */
+      const insert = (row: Record<string, unknown>) => {
+        const all: Record<string, unknown> = {
+          fixture_id: match,
+          kind: 'result',
+          network: 'instagram',
+          state: 'expired',
+          template_version: 'result@1',
+          body: 'Full time',
+          payload: JSON.stringify(payload),
+          inputs: JSON.stringify({ competition_rank: 2 }),
+          gates: '{}',
+          approved_by: person.id,
+          approved_by_name: person.name,
+          updated_at: row.expires_at,
+          ...row,
+        };
+        const names = Object.keys(all);
+        return withTriggersOff(pool, async (c) => {
+          await c.query(
+            `INSERT INTO social_post (${names.join(', ')}) VALUES (${names.map((_, i) => `$${i + 1}`).join(', ')})`,
+            Object.values(all),
+          );
+        });
+      };
+      const sent = (id: string, ref: string, slot: number, at: string, more = {}) =>
+        insert({
+          id,
+          state: 'published',
+          approved_at: '2051-06-11T06:00:00Z',
+          created_at: '2051-06-11T01:00:00Z',
+          expires_at: '2051-06-12T15:30:00Z',
+          claimed_at: at,
+          published_at: at,
+          post_day: at.slice(0, 10),
+          slot,
+          provider_ref: ref,
+          ...more,
+        });
+
+      beforeAll(async () => {
+        await pool.query(
+          `INSERT INTO fixture (id, season_id, stage_id, round, kickoff_at, status)
+           SELECT id, $2, $3, 'Matchday', '2051-06-11T09:00:00Z', 'finished' FROM unnest($1::uuid[]) id`,
+          [[match, other, third], PL_2025, REGULAR_SEASON],
+        );
+        // Sunday 11 June in London, an hour ahead of UTC: slots at 07:30, 11:00, 15:30, 18:00, 20:45.
+        await sent(out.id, out.ref, 1, '2051-06-11T07:30:00Z');
+        await sent(second.id, second.ref, 2, '2051-06-11T11:00:00Z', { fixture_id: other });
+        await pool.query(
+          `INSERT INTO social_post_lookup (post_id, provider_url, looked_up_at)
+           VALUES ($1, 'https://www.instagram.com/p/abc/', now()), ($2, 'https://example.test/p', now())`,
+          [out.id, second.id],
+        );
+        const ended = (approved_at: string, expires_at: string, more = {}) =>
+          insert({
+            approved_at,
+            created_at: '2051-06-11T01:00:00Z',
+            expires_at,
+            last_error: 'its validity ended',
+            ...more,
+          });
+        await ended('2051-06-11T22:10:00Z', '2051-06-11T23:00:00Z');
+        await ended('2051-06-11T10:00:00Z', '2051-06-11T15:00:00Z');
+        await ended('2051-06-11T10:00:00Z', '2051-06-12T15:00:00Z', {
+          state: 'superseded',
+          last_error: 'the forecast the match page shows changed',
+          updated_at: '2051-06-11T12:00:00Z',
+        });
+        await ended('2051-06-11T10:00:00Z', '2051-06-12T15:00:00Z', {
+          last_error: 'a gate failed at publishing: fixture_status',
+        });
+        await ended('2051-06-11T10:00:00Z', '2051-06-12T15:00:00Z', { id: refusedPost });
+        await pool.query(
+          `INSERT INTO console_audit (actor_name, action, target_type, target_id, reason, created_at)
+           VALUES ('automation', 'social.finish', 'social_post', $1, 'the network refused it',
+                   '2051-06-11T11:01:00Z')`,
+          [refusedPost],
+        );
+        // Of the next week: made by hand, taken back, and one still waiting.
+        const waits = { fixture_id: other, created_at: '2051-06-19T06:00:00Z' };
+        await ended('2051-06-19T08:00:00Z', '2051-06-19T15:00:00Z', {
+          ...waits,
+          state: 'rejected',
+          last_error: null,
+          decided_by: person.id,
+          decided_by_name: person.name,
+          decided_at: '2051-06-19T09:00:00Z',
+          decided_reason: 'no',
+        });
+        await ended('2051-06-19T08:00:00Z', '2051-06-21T09:00:00Z', {
+          ...waits,
+          kind: 'model_verdict',
+          forecast_id: randomUUID(),
+          model_version: 'spec',
+          state: 'approved',
+          last_error: null,
+        });
+        // The job's own approval, a minute after the draft: no person kept it waiting.
+        const forecast = { forecast_id: randomUUID(), model_version: 'spec' };
+        await ended('2051-06-19T06:01:00Z', '2051-06-19T06:05:00Z', {
+          ...waits,
+          ...forecast,
+          kind: 'model_verdict',
+          network: 'x',
+          approved_by: null,
+          approved_by_name: 'automation',
+        });
+        // Reworded twice. Its first draft is of Monday 12 June in London, 00:30, and of Sunday in
+        // UTC; ten hours later the last wording was approved, and the network refused it.
+        const drafts = [randomUUID(), randomUUID()];
+        for (const [i, id] of drafts.entries()) {
+          await insert({
+            ...forecast,
+            id,
+            fixture_id: other,
+            kind: 'forecast_pre_match',
+            state: 'rejected',
+            created_at: `2051-06-1${i + 1}T23:30:00Z`,
+            expires_at: '2051-06-13T15:00:00Z',
+            approved_by: null,
+            approved_by_name: null,
+            edited_from: drafts[i - 1] ?? null,
+            decided_by: person.id,
+            decided_by_name: person.name,
+            decided_at: '2051-06-12T08:00:00Z',
+            decided_reason: 'reworded',
+          });
+        }
+        await ended('2051-06-12T09:30:00Z', '2051-06-12T15:00:00Z', {
+          ...forecast,
+          id: settledRefused,
+          fixture_id: other,
+          kind: 'forecast_pre_match',
+          created_at: '2051-06-12T09:00:00Z',
+          edited_from: drafts[1],
+        });
+        // On X: one out on the 13th, whose limit was one that day; then one the limit held back,
+        // one while publishing was stopped, one while X was not connected.
+        const onX = { fixture_id: third, network: 'x', claimed_at: null };
+        await insert({
+          ...onX,
+          state: 'published',
+          created_at: '2051-06-13T05:30:00Z',
+          approved_at: '2051-06-13T07:30:00Z',
+          expires_at: '2051-06-13T15:30:00Z',
+          claimed_at: '2051-06-13T07:35:00Z',
+          published_at: '2051-06-13T07:35:00Z',
+          post_day: '2051-06-13',
+          slot: 1,
+          provider_ref: `on-x-${RUN}`,
+        });
+        for (const [created_at, approved_at, expires_at] of [
+          ['2051-06-13T09:00:00Z', '2051-06-13T11:00:00Z', '2051-06-13T15:00:00Z'],
+          ['2051-06-15T06:00:00Z', '2051-06-15T08:00:00Z', '2051-06-15T15:00:00Z'],
+          ['2051-06-17T05:00:00Z', '2051-06-17T07:00:00Z', '2051-06-17T10:00:00Z'],
+        ] as const) {
+          await ended(approved_at, expires_at, { ...onX, created_at });
+        }
+        await pool.query(
+          `INSERT INTO social_day_match (day, fixture_id, competition_rank, knockout, stories, kick_off, late, frozen_at)
+           VALUES ('2051-06-01', $1, 2, false, 0, '2051-06-01T18:00:00Z', false, '2051-05-31T20:00:00Z')`,
+          [third],
+        );
+        await pool.query(
+          `INSERT INTO console_audit (actor_name, action, target_type, target_id, reason, previous, next, created_at)
+           VALUES
+             ('automation', 'social.settle', 'social_post', $1, $2, '{"state":"unknown"}', '{"state":"refused"}', '2051-06-12T12:00:00Z'),
+             ('spec', 'social.daily_limit', 'social_daily_limit', 'x', $2, '{"daily_limit":1}', '{"daily_limit":5}', '2051-06-14T06:00:00Z'),
+             ('spec', 'social.kill', 'social_switch', 'switch', $2, '{"stopped":false}', '{"stopped":true}', '2051-06-15T05:00:00Z'),
+             ('spec', 'social.kill', 'social_switch', 'switch', $2, '{"stopped":true}', '{"stopped":false}', '2051-06-16T05:00:00Z')`,
+          [settledRefused, RUN],
+        );
+        // The networks' state and the switch are rows every spec shares: said here, not written.
+        vi.spyOn(moduleRef.get(PostgresSocialDayStore), 'networkStates').mockResolvedValue(
+          new Map([
+            [
+              'x',
+              {
+                reason: 'channel_none',
+                since: new Date('2051-06-17T07:31:00Z'),
+                checked_at: new Date('2051-06-20T11:35:00Z'),
+              },
+            ],
+            [
+              'instagram',
+              {
+                reason: 'paused',
+                since: new Date('2051-06-20T11:30:00Z'),
+                checked_at: new Date('2051-06-20T11:35:00Z'),
+              },
+            ],
+          ]),
+        );
+        vi.spyOn(moduleRef.get(PostgresSocialPostStore), 'switchState').mockResolvedValue({
+          stopped: false,
+          changed_at: null,
+          changed_by_name: null,
+          reason: null,
+        });
+
+        app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
+        await app.init();
+        await app.getHttpAdapter().getInstance().ready();
+      }, 60_000);
+
+      beforeEach(async () => {
+        await pool.query(
+          `INSERT INTO social_post_reading (post_id, source, as_of, read_at, reach, saves, likes) VALUES
+             ($1, 'buffer', '2051-06-12T08:00:00Z', '2051-06-12T09:00:00Z', 20, 0, 1),
+             ($1, 'buffer', '2051-06-18T08:00:00Z', '2051-06-18T09:00:00Z', 31, 0, 2),
+             ($1, 'buffer', '2051-06-18T20:00:00Z', '2051-06-18T21:00:00Z', 33, 0, 2),
+             ($1, 'buffer', '2051-06-20T08:00:00Z', '2051-06-20T09:00:00Z', 35, 0, 2)`,
+          [out.id],
+        );
+        await pool.query(
+          `INSERT INTO social_post_reading_check (post_id, source, checked_at, found)
+           VALUES ($1, 'buffer', '2051-06-20T09:00:00Z', 'read'), ($2, 'buffer', '2051-06-20T09:00:00Z', 'none_yet')`,
+          [out.id, second.id],
+        );
+        await pool.query(
+          `INSERT INTO social_insight_run
+             (source, at, finished_at, refusal, requests, posts_asked, posts_read, readings_new, dropped)
+           VALUES ('buffer', '2051-06-19T09:00:00Z', '2051-06-19T09:00:02Z', NULL, 2, 2, 1, 1, 0),
+                  ('buffer', '2051-06-20T00:00:00Z', '2051-06-20T00:00:02Z', 'paused', 1, 2, 0, 0, 0),
+                  ('buffer', '2051-06-20T03:00:00Z', '2051-06-20T03:00:02Z', 'unreachable', 1, 2, 0, 0, 0),
+                  ('buffer', '2051-06-20T06:00:00Z', NULL, NULL, 10, 2, 0, 0, 0)`,
+        );
+        view = await moduleRef.get(SocialInsightsService).view(NOW);
+      });
+
+      afterAll(async () => {
+        vi.restoreAllMocks();
+        await withTriggersOff(pool, async (c) => {
+          await c.query(`DELETE FROM social_day_match WHERE fixture_id = $1`, [third]);
+          await c.query(`DELETE FROM social_post_reading`);
+          await c.query(`DELETE FROM social_post_reading_check`);
+          await c.query(
+            `DELETE FROM social_post_lookup WHERE post_id IN (SELECT id FROM social_post WHERE fixture_id = ANY ($1::uuid[]))`,
+            [[match, other]],
+          );
+          await c.query(`DELETE FROM console_audit WHERE target_id = $1 OR reason = $2`, [
+            refusedPost,
+            RUN,
+          ]);
+          const matches = [[match, other, third]];
+          await c.query(`DELETE FROM social_post WHERE fixture_id = ANY ($1::uuid[])`, matches);
+          await c.query(`DELETE FROM fixture WHERE id = ANY ($1::uuid[])`, matches);
+          await c.query(`DELETE FROM console_session WHERE user_id = $1`, [person.id]);
+        });
+      });
+
+      it('is for a console session alone, and is stored nowhere on the way', async () => {
+        const url = '/console/social/insights';
+        const guest = await app!.inject({ url });
+        expect(guest.statusCode).toBe(401);
+        expect(guest.json()).toMatchObject({ error: 'unauthenticated' });
+        const token = newToken();
+        await moduleRef
+          .get(PostgresConsoleStore)
+          .createSession(person.id, hashToken(consoleTokenText(token), CONSOLE_SECRET));
+        const asked = source.asked.length;
+        const answer = await app!.inject({ url, headers: { cookie: `fmip_console=${token}` } });
+        expect(answer.statusCode, answer.body).toBe(200);
+        expect(answer.headers['cache-control']).toBe('private, no-store');
+        expect(answer.json<SocialInsightsView>().reading.on).toBe(true);
+        // It shows what is kept, and asks the provider nothing.
+        expect(source.asked).toHaveLength(asked);
+        // Neither the provider's name nor its references leave with it.
+        for (const theirs of ['buffer', out.ref, second.ref]) {
+          expect(answer.body.toLowerCase()).not.toContain(theirs.toLowerCase());
+        }
+      });
+
+      it("shows each post with the counts as they were taken, the seventh day's apart", () => {
+        const shown = view.posts.find((p) => p.id === out.id);
+        expect(shown).toMatchObject({
+          network: 'instagram',
+          subject: 'result',
+          medium: 'card',
+          match: { id: match, home: 'Home Town', away: 'Away City', competition: 'Spec League' },
+          url: 'https://www.instagram.com/p/abc/',
+          published_at: '2051-06-11T07:30:00.000Z',
+          reading: {
+            state: 'counted',
+            as_of: '2051-06-20T08:00:00.000Z',
+            figures: { reach: { value: 35 }, saves: { value: 0, unsure: true } },
+          },
+          // The first of its seventh day, not the later one of the same day.
+          at_week: { state: 'known', value: 31, as_of: '2051-06-18T08:00:00.000Z' },
+          trail: [
+            { day: 1, value: 20 },
+            { day: 7, value: 31 },
+          ],
+        });
+        expect(shown!.reading.figures).not.toHaveProperty('impressions');
+        // An address of another site is not shown; no counts after two days says so.
+        expect(view.posts.find((p) => p.id === second.id)).toMatchObject({
+          url: null,
+          reading: { state: 'none_given' },
+          at_week: { state: 'not_counted' },
+        });
+      });
+
+      it('says how reading has gone: the last word of a finished run, and since when it is refused', () => {
+        expect(view.reading).toMatchObject({
+          on: true,
+          changed_by: person.name,
+          last_run: { at: '2051-06-20T03:00:02.000Z', refusal: 'unreachable' },
+          last_good_at: '2051-06-19T09:00:02.000Z',
+          refused_since: '2051-06-20T00:00:00.000Z',
+          newest_as_of: '2051-06-20T08:00:00.000Z',
+        });
+        expect(view.suggestions[0]).toEqual({
+          kind: 'reading_refused',
+          refusal: 'unreachable',
+          since: '2051-06-20T00:00:00.000Z',
+        });
+      });
+
+      it('says what became of the approved posts, and why the lost ones were', () => {
+        const instagram = view.outcomes.find((o) => o.network === 'instagram')!;
+        expect(instagram).toMatchObject({
+          lost: {
+            too_late: 1,
+            crowded: 1,
+            forecast_changed: 1,
+            check_failed: 1,
+            // Refused at once, and refused as found when it was settled.
+            network_refused: 2,
+          },
+          withdrawn: 1,
+          open: 1,
+        });
+        const lost = Object.values(instagram.lost).reduce((a, b) => a + b, 0);
+        expect(instagram.approved).toBe(
+          instagram.published + instagram.open + instagram.withdrawn + lost,
+        );
+        const cause = (id: string) => view.losses.find((l) => l.id === id)?.cause;
+        expect([cause(refusedPost), cause(settledRefused)]).toEqual([
+          'network_refused',
+          'network_refused',
+        ]);
+        // By the limit of its day, five today; by the stop of its day, over by now.
+        expect(view.outcomes.find((o) => o.network === 'x')).toMatchObject({
+          lost: { day_full: 1, stopped: 1, not_connected: 1, too_late: 1 },
+        });
+        const mine = view.losses.filter(
+          (l) => l.match?.id === match && l.network === 'instagram' && l.id !== settledRefused,
+        );
+        expect(mine.map((l) => l.cause).sort()).toEqual([
+          'check_failed',
+          'crowded',
+          'forecast_changed',
+          'network_refused',
+          'too_late',
+        ]);
+        expect(SOCIAL_LOSS_CAUSES).toEqual(expect.arrayContaining(mine.map((l) => l.cause)));
+        // It ended when its forecast changed, not when its time would have.
+        expect(mine.find((l) => l.cause === 'forecast_changed')).toMatchObject({
+          approved_at: '2051-06-11T10:00:00.000Z',
+          ended_at: '2051-06-11T12:00:00.000Z',
+        });
+      });
+
+      it('counts a story once, however often it was drafted, in the week it was first', () => {
+        expect(view.weeks).toHaveLength(8);
+        expect(view.weeks[0]).toEqual({
+          from: '2051-06-19',
+          open: true,
+          stories: { made: 1, approved: 1, published: 0 },
+          wait: { minutes: 120, posts: 2 },
+        });
+        // The verdict of the reader's own match, the forecast first drafted in Monday's first
+        // hour in London, and X's result. Three waited ten hours from their first draft, the
+        // twice reworded one among them, and four of X's two.
+        expect(view.weeks[1]).toEqual({
+          from: '2051-06-12',
+          open: false,
+          stories: { made: 3, approved: 3, published: 2 },
+          wait: { minutes: 120, posts: 7 },
+        });
+        // All of the last four weeks, from the first draft to a person: the job's approval is not one.
+        expect(view.wait).toEqual({ minutes: 540, posts: 17 });
+        // Two matches' results: of the one, seven drafts, the first of them published.
+        expect(view.weeks[2]).toMatchObject({
+          from: '2051-06-05',
+          open: false,
+          stories: { made: 2, approved: 2, published: 2 },
+        });
+      });
+
+      it('says whether a network can be posted to, when it was last tried, and when nobody knows', async () => {
+        expect(view.networks).toMatchObject([
+          {
+            network: 'x',
+            ready: false,
+            reason: 'channel_none',
+            since: '2051-06-17T07:31:00.000Z',
+            checked_at: '2051-06-20T11:35:00.000Z',
+          },
+          { network: 'instagram', ready: null, reason: 'paused' },
+        ]);
+        const connect = view.suggestions.filter((s) => s.kind === 'connect');
+        expect(connect).toMatchObject([{ network: 'x', reason: 'channel_none' }]);
+        expect(view.stopped_since).toBeNull();
+        vi.spyOn(moduleRef.get(PostgresSocialPostStore), 'switchState').mockResolvedValueOnce({
+          stopped: true,
+          changed_at: new Date('2051-06-20T10:00:00Z'),
+          changed_by_name: person.name,
+          reason: 'spec',
+        });
+        const stopped = await moduleRef.get(SocialInsightsService).view(NOW);
+        expect(stopped.stopped_since).toBe('2051-06-20T10:00:00.000Z');
+        // Nothing is sent while the service does not answer: that lost a post as surely.
+        vi.spyOn(moduleRef.get(PostgresSocialDayStore), 'networkStates').mockResolvedValueOnce(
+          new Map([
+            [
+              'x',
+              {
+                reason: 'channel_unread',
+                since: new Date('2051-06-17T07:31:00Z'),
+                checked_at: new Date('2051-06-20T11:35:00Z'),
+              },
+            ],
+          ]),
+        );
+        const unread = await moduleRef.get(SocialInsightsService).view(NOW);
+        expect(unread.networks[0]).toMatchObject({ network: 'x', ready: null });
+        expect(unread.outcomes.find((o) => o.network === 'x')!.lost.not_connected).toBe(1);
+      });
+
+      it('says what waits, and that there is room for it', () => {
+        expect(view.waiting).toEqual([
+          { network: 'instagram', posts: 1, room: 1, first_ends_at: '2051-06-21T09:00:00.000Z' },
         ]);
       });
     });

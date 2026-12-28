@@ -1280,7 +1280,6 @@ Accepted · 2026-12-27 · T-2330, T-2331 · Amends D-427 point 10 (one file knew
 
 **Consequences.** Migration `1765901980000`. X may supply little: Buffer says X does not report impressions through its API, and the page says "not supplied" there. The followers are not in it (T-2333).
 
-
 ## D-592 — Sign-ups are closed from the console, and opened with the console password
 
 Accepted · 2026-12-27 · T-2308 · The maintainer chose it on 2026-12-27 over closing alone and over leaving it on the server · Extends D-590 and D-591; amends D-590 point 4 for this one change; D-459 and D-462 stand
@@ -1297,7 +1296,6 @@ Accepted · 2026-12-27 · T-2308 · The maintainer chose it on 2026-12-27 over c
 **Rejected.** *A third name in `incident_switch`*: that module asks identity who is signed in, so identity cannot ask it back, and its readers keep a copy for five seconds. *The console writing the environment file*: it would give a page the server's secrets. *The password for closing too*: a stop would then wait for whoever locked the name. *Opening from here what the server closed*: the server's switch is what is left when the console itself is not trusted.
 
 **Consequences.** Migration `1765901971000`. One short read more for a sign-up refused here, two for one that goes through. A registration already being written when the door closes is finished. The server's command line has no command for this switch: with the console out of reach, `SIGNUPS_CLOSED` closes, and a closing made on the console waits for the console to be opened. A release from before this one does not know the row, so a rollback to it opens what the console had closed: `SIGNUPS_CLOSED=on` goes first (runbook section 6).
-
 
 ## D-630 — The Stadio Mind logo, the ball on the line, and a stand with the slogan on the home page
 
@@ -1317,3 +1315,23 @@ Accepted · 2026-12-27 · T-2400 · Supersedes D-262's wordmark and mark in the 
 **Rejected.** *The logo as a picture file for each theme*: a request more, and a flash when the theme changes. *The seats as markup*: 20 KB in every page; they are masks a page asks for only where they are drawn. The logo is markup all the same, 3 kB of it in the header, because it follows the theme; the footer points at the header's paths instead of repeating them. *A second header for the home page's phone*: every link twice for a keyboard and a screen reader.
 
 **Consequences.** The favicon, the app icons, the share cards, the social pictures and the clips still wear D-262's mark (T-2401). The origin of the drawing and the likeness to other marks are open questions on the decision desk (d-2026-12-27-03 to -05, -07, -08): a changed letter or ball changes `brand-logo.tsx` alone.
+
+## D-601 — How our posts' counts are read against each other: few claims, each with its posts
+
+Accepted · 2026-12-27 · T-2332 · Builds on D-600 · Asked of the growth analyst, the social editor and the business adviser on the same day
+
+**Context.** We publish a handful of posts a day and have published a few dozen. At that size a mean is one lucky post, a "best hour" is noise, and a page of such figures teaches the wrong lesson. Two groups of our posts also tend to differ in several ways at once: so far every clip was a preview and every card a result. And the counts come with a trap (D-600): a 0 may mean "not reported".
+
+**Decision.**
+1. **One count a network, never pooled.** Instagram's posts are compared by the people they reached, X's by times shown. Every other count is shown beside it and ranks nothing.
+2. **At one age.** A post is compared by its count as first read on its seventh or eighth day. Younger, it is "still counting" with the date it will be ready; first read later, it is "late" and shown but never compared.
+3. **Medians, and how often one beats the other.** Five posts before a middle is given. Eight a side before a direction, said in words, by a ratio or by which stands first, and then only when the middle is at least 1.3 times the other's, seven of ten pairs agree, and both hold without each side's best post. Twelve a side, three of four pairs and no other difference before it becomes a suggestion.
+4. **What else differs is named.** Two groups whose mix of format, moment, time of day, day, match or period is more than about a third apart, or of which one is mostly one competition, are "different in more than one way": the page then asks for the missing mix instead of naming a winner.
+5. **A 0 is shown as none** only for an action (a like, a save), on a post somebody is known to have seen, when the network gave that count for another post of ours like it in the last 30 days, and the post never had more. Otherwise it is "0, or not reported", and a group with more than a quarter of those has no middle.
+6. **A missing count says why**: the network does not offer it, it has not been counted yet, it should have been and was not (two days), the service does not list the post, or we never asked. Never 0, never an estimate.
+7. **The way to publication is counted in stories** (one match and one thing said of it) by the week of the first draft, and an approved post that ended unpublished gets one cause from what was recorded: approved when no publishing time was left, every time after it taken by others, the day's limit as it was that day, the network not connected, publishing stopped by a person, the forecast changed, a check, the network's refusal. Nothing that happened after the post's end is a cause, and an age is counted to the moment we read, not to today. When a time was free and none of these is on record, it says so.
+8. **A suggestion is only shown.** Each says what it rests on and how many posts, a person decides, and nothing in the publisher reads this module.
+
+**Rejected.** *An engagement rate*: a ratio of two small numbers, one of which may be a false 0. *A best-time chart and a ranking of competitions*: months away from enough posts. *Significance tests*: a p-value on eight posts chosen by hand says more than it knows. *Changing the order or the limits by what was learned*: the maintainer asked for suggestions a person accepts.
+
+**Consequences.** On the first day nearly every comparison says "too few posts" and how many are missing; what the page can say at once is how approved posts are lost. The thresholds are constants in the contract, so the page can state them.

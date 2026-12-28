@@ -109,7 +109,7 @@ export class SocialInsightsScheduler implements OnModuleInit, OnApplicationShutd
     const startedAt = Date.now();
     await this.store.prune(now);
     if (!(await this.store.readingOn())) return { kind: 'off' };
-    const posts = await this.ledger.sent(new Date(now.getTime() - READ_BACK_DAYS * DAY_MS));
+    const posts = await this.ledger.sent(new Date(now.getTime() - READ_BACK_DAYS * DAY_MS), now);
     if (posts.length === 0) return { kind: 'nothing_sent' };
     const keySetAt = await this.ledger.keySetAt();
     const most = this.source.mostRequests;

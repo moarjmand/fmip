@@ -179,8 +179,27 @@ export {
   socialVideoFiles,
   socialVideoPropsProblems,
 } from './social-video';
-// T-2330: how the posts were received.
-export { SOCIAL_FIGURES, SOCIAL_READ_REFUSALS } from './social-insights';
+// How the posts were received (T-2330, T-2332).
+export {
+  SOCIAL_COMPARE_AT_DAYS,
+  SOCIAL_COMPARE_BY,
+  SOCIAL_COMPARE_UNTIL_DAYS,
+  SOCIAL_COUNTED_DAYS,
+  SOCIAL_DIRECTION_FROM,
+  SOCIAL_FIGURES,
+  SOCIAL_GROUPS,
+  SOCIAL_HEADLINE,
+  SOCIAL_INSIGHT_DAYS,
+  SOCIAL_INSIGHT_SUBJECTS,
+  SOCIAL_INSIGHT_WEEKS,
+  SOCIAL_LOSS_CAUSES,
+  SOCIAL_LOSS_DAYS,
+  SOCIAL_MEDIAN_FROM,
+  SOCIAL_READ_REFUSALS,
+  SOCIAL_SUGGEST_FROM,
+  SOCIAL_TOP_COMPETITIONS,
+  SOCIAL_TRAIL_DAYS,
+} from './social-insights';
 // The pre-launch checklist (T-1840, D-428; the third list and the agents' writes, T-1994, D-475).
 export {
   CONSOLE_CHECKLIST_AGENTS,

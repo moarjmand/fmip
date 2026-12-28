@@ -1,10 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { SocialReadRefusal } from '@fmip/contracts';
+import type { SocialFigure, SocialInsightsView, SocialReadRefusal } from '@fmip/contracts';
 import { SOCIAL_FIGURES } from '@fmip/contracts/console';
 import type { Pool, PoolClient } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
 import type { SentPost } from '../../social-publishing/social-ledger.service';
 import type { SocialReadings } from '../../social-publishing/social-insights-source.port';
+import { type Figures, type PostCheck, type PostReadings, READ_AT_AGES } from './insights-view';
 import type { LastRead } from './read-due';
 
 /** How long a reading is kept, and a run's record; pruned here only. */
@@ -20,6 +21,10 @@ export interface RunReport {
   readings_new: number;
   dropped: number;
 }
+
+/** A row's counts, only those the network supplied (a bigint comes back as text). */
+const figuresOf = (row: Record<SocialFigure, string | null>): Figures =>
+  Object.fromEntries(SOCIAL_FIGURES.flatMap((f) => (row[f] === null ? [] : [[f, Number(row[f])]])));
 
 /** An HTTP status as the table takes one: a server may answer with a number that is none. */
 const statusOf = (status: number | null): number | null =>
@@ -40,6 +45,111 @@ export class SocialReadingStore {
       `SELECT reading_on FROM social_insight_switch`,
     );
     return rows[0]?.reading_on === true;
+  }
+
+  /** Whether reading is on and by whom, and how it has gone. */
+  async state(): Promise<SocialInsightsView['reading']> {
+    const { rows } = await this.pool.query<{
+      reading_on: boolean;
+      changed_at: Date | null;
+      changed_by_name: string | null;
+      reason: string | null;
+      last_at: Date | null;
+      last_refusal: SocialReadRefusal | null;
+      good_at: Date | null;
+      refused_since: Date | null;
+      newest: Date | null;
+    }>(
+      `WITH done AS (
+         SELECT id, at, finished_at, refusal FROM social_insight_run WHERE finished_at IS NOT NULL
+       ), good AS (
+         SELECT max(at) AS at FROM done WHERE refusal IS NULL
+       )
+       SELECT s.reading_on, s.changed_at, s.changed_by_name, s.reason,
+              l.finished_at AS last_at, l.refusal AS last_refusal,
+              (SELECT max(finished_at) FROM done WHERE refusal IS NULL) AS good_at,
+              (SELECT min(at) FROM done
+                WHERE refusal IS NOT NULL AND at > coalesce((SELECT at FROM good), '-infinity')
+              ) AS refused_since,
+              (SELECT max(as_of) FROM social_post_reading) AS newest
+         FROM social_insight_switch s
+         LEFT JOIN LATERAL (SELECT * FROM done ORDER BY at DESC, id DESC LIMIT 1) l ON true`,
+    );
+    const row = rows[0];
+    return {
+      on: row?.reading_on === true,
+      changed_at: row?.changed_at?.toISOString() ?? null,
+      changed_by: row?.changed_by_name ?? null,
+      reason: row?.reason ?? null,
+      last_run:
+        row === undefined || row.last_at === null
+          ? null
+          : { at: row.last_at.toISOString(), refusal: row.last_refusal },
+      last_good_at: row?.good_at?.toISOString() ?? null,
+      refused_since: row?.refused_since?.toISOString() ?? null,
+      newest_as_of: row?.newest?.toISOString() ?? null,
+    };
+  }
+
+  /**
+   * Of each post its latest counts, the first ones of the days in
+   * `READ_AT_AGES`, and the largest each count was: a few rows a post, however
+   * long it has been read. A post never read is absent.
+   */
+  async readingsOf(
+    posts: readonly { id: string; sent_at: Date }[],
+  ): Promise<Map<string, PostReadings>> {
+    if (posts.length === 0) return new Map();
+    type CountRow = { post_id: string } & Record<SocialFigure, string | null>;
+    const ids = posts.map((p) => p.id);
+    const figures = SOCIAL_FIGURES.join(', ');
+    const [{ rows }, { rows: highest }] = await Promise.all([
+      this.pool.query<CountRow & { as_of: Date; age: number; newest: string; nth: string }>(
+        `WITH aged AS (
+           SELECT r.*, floor(extract(epoch FROM r.as_of - p.sent_at) / 86400)::int AS age
+             FROM unnest($1::uuid[], $2::timestamptz[]) AS p (id, sent_at)
+             JOIN social_post_reading r ON r.post_id = p.id
+         ), placed AS (
+           SELECT aged.*, row_number() OVER (PARTITION BY post_id ORDER BY as_of DESC) AS newest,
+                  row_number() OVER (PARTITION BY post_id, age ORDER BY as_of) AS nth
+             FROM aged
+         )
+         SELECT post_id, as_of, age, newest, nth, ${figures}
+           FROM placed WHERE newest = 1 OR (nth = 1 AND age = ANY ($3::int[]))
+          ORDER BY as_of`,
+        [ids, posts.map((p) => p.sent_at.toISOString()), [...READ_AT_AGES]],
+      ),
+      this.pool.query<CountRow>(
+        `SELECT post_id, ${SOCIAL_FIGURES.map((f) => `max(${f}) AS ${f}`).join(', ')}
+           FROM social_post_reading WHERE post_id = ANY ($1::uuid[]) GROUP BY post_id`,
+        [ids],
+      ),
+    ]);
+    const out = new Map<string, PostReadings>();
+    for (const row of highest) {
+      const own = rows.filter((r) => r.post_id === row.post_id);
+      const latest = own.find((r) => r.newest === '1');
+      if (latest === undefined) continue;
+      out.set(row.post_id, {
+        latest: { as_of: latest.as_of, figures: figuresOf(latest) },
+        at_age: new Map(
+          own
+            .filter((r) => r.nth === '1')
+            .map((r) => [r.age, { as_of: r.as_of, figures: figuresOf(r) }]),
+        ),
+        highest: figuresOf(row),
+      });
+    }
+    return out;
+  }
+
+  /** What the last good run found of each post; one never asked about is absent. */
+  async checksOf(posts: readonly { id: string }[]): Promise<Map<string, PostCheck>> {
+    const { rows } = await this.pool.query<{ post_id: string } & PostCheck>(
+      `SELECT post_id, found, checked_at FROM social_post_reading_check WHERE post_id = ANY ($1::uuid[])`,
+      [posts.map((p) => p.id)],
+    );
+    return new Map(rows.map(({ post_id, ...check }) => [post_id, check]));
   }
 
   /** Lets go of what is past its time, whether anything is read or not. */

@@ -493,7 +493,35 @@ export type {
   SocialVideoWeeklyModelCheckProps,
 } from './social-video';
 // How the posts were received (T-2330, D-600); the runtime values are in './console'.
-export type { SocialFigure, SocialReadRefusal } from './social-insights';
+export type {
+  SocialCompareBy,
+  SocialCounting,
+  SocialFigure,
+  SocialGroupKey,
+  SocialInsightAtWeek,
+  SocialInsightComparison,
+  SocialInsightFigure,
+  SocialInsightGroup,
+  SocialInsightLoss,
+  SocialInsightMatch,
+  SocialInsightNetwork,
+  SocialInsightOutcome,
+  SocialInsightPost,
+  SocialInsightPostName,
+  SocialInsightReading,
+  SocialInsightSpread,
+  SocialInsightSubject,
+  SocialInsightWaiting,
+  SocialInsightWeek,
+  SocialInsightsView,
+  SocialLossCause,
+  SocialMedium,
+  SocialReadRefusal,
+  SocialReadingState,
+  SocialSuggestion,
+  SocialTangle,
+  SocialVerdict,
+} from './social-insights';
 // The agents console's data providers' comparison (T-1830, D-423); its runtime constants are in './console'.
 export type {
   ConsoleProvider,

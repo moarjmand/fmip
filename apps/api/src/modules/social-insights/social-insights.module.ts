@@ -1,8 +1,11 @@
 import { Module } from '@nestjs/common';
+import { AgentsConsoleModule } from '../agents-console/agents-console.module';
 import { FailureCountsModule } from '../failure-counts/failure-counts.module';
 import { SocialPublishingModule } from '../social-publishing/social-publishing.module';
 import { SocialReadingStore } from './internal/reading-store';
 import { SocialInsightsScheduler } from './social-insights-scheduler.service';
+import { SocialInsightsController } from './social-insights.controller';
+import { SocialInsightsService } from './social-insights.service';
 
 /**
  * How the social posts were received (T-2331, D-600). Reads what became of the
@@ -11,7 +14,8 @@ import { SocialInsightsScheduler } from './social-insights-scheduler.service';
  * nothing of this one, and nothing here publishes or changes a post.
  */
 @Module({
-  imports: [SocialPublishingModule, FailureCountsModule],
-  providers: [SocialReadingStore, SocialInsightsScheduler],
+  imports: [AgentsConsoleModule, SocialPublishingModule, FailureCountsModule],
+  controllers: [SocialInsightsController],
+  providers: [SocialReadingStore, SocialInsightsScheduler, SocialInsightsService],
 })
 export class SocialInsightsModule {}

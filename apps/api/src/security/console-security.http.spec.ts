@@ -728,6 +728,22 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         expect(accepted, 'console writes that took a form-encoded body').toEqual([]);
       });
 
+      it('every read of the agents console refuses a guest and a member of the site (T-2332)', async () => {
+        // Read before there is an account: its 256-bit token is the right to it.
+        const byToken = 'GET /console/invitations/:token';
+        const reads = [...routes].filter((r) => /^GET \/console(\/|$)/.test(r) && r !== byToken);
+        expect(reads.length).toBeGreaterThanOrEqual(20);
+        const accepted: string[] = [];
+        for (const route of reads) {
+          const { method, path } = parts(route);
+          for (const who of [undefined, 'member'] as const) {
+            const { statusCode } = await inject(method, concrete(path), who);
+            if (statusCode !== 401) accepted.push(`${route} -> ${who ?? 'guest'} ${statusCode}`);
+          }
+        }
+        expect(accepted, 'console reads somebody without a console session got').toEqual([]);
+      });
+
       it('every /me route refuses a guest', async () => {
         const accepted: string[] = [];
         for (const route of [...routes].filter((r) => / \/me(\/|$)/.test(r))) {
