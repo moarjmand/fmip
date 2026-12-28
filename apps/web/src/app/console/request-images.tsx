@@ -187,7 +187,14 @@ export function upload(
         clearTimeout(silence);
         silence = setTimeout(() => {
           xhr.abort();
-          lost();
+          // The API may still be storing it: the page cannot say it was not kept.
+          end({
+            ok: false,
+            message: t(
+              'پاسخی نرسید؛ شاید تصویر ذخیره شده باشد. پیش از فرستادن دوباره، تصویرهای درخواست را ببینید.',
+              'No answer came; the image may have been stored. Look at the request’s images before sending it again.',
+            ),
+          });
         }, SILENT_MS);
       };
       const query = caption.trim() === '' ? '' : `?caption=${encodeURIComponent(caption.trim())}`;

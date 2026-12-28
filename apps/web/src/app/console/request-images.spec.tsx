@@ -232,7 +232,11 @@ describe('an upload', () => {
     expect(Wire.made[0]!.aborted).toBe(false);
     await vi.advanceTimersByTimeAsync(20_001);
     expect(Wire.made[0]!.aborted).toBe(true);
-    expect(await stuck).toEqual({ ok: false, message: 'اتصال قطع شد؛ تصویر بارگذاری نشد.' });
+    // It may have been stored: the words do not say it was not.
+    expect(await stuck).toMatchObject({
+      ok: false,
+      message: expect.stringMatching(/^پاسخی نرسید؛ شاید تصویر ذخیره شده باشد/),
+    });
     Wire.made[1]!.answer(201);
     expect(await next).toEqual({ ok: true, sent: true });
   });
