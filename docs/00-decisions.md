@@ -1502,6 +1502,27 @@ Accepted · 2026-12-28 · T-2363 · Carries out D-610 point 10
 
 **Rejected.** *A button that shows a robot*: one press would put it before every visitor before the pages say what it is. *One switch that stops and hides*: the shadow weeks need a robot that works and is not seen. *The records in the members' rating tables*: D-610 keeps the two apart.
 
+## D-620 — The console's page of competitors: pictures taken by people, kept privately for a set time; no automatic capture without a site's written permission
+
+Accepted · 2026-12-27 · T-2370 to T-2378 · Follows D-340, D-357, D-454, D-575 · The business adviser's paper of the day is not legal advice; how the pictures come in is confirmed by the maintainer with the page's screenshots, before it is deployed
+
+**Context.** The maintainer asked for a console page with pictures of competitors' sites and social accounts, seen one by one, side by side and in time, for the console's two people. The business adviser read the terms on 2026-12-27: seven of fourteen sites forbid automatic access or copying, two more refuse programs, none of the other five gives clear permission, and every social network forbids it. The server has 2 cores and about 1.75 GB available, a clip render peaks at 859 MB, and the off-provider backup holds 6.46 of 10 GB and never deletes.
+
+**Decision.**
+1. **People take the pictures** in their own browser and add them on the console, beside a plain link to each page or account. Nothing is embedded, and nothing signs in.
+2. **A picture is stored only with** its page, the day it was seen and a note of what is compared. A source whose terms also restrict copying by hand is `link_only`, and the API refuses its pictures.
+3. **Freshness.** Up to 30 days old `available`, older `delayed`, `link_only` `limited`, none or expired `not_supplied`. The day is always shown.
+4. **Retention.** A site's picture goes after 180 days and a social one after 90, or at once by hand with a reason. The row, its notes and the link stay.
+5. **Storage.** A volume of its own, `competitor-pictures`, at most 1 GB, in neither the nightly off-provider copy nor `pull-copy.sh`, so a deletion is a deletion. Served to a console session only. No command line and no agent reads these pictures. A picture past its day leaves the page that day, whenever the daily pass deletes its files.
+6. **Module.** `competitors` owns the `competitor_*` tables and takes only the session check, the audit writer and, for an idea that becomes a request, `ConsoleRequests` from `agents-console`, and the ceiling count from `console-acting`. Nothing in it opens an address, and a spec reads its source for that. The picture code moves to `apps/api/src/pictures/` with a profile per use and one queue for the process. Every write has its `console_audit` row and its ceiling.
+7. **No automatic capture** unless a site has given written permission, recorded on the page's row, and never for a social network. If one does, it is a browser container on our server with no network but an egress gate and no link to the API but two spool directories, taking one picture at a time while no match is in play and no clip is rendering. It is measured on the server before it is used.
+
+**Rejected.** *A job on the maintainer's computer*: a stranger's page beside the production key. *GitHub Actions*: outside the purpose of its runners, a public write door on the console, and no free minutes left if the repository becomes private. *A paid screenshot service*: money, and the same terms. *The browser on Redis, as the renderer is, or calling the API with a token*: a hostile page would hold a way in. *Reusing the renderer*: it runs without internet on purpose. *The `media` volume*: copied off the server and never deleted there. *Keeping compared pictures for ever*: it would undo point 4.
+
+**Consequences.** Two additive migrations: the tables, and the first nineteen of them (our own site and eighteen rivals the product strategist opened that day, with their pages and the accounts their own sites name); no backfill. A new volume in the compose file and its directory in `apps/api/Dockerfile`. Comparison in time reaches back six months at most. The page is as fresh as the two people keep it; the list of pages due for a picture is what holds that. Losing the server's disk loses the pictures.
+
+**Links only at the start:** the sites of FotMob, OneFootball, the BBC, ESPN and Flashscore, and every X account, whose terms also restrict copying by hand. The page's row says who read which terms and when, and changing it is audited.
+
 ## D-640 — Matches put off from earlier rounds stand over the round a league's page opens on
 
 Accepted · 2026-12-28 · T-2393 · Amends D-497 (point 1, and what it calls a round played) · From the walk's finding qa-2026-12-28-01

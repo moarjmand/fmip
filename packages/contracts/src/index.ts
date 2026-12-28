@@ -1564,3 +1564,23 @@ export type {
   ConsoleSnapshot,
   ConsoleSnapshotResponse,
 } from './agents-console';
+export type {
+  Competitor,
+  CompetitorComparison,
+  CompetitorComparisonsResponse,
+  CompetitorDevice,
+  CompetitorField,
+  CompetitorMade,
+  CompetitorNote,
+  CompetitorNoteKind,
+  CompetitorNotesResponse,
+  CompetitorPage,
+  CompetitorPageKind,
+  CompetitorPageMode,
+  CompetitorPageResponse,
+  CompetitorPicture,
+  CompetitorPictureOf,
+  CompetitorPicturesResponse,
+  CompetitorTopic,
+  CompetitorsResponse,
+} from './console-competitors';

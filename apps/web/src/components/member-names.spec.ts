@@ -60,6 +60,8 @@ const FIELDS: Record<string, Rule> = {
   // Who handed an item to the other decision desk (T-2229): one of the console's
   // accounts, shown only in the agents console.
   'console-desks.ts:ConsoleDeskMove.by': { exempt: CONSOLE },
+  // Who saved a comparison of competitors (T-2372): one of the console's accounts.
+  'console-competitors.ts:CompetitorComparison.created_by': { exempt: CONSOLE },
   // The site's settings on the console (T-2303): the administrator who changed
   // one, by the stored username, and the publisher of a hidden story.
   'console-site.ts:ConsoleSiteMark.by': { exempt: STAFF },

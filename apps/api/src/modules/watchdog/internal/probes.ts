@@ -2,6 +2,7 @@ import { Injectable, type OnApplicationShutdown } from '@nestjs/common';
 import { Queue } from 'bullmq';
 import { isConnectionWaitMessage } from '../../../observability/http-observability';
 import { CHANNEL_POST_QUEUE } from '../../channel-post/channel-post.service';
+import { COMPETITOR_QUEUE } from '../../competitors/competitor-pictures-scheduler.service';
 import { CONSOLE_REMINDER_QUEUE } from '../../console-reminders/console-reminders-scheduler.service';
 import { DATA_QUALITY_QUEUE } from '../../data-quality/data-quality-scheduler.service';
 import { DataQualityService } from '../../data-quality/data-quality.service';
@@ -72,6 +73,7 @@ export const WATCHED_QUEUES = [
   CONSOLE_REMINDER_QUEUE,
   RETENTION_QUEUE,
   ROBOTS_QUEUE,
+  COMPETITOR_QUEUE,
   WATCHDOG_QUEUE,
 ];
 
@@ -87,6 +89,7 @@ export const SLOW_QUEUES: ReadonlyMap<string, number> = new Map([
   [HIGHLIGHT_LINK_CHECK_QUEUE, 25 * HOUR_MS],
   [CONTRIBUTOR_FLAG_QUEUE, 25 * HOUR_MS],
   [RETENTION_QUEUE, 25 * HOUR_MS],
+  [COMPETITOR_QUEUE, 25 * HOUR_MS],
 ]);
 /** The forecast tick's early window (T-120): the note's gaps run to its end. */
 const EARLY_WINDOW_MS = EARLY_WINDOW_DAYS * 24 * HOUR_MS;

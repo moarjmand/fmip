@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3408), grouped by folder, with one line on
+Every file in the repository (3431), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -55,8 +55,8 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/activity/internal`](#appsapisrcmodulesactivityinternal) — 3
 - [`apps/api/src/modules/admin`](#appsapisrcmodulesadmin) — 8
 - [`apps/api/src/modules/admin/internal`](#appsapisrcmodulesadmininternal) — 2
-- [`apps/api/src/modules/agents-console`](#appsapisrcmodulesagents-console) — 13
-- [`apps/api/src/modules/agents-console/internal`](#appsapisrcmodulesagents-consoleinternal) — 27
+- [`apps/api/src/modules/agents-console`](#appsapisrcmodulesagents-console) — 14
+- [`apps/api/src/modules/agents-console/internal`](#appsapisrcmodulesagents-consoleinternal) — 26
 - [`apps/api/src/modules/analysis`](#appsapisrcmodulesanalysis) — 5
 - [`apps/api/src/modules/analysis/internal`](#appsapisrcmodulesanalysisinternal) — 1
 - [`apps/api/src/modules/ask`](#appsapisrcmodulesask) — 5
@@ -68,6 +68,8 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/catalog/internal`](#appsapisrcmodulescataloginternal) — 18
 - [`apps/api/src/modules/channel-post`](#appsapisrcmoduleschannel-post) — 5
 - [`apps/api/src/modules/channel-post/internal`](#appsapisrcmoduleschannel-postinternal) — 10
+- [`apps/api/src/modules/competitors`](#appsapisrcmodulescompetitors) — 7
+- [`apps/api/src/modules/competitors/internal`](#appsapisrcmodulescompetitorsinternal) — 6
 - [`apps/api/src/modules/consensus`](#appsapisrcmodulesconsensus) — 6
 - [`apps/api/src/modules/consensus/internal`](#appsapisrcmodulesconsensusinternal) — 2
 - [`apps/api/src/modules/console-acting`](#appsapisrcmodulesconsole-acting) — 6
@@ -165,6 +167,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/watchdog`](#appsapisrcmoduleswatchdog) — 14
 - [`apps/api/src/modules/watchdog/internal`](#appsapisrcmoduleswatchdoginternal) — 7
 - [`apps/api/src/observability`](#appsapisrcobservability) — 6
+- [`apps/api/src/pictures`](#appsapisrcpictures) — 6
 - [`apps/api/src/security`](#appsapisrcsecurity) — 4
 - [`apps/api/src/testing`](#appsapisrctesting) — 4
 - [`apps/api/src/text`](#appsapisrctext) — 4
@@ -354,14 +357,14 @@ machine, `docs/18-handover.md`.
 - [`packages/console-publisher/src`](#packagesconsole-publishersrc) — 22
 - [`packages/contracts`](#packagescontracts) — 6
 - [`packages/contracts/glossary`](#packagescontractsglossary) — 9
-- [`packages/contracts/src`](#packagescontractssrc) — 95
+- [`packages/contracts/src`](#packagescontractssrc) — 96
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 259
+- [`packages/db/migrations`](#packagesdbmigrations) — 261
 - [`packages/db/scripts`](#packagesdbscripts) — 15
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 3
 - [`packages/db/seed`](#packagesdbseed) — 7
-- [`packages/db/src`](#packagesdbsrc) — 33
+- [`packages/db/src`](#packagesdbsrc) — 34
 - [`packages/ingestion`](#packagesingestion) — 5
 - [`packages/ingestion/bakeoff`](#packagesingestionbakeoff) — 3
 - [`packages/ingestion/scripts`](#packagesingestionscripts) — 2
@@ -891,6 +894,7 @@ machine, `docs/18-handover.md`.
 | `console-checklist.http.spec.ts` | T-1840 (D-428) against the real schema: the pre-launch checklist's routes refuse without a console session; the seed is both lists, every item not started and unassigned; an item is added, changed (status, assignee, tex… |
 | `console-people.service.ts` | What a console password typed again was: `right`; `wrong`; `signed_out`, wrong once too often, so the name is locked and its sessions are ended; or `locked`, not looked at because the name is locked already. |
 | `console-request-events.service.ts` | A request just filed: what a listener may tell others, nothing more. |
+| `console-requests.service.ts` | A teammate request made from another page of the console (T-2376, D-620): the same row, history, audit and hourly ceiling as one written on the requests page. |
 | `console-sessions.service.ts` | The console's session, for a read-only console page another module serves (T-1729: the forecast model's page): the person behind the request's `fmip_console` cookie, or null. |
 
 ## apps/api/src/modules/agents-console/internal
@@ -913,14 +917,13 @@ machine, `docs/18-handover.md`.
 | `desk-rules.spec.ts` | Tests for `desk-rules`. |
 | `desk-rules.ts` | The two decision desks (T-2229, D-542), pure: whose desk an item is on, by its topic or its newest move, and what a move may say. |
 | `desk-store.ts` | The moves between the two decision desks (T-2229, D-542): `console_desk_move`. |
-| `image-body.ts` | The raw body of a picture upload (T-1731, D-357). |
 | `model-lab-rules.spec.ts` | The model lab's ledger at the server's edge (T-1752, D-371): a ledger that is not one is dropped whole, an entry the console cannot name is dropped, and nothing is repaired -- a figure that is not a number is null. |
 | `model-lab-rules.ts` | The model lab's ledger as it arrives inside a snapshot (T-1752, D-371), checked at the server's edge, pure. |
 | `providers-rules.spec.ts` | The data providers' comparison at the server's edge (T-1830, D-423): a clean comparison passes unchanged, one that is not one is dropped whole, a provider or criterion the console does not know is dropped and counted, a… |
 | `providers-rules.ts` | The data providers' comparison as it arrives inside a snapshot (T-1830, D-423), checked at the server's edge, pure. |
 | `request-image-files.ts` | Where the teammate requests' pictures are kept (T-1731, D-357): the media volume (`MEDIA_DIR`, T-1320), under `console-requests/<request>/`, as `<image>.webp` and `<image>-thumb.webp`. |
 | `request-images.spec.ts` | Pictures on the teammate requests (T-1731, D-357): the first bytes decide the type, the decoder must agree, and what is stored is a WebP with no metadata, the long side at most 2400 px, plus a 480 px thumbnail. |
-| `request-images.ts` | Pictures on the teammate requests (T-1731, D-357): what an upload may be, and the re-encoding that makes the stored file. |
+| `request-images.ts` | Pictures on the teammate requests (T-1731, D-357): the caption and the ceiling. |
 | `request-rules.spec.ts` | Tests for `request-rules`. |
 | `request-rules.ts` | Teammate requests (T-1728, D-354), the pure part: what a person may write, and which status a request may move to from which. |
 | `request-store.ts` | Teammate requests (T-1728, D-354) and their pictures (T-1731, D-357): the store. |
@@ -1072,6 +1075,29 @@ machine, `docs/18-handover.md`.
 | `telegram-channel.ts` | The Telegram adapter behind the channel port (T-525): the Bot API's `sendMessage`, over `fetch`, with no dependency. |
 | `weekly-post.spec.ts` | Tests for `weekly-post`. |
 | `weekly-post.ts` | The statistical model's accuracy over one ISO week (T-1430, D-222), as text. |
+
+## apps/api/src/modules/competitors
+
+| File | What it is |
+|---|---|
+| `competitor-pictures-scheduler.service.ts` | The BullMQ queue and worker of the pictures' daily end (T-2374, D-620). |
+| `competitor-pictures.controller.ts` | The pictures of the competitors page (T-2373, D-620): a person's own, added with the day they saw the page and what they compare, read only behind a console session. |
+| `competitor-rules.spec.ts` | What the competitors page takes from a person (T-2372, D-620). |
+| `competitors-boundary.spec.ts` | What the page of competitors must never do (D-620). |
+| `competitors.controller.ts` | The agents console's page of the site's competitors (T-2372, D-620): who they are, their pages and accounts, what was noted, and saved comparisons. |
+| `competitors.http.spec.ts` | T-2372 to T-2374 against the real schema: every route refuses without a console session; every change is audited with what was there before; a picture is drawn anew, private, counted, and gone from the page and the disk… |
+| `competitors.module.ts` | The agents console's page of the site's competitors (T-2370 to T-2378, D-620). |
+
+## apps/api/src/modules/competitors/internal
+
+| File | What it is |
+|---|---|
+| `answers.ts` | Asked for before anything sent is judged, so a stranger learns nothing from a refusal. |
+| `competitor-reads.ts` | A page with its pictures: whether it is covered, and whether a new picture is wanted. |
+| `competitor-rules.ts` | What a console person may send to the competitors page (T-2372, D-620): each check answers the clean value or, by field, the sentence that refuses it. |
+| `competitor-writes.ts` | What a console person changes on the competitors page (T-2372 to T-2374, D-620). |
+| `expiry.ts` | A file younger than this may be of an upload that is not finished. |
+| `picture-files.ts` | Where the competitors' pictures are kept (T-2373, D-620): a volume of their own (`COMPETITOR_DIR`), outside every backup, so that a picture taken away is gone. |
 
 ## apps/api/src/modules/consensus
 
@@ -2442,6 +2468,17 @@ machine, `docs/18-handover.md`.
 | `json-logger.ts` | Structured logging (T-071, D-044): one JSON object per line on stdout, so a log shipper or `jq` can filter by level, context, request id or event without parsing prose. |
 | `read-cache.spec.ts` | A clock the spec moves by hand. |
 | `read-cache.ts` | A short-lived, in-process cache for public reads (T-2065, D-503). |
+
+## apps/api/src/pictures
+
+| File | What it is |
+|---|---|
+| `at-once.ts` | How many uploads are read and decoded at the same time (T-2373, D-620). |
+| `body.ts` | The raw body of a picture upload (T-1731, D-357; shared since T-2370). |
+| `files.ts` | Private pictures on disk (T-1731, D-357; shared since T-2370, D-620): one folder a use, under it one folder an owner (a request, a page), and in it `<picture>.webp` and `<picture>-thumb.webp`. |
+| `pictures.module.ts` | The one body parser of the picture upload routes (T-2370): imported by every module with one. |
+| `pictures.spec.ts` | The shared picture code as the competitors page uses it (T-2370, D-620); how a request's picture is stored is `request-images.spec.ts`'s. |
+| `upload.ts` | A picture somebody uploads to the console (T-1731, D-357; shared since T-2370, D-620): what it may be, and the re-encoding that makes the stored file. |
 
 ## apps/api/src/security
 
@@ -4918,6 +4955,7 @@ machine, `docs/18-handover.md`.
 | `console-calendar.ts` | The agents console's calendar and reminders (T-1788, D-391), moved from the team board's claude.ai page: notes and reminders on a shared calendar, read in the Solar Hijri or the Gregorian calendar, repeated daily, weekl… |
 | `console-canvas.ts` | The agents console's business model canvas (T-1856, D-441): nine fixed blocks, each with its cards in order; every card in Persian and English, with a tag, a note in each language and its source; soft removal with a bin… |
 | `console-checklist.ts` | The agents console's pre-launch checklist (T-1840, D-428): three lists (the family-and-friends launch, the public launch and, T-1994 / D-475, the agents' team's own pre-launch review), each in sections, every item with… |
+| `console-competitors.ts` | The agents console's page of the site's competitors (T-2372, D-620). |
 | `console-desks.ts` | The two decision desks of the agents console (T-2229, D-542): every open question and every finding nobody has decided on waits on one person's page, «منتظر تصمیم مصطفی» or «منتظر تصمیم محمد». |
 | `console-heartbeat.spec.ts` | T-1906 (D-456): the four states of the computer's heartbeat at fixed clocks. |
 | `console-heartbeat.ts` | The maintainer's computer as the agents console sees it (T-1906, D-456): nothing but the model page, the calendar and the reminders works while it is off, so every console page says when it last synced and what follows… |
@@ -5276,6 +5314,8 @@ machine, `docs/18-handover.md`.
 | `1765901991000_robot-guards.sql` | A robot's row is refused wherever a member acts (T-2351, D-610 point 2). |
 | `1765901992000_people-only-contributors.sql` | The contributors' requirements are read of people only (T-2353, D-610). |
 | `1765901993000_robots.sql` | The robots, their rules, and what each did with a match (T-2358, D-610). |
+| `1765902000000_competitors.sql` | The agents console's page of the site's competitors (T-2371, D-620): who they are, their pages and accounts, pictures of those that a person took, what was noted on a picture, and saved comparisons. |
+| `1765902001000_competitor-seed.sql` | The first competitors of the console's page, their pages and their accounts (T-2371, D-620), as the product strategist found and opened them on 2026-12-27; our own site is the first. |
 
 ## packages/db/scripts
 
@@ -5332,6 +5372,7 @@ machine, `docs/18-handover.md`.
 | `catalog-order.spec.ts` | `catalog.mjs --set-order --locale` (T-1391, D-207): a language's own order of the competitions, kept apart from the default one (`display_order`), audited with the language and the place it had before (rule 10). |
 | `catalog-venue.spec.ts` | An editor's ground for one match (T-1986, D-472; aud-2026-11-27-01, UEFA's move of Beşiktaş v Hapoel Be'er Sheva to Batumi): `fixture.venue_source` (`provider` \| `editor`), `catalog.mjs --set-venue` setting the ground,… |
 | `catalog.spec.ts` | The refusals in `scripts/catalog.mjs` (T-029). |
+| `competitors.spec.ts` | The page of competitors in the database (T-2371, D-620): what holds whoever writes the next query, and what the page starts with. |
 | `fixture-turn.spec.ts` | `fixture-turn.mjs` (T-2187, D-531): a match's sides turned round by an administrator, its forecasts set aside (never changed), the participant rows' ids and everything hanging off them kept, all audited. |
 | `founder-analysis.spec.ts` | What the founder-analysis migration guarantees (T-130). |
 | `grant-role.spec.ts` | The refusals in `scripts/grant-role.mjs` (T-076). |

@@ -50,6 +50,8 @@ import {
   parseCookies,
   verifyPassword,
 } from '../identity/identity.service';
+import { isReadable, readCapped } from '../../pictures/body';
+import { IMAGE_REFUSALS, checkUpload, processUpload } from '../../pictures/upload';
 import { refuseOverRate } from '../rate-limits/rate-limits.service';
 import {
   AGENT_NAME,
@@ -82,20 +84,12 @@ import {
   checkStatusFilter,
 } from './internal/request-rules';
 import { PostgresRequestStore, type RequestOutcome } from './internal/request-store';
-import { isReadable, readCapped } from './internal/image-body';
 import {
   REQUEST_IMAGE_FILES,
   type RequestImageFiles,
   imageKeys,
 } from './internal/request-image-files';
-import {
-  IMAGE_CEILING,
-  IMAGE_ID,
-  IMAGE_REFUSALS,
-  checkCaption,
-  checkUpload,
-  processUpload,
-} from './internal/request-images';
+import { IMAGE_CEILING, IMAGE_ID, checkCaption } from './internal/request-images';
 
 export interface ConsoleOptions {
   /** Keys the HMAC of the console's session and invitation tokens. */

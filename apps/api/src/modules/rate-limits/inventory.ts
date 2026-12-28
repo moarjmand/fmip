@@ -353,6 +353,35 @@ export const CEILINGS: readonly CeilingDefinition[] = [
     what: 'Pictures added to the teammate requests in the agents console: each is decoded and re-encoded on the server.',
     routes: ['POST /console/requests/:id/images'],
   },
+  // T-2372 (D-620): the page of competitors. Counted from the person's own
+  // `console_audit` rows this hour, in the change's transaction.
+  {
+    action: 'console_competitor',
+    subject: 'console_user',
+    enforced: 'api',
+    what: "Changes to the agents console's page of competitors: a competitor or a page added or changed, a picture asked for or taken away, notes, and saved comparisons.",
+    routes: [
+      'POST /console/competitors',
+      'PATCH /console/competitors/:id',
+      'POST /console/competitors/:id/pages',
+      'PATCH /console/competitor-pages/:id',
+      'POST /console/competitor-pages/:id/ask',
+      'POST /console/competitor-pictures/:id/remove',
+      'POST /console/competitor-pictures/:id/notes',
+      'POST /console/competitor-notes/:id/request',
+      'DELETE /console/competitor-notes/:id',
+      'POST /console/competitor-comparisons',
+      'PATCH /console/competitor-comparisons/:id',
+      'DELETE /console/competitor-comparisons/:id',
+    ],
+  },
+  {
+    action: 'console_competitor_picture',
+    subject: 'console_user',
+    enforced: 'api',
+    what: "Pictures added to the agents console's page of competitors: each is decoded and re-encoded on the server.",
+    routes: ['POST /console/competitor-pages/:id/pictures'],
+  },
   // T-1840 (D-428): the pre-launch checklist. Counted from the person's own
   // `console_checklist_event` and `console_checklist_note` rows this hour,
   // before the write.

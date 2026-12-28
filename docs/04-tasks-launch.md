@@ -474,3 +474,25 @@ maintainer's yes on screenshots. "Visible" means a visitor sees a difference.
 | `[ ]` T-2390 | **The words around the robots.** Rules text, explanation, a report button on every robot text, the risk-assessment paragraph | **yes; lawyer first** | T-2368 | `- [ ]` the lawyer's written answer is filed; `- [ ]` a report on a robot's text reaches the queue marked as a robot's |
 | `[ ]` T-2392 | **A match the robots predicted can still be turned.** `fixture-turn.mjs` sets a robot's pick aside with an audit row, and refuses only for a person's | no | T-2361 | `- [ ]` a match with robots' picks alone is turned, and each pick is void with its reason; `- [ ]` one person's pick still refuses it |
 | `[ ]` T-2391 | **Opening.** The robots are shown | **yes; lawyer and the maintainer** | all | `- [ ]` three weeks in shadow with no difference in the people's numbers; `- [ ]` the privacy notice is published and the minimum age decided; `- [ ]` the maintainer's yes on screenshots; `- [ ]` hide-all tried on the day |
+
+## N. The page of competitors on the console (2026-12-27)
+
+The maintainer asked for a console page with pictures of competitors' sites and
+social accounts, seen one by one and side by side. The decision is D-620; the
+papers are the architect's, the business adviser's, the product strategist's
+and the interface research of that day. T-2370 to T-2375 change nothing
+visible; T-2376 to T-2378 are deployed after real-data screenshots and the
+maintainer's yes. An automatic capture is not planned: it waits for a site's
+written permission (D-620 point 7).
+
+| ID | Task | Depends | Acceptance |
+|---|---|---|---|
+| `[ ]` T-2370 | **The picture code is shared.** From `agents-console/internal` to `apps/api/src/pictures/`, a profile a use | none | - [x] the request-picture specs pass with only their imports changed<br>- [x] 1080×9000 is refused by `page` in its own sentence, and 1080×7000 is stored as it is<br>- [x] every use decodes one at a time, in one queue<br>- [x] a sweep deletes only files without a row, an hour old |
+| `[ ]` T-2371 | **Tables and the first competitors.** Migrations `1765902000000` and `1765902001000` | none | - [x] the spec proves: named `https` hosts only, no picture under a `link_only` page and none made a link while it holds one, no picture past 180 days, a removal with its reason<br>- [x] nineteen competitors with their pages; an account only where its own site or the network's mark names it<br>- [x] down and up again pass |
+| `[ ]` T-2372 | **API: competitors, pages, notes, comparisons.** Module `competitors`, contracts `console-competitors.ts`, two ceilings | T-2371 | - [x] 401 without a console session on every route<br>- [x] every write leaves one audit row with the previous value, in the same transaction<br>- [x] an address with an IP, a port, a user name or no `https` is refused<br>- [x] a comparison holds two to four pictures in order; a note's part stays inside the picture<br>- [x] over a ceiling answers 429 with the wait |
+| `[ ]` T-2373 | **API: pictures.** Upload with the day seen and a note, private reading, removal for a reason; the volume `competitor-pictures` | T-2370, T-2372 | - [x] refused without a day or a note, for a day to come, for a `link_only` page, and at 1 GB<br>- [x] stored without metadata, sent `private, no-store`<br>- [x] a removed picture's files are gone, its row and notes stay<br>- [x] a spec finds the volume in no backup script, and no client in the module |
+| `[ ]` T-2374 | **The daily end.** Pictures past their day are marked and their files deleted | T-2373 | - [x] a site's picture goes after 180 days and an account's after 90, notes kept<br>- [x] it is off the page that day, before the pass<br>- [x] the queue is in `WATCHED_QUEUES` |
+| `[ ]` T-2375 | **What is due.** A page asked for by a person, or whose newest picture is over 30 days old | T-2373 | - [x] an ask names who asked and when, and ends with the next picture<br>- [x] a `link_only` page is never due |
+| `[ ]` T-2376 | **The page: gallery, adding a picture, the large view (visible)** | T-2373 | - [ ] all four coverage states in words; every picture shows its day<br>- [ ] a picture by paste, drop, file or the phone's own<br>- [ ] 375 and 1440 px, both directions, light and dark, keyboard alone |
+| `[ ]` T-2377 | **The page: side by side, by subject, and in time (visible)** | T-2376 | - [ ] two to four on a desktop, two on a phone, scrolled together or apart, everything in the address<br>- [ ] our own site beside a competitor's page of the same kind<br>- [ ] an expired picture leaves its day and its notes in the time line |
+| `[ ]` T-2378 | **Notes, ideas and the menu (visible)** | T-2377 | - [ ] a note on a part of a picture; an idea becomes a teammate request in one step<br>- [ ] the menu entry «رقیب‌ها» |
