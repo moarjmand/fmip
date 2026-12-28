@@ -193,8 +193,8 @@ function NetworkBanner({ n }: { n: SocialNetworkHealth }) {
           </>
         )}
         {t(
-          '. تا این مشکل هست، کنسول هر نیم ساعت دوباره از Buffer می‌پرسد و پس از درست شدن، این پیام خودش برداشته می‌شود.',
-          '. While it lasts, the console asks Buffer again every half hour, and this message goes by itself once it is fixed.',
+          '. تا این مشکل هست، کنسول حدود هر دو ساعت دوباره از Buffer می‌پرسد و پس از درست شدن، این پیام خودش برداشته می‌شود.',
+          '. While it lasts, the console asks Buffer again about every two hours, and this message goes by itself once it is fixed.',
         )}
       </p>
     </div>

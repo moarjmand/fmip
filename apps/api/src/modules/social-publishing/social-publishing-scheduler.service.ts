@@ -45,10 +45,12 @@ export const SOCIAL_PUBLISHING_SCHEDULE = '*/5 * * * *';
 export const SOCIAL_STALE_CLAIM_MS = 10 * 60 * 1000;
 /**
  * A network known to be at fault is asked about again this long after the last
- * look, whether or not a post waits (T-2395, D-642): two requests of the
- * publisher's 600 a day, about a hundred a day while the fault stands.
+ * look, whether or not a post waits (T-2395, D-642). A fault may stand for
+ * weeks, so what it costs is counted against the publisher's month (1,000
+ * requests a channel, for everything), not its day: twelve looks a day are
+ * about 400 a month.
  */
-export const SOCIAL_FAULT_RECHECK_MS = 30 * 60 * 1000;
+export const SOCIAL_FAULT_RECHECK_MS = 2 * 60 * 60 * 1000;
 /** Candidates checked a network a tick (each check may end a post whose gate failed). */
 export const SOCIAL_CHECKS_PER_TICK = 5;
 
@@ -136,6 +138,8 @@ export class SocialPublishingScheduler implements OnModuleInit, OnApplicationShu
   private readonly log = new Logger('SocialPublishing');
   private queue: Queue | null = null;
   private worker: Worker | null = null;
+  /** When `askAgain` last asked about each network and had no answer. */
+  private readonly unanswered = new Map<SocialNetwork, number>();
 
   constructor(
     private readonly social: SocialPublishingService,
@@ -303,8 +307,13 @@ export class SocialPublishingScheduler implements OnModuleInit, OnApplicationShu
   async askAgain(network: SocialNetwork, now = new Date()): Promise<void> {
     const state = (await this.social.networkStates()).get(network);
     if (state === undefined || state.reason === null) return;
-    if (now.getTime() - state.checked_at.getTime() < SOCIAL_FAULT_RECHECK_MS) return;
+    // A look the publisher did not answer leaves the record as it was, so it is remembered here.
+    const last = Math.max(state.checked_at.getTime(), this.unanswered.get(network) ?? 0);
+    if (now.getTime() - last < SOCIAL_FAULT_RECHECK_MS) return;
     const answer = await this.publisher.readiness(now, network);
+    if (!answer.ready && answer.reason === 'channel' && answer.fault === 'unread') {
+      this.unanswered.set(network, now.getTime());
+    }
     if (answer.ready) await this.note(network, null, now);
     else await this.notReady(network, answer, now);
   }
@@ -332,8 +341,12 @@ export class SocialPublishingScheduler implements OnModuleInit, OnApplicationShu
     now: Date,
     detail: string | null = null,
   ): Promise<void> {
+    // An answer about the channel is as old as the list it was read from (kept up to an hour).
+    const channels = this.publisher.channelsReadAt();
+    const about = reason === null || (reason.startsWith('channel_') && reason !== 'channel_unread');
+    const at = about && channels !== null && channels < now ? channels : now;
     try {
-      await this.social.noteNetwork(network, reason, now, detail);
+      await this.social.noteNetwork(network, reason, at, detail);
     } catch (error) {
       this.log.warn("a network's state could not be recorded", {
         event: 'social.network_state_failed',

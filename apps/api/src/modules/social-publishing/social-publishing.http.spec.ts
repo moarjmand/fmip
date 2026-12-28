@@ -2350,16 +2350,23 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
           { status: 200, headers: { 'content-type': 'application/json' } },
         );
       }) as typeof fetch;
+      // Buffer read afresh at each look, by the job's own clock: the record keeps the time of the read.
+      let clock = PUBLISH_AT;
       const job = new SocialPublishingScheduler(
         social,
         store(),
-        new BufferPublisher(store(), BOX, noX, { minGapMs: 0 }),
+        new BufferPublisher(store(), BOX, noX, {
+          minGapMs: 0,
+          channelsTtlMs: 0,
+          clock: () => clock.getTime(),
+        }),
         { origin: ORIGIN },
       );
       const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
       const later = new Date(PUBLISH_AT.getTime() + 5 * 60_000);
       const before = creates().length;
       for (const when of [PUBLISH_AT, later]) {
+        clock = when;
         expect(await job.publishDue('x', when)).toEqual({ kind: 'not_ready', reason: 'channel' });
       }
       const said = warn.mock.calls.filter(

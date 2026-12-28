@@ -54,7 +54,8 @@ import { fitsNetwork, videoMisfit } from './social-rules';
  *   `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `UNEXPECTED`,
  *   `RATE_LIMIT_EXCEEDED` (guides/error-handling).
  * - Rate limits, shared by every key of the account: Free 150 requests a 15
- *   minutes, 600 a day, 1,000 a channel a month. Over a limit: HTTP 429 with
+ *   minutes, 600 a day, 1,000 a channel a month (locked channels not counted;
+ *   the month is the one a standing loop meets, D-642). Over a limit: HTTP 429 with
  *   `Retry-After` (seconds) and `RateLimit` (`t` = seconds to reset), body
  *   `{"errors":[{"extensions":{"code":"RATE_LIMIT_EXCEEDED","window":"15m"}}]}`;
  *   a 429 costs no quota (guides/api-limits).
@@ -103,6 +104,8 @@ import { fitsNetwork, videoMisfit } from './social-rules';
  */
 export const BUFFER_VIDEO_TIMEOUT_MS = 90_000;
 export const BUFFER_CHANNELS_TTL_MS = 60 * 60 * 1000;
+/** The account's organizations are kept this long: a read of the channels is then one request (T-2395). */
+export const BUFFER_ORGANIZATIONS_TTL_MS = 24 * 60 * 60 * 1000;
 /** A failed channel lookup is not tried again for this long (Buffer's 600 requests a day). */
 export const BUFFER_LOOKUP_RETRY_MS = 15 * 60 * 1000;
 
@@ -240,6 +243,8 @@ export class BufferPublisher implements SocialPublisher {
   /** Every publish runs after the one before it, its channel lookup with it. */
   private serial: Promise<unknown> = Promise.resolve();
   private channels: { fingerprint: string; at: number; list: BufferChannel[] } | null = null;
+  /** The account's organizations, asked again a day later, or once a read of the channels failed. */
+  private organizations: { fingerprint: string; at: number; ids: string[] } | null = null;
   /**
    * When the channels last failed to be read with a key: not asked again
    * before `BUFFER_LOOKUP_RETRY_MS` with that key; another key, or
@@ -325,8 +330,13 @@ export class BufferPublisher implements SocialPublisher {
   /** The key was entered or cleared: the channels, a failed lookup's wait and a rejection are forgotten. */
   keyChanged(): void {
     this.channels = null;
+    this.organizations = null;
     this.lookupFailed = null;
     this.rejectedKey = null;
+  }
+
+  channelsReadAt(): Date | null {
+    return this.channels === null ? null : new Date(this.channels.at);
   }
 
   async readiness(
@@ -339,8 +349,7 @@ export class BufferPublisher implements SocialPublisher {
     if (opened.state !== 'set') return { ready: false, reason: opened.state };
     if (this.rejectedKey === fingerprintOf(opened.key)) return { ready: false, reason: 'rejected' };
     if (network === undefined) return { ready: true };
-    // The channel, before anything is claimed (T-1839): the list is kept for an
-    // hour, a quarter of one while it shows this network at fault (T-2395).
+    // The channel, before anything is claimed (T-1839).
     const check = this.serial.then(() => this.channelFor(network, opened.key));
     this.serial = check.catch(() => undefined);
     try {
@@ -493,16 +502,10 @@ export class BufferPublisher implements SocialPublisher {
   private async channelFor(network: SocialNetwork, key: string): Promise<string> {
     const fingerprint = fingerprintOf(key);
     const now = this.clock();
-    // A list that shows the network at fault is old sooner: a person may have
-    // reconnected it in Buffer since (T-2395).
-    const keptFor =
-      this.channels !== null && channelFault(this.channels.list, network) !== null
-        ? Math.min(BUFFER_LOOKUP_RETRY_MS, this.channelsTtlMs)
-        : this.channelsTtlMs;
     if (
       this.channels === null ||
       this.channels.fingerprint !== fingerprint ||
-      now - this.channels.at >= keptFor
+      now - this.channels.at >= this.channelsTtlMs
     ) {
       const failed = this.lookupFailed;
       if (
@@ -516,6 +519,7 @@ export class BufferPublisher implements SocialPublisher {
         this.channels = { fingerprint, at: now, list: await this.listChannels(key) };
         this.lookupFailed = null;
       } catch (error) {
+        this.organizations = null;
         const refusal =
           error instanceof SocialRefusal
             ? error
@@ -533,14 +537,30 @@ export class BufferPublisher implements SocialPublisher {
     return usableChannels(this.channels.list, network)[0]!.id;
   }
 
-  private async listChannels(key: string): Promise<BufferChannel[]> {
+  private async organizationIds(key: string): Promise<string[]> {
+    const fingerprint = fingerprintOf(key);
+    const now = this.clock();
+    const kept = this.organizations;
+    if (
+      kept !== null &&
+      kept.fingerprint === fingerprint &&
+      now - kept.at < BUFFER_ORGANIZATIONS_TTL_MS
+    ) {
+      return kept.ids;
+    }
     const orgs = this.lookupData(await this.client.request(key, ORGANIZATIONS, {}), key);
     const account = orgs.account as { organizations?: { id?: unknown }[] } | null | undefined;
     const ids = (account?.organizations ?? [])
       .map((o) => o.id)
       .filter((id): id is string => typeof id === 'string');
+    // An account with none yet is asked again: nothing is worth keeping.
+    this.organizations = ids.length === 0 ? null : { fingerprint, at: now, ids };
+    return ids;
+  }
+
+  private async listChannels(key: string): Promise<BufferChannel[]> {
     const list: BufferChannel[] = [];
-    for (const organizationId of ids) {
+    for (const organizationId of await this.organizationIds(key)) {
       const data = this.lookupData(
         await this.client.request(key, CHANNELS, { input: { organizationId } }),
         key,

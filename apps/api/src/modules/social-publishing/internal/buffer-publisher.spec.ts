@@ -424,25 +424,41 @@ describe('the Buffer publisher', () => {
     });
   });
 
-  it('sees a channel connected again within a quarter of an hour, not after the list’s hour (T-2395)', async () => {
+  it('reads the channels again in one request, and says when it read them (T-2395)', async () => {
     let connected = false;
+    let refusing = false;
     const channels = () =>
-      json({ data: { channels: [{ ...CHANNELS[0], isDisconnected: !connected }, CHANNELS[2]] } });
+      refusing
+        ? json({}, 500)
+        : json({
+            data: { channels: [{ ...CHANNELS[0], isDisconnected: !connected }, CHANNELS[2]] },
+          });
     const stub = stubBuffer({ channels });
     const { buffer, time } = publisher(stub.fetch);
-    const asked = () => stub.seen.filter((s) => s.operation === 'FmipChannels').length;
+    const asked = (operation: string) => stub.seen.filter((s) => s.operation === operation).length;
+    expect(buffer.channelsReadAt()).toBeNull();
     expect(await buffer.readiness(undefined, 'x')).toMatchObject({ fault: 'none' });
+    const read = buffer.channelsReadAt();
     connected = true;
-    time.advance(14 * 60 * 1000);
+    time.advance(59 * 60 * 1000);
     expect(await buffer.readiness(undefined, 'x')).toMatchObject({ fault: 'none' });
-    expect(asked()).toBe(1);
+    expect(buffer.channelsReadAt()).toEqual(read);
     time.advance(60 * 1000);
     expect(await buffer.readiness(undefined, 'x')).toEqual({ ready: true });
-    expect(asked()).toBe(2);
-    // Nothing wrong with it: the list is kept for its hour again.
-    time.advance(59 * 60 * 1000);
+    expect(buffer.channelsReadAt()!.getTime()).toBeGreaterThan(read!.getTime());
+    expect([asked('FmipOrganizations'), asked('FmipChannels')]).toEqual([1, 2]);
+    // The organizations are asked again after a day, and after a read that failed.
+    time.advance(24 * 60 * 60 * 1000);
     await buffer.readiness(undefined, 'x');
-    expect(asked()).toBe(2);
+    expect([asked('FmipOrganizations'), asked('FmipChannels')]).toEqual([2, 3]);
+    refusing = true;
+    time.advance(60 * 60 * 1000);
+    expect(await buffer.readiness(undefined, 'x')).toMatchObject({ fault: 'unread' });
+    expect(asked('FmipOrganizations')).toBe(2);
+    refusing = false;
+    time.advance(15 * 60 * 1000);
+    expect(await buffer.readiness(undefined, 'x')).toEqual({ ready: true });
+    expect(asked('FmipOrganizations')).toBe(3);
   });
 
   describe('the key entered again, and a key Buffer rejects (T-1836)', () => {
