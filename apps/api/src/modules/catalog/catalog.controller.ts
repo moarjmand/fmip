@@ -25,7 +25,7 @@ import type {
   TeamTransfers,
   TeamsResponse,
 } from '@fmip/contracts';
-import { LEADERS_MINUTES_MAX } from '@fmip/contracts';
+import { LEADERS_MINUTES_MAX, TABLE_COUNTS } from '@fmip/contracts';
 import { CatalogService } from './catalog.service';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -212,12 +212,17 @@ export class CatalogController {
     return context;
   }
 
-  /** The league table alone (T-1460), for the homepage. Public. `?season=` as the page. */
+  /**
+   * The league table alone (T-1460), for the homepage. Public. `?season=` as the
+   * page; `?counts=home`, `away` or `form` (T-2420) counts those matches only,
+   * and the answer says which it counted.
+   */
   @Get('competitions/:id/table')
   async competitionTable(
     @Param('id') id: string,
     @Query('season') season: unknown,
     @Query('locale') locale: unknown,
+    @Query('counts') counts?: unknown,
   ): Promise<CompetitionTable> {
     if (!UUID.test(id)) throw new NotFoundException(NO_COMPETITION);
     const wanted = first(season);
@@ -226,6 +231,7 @@ export class CatalogController {
       id.toLowerCase(),
       wanted?.toLowerCase() ?? null,
       localeOf(locale),
+      TABLE_COUNTS.find((known) => known === first(counts)) ?? 'all',
     );
     switch (outcome.kind) {
       case 'ok':

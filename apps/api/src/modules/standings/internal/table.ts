@@ -1,6 +1,7 @@
 import {
   DEFAULT_RANKING,
   type FormResult,
+  type TableCount,
   type TableCriterion,
   type TableRow,
 } from '@fmip/contracts';
@@ -37,11 +38,16 @@ interface Tally {
   form: FormResult[];
 }
 
-/** Teams that appear in `participants` but have no finished result yet still get a row. */
+/**
+ * Teams that appear in `participants` but have no finished result yet still get
+ * a row. `counts` (T-2420) says which of a club's matches count for it: a home
+ * match is the listed home side's, wherever it was played.
+ */
 export function rankTable(
   results: readonly Result[],
   participants: readonly TableRow['team'][] = [],
   ranking: readonly TableCriterion[] = DEFAULT_RANKING,
+  counts: TableCount = 'all',
 ): TableRow[] {
   const tallies = new Map<string, Tally>();
   const tally = (team: TableRow['team']): Tally => {
@@ -67,12 +73,19 @@ export function rankTable(
   const ordered = [...results].sort(
     (a, b) => a.kickoffAt.localeCompare(b.kickoffAt) || a.fixtureId.localeCompare(b.fixtureId),
   );
+  /** Each club's matches that count, oldest first: goals scored, then conceded. */
+  const counted = new Map<Tally, [number, number][]>();
+  const count = (t: Tally, scored: number, conceded: number) =>
+    counted.set(t, [...(counted.get(t) ?? []), [scored, conceded]]);
   for (const r of ordered) {
     const home = tally({ id: r.home.id, name: r.home.name, short_name: r.home.shortName });
     const away = tally({ id: r.away.id, name: r.away.name, short_name: r.away.shortName });
-    apply(home, r.homeGoals, r.awayGoals);
-    apply(away, r.awayGoals, r.homeGoals);
+    if (counts !== 'away') count(home, r.homeGoals, r.awayGoals);
+    if (counts !== 'home') count(away, r.awayGoals, r.homeGoals);
   }
+  for (const [t, matches] of counted)
+    for (const [scored, conceded] of counts === 'form' ? matches.slice(-FORM_WINDOW) : matches)
+      apply(t, scored, conceded);
 
   const rows = [...tallies.values()].sort((a, b) => {
     for (const criterion of ranking) {

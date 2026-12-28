@@ -23,6 +23,7 @@ import type {
   SuggestedCompetition,
   SuggestedTeam,
   TableContext,
+  TableCount,
   TableRow,
   TeamManager,
   TeamPage,
@@ -652,6 +653,7 @@ export class CatalogService {
     id: string,
     seasonId: string | null,
     locale: string | null = null,
+    counts: TableCount = 'all',
   ): Promise<CompetitionTableOutcome> {
     const competition = await this.competitions_.competition(id, locale);
     if (competition === null) return { kind: 'unknown_competition' };
@@ -660,7 +662,7 @@ export class CatalogService {
     if (selected === undefined)
       return { kind: seasons.length === 0 ? 'no_seasons' : 'unknown_season' };
     const [stored, { owed }] = await Promise.all([
-      this.standings.table(selected.id),
+      this.standings.table(selected.id, counts),
       this.refusal([selected.id], new Date()),
     ]);
     const table = owed.has(selected.id) ? behind(stored) : stored;
@@ -678,6 +680,7 @@ export class CatalogService {
           logo: media.logo(competition.id),
         },
         season: selected,
+        counts,
         table: {
           ...table,
           data:
