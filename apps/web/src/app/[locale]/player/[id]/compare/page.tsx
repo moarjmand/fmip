@@ -59,11 +59,16 @@ export async function generateMetadata({
   };
   // What the page answers with a 404 is titled as one (T-2224).
   if (!UUID.test(id) || other.state === 'malformed') return notFoundMetadata(locale);
-  if (other.state !== 'id' || other.id === id.toLowerCase()) return noindex;
-  const [a, b] = await Promise.all([fetchPlayer(id, locale), fetchPlayer(other.id, locale)]);
+  // The picker names one player, and is a 404 when nobody has that id (T-2404).
+  const [a, b] = await Promise.all([
+    fetchPlayer(id, locale),
+    other.state !== 'id' || other.id === id.toLowerCase() ? null : fetchPlayer(other.id, locale),
+  ]);
+  if ((!a.ok && a.status === 404) || (b !== null && !b.ok && b.status === 404)) {
+    return notFoundMetadata(locale);
+  }
   // Indexed only when both players exist: a picker, an error or a 404 is not a page.
-  if ((!a.ok && a.status === 404) || (!b.ok && b.status === 404)) return notFoundMetadata(locale);
-  if (!a.ok || !b.ok) return noindex;
+  if (!a.ok || b === null || !b.ok) return noindex;
   return pageMetadata({
     locale,
     path: `/player/${a.data.person.id}/compare?with=${b.data.person.id}`,
