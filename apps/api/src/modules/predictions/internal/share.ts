@@ -21,9 +21,12 @@ export interface ShareableRow {
   fixture_id: string;
   kickoff_at: Date;
   round: string | null;
+  competition_id: string;
   competition: string;
+  home_id: string;
   home_name: string;
   home_short_name: string | null;
+  away_id: string;
   away_name: string;
   away_short_name: string | null;
   settlement_status: 'settled' | 'void' | null;
