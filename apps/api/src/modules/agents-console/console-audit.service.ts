@@ -63,4 +63,18 @@ export class ConsoleAudit {
     );
     return rows;
   }
+
+  /** Every row of some actions since a time, oldest first, with what each changed (T-2332). */
+  async history(
+    actions: readonly string[],
+    since: Date,
+  ): Promise<(Omit<ConsoleAuditRecord, 'target_type'> & { next: unknown })[]> {
+    const { rows } = await this.pool.query<ConsoleAuditRecord & { next: unknown }>(
+      `SELECT created_at, actor_name, action, target_id, reason, previous, next
+         FROM console_audit WHERE created_at >= $1 AND action = ANY ($2)
+        ORDER BY created_at, id`,
+      [since.toISOString(), actions],
+    );
+    return rows;
+  }
 }
