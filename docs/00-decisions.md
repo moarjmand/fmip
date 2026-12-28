@@ -1200,7 +1200,7 @@ Accepted · 2026-12-27 · T-2297 · Amends D-284 (the row of four cards, and the
 
 ## D-572 — What a finished match has no data for is one line, not a card each
 
-Accepted · 2026-12-26 · T-2284 · Extends D-366 (the one card before kick-off) to the match that is over; from full time on it supersedes the empty card's own badge in D-384 and its sentence in D-272 and T-1364
+Accepted · 2026-12-26 · T-2284 · Extends D-366 (the one card before kick-off) to the match that is over; from full time on it supersedes the empty card's own badge in D-384 and its sentence in D-272 and T-1364, and with D-644 point 3 a reader finds the missing summary named in this card, on every finished match while no summary is shown
 
 **Context.** A module without data draws its own card to say so (rule 3). A Persian Gulf Pro League match showed seven of them a day after it was played: statistics, player statistics, expected goals, line-ups, absences, key players and the written summary, some 730 px of a desktop page that each said "nothing". Of the 328 matches finished in the two weeks to 2026-12-26, 37 had no statistics. The maintainer approved one line for them with the UI review of 2026-12-25.
 

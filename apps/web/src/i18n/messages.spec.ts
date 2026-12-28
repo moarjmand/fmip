@@ -126,10 +126,16 @@ describe('every key is a key something renders', () => {
   const AWAITING_A_SURFACE: MessageKey[] = [];
 
   it('has a call site for every key in the catalogue', () => {
-    const code = sources(SRC).map((file) => readFileSync(file, 'utf8'));
-    const unused = (Object.keys(EN) as MessageKey[]).filter(
-      (key) => !code.some((text) => text.includes(`'${key}'`) || text.includes(`"${key}"`)),
+    const keys = Object.keys(EN) as MessageKey[];
+    // Every quoted word of the app once, rather than the whole app once a key:
+    // 3,400 keys over 6 MB took the test past its twenty seconds (T-2417).
+    const named = new Set(
+      sources(SRC).flatMap((file) =>
+        [...readFileSync(file, 'utf8').matchAll(/(['"])(?=([\w.-]+)\1)/g)].map((m) => m[2]!),
+      ),
     );
+    expect(keys.filter((key) => !/^[\w.-]+$/.test(key))).toEqual([]);
+    const unused = keys.filter((key) => !named.has(key));
     // Equality, not containment: a key that gains a surface and stays on the
     // list makes the list something nobody trusts.
     expect(unused.sort()).toEqual([...AWAITING_A_SURFACE].sort());
