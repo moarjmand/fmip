@@ -32,13 +32,21 @@ export function normaliseQuery(raw: string): string {
   return raw.replace(/[\s\p{Cc}]+/gu, ' ').trim();
 }
 
+/**
+ * Whether a query has anything a name could match (T-2406): a letter or a
+ * digit, the Arabic stretch mark not counted, since `search_key` drops it. An
+ * index of three-letter pieces has none to look for otherwise, so every
+ * headline would be read.
+ */
+export function hasSomethingToFind(q: string): boolean {
+  return /[\p{L}\p{N}]/u.test(q.replaceAll('\u0640', ''));
+}
+
 export function parseSearchQuery(raw: Record<string, unknown>): ParsedSearchQuery {
   const fields: Record<string, string> = {};
   const q = normaliseQuery(first(raw.q) ?? '');
   if (q.length < QUERY_MIN_LENGTH) fields.q = `Type at least ${QUERY_MIN_LENGTH} characters.`;
   else if (q.length > QUERY_MAX_LENGTH) fields.q = `At most ${QUERY_MAX_LENGTH} characters.`;
-  // No name is made of signs alone, and "%%" is a prefix of nothing (T-2406).
-  else if (!/[\p{L}\p{N}]/u.test(q)) fields.q = 'Type a letter or a number.';
 
   let types: SearchType[] = [...SEARCH_TYPES];
   const rawTypes = first(raw.types);

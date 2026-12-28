@@ -10,7 +10,7 @@ import { LocalisedNamesService } from '../localised-names/localised-names.servic
 import { MediaService } from '../media/media.service';
 import { PostgresCommunitySearchStore } from './internal/community-search-store';
 import { imageRequest, withImages } from './internal/result-images';
-import { type SearchQuery } from './internal/search-query';
+import { hasSomethingToFind, normaliseQuery, type SearchQuery } from './internal/search-query';
 import { PostgresSearchStore, type StoredSearchResult } from './internal/search-store';
 import { teamIds, withTeamContexts } from './internal/team-context';
 
@@ -48,7 +48,11 @@ export class SearchService {
     private readonly names: LocalisedNamesService,
   ) {}
 
-  /** `locale` is the reader's: stories they are not shown are not found (D-178). */
+  /**
+   * `locale` is the reader's: stories they are not shown are not found (D-178).
+   * Signs alone find nothing, and are not looked for (T-2406). Asked here, not
+   * only in the parser: the ask box and the console search without it.
+   */
   async search(
     query: SearchQuery,
     viewerId: string | null = null,
@@ -56,11 +60,23 @@ export class SearchService {
   ): Promise<SearchResponse> {
     const entityTypes = query.types.filter(isEntityType);
     const wants = (type: SearchType) => query.types.includes(type);
+    const q = normaliseQuery(query.q);
+    if (!hasSomethingToFind(q)) {
+      const nothing = (type: SearchType) => (wants(type) ? [] : null);
+      return {
+        query: query.q,
+        types: query.types,
+        results: [],
+        stories: nothing('story'),
+        groups: nothing('group'),
+        members: nothing('member'),
+      };
+    }
     const [results, stories, groups, members] = await Promise.all([
       entityTypes.length === 0
         ? Promise.resolve([])
         : this.store
-            .search(query.q, entityTypes, query.limit)
+            .search(q, entityTypes, query.limit)
             .then((found) => this.countriesIn(found, locale))
             // Each entity's crest, logo or photo, in one read (T-1617), and
             // each team's league and ground, in one more (T-1803).
@@ -72,9 +88,9 @@ export class SearchService {
               ]);
               return withTeamContexts(withImages(found, media), contexts);
             }),
-      wants('story') ? this.community.stories(query.q, query.limit, locale) : null,
-      wants('group') ? this.community.groups(query.q, query.limit) : null,
-      wants('member') ? this.community.members(query.q, viewerId, query.limit) : null,
+      wants('story') ? this.community.stories(q, query.limit, locale) : null,
+      wants('group') ? this.community.groups(q, query.limit) : null,
+      wants('member') ? this.community.members(q, viewerId, query.limit) : null,
     ]);
     return { query: query.q, types: query.types, results, stories, groups, members };
   }

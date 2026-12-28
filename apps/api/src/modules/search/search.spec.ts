@@ -4,6 +4,7 @@ import {
   MAX_LIMIT,
   QUERY_MAX_LENGTH,
   normaliseQuery,
+  hasSomethingToFind,
   parseSearchQuery,
 } from './internal/search-query';
 
@@ -22,14 +23,11 @@ describe('parseSearchQuery', () => {
     expect(parseSearchQuery({ q: 'a'.repeat(QUERY_MAX_LENGTH + 1) }).ok).toBe(false);
   });
 
-  it('refuses signs alone, in any script, and takes them beside a letter or a digit (T-2406)', () => {
-    for (const q of ['%%', '__', '\\\\', '٪٪', '％％', '--', '\u0000\u0000'])
-      expect(parseSearchQuery({ q }), q).toMatchObject({
-        ok: false,
-        fields: { q: expect.any(String) },
-      });
-    for (const q of ['100%', 'ali_r', 'گل!', '1.'])
-      expect(parseSearchQuery({ q }), q).toMatchObject({ ok: true, query: { q } });
+  it('knows signs alone, in any script, from a query a name could match (T-2406)', () => {
+    for (const q of ['%%', '__', '\\\\', '٪٪', '％％', '--', '⚽⚽', '\u0640\u0640', '%\u0640'])
+      expect(hasSomethingToFind(q), q).toBe(false);
+    for (const q of ['100%', 'ali_r', 'گل!', '۱.', 'سـلام', '中国', 'ลิ'])
+      expect(hasSomethingToFind(q), q).toBe(true);
   });
 
   it('takes a control character for a space', () => {
