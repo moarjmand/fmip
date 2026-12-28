@@ -280,6 +280,38 @@ export class RobotsDeskStore {
     return { ...found, calls };
   }
 
+  /**
+   * One person and each of `robots` on the matches both picked and both had
+   * settled (T-2369). A prediction has one settled row at most, which an
+   * index holds; a void one has none, and leaves the match out.
+   */
+  async against(
+    personId: string,
+    robots: string[],
+  ): Promise<
+    {
+      robot_id: string;
+      matches: number;
+      you_right: number;
+      robot_right: number;
+    }[]
+  > {
+    const { rows } = await this.pool.query(
+      `SELECT c.robot_id, count(*)::int AS matches,
+              count(*) FILTER (WHERE mine.outcome_correct)::int AS you_right,
+              count(*) FILTER (WHERE its.outcome_correct)::int AS robot_right
+         FROM person_prediction own
+         JOIN person_settlement mine ON mine.prediction_id = own.id AND mine.status = 'settled'
+         JOIN robot_call c ON c.fixture_id = own.fixture_id AND c.outcome = 'picked'
+                          AND c.robot_id = ANY($2::uuid[])
+         JOIN settlement its ON its.prediction_id = c.prediction_id AND its.status = 'settled'
+        WHERE own.user_id = $1
+        GROUP BY c.robot_id`,
+      [personId, robots],
+    );
+    return rows;
+  }
+
   /** `acting` for one robot or all, in the caller's transaction, with a row in the site's audit for each. */
   async switchWithin(
     client: PoolClient,

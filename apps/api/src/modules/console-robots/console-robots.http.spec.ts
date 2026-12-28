@@ -6,6 +6,7 @@ import type {
   ConsoleMe,
   ConsoleRobotResponse,
   ConsoleRobotsChangedResponse,
+  AgainstRobotsResponse,
   ConsoleRobotsResponse,
   MatchRobotsResponse,
   PredictionHistoryResponse,
@@ -538,6 +539,18 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       }
     });
 
+    /** What `fixture-turn.mjs` does to a robot's pick when a match's sides are turned (T-2392). */
+    const setAside = (fixture: string, name: string) =>
+      pool.query(
+        `WITH run AS (INSERT INTO settlement_run (fixture_id) VALUES ($1) RETURNING id)
+         INSERT INTO settlement (run_id, prediction_id, version_id, fixture_id, status,
+                                 void_reason, score_predicted, confidence)
+         SELECT run.id, c.prediction_id, v.id, $1, 'void', 'sides_turned', true, v.confidence
+           FROM run, robot_call c JOIN prediction_version v ON v.prediction_id = c.prediction_id
+          WHERE c.fixture_id = $1 AND c.robot_id = $2`,
+        [fixture, ids[name]],
+      );
+
     it('has the robots’ picks on a match in an answer of their own, and holds them back alike', async () => {
       const identity = app.get(IdentityService, { strict: false });
       const session = vi.spyOn(identity, 'authenticate');
@@ -603,15 +616,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
           robots: [{ username: `agent-${homeside}` }],
         });
         // Nor is a pick set aside when the match's sides were turned: it was of the other side.
-        await pool.query(
-          `WITH run AS (INSERT INTO settlement_run (fixture_id) VALUES ($1) RETURNING id)
-           INSERT INTO settlement (run_id, prediction_id, version_id, fixture_id, status,
-                                   void_reason, score_predicted, confidence)
-           SELECT run.id, c.prediction_id, v.id, $1, 'void', 'sides_turned', true, v.confidence
-             FROM run, robot_call c JOIN prediction_version v ON v.prediction_id = c.prediction_id
-            WHERE c.fixture_id = $1 AND c.robot_id = $2`,
-          [open, ids[homeside]],
-        );
+        await setAside(open, homeside);
         expect((await on(open, null)).body).toMatchObject({ state: 'none', count: 0, robots: [] });
         const page = await app.inject({ method: 'GET', url: `/robots/${homeside}` });
         expect(page.json<RobotResponse>().picks.map((pick) => pick.match.id)).not.toContain(open);
@@ -620,6 +625,97 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       } finally {
         session.mockRestore();
         await pool.query(`DELETE FROM member_follow WHERE follower_id = $1`, [siteIds[1]]);
+      }
+    });
+
+    it('puts a member beside each robot on the matches both picked, once those are settled', async () => {
+      const session = vi.spyOn(app.get(IdentityService, { strict: false }), 'authenticate');
+      const mine = async (who: string | null) => {
+        session.mockResolvedValue(who === null ? null : ({ id: who } as never));
+        const answer = await app.inject({ method: 'GET', url: '/me/robots' });
+        return { status: answer.statusCode, robots: answer.json<AgainstRobotsResponse>().robots };
+      };
+      try {
+        const [both, second, open, alone] = [
+          await match(at(22)),
+          await match(at(22)),
+          await match(at(23)),
+          await match(at(23)),
+        ];
+        await tick(at(0));
+        const pick = async (fixture: string, home: number | null, away: number | null) => {
+          const { rows } = await pool.query<{ id: string }>(
+            `INSERT INTO user_prediction (user_id, fixture_id) VALUES ($1, $2) RETURNING id`,
+            [siteIds[1], fixture],
+          );
+          await pool.query(
+            `INSERT INTO prediction_version
+               (prediction_id, version_number, outcome, home_goals, away_goals, confidence)
+             VALUES ($1, 1, 'away', $2, $3, 3)`,
+            [rows[0]!.id, home, away],
+          );
+        };
+        await pick(both, 0, 2);
+        // A result with no score is a pick like any other.
+        await pick(second, null, null);
+        await pick(open, 0, 2);
+        const finish = async (fixture: string, status = 'finished') => {
+          await pool.query(`UPDATE fixture SET status = $2 WHERE id = $1`, [fixture, status]);
+          if (status === 'finished')
+            await pool.query(
+              `INSERT INTO fixture_score (fixture_id, kind, home, away) VALUES ($1, 'full_time', 0, 1)`,
+              [fixture],
+            );
+          await app.get(SettlementService, { strict: false }).settleFixture(fixture);
+        };
+        // One nobody but the robots picked, and one still open, are no match of the two.
+        await finish(alone);
+        expect((await mine(siteIds[1]!)).robots).toEqual([]);
+        await finish(both);
+        // Every match here ends 0-1. What each robot said is read off its own picks.
+        const right = async (name: string, ...on: string[]) => {
+          const { rows } = await pool.query<{ right: number }>(
+            `SELECT count(*) FILTER (WHERE v.outcome = 'away')::int AS right
+               FROM robot_call c JOIN prediction_version v ON v.prediction_id = c.prediction_id
+              WHERE c.robot_id = $1 AND c.fixture_id = ANY($2::uuid[])`,
+            [ids[name], on],
+          );
+          return rows[0]!.right;
+        };
+        const beside = async (name: string, ...on: string[]) => ({
+          username: `agent-${name}`,
+          matches: on.length,
+          you_right: on.length,
+          robot_right: await right(name, ...on),
+        });
+        expect((await mine(siteIds[1]!)).robots).toEqual([
+          await beside(coin, both),
+          await beside(homeside, both),
+        ]);
+
+        // A robot's pick that was set aside leaves the match out for that robot alone.
+        await setAside(second, homeside);
+        await finish(second);
+        const two = [await beside(coin, both, second), await beside(homeside, both)];
+        expect((await mine(siteIds[1]!)).robots).toEqual(two);
+
+        // A match called off settles nothing; played after all, it counts once.
+        await finish(open, 'cancelled');
+        expect((await mine(siteIds[1]!)).robots).toEqual(two);
+        await finish(open);
+        expect((await mine(siteIds[1]!)).robots).toEqual([
+          await beside(coin, both, second, open),
+          await beside(homeside, both, open),
+        ]);
+
+        expect((await mine(siteIds[0]!)).robots).toEqual([]);
+        expect((await mine(null)).status).toBe(401);
+        await post(`${coin}/hide`);
+        expect((await mine(siteIds[1]!)).robots.map((robot) => robot.username)).toEqual([
+          `agent-${homeside}`,
+        ]);
+      } finally {
+        session.mockRestore();
       }
     });
 

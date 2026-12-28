@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3482), grouped by folder, with one line on
+Every file in the repository (3483), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -336,7 +336,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/sitemaps`](#appswebsrcappsitemaps) — 1
 - [`apps/web/src/app/social-card/[id]/card.png`](#appswebsrcappsocial-cardidcardpng) — 1
 - [`apps/web/src/app/social-videos/[id]/[file]`](#appswebsrcappsocial-videosidfile) — 1
-- [`apps/web/src/components`](#appswebsrccomponents) — 372
+- [`apps/web/src/components`](#appswebsrccomponents) — 373
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
@@ -3941,6 +3941,7 @@ machine, `docs/18-handover.md`.
 | `action-form.tsx` | The first control the server refused, in reading order (T-2031, des-2026-12-06-01). |
 | `activity-report.spec.ts` | The Activity page keeps four promises (T-807). **Aggregates only, and it says so** (blueprint 19, E80's "counts, not tracking"): it receives numbers and shows numbers; no member's name or id reaches it, and the page sta… |
 | `activity-report.tsx` | The Activity page's body (T-807): per section, one row per count with a bar per UTC day (inline SVG, no chart library) and the figures for today, yesterday, seven days and the whole window; under each section the same c… |
+| `against-robots.tsx` | The reader beside each robot (T-2369), for the reader alone: of the matches both picked, how many results each was right about. |
 | `analysis-editor.spec.ts` | The analyst's editor and the editorial queue (T-262). |
 | `analysis-editor.tsx` | The analyst's editor (blueprint 10.3, T-262). **The decision history is on the same page as the draft, and that is the point.** An analyst asked for changes needs to see what they submitted and what was said about it; a… |
 | `analysis-queue.tsx` | The editorial review queue (blueprint 10.3, T-262). **A reviewer sees the submission, the author, and every decision that came before it.** Deciding from a queue that shows only the text is deciding blind — the same arg… |

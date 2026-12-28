@@ -1941,6 +1941,46 @@
     "forms": {},
     "status": "untranslated"
   },
+  "againstRobots.heading": {
+    "source": "You and the robots",
+    "text": "",
+    "status": "untranslated"
+  },
+  "againstRobots.how": {
+    "source": "Only the finished matches that both of you picked, and how many results each was right about. No points and no place come of it, and only you see it.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "againstRobots.none": {
+    "source": "There is no finished match that both of you picked yet.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "againstRobots.unavailable": {
+    "source": "Your picks beside the robots’ could not be read just now.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "againstRobots.robot": {
+    "source": "Robot",
+    "text": "",
+    "status": "untranslated"
+  },
+  "againstRobots.matches": {
+    "source": "Matches",
+    "text": "",
+    "status": "untranslated"
+  },
+  "againstRobots.you": {
+    "source": "You were right",
+    "text": "",
+    "status": "untranslated"
+  },
+  "againstRobots.it": {
+    "source": "Robot was right",
+    "text": "",
+    "status": "untranslated"
+  },
   "account.export.heading": {
     "source": "Download my data",
     "text": "",

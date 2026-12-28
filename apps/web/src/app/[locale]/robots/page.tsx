@@ -2,16 +2,18 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import type { RobotView } from '@fmip/contracts';
+import { AgainstRobots } from '@/components/against-robots';
 import { MemberName } from '@/components/member-name';
 import { RobotRecordLine, RobotRuleText } from '@/components/robot-parts';
 import { Translated } from '@/components/translated';
 import { Notice } from '@/components/ui';
 import { type Locale } from '@/i18n/locales';
 import { message, t } from '@/i18n/messages';
-import { fetchRobots } from '@/lib/api';
+import { fetchAgainstRobots, fetchRobots } from '@/lib/api';
 import { asLocale, plainNumber, richMessage } from '@/lib/prediction-text';
 import { ROBOT_FLOOR, YARDSTICK, rankRobots } from '@/lib/robots-page';
 import { notFoundMetadata, pageMetadata, unavailableMetadata } from '@/lib/seo';
+import { sessionCookieHeader } from '@/lib/session';
 import { formatPercent } from '@/lib/words';
 
 export const dynamic = 'force-dynamic';
@@ -50,6 +52,8 @@ export default async function RobotsPage({ params }: { params: Promise<{ locale:
   const l = asLocale(locale);
   const result = await readRobots();
   if (result.ok && result.data.robots.length === 0) notFound();
+  const cookie = await sessionCookieHeader();
+  const against = cookie === undefined || !result.ok ? null : await fetchAgainstRobots(cookie);
   const { ranked, waiting, coin } = rankRobots(result.ok ? result.data.robots : []);
 
   return (
@@ -116,6 +120,8 @@ export default async function RobotsPage({ params }: { params: Promise<{ locale:
           </ol>
         </section>
       )}
+
+      <AgainstRobots answer={against} locale={l} />
 
       {waiting.length > 0 && (
         <section aria-labelledby="robots-waiting" className="flex flex-col gap-3">

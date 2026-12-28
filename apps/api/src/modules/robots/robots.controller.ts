@@ -6,8 +6,10 @@ import {
   Param,
   Query,
   Req,
+  UnauthorizedException,
 } from '@nestjs/common';
 import {
+  type AgainstRobotsResponse,
   type ApiError,
   type MatchRobotsResponse,
   ROBOT_PICKS_LAST_PAGE,
@@ -19,6 +21,10 @@ import { IdentityService, SESSION_COOKIE, parseCookies } from '../identity/ident
 import { RobotsDeskService } from './robots-desk.service';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UNAUTHENTICATED: ApiError = {
+  error: 'unauthenticated',
+  message: 'Sign in to see yourself beside the robots.',
+};
 const NO_FIXTURE: ApiError = { error: 'not_found', message: 'No such fixture.' };
 const NO_ROBOT: ApiError = { error: 'not_found', message: 'No such robot.' };
 const NO_PAGE: ApiError = {
@@ -38,6 +44,14 @@ export class RobotsController {
   @Get('robots')
   async robots(): Promise<RobotsResponse> {
     return { generated_at: new Date().toISOString(), robots: await this.desk.shown() };
+  }
+
+  /** The reader beside each of them, on the matches both picked (T-2369). For the reader alone. */
+  @Get('me/robots')
+  async against(@Req() request: FastifyRequest): Promise<AgainstRobotsResponse> {
+    const viewer = await this.viewer(request);
+    if (viewer === null) throw new UnauthorizedException(UNAUTHENTICATED);
+    return { generated_at: new Date().toISOString(), robots: await this.desk.against(viewer) };
   }
 
   /** One of them, with its picks as this reader may see them (T-2367). */

@@ -334,16 +334,17 @@ describe('the strengths', () => {
 
 /** What a robot may never read (D-610 point 4). */
 const FORBIDDEN =
-  /from '[^']*\/(?:forecast|founder|analysis|consensus|intelligence|summaries|model-upset|console-model)\b|\bforecast|founder_|community_analysis|consensus|power_index|bookmaker|\bodds\b|\b(?:user|person)_prediction\b|\bprediction_version\b|\bsettlement\b|\btraining\.|callsOn/i;
+  /from '[^']*\/(?:forecast|founder|analysis|consensus|intelligence|summaries|model-upset|console-model)\b|\bforecast|founder_|community_analysis|consensus|power_index|bookmaker|\bodds\b|\b(?:user|person)_prediction\b|\bprediction_version\b|\b(?:person_)?settlement\b|\btraining\.|callsOn/i;
 
 /**
  * The record of the robots, for the console and for visitors: it reads the picks
- * and settlements no rule may, and of a person's picks one thing alone, whether
- * the reader has made theirs (T-2367, D-610 point 9).
+ * and settlements no rule may, and of a person's picks two things alone, whether
+ * the reader has made theirs (T-2367, D-610 point 9) and how the settled ones
+ * came out, for the reader (T-2369).
  */
 const DESK = 'robots-desk-store.ts';
 const OF_THE_DESK =
-  /\b(?:prediction_version|settlement)\b|\bEXISTS \(SELECT 1 FROM user_prediction own\s+WHERE own\.fixture_id = f\.id AND own\.user_id = \$2\)/g;
+  /\b(?:prediction_version|settlement)\b|\bFROM person_prediction own\s+JOIN person_settlement mine\b[^`]*?\bWHERE own\.user_id = \$1\b|\bEXISTS \(SELECT 1 FROM user_prediction own\s+WHERE own\.fixture_id = f\.id AND own\.user_id = \$2\)/g;
 
 describe('what the robots read', () => {
   const files = (readdirSync(resolve(HERE, '..'), { recursive: true }) as string[]).filter(
@@ -381,9 +382,14 @@ describe('what the robots read', () => {
       'const odds = 2.1;',
       'JOIN founder_analysis_version v',
       'SELECT outcome FROM person_prediction',
+      'SELECT status FROM person_settlement',
       'FROM training.elo e',
     ])
       expect(FORBIDDEN.test(code(line))).toBe(true);
+    // The desk may read one person's settled picks, and never everybody's.
+    const all = 'FROM person_prediction own JOIN person_settlement mine ON true';
+    expect(FORBIDDEN.test(`${all} WHERE own.user_id = $1`.replace(OF_THE_DESK, ''))).toBe(false);
+    expect(FORBIDDEN.test(`${all} GROUP BY 1`.replace(OF_THE_DESK, ''))).toBe(true);
     expect(FORBIDDEN.test(code('// never the odds\nconst goals = 2;'))).toBe(false);
   });
 });

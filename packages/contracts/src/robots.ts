@@ -119,3 +119,20 @@ export interface MatchRobotsResponse {
   /** Those the reader follows first, then by username; empty unless `shown`. */
   robots: (RobotCall & { username: string; followed: boolean })[];
 }
+
+/**
+ * `GET /me/robots` (T-2369): the reader and each robot on the matches both
+ * picked, once those are settled; a void one is no match of theirs. For the
+ * reader alone. Counts and nothing more: no points, no rating, no prize.
+ */
+export interface AgainstRobotsResponse {
+  generated_at: string;
+  /** By username; only the robots with at least one such match. */
+  robots: {
+    username: string;
+    matches: number;
+    /** Of those, how many results the reader was right about, and the robot. */
+    you_right: number;
+    robot_right: number;
+  }[];
+}
