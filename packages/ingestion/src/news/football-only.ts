@@ -31,9 +31,10 @@
  * centre's founder "on the football field" and US politics' "global soccer"
  * came in.
  */
-import { cutHeadline } from './cut-headline';
+import { cutHeadline, namesNothing } from './cut-headline';
 import {
   cricketOf,
+  dartsHeadline,
   otherCodeOf,
   otherSportEventOf,
   unfiledSearchOtherCodeOf,
@@ -810,6 +811,7 @@ export type NotFootball =
   | NotFootballPage
   | BettingPage
   | 'cut_headline'
+  | 'headline_names_nothing'
   | 'other_sport_event'
   | 'other_sport_section'
   | 'not_football_section'
@@ -841,7 +843,8 @@ export interface NewsItemSignals {
  *      betting publisher's page or a publisher's betting section
  *      (`bettingPageOf`, T-1979, D-469), filed or not; and a search's item
  *      whose headline came cut at a hyphen (`cutHeadline`, T-2264, D-561):
- *      not another sport, but not a headline we can print either;
+ *      not another sport, but not a headline we can print either; nor is one
+ *      that names nothing (`namesNothing`, T-2416), whoever wrote it;
  *   1. another sport's own event in the headline (`otherSportEventOf`, D-426),
  *      or another sport named in a Persian headline, filed or not;
  *   2. a category that is another sport's section or tag, filed or not;
@@ -866,6 +869,7 @@ export function notFootballOf(item: NewsItemSignals): NotFootball | null {
   const page = notFootballPageOf(item.url, item.headline) ?? bettingPageOf(item.url);
   if (page !== null) return page;
   if (item.searched && cutHeadline(item.headline, item.url)) return 'cut_headline';
+  if (namesNothing(item.headline)) return 'headline_names_nothing';
   if (otherSportEventOf(item.headline) || persianOtherSportHeadline(item.headline)) {
     return 'other_sport_event';
   }
@@ -891,6 +895,9 @@ export function notFootballOf(item: NewsItemSignals): NotFootball | null {
   ) {
     return 'other_sport';
   }
+  // T-2416: the darts, unless the headline says football beyond the names the two share.
+  const darts = ours ? null : dartsHeadline(item.headline);
+  if (darts !== null && !footballEvidence(darts)) return 'other_sport';
   const general = !item.searched && isGeneralSportsFeed(item.feedUrl);
   if (!general) {
     if (item.searched && item.filedTo.length === 0) {

@@ -120,3 +120,18 @@ export function cutHeadline(headline: string, url: string | null): boolean {
   if (LOWER_START.test(headline) && !LOWER_NAMES.test(headline)) return true;
   return endLost(headline, url);
 }
+
+/** Words of the trade alone: with nothing else in it, a headline names no match, club or person. */
+const TRADE_WORD =
+  /^(match|matches|report|reports|highlights?|video|videos|live|stream|updates?|blog|tv|channel|kick|off|time|start|how|to|watch|team|news|predicted|confirmed|starting|line|ups?|lineups?|xis?|predictions?|preview|result|results|tips|odds|bet|builder|player|ratings|gallery|photos|and|the|for|of|in|at)$/;
+
+/**
+ * Whether a headline names nothing (T-2416): "Match Report & Highlights", twenty
+ * times in the 60 days to 2026-12-28, tells a reader no more than that there is
+ * a story. Every word has to be one of the trade's own; "Football latest news &
+ * gossip" and "Who has qualified?" are not.
+ */
+export function namesNothing(headline: string): boolean {
+  const said = headline.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+  return said.length > 0 && said.every((word) => TRADE_WORD.test(word));
+}
