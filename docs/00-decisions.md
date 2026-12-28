@@ -1395,7 +1395,8 @@ Accepted · 2026-12-28 · T-2363 · Carries out D-610 point 10
 6. Hiding all is one statement in one transaction: nobody sees half of them gone. Hiding does not stop, and stopping does not hide: a robot may work unseen, as in its first weeks.
 7. No button shows a robot to visitors. That waits for the pages that name it as a robot (T-2391) and for the maintainer's word.
 8. Making a robot and changing its rule stay with the command: both need the code that has the rule.
-9. A share of right results is written only from thirty settled picks; below that the counts stand alone. Beside the shares stands the coin's, as the mark to compare with, and the page says only who is ahead of it so far. Thirty is few: with thirty settled picks each, a rule that is right 45 times in 100 is behind the robots' three-sided coin about once in seven, and not ahead of it about once in five.
+9. A share of right results is written only from thirty settled picks; below that the counts stand alone. Beside the shares stands the coin's, as the mark to compare with, and the page says that a few points between them may be chance and that each robot picks its own matches. Thirty is few: with thirty settled picks each, a rule that is right 45 times in 100 is behind the robots' three-sided coin about once in seven, and not ahead of it about once in five.
+10. «On» is a switch, not proof of work. The page says so when a match that came up over four hours ago still waits for a robot that is on, and names the robot; at eighteen matches an hour the most there can be take less. The watchdog sees a job that fails, this sees one that does not run.
 
 **Cost.** The records are counted anew on each read: about forty answers a day a robot. A year of twelve robots is 175,000 rows; when the page takes over a second, the counts get a table of their own.
 

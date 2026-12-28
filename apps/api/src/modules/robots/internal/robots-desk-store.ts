@@ -185,9 +185,9 @@ export class RobotsDeskStore {
     if (all.length === 0) return { kind: 'missing' };
     const moved = all.filter((robot) => robot.acting !== acting);
     if (moved.length === 0) return { kind: 'already' };
-    const { seen } = by;
-    if (seen !== null && all.some((robot) => robot.switched_at.toISOString() > seen))
-      return { kind: 'stale' };
+    // The last switch among them, and no other instant: a later one than any was never on the page.
+    const last = new Date(Math.max(...all.map((robot) => robot.switched_at.getTime())));
+    if (by.seen !== null && last.toISOString() !== by.seen) return { kind: 'stale' };
     await client.query(`UPDATE robot SET acting = $2 WHERE user_id = ANY($1::uuid[])`, [
       moved.map((robot) => robot.id),
       acting,

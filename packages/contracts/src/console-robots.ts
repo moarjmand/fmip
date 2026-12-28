@@ -71,6 +71,11 @@ export interface ConsoleRobotsResponse {
   robots: ConsoleRobot[];
   /** When the robots last gathered the facts of a match; null when they never did. */
   looked_at: string | null;
+  /**
+   * Matches that came up hours ago and still wait for the answer of a robot
+   * that is on, and the names of those robots: none while the work goes on.
+   */
+  overdue: { matches: number; robots: string[] };
 }
 
 /** One match and what the robot did with it. */
