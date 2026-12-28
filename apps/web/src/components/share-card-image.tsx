@@ -414,7 +414,7 @@ export function MemberCardImage({
  * the neutral slate when the club has none or one that looks like a
  * placeholder), with the crest on its white tile -- or an empty ring --, the
  * eyebrow and the name; under it the main competition and the standing,
- * the next match in its own panel, the date the card was drawn and the mark.
+ * the next match in its own panel, the date the card was drawn and the logo.
  * An absent competition or match is said in the muted colour, never hidden
  * or invented (rule 3). Laid out absolutely, as the board draws it: the
  * renderer draws left to right only, and the words are English (D-419).

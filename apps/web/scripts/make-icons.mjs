@@ -84,7 +84,8 @@ function crescent(d) {
   }
   const half = (x2 - x1) / 2;
   const cx = x1 + half;
-  if (half <= 0 || half > r || half > inner) throw new Error(`mark.svg: no such crescent: ${d}`);
+  // The inner arc has to be the flatter one, or there is nothing between the two.
+  if (half <= 0 || half > r || inner <= r) throw new Error(`mark.svg: no such crescent: ${d}`);
   const below = (radius) => y1 + Math.sqrt(radius * radius - half * half);
   return { kind: 'crescent', cx, foot: y1, cy: below(r), r, innerCy: below(inner), inner };
 }

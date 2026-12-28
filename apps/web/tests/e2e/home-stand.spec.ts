@@ -160,6 +160,9 @@ test('with the reader’s colours forced the slogan is words and the header has 
   await expect(page.locator('.site-header')).toHaveCSS('border-bottom-width', '1px');
   // The seats are not painted there, so they are not asked for either (T-2401).
   expect(drawings).toEqual([]);
+  // With the page's own colours they are: the names above are still theirs.
+  await page.emulateMedia({ forcedColors: 'none' });
+  await expect.poll(() => drawings.length).toBeGreaterThan(1);
 });
 
 test('the competitions panel ends inside the window under the stand', async ({ page }) => {
