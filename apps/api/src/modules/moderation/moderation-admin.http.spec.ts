@@ -170,7 +170,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the moderati
     // account's credentials, sessions and tokens would be left behind. The
     // setting is only for the rows a cascade cannot reach -- the immutable
     // ones -- and it is put back before the account goes.
-    await pool.query(`DELETE FROM user_account WHERE username LIKE $1`, [`mq_${RUN}%`]);
+    await pool.query(`DELETE FROM user_account WHERE username LIKE $1 OR username = $2`, [
+      `mq_${RUN}%`,
+      `agent-${RUN}`,
+    ]);
     await pool.end();
     await app.close();
   });
@@ -687,7 +690,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the moderati
     expect((await decide('content_removed')).statusCode).toBe(201);
     expect(await waiting()).toBeUndefined();
     // The answer is kept with the moderator's name, and nobody is told: a robot reads nothing.
-    expect((await auditFor(rows[0]!.id)).map((row) => row.reason)).toContain('Read it.');
+    const { rows: audited } = await pool.query(
+      `SELECT actor_id, reason FROM audit_log WHERE target_id = $1`,
+      [rows[0]!.id],
+    );
+    expect(audited).toEqual([{ actor_id: ids.get(moderator), reason: 'Read it.' }]);
     const { rowCount } = await pool.query(`SELECT 1 FROM notification WHERE user_id = $1`, [
       rows[0]!.id,
     ]);

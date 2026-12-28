@@ -46,10 +46,10 @@ const OUTCOME_LABELS: Record<ModerationOutcome, string> = {
   sanctioned: 'Restrict the member',
 };
 
-/** The same two answers about a robot of the site (D-650), which reads none of them. */
-const ROBOT_OUTCOME_LABELS: Record<(typeof ROBOT_OUTCOMES)[number], string> = {
+/** The two answers about a robot of the site (D-650), which reads neither. */
+export const ROBOT_OUTCOME_LABELS: Record<(typeof ROBOT_OUTCOMES)[number], string> = {
   no_action: OUTCOME_LABELS.no_action,
-  content_removed: 'The report holds: the robot is hidden, or its sentence changed',
+  content_removed: 'The report holds: this robot should be hidden',
 };
 
 const SCOPE_LABELS: Record<(typeof SANCTION_SCOPES)[number], string> = {
@@ -198,7 +198,7 @@ function Decide({ locale, subject }: { locale: string; subject: QueueSubject }) 
         placeholder="Say why. This is recorded with your name."
         hint={
           robot
-            ? 'This records your answer and changes nothing on the site. Hide the robot, or have its sentence changed, on the agents console.'
+            ? 'This records your answer and changes nothing on the site. A robot is hidden on the agents console; what it has already said cannot be rewritten.'
             : 'Shown to the member on their account; your name is not. Do not name or hint at who reported them.'
         }
       />

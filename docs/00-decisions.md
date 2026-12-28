@@ -1732,7 +1732,7 @@ Accepted · 2026-12-29 · T-2390 · Builds on D-610 points 2, 8 and 10 · Leaves
 
 **Decision.**
 1. A robot's page carries the same report as a member's: for anybody signed in, with the same reasons. The robots' list and a match show no button of their own; every robot's name there leads to its page.
-2. The queue names it "Robot of the site, not a member". There are two answers: the report does not hold, or it does and the robot is hidden or its sentence changed. The API refuses the others. The answer changes nothing by itself: hiding is the console's (D-610 point 10), and a sentence changes with a new version of the rule.
+2. The queue names it "Robot of the site, not a member", and its history offers nothing to take down: it writes no message and no post. There are two answers: the report does not hold, or it does and the robot should be hidden. The API refuses the others. The answer changes nothing by itself: hiding is the console's (D-610 point 10). What a robot has said is stored for good (`robot_call`), so hiding the robot is the only way to take a sentence off the site; the words it will use next are changed in the code.
 3. The page offers no block. A block stops what one member can do to another: a message, a friend request, a follow. A robot does none of them, so not following it is all a block would give. The API still accepts one, as D-610 says.
 4. A hidden robot cannot be reported, as it cannot be read.
 
