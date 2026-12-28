@@ -12,12 +12,43 @@ import { useT } from '#console-t';
 const INLINE =
   /(?<!`)(`{1,3})(?!`)([^`]+)\1(?!`)|\*\*([^*\s](?:[^*]|\*(?!\*))*)\*\*|(?<!\w)__([^_\s][^_]*)__(?!\w)|\[([^[\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>()«»"'`]*[^\s<>()«»"'`.,;:!?،؛؟])/g;
 
+const PERSIAN = /[\u0600-\u06ff]/;
+/** Code, a quotation and an address: in a sentence, but no words of its own. */
+const NOT_WORDS = /`[^`]*`|«[^»]*»|(?<!\w)(['"])(?!\s)[^'"]*\1(?!\w)|https?:\/\/\S+/g;
+
 /**
- * Which way a line runs. `dir="auto"` goes by the first letter, so a Persian
- * point that opens with an identifier would run left to right among the others.
+ * Which way a line of a report runs. `dir="auto"` goes by the first letter, so a
+ * Persian point that opens with an identifier would run left to right among the
+ * others, and a cell of Persian numbers would leave its column's side.
  */
-export const direction = (text: string): 'rtl' | 'auto' =>
-  /[\u0600-\u06ff]/.test(text) ? 'rtl' : 'auto';
+const lineDirection = (text: string): 'rtl' | 'auto' => (PERSIAN.test(text) ? 'rtl' : 'auto');
+
+/**
+ * Which way a title or a text of its own runs: as most of its words do (T-2322).
+ * By its first letter a Persian title that opens with an identifier would run
+ * left to right, and an English one that opens with a quoted Persian word right
+ * to left. So what is no word of the sentence is not counted: code, addresses,
+ * numbers, names in capitals, and what is quoted. A sentence whose first word
+ * is Persian is Persian.
+ */
+export function direction(text: string): 'rtl' | 'ltr' | 'auto' {
+  if (!PERSIAN.test(text)) return 'auto';
+  let [persian, latin] = [0, 0];
+  for (const word of text.replace(NOT_WORDS, ' ').split(/\s+/)) {
+    if (/(?=\p{L})\p{Script=Arabic}/u.test(word)) {
+      if (persian + latin === 0) return 'rtl';
+      persian += 1;
+    } else if (/^\W*[A-Za-z]?[a-z]+(?:['’][a-z]+)?\W*$/.test(word)) latin += 1;
+  }
+  return persian * 2 >= latin ? 'rtl' : 'ltr';
+}
+
+/**
+ * The direction of what a person or an agent wrote, on an element of its own
+ * (T-2322). The mark keeps it at the side the English console's own lines start
+ * at (`console.css`), whichever way its words run.
+ */
+export const written = (text: string) => ({ dir: direction(text), 'data-written': '' });
 
 /** A line's bold, code and links. */
 export function inline(text: string): ReactNode[] {
@@ -200,7 +231,7 @@ function List({ items }: { items: Item[] }) {
       {items.map((item, i) => (
         <li
           key={i}
-          dir={direction(item.text)}
+          dir={lineDirection(item.text)}
           value={Tag === 'ol' ? (item.number ?? undefined) : undefined}
           className="marker:text-caption"
         >
@@ -244,7 +275,7 @@ export function Markdown({ text }: { text: string }) {
             return (
               <Tag
                 key={i}
-                dir={direction(block.text)}
+                dir={lineDirection(block.text)}
                 className={`font-bold text-fg ${block.level <= 2 ? 'mt-3 text-base first:mt-0' : 'mt-1 text-sm'}`}
               >
                 {inline(block.text)}
@@ -261,7 +292,7 @@ export function Markdown({ text }: { text: string }) {
             return (
               <blockquote
                 key={i}
-                dir={direction(block.text)}
+                dir={lineDirection(block.text)}
                 className="border-s-2 border-strong ps-3 whitespace-pre-line"
               >
                 {inline(block.text)}
@@ -282,7 +313,7 @@ export function Markdown({ text }: { text: string }) {
                       {block.head.map((cell, c) => (
                         <th
                           key={c}
-                          dir={direction(cell)}
+                          dir={lineDirection(cell)}
                           className="p-2 text-start font-bold text-fg"
                         >
                           {inline(cell)}
@@ -294,7 +325,7 @@ export function Markdown({ text }: { text: string }) {
                     {block.rows.map((row, r) => (
                       <tr key={r} className="border-t border-default align-top">
                         {row.map((cell, c) => (
-                          <td key={c} dir={direction(cell)} className="p-2">
+                          <td key={c} dir={lineDirection(cell)} className="p-2">
                             {inline(cell)}
                           </td>
                         ))}
@@ -306,7 +337,7 @@ export function Markdown({ text }: { text: string }) {
             );
           default:
             return (
-              <p key={i} dir={direction(block.text)} className="whitespace-pre-line">
+              <p key={i} dir={lineDirection(block.text)} className="whitespace-pre-line">
                 {inline(block.text)}
               </p>
             );

@@ -160,7 +160,7 @@ export const CANVAS_WORDS = {
     tabs: 'دو بوم',
     emptyCanvas:
       'این بوم هنوز خالی است. در هر بخش «افزودن کارت» را بزنید، متن را به فارسی یا انگلیسی بنویسید و ذخیره کنید؛ برچسب، یادداشت و منبع را هم می‌شود همان‌جا گذاشت.',
-    sheetHead: 'Stadiomind · بوم مدل کسب‌وکار',
+    sheetHead: 'Stadiomind · بوم کسب‌وکار',
     sheetOrder: 'شماره‌ی هر خانه ترتیب پرکردن بوم است',
     all: 'همه',
     tags: 'برچسب‌ها',
@@ -220,7 +220,7 @@ export const CANVAS_WORDS = {
     tabs: 'The two canvases',
     emptyCanvas:
       'This canvas is still empty. Press “Add card” in any block, write the text in Persian or English, and save; the tag, note and source go in the same place.',
-    sheetHead: 'Stadiomind · Business model canvas',
+    sheetHead: 'Stadiomind · Business canvas',
     sheetOrder: 'Each cell’s number is the order the canvas is filled in',
     all: 'All',
     tags: 'Tags',

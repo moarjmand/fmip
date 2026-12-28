@@ -177,16 +177,17 @@ describe('the header nav', () => {
 
   it('is in the header, which follows the theme (D-267)', () => {
     expect(HEADER).not.toContain('data-mode="editorial"');
-    expect(HEADER).toContain('<header className="site-header border-b border-default bg-surface');
+    expect(HEADER).toContain('<header className="site-header bg-canvas">');
     expect(HEADER).toMatch(/<PrimaryNav\s/);
     expect(HEADER).toContain(
       '<MomentsRail locale={locale} timeZone={timeZone} signedIn={me !== null} />',
     );
     expect(HEADER).toContain('data-testid="nav-search"');
     expect(HEADER).toContain('data-testid="nav-search-form"');
-    // The mark in both sets of colours, the theme showing one.
-    expect(HEADER).toContain('ground="day" className="brand-mark-day');
-    expect(HEADER).toContain('ground="night" className="brand-mark-night');
+    // One logo, in the theme's own colours, beside the name as text (T-2400, D-630).
+    expect(HEADER).toContain('<BrandLogo detail="small" className="site-logo" />');
+    expect(HEADER).toContain('<span className="sr-only">Stadiomind</span>');
+    expect(HEADER).not.toContain('BrandMark');
     // The globe and its menu of every offered language (D-281), no longer the other one alone.
     expect(HEADER).toMatch(
       /<LanguagePicker\s+languages=\{[^}]*\)\}\s+label=\{attribute\(lang, 'shell\.language'\)\}\s*\/>/,
