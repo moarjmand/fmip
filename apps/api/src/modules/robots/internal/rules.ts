@@ -1,5 +1,5 @@
 import type { PredictionReasonTag } from '@fmip/contracts';
-import type { MatchFacts, PlayedMatch, SideFacts } from './facts';
+import { type MatchFacts, RECENT_MATCHES, type Score, type SideFacts } from './facts';
 import { AT_HOME } from './strength';
 
 /**
@@ -25,6 +25,12 @@ export const PASS_REASONS = [
   'too_few_matches',
   'no_table',
   'not_agreed',
+  // Nothing in the facts leans the way the rule asks for.
+  'too_even',
+  'no_sign_of_a_draw',
+  'rested_alike',
+  'too_few_meetings',
+  'chances_not_measured',
 ] as const;
 export type PassReason = (typeof PASS_REASONS)[number];
 
@@ -61,7 +67,7 @@ const towards = (side: Side, confidence: number, reasons: PredictionReasonTag[])
       ? pick(1, 2, confidence, reasons)
       : pick(1, 1, confidence, reasons);
 
-const points = (match: PlayedMatch): number =>
+const points = (match: Score): number =>
   match.scored > match.conceded ? 3 : match.scored === match.conceded ? 1 : 0;
 
 /** Points from the last six, or null when it has not played six. */
@@ -95,6 +101,77 @@ function byStrength(facts: MatchFacts): { side: Side } | { pass: PassReason } {
   const gap = strengthGap(facts);
   if (gap === null) return { pass: 'ground_not_known' };
   return { side: gap >= STRENGTH_GAP ? 'home' : gap <= -STRENGTH_GAP ? 'away' : 'neither' };
+}
+
+/** Goals let in over the last ten, under which a defence is a wall. */
+export const WALL_GOALS = 8;
+/** Beyond this gap the weaker side is not picked to win. */
+export const UPSET_GAP = 150;
+/** Draws in the two sides' last twenty, more than which is often: thirty per cent. */
+export const DRAWS_USUAL = 6;
+export const CLOSE_GAP = 25;
+/** Goals over the last ten by which one side must have scored more: 0.3 a match. */
+export const GOALS_GAP = 3;
+/** Days more of rest, to the minute, that make a side the fresher one. */
+export const REST_GAP = 2;
+/** Days of rest beyond which more makes no difference. */
+export const REST_CAP = 7;
+export const FEWEST_MEETINGS = 3;
+export const CHANCES_MATCHES = 6;
+/** In expected goals a match. */
+export const CHANCES_GAP = 0.5;
+
+/** What a side scored, let in and drew in its last ten; null when it has not played ten. */
+export function lastTen(
+  side: SideFacts,
+): { scored: number; conceded: number; draws: number } | null {
+  if (side.recent.length < RECENT_MATCHES) return null;
+  const last = side.recent.slice(0, RECENT_MATCHES);
+  return {
+    scored: last.reduce((sum, match) => sum + match.scored, 0),
+    conceded: last.reduce((sum, match) => sum + match.conceded, 0),
+    draws: last.filter((match) => match.scored === match.conceded).length,
+  };
+}
+
+const DAY_MS = 86_400_000;
+const restMs = (side: SideFacts, facts: MatchFacts): number | null =>
+  side.last_match_at === null
+    ? null
+    : Date.parse(facts.kickoff_at) - Date.parse(side.last_match_at);
+
+/**
+ * Whole days between a side's last match and this one, for a sentence; null
+ * with none before. The rule compares the time itself: twenty-five hours can
+ * be two whole days apart.
+ */
+export function rest(side: SideFacts, facts: MatchFacts): number | null {
+  const ms = restMs(side, facts);
+  return ms === null ? null : Math.floor(ms / DAY_MS);
+}
+
+/** Wins of each side in their meetings. */
+export const meetingWins = (facts: MatchFacts): { home: number; away: number } => ({
+  home: facts.meetings.filter((match) => match.scored > match.conceded).length,
+  away: facts.meetings.filter((match) => match.scored < match.conceded).length,
+});
+
+/**
+ * Expected goals made and allowed over the last six that were measured of
+ * those kept, in hundredths, as the feed gives them: whole, so that half a
+ * goal a match is exactly that. Null with fewer than six.
+ */
+export function chances(side: SideFacts): { made: number; allowed: number } | null {
+  const measured = side.recent
+    .flatMap(({ xg, xg_against }) =>
+      xg === null || xg_against === null ? [] : [{ xg, xg_against }],
+    )
+    .slice(0, CHANCES_MATCHES);
+  if (measured.length < CHANCES_MATCHES) return null;
+  return {
+    made: Math.round(measured.reduce((sum, match) => sum + match.xg, 0) * 100),
+    allowed: Math.round(measured.reduce((sum, match) => sum + match.xg_against, 0) * 100),
+  };
 }
 
 /** The three faces of a coin, from the match's own id: FNV-1a over its characters. */
@@ -142,10 +219,85 @@ function skeptic(facts: MatchFacts): Verdict {
 const tossed = (facts: MatchFacts): Verdict =>
   towards((['home', 'neither', 'away'] as const)[coin(facts.fixture_id)]!, 1, []);
 
+function wall(facts: MatchFacts): Verdict {
+  const [home, away] = [lastTen(facts.home), lastTen(facts.away)];
+  if (home === null || away === null) return { pass: 'too_few_matches' };
+  if (home.conceded < WALL_GOALS && away.conceded < WALL_GOALS) return pick(0, 0, 2);
+  if (home.conceded === away.conceded) return { pass: 'too_even' };
+  return home.conceded < away.conceded ? pick(1, 0, 3) : pick(0, 1, 3);
+}
+
+function underdog(facts: MatchFacts): Verdict {
+  const strong = byStrength(facts);
+  if ('pass' in strong) return strong;
+  if (strong.side === 'neither') return { pass: 'too_even' };
+  if (Math.abs(strengthGap(facts)!) > UPSET_GAP) return towards('neither', 1, []);
+  return towards(strong.side === 'home' ? 'away' : 'home', 2, []);
+}
+
+/** The two reasons Deadlock has for a draw. */
+export function drawish(facts: MatchFacts): { often: boolean; close: boolean } {
+  const [home, away] = [lastTen(facts.home), lastTen(facts.away)];
+  const gap = strengthGap(facts);
+  return {
+    often: home !== null && away !== null && home.draws + away.draws > DRAWS_USUAL,
+    close: !('pass' in byStrength(facts)) && gap !== null && Math.abs(gap) <= CLOSE_GAP,
+  };
+}
+
+function deadlock(facts: MatchFacts): Verdict {
+  if (lastTen(facts.home) === null || lastTen(facts.away) === null)
+    return { pass: 'too_few_matches' };
+  const { often, close } = drawish(facts);
+  if (often || close) return towards('neither', 2, []);
+  const strong = byStrength(facts);
+  return 'pass' in strong ? strong : { pass: 'no_sign_of_a_draw' };
+}
+
+function goals(facts: MatchFacts): Verdict {
+  const [home, away] = [lastTen(facts.home), lastTen(facts.away)];
+  if (home === null || away === null) return { pass: 'too_few_matches' };
+  const side = ahead(home.scored, away.scored, GOALS_GAP);
+  return side === 'home' ? pick(3, 2, 2) : side === 'away' ? pick(2, 3, 2) : pick(2, 2, 2);
+}
+
+function freshLegs(facts: MatchFacts): Verdict {
+  const [home, away] = [restMs(facts.home, facts), restMs(facts.away, facts)];
+  if (home === null || away === null) return { pass: 'too_few_matches' };
+  const more = Math.min(home, REST_CAP * DAY_MS) - Math.min(away, REST_CAP * DAY_MS);
+  if (Math.abs(more) < REST_GAP * DAY_MS) return { pass: 'rested_alike' };
+  return towards(more > 0 ? 'home' : 'away', 2, ['fatigue']);
+}
+
+function memory(facts: MatchFacts): Verdict {
+  if (facts.meetings.length < FEWEST_MEETINGS) return { pass: 'too_few_meetings' };
+  const wins = meetingWins(facts);
+  const side = ahead(wins.home, wins.away, 0);
+  return towards(side, side === 'neither' ? 2 : 3, ['head_to_head']);
+}
+
+function byChances(facts: MatchFacts): Verdict {
+  const [home, away] = [chances(facts.home), chances(facts.away)];
+  if (home === null || away === null) return { pass: 'chances_not_measured' };
+  const side = ahead(
+    home.made - home.allowed,
+    away.made - away.allowed,
+    CHANCES_GAP * CHANCES_MATCHES * 100,
+  );
+  return towards(side, side === 'neither' ? 2 : 3, ['form']);
+}
+
 export const RULES: Record<string, Rule> = {
   homeside: { version: 1, judge: homeside },
   form: { version: 1, judge: formRule },
   ledger: { version: 1, judge: ledger },
   skeptic: { version: 1, judge: skeptic },
   coin: { version: 1, judge: tossed },
+  wall: { version: 1, judge: wall },
+  underdog: { version: 1, judge: underdog },
+  deadlock: { version: 1, judge: deadlock },
+  goals: { version: 1, judge: goals },
+  'fresh-legs': { version: 1, judge: freshLegs },
+  memory: { version: 1, judge: memory },
+  chances: { version: 1, judge: byChances },
 };

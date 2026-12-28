@@ -8,6 +8,8 @@
  * is quiet otherwise. It never claims to have watched, felt or known, and it
  * never speaks of a bet, a referee, an injury or a person.
  */
+import { CHANCES, DEADLOCK, FRESH_LEGS, GOALS, MEMORY, UNDERDOG, WALL } from './sentences-seven';
+
 export type Leaning = 'home' | 'away' | 'level';
 
 export interface Sentence {
@@ -29,10 +31,31 @@ export const FIGURES = [
   'away_strength',
   /** How far apart the two strengths are, the home side's sixty counted. */
   'gap',
+  /** Goals in the last ten matches, scored and let in. */
+  'home_scored',
+  'away_scored',
+  'home_let_in',
+  'away_let_in',
+  /** Why Deadlock says level: draws in the two sides' twenty, or the gap; null where it is not why. */
+  'many_draws',
+  'close_gap',
+  'wide_gap',
+  /** Whole days since the last match. */
+  'home_rest',
+  'away_rest',
+  /** Their last matches against each other, five at most, and who won how many. */
+  'meetings',
+  'home_wins',
+  'away_wins',
+  /** Expected goals a match over six, made and allowed, to one decimal place. */
+  'home_xg',
+  'home_xga',
+  'away_xg',
+  'away_xga',
 ] as const;
 export type Figure = (typeof FIGURES)[number];
 
-type Written = [kind: Leaning | 'any', en: string, fa: string];
+export type Written = [kind: Leaning | 'any', en: string, fa: string];
 
 const HOMESIDE: Written[] = [
   ['any', 'The home side. It is always the home side.', 'میزبان. همیشه میزبان.'],
@@ -286,7 +309,7 @@ const SKEPTIC: Written[] = [
     '{away_points} points from six for the visitors, {home_points} for the hosts, and the table nods.',
     'مهمان {away_points} امتیاز از شش بازی، میزبان {home_points}، و جدول هم تأیید می‌کند.',
   ],
-  ['any', 'Three times yes, or not a word from me.', 'یا سه بار بله، یا هیچ حرفی از من.'],
+  ['any', 'Three times yes, or not a word from me.', 'یا هر سه بله می‌گویند، یا حرفی نمی‌زنم.'],
   ['any', 'I would rather pass than guess.', 'نظر ندادن را به حدس زدن ترجیح می‌دهم.'],
   [
     'any',
@@ -365,4 +388,11 @@ export const SENTENCES: Record<string, Sentence[]> = {
   ledger: keyed('ledger', LEDGER),
   skeptic: keyed('skeptic', SKEPTIC),
   coin: keyed('coin', COIN),
+  wall: keyed('wall', WALL),
+  underdog: keyed('underdog', UNDERDOG),
+  deadlock: keyed('deadlock', DEADLOCK),
+  goals: keyed('goals', GOALS),
+  'fresh-legs': keyed('fresh-legs', FRESH_LEGS),
+  memory: keyed('memory', MEMORY),
+  chances: keyed('chances', CHANCES),
 };

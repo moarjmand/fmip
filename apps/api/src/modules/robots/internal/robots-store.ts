@@ -1,7 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Pool } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
-import { FACTS_SHAPE, type MatchFacts, type PlayedMatch, RECENT_MATCHES } from './facts';
+import {
+  FACTS_SHAPE,
+  type MatchFacts,
+  MEETINGS,
+  type PlayedMatch,
+  RECENT_MATCHES,
+  type Score,
+} from './facts';
 import type { Said } from './say';
 import { STORED_HISTORY_DAYS, type Result } from './strength';
 
@@ -22,6 +29,7 @@ export interface Unanswered {
 /** One that can still be answered in time. */
 export interface OwedMatch extends Unanswered {
   season_id: string;
+  kickoff_at: Date;
   /** Whose ground it is, as `MatchFacts` has it. */
   at_home: boolean | null;
   home_team_id: string;
@@ -123,7 +131,7 @@ export class RobotsStore {
             AND l.kickoff_at <= $2::timestamptz + interval '${HOURS_AHEAD} hours'
           ORDER BY l.kickoff_at, l.id
           LIMIT $3)
-       SELECT l.id AS fixture_id, l.season_id, l.stage_id, l.group_name, l.robot_ids,
+       SELECT l.id AS fixture_id, l.season_id, l.kickoff_at, l.stage_id, l.group_name, l.robot_ids,
               h.team_id AS home_team_id, a.team_id AS away_team_id,
               CASE
                 WHEN l.is_neutral_venue THEN false
@@ -186,14 +194,23 @@ export class RobotsStore {
       `SELECT t.id AS team_id, COALESCE(m.matches, '[]'::jsonb) AS matches
          FROM unnest($1::uuid[]) AS t(id)
          LEFT JOIN LATERAL (
-           SELECT jsonb_agg(jsonb_build_object('scored', x.scored, 'conceded', x.conceded)
+           SELECT jsonb_agg(jsonb_build_object('scored', x.scored, 'conceded', x.conceded,
+                                               'xg', x.xg, 'xg_against', x.xg_against)
                             ORDER BY x.kickoff_at DESC, x.id DESC) AS matches
              FROM (SELECT f.id, f.kickoff_at,
                           CASE me.side WHEN 'home' THEN sc.home ELSE sc.away END AS scored,
-                          CASE me.side WHEN 'home' THEN sc.away ELSE sc.home END AS conceded
+                          CASE me.side WHEN 'home' THEN sc.away ELSE sc.home END AS conceded,
+                          -- Nought for both sides is a match nobody measured.
+                          CASE WHEN mine.value + theirs.value > 0 THEN mine.value END AS xg,
+                          CASE WHEN mine.value + theirs.value > 0 THEN theirs.value END AS xg_against
                      FROM fixture_participant me
                      JOIN fixture f ON f.id = me.fixture_id
                      ${PLAYED_OUT}
+                     JOIN fixture_participant them ON them.fixture_id = f.id AND them.side <> me.side
+                     LEFT JOIN fixture_stat mine
+                            ON mine.participant_id = me.id AND mine.metric = 'expected_goals'
+                     LEFT JOIN fixture_stat theirs
+                            ON theirs.participant_id = them.id AND theirs.metric = 'expected_goals'
                     WHERE me.team_id = t.id AND f.status = 'finished' AND f.kickoff_at < $2
                     ORDER BY f.kickoff_at DESC, f.id DESC
                     LIMIT ${RECENT_MATCHES}) x
@@ -201,6 +218,39 @@ export class RobotsStore {
       [teamIds, before],
     );
     return new Map(rows.map((row) => [row.team_id, row.matches]));
+  }
+
+  /** When each side's match before `kickoff` begins or began, unless it was called off or decided at a desk. */
+  async lastMatchAt(teamIds: string[], kickoff: Date): Promise<Map<string, string | null>> {
+    const { rows } = await this.pool.query<{ team_id: string; at: Date | null }>(
+      `SELECT t.id AS team_id,
+              (SELECT f.kickoff_at
+                 FROM fixture_participant me JOIN fixture f ON f.id = me.fixture_id
+                WHERE me.team_id = t.id AND f.kickoff_at < $2
+                  AND f.status NOT IN ('postponed', 'cancelled', 'awarded')
+                ORDER BY f.kickoff_at DESC LIMIT 1) AS at
+         FROM unnest($1::uuid[]) AS t(id)`,
+      [teamIds, kickoff],
+    );
+    return new Map(rows.map((row) => [row.team_id, row.at?.toISOString() ?? null]));
+  }
+
+  /** The last matches between the two before `before`, newest first, as `home` saw them. */
+  async meetings(home: string, away: string, before: Date): Promise<Score[]> {
+    const { rows } = await this.pool.query<Score>(
+      `SELECT CASE me.side WHEN 'home' THEN sc.home ELSE sc.away END AS scored,
+              CASE me.side WHEN 'home' THEN sc.away ELSE sc.home END AS conceded
+         FROM fixture_participant me
+         JOIN fixture_participant them ON them.fixture_id = me.fixture_id AND them.side <> me.side
+         JOIN fixture f ON f.id = me.fixture_id
+         ${PLAYED_OUT}
+        WHERE me.team_id = $1 AND them.team_id = $2
+          AND f.status = 'finished' AND f.kickoff_at < $3
+        ORDER BY f.kickoff_at DESC, f.id DESC
+        LIMIT ${MEETINGS}`,
+      [home, away, before],
+    );
+    return rows;
   }
 
   /**

@@ -1460,3 +1460,19 @@ Accepted · 2026-12-28 · T-2361 · Carries out D-610 points 4, 5 and 8
 **Cost.** `fixture-turn.mjs` refuses a match somebody has predicted, and the robots predict a day's first forty a day ahead: a match whose sides the feed turns after that can no longer be turned by the command. Until T-2392 it has to be turned before then, or stands as it is.
 
 **Rejected.** *All of a day's matches at once*: it would meet the hourly ceiling and lose picks. *Predicting late rather than writing a miss*: a pick made with the line-ups known is another kind of pick, and the record would mix them.
+
+## D-614 — What the other seven robots look at, and the numbers in their rules
+
+Accepted · 2026-12-28 · T-2362 · Carries out D-610 point 4, adds to D-611
+
+**Context.** Five robots stand (D-611). The other seven of D-610 needed facts the first five do not: goals, draws, the last meetings, days of rest and expected goals.
+
+**Decision.**
+1. Besides what D-611 names, a robot now knows of each match of a side's last ten its expected goals, made and allowed, where our licensed feed measured them (nought for both sides, four matches on production, is not measured); when the side's match before this one kicked off, one decided at a desk left out; and the two sides' last five meetings. The scores are read as D-611 has it. The shape's number is 2.
+2. Wall: the side that let in fewer over ten matches, 1-0; both under eight is 0-0. Underdog: the weaker side when the gap is 40 to 150 points, 1-1 beyond that. Deadlock: 1-1 when over six of the two sides' last twenty were draws, or their strengths are within 25. Goals: 3-2 to the side with over three goals more in ten matches, or 2-2. Fresh Legs: the side with two days more of rest by the clock, a week at most counted; whole days are for its sentences alone, since twenty-five hours can be two of them. Memory: the side that won more of the last five meetings. Chances: expected goals made less allowed over the last six measured matches, by over half a goal a match.
+3. Every comparison is made in whole numbers: goals and draws over ten matches, expected goals in hundredths. A mean compared with a fraction came out wrong for two pairs of points in Form (D-611).
+4. A robot that lacks what its rule asks for passes, with a reason of its own: `too_even`, `no_sign_of_a_draw`, `rested_alike`, `too_few_meetings`, `chances_not_measured`.
+5. Rest and meetings are counted in our records alone, and the rules and the sentences say so: a cup we do not cover leaves no trace in either.
+6. Two sentences say what most matches do: that they have a winner, and that they have fewer goals than Goals says. Of our 47,851 finished matches of four years, 24.2 per cent ended level and 68 per cent had under four goals.
+
+**Rejected.** *Line-ups and injuries for Fresh Legs*: they are known an hour before the match, and a robot answers a day ahead. *Expected goals estimated where none were measured*: a value nobody supplied (rule 3).

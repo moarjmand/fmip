@@ -4,7 +4,19 @@ import { describe, expect, it } from 'vitest';
 import { MAX_EXPLANATION_LENGTH } from '@fmip/contracts';
 import type { MatchFacts } from './facts';
 import { figuresOf, say } from './say';
-import { FORM_GAP, FORM_MATCHES, STRENGTH_GAP } from './rules';
+import { MEETINGS, RECENT_MATCHES } from './facts';
+import {
+  CHANCES_GAP,
+  CHANCES_MATCHES,
+  FEWEST_MEETINGS,
+  FORM_GAP,
+  FORM_MATCHES,
+  REST_CAP,
+  REST_GAP,
+  STRENGTH_GAP,
+  UPSET_GAP,
+  WALL_GOALS,
+} from './rules';
 import { FIGURES, SENTENCES } from './sentences';
 import { AT_HOME, STEP, STORED_HISTORY_DAYS } from './strength';
 
@@ -68,7 +80,33 @@ describe('the sentences', () => {
         [/\btwenty\b/i, /بیست/, 20, STEP],
       ],
       skeptic: [[/\bsix\b/i, /شش/, 6, FORM_MATCHES]],
+      wall: [
+        [/\bten\b/i, /ده/, 10, RECENT_MATCHES],
+        [/\beight\b/i, /هشت/, 8, WALL_GOALS],
+      ],
+      underdog: [[/\bhundred and fifty\b/i, /صد و پنجاه/, 150, UPSET_GAP]],
+      deadlock: [[/\bten\b/i, /ده/, 10, RECENT_MATCHES]],
+      goals: [
+        [/\bten\b/i, /ده/, 10, RECENT_MATCHES],
+        // The fewest goals its three scores hold, 2-2: its examples keep them.
+        [/\bfour\b/i, /چهار/, 4, 4],
+      ],
+      'fresh-legs': [
+        [/\btwo more days\b/i, /دو روز/, 2, REST_GAP],
+        [/\ba week\b/i, /یک هفته/, 7, REST_CAP],
+      ],
+      memory: [
+        [/\bfive\b/i, /پنج/, 5, MEETINGS],
+        [/\bthree\b/i, /سه/, 3, FEWEST_MEETINGS],
+      ],
+      chances: [
+        [/\bsix\b/i, /شش/, 6, CHANCES_MATCHES],
+        [/\bhalf\b/i, /نیم/, 0.5, CHANCES_GAP],
+      ],
     };
+    /** A word by itself: `ده` stands in `خورده` too. */
+    const whole = (word: RegExp): RegExp =>
+      new RegExp(`(?<![\\u0620-\\u06ff])(?:${word.source})(?![\\u0620-\\u06ff])`);
     const NUMBER = /\b(?:four|five|six|seven|eight|nine|ten|\w+teen|\w+ty|hundred|half)\b/i;
     const NOT_ONE = /^(?:pretty|empty|thirsty|city|party|plenty)$/i;
     for (const [robot, sentences] of Object.entries(SENTENCES)) {
@@ -76,7 +114,7 @@ describe('the sentences', () => {
         const spelled = (SPELLED[robot] ?? []).filter(([word]) => word.test(en));
         for (const [, persian, is, now] of spelled) {
           expect([key, now]).toEqual([key, is]);
-          expect([key, persian.test(fa)]).toEqual([key, true]);
+          expect([key, whole(persian).test(fa)]).toEqual([key, true]);
         }
         // Any other number word is one nobody holds to its rule.
         const left = spelled.reduce((text, [word]) => text.replace(word, ''), written(en));
@@ -119,9 +157,11 @@ describe('the sentences', () => {
       const kinds =
         robot === 'homeside'
           ? ['home']
-          : robot === 'skeptic'
-            ? ['home', 'away']
-            : ['home', 'away', 'level'];
+          : robot === 'deadlock'
+            ? ['level']
+            : robot === 'skeptic' || robot === 'fresh-legs'
+              ? ['home', 'away']
+              : ['home', 'away', 'level'];
       for (const kind of kinds)
         expect([
           robot,
@@ -136,17 +176,50 @@ const played = (letters: string) =>
   [...letters].map((one) => ({
     scored: one === 'w' ? 1 : 0,
     conceded: one === 'l' ? 1 : 0,
+    xg: null,
+    xg_against: null,
   }));
 const MATCH: MatchFacts = {
   fixture_id: '00000000-0000-4000-8000-000000000001',
+  kickoff_at: '2030-05-10T18:00:00.000Z',
   at_home: true,
-  home: { recent: played('wwwwdl'), rank: 1, strength: 1600.4, seen: 40 },
-  away: { recent: played('llldwd'), rank: 12, strength: 1449.6, seen: 40 },
+  home: {
+    recent: played('wwwwdl'),
+    rank: 1,
+    strength: 1600.4,
+    seen: 40,
+    last_match_at: '2030-05-04T15:00:00.000Z',
+  },
+  away: {
+    recent: played('llldwd'),
+    rank: 12,
+    strength: 1449.6,
+    seen: 40,
+    last_match_at: '2030-05-07T19:00:00.000Z',
+  },
+  meetings: [
+    { scored: 2, conceded: 0 },
+    { scored: 1, conceded: 1 },
+    { scored: 0, conceded: 3 },
+    { scored: 1, conceded: 0 },
+  ],
+};
+/** The same with ten matches a side, each measured. */
+const LONG: MatchFacts = {
+  ...MATCH,
+  home: {
+    ...MATCH.home,
+    recent: played('wwwwdlwwdl').map((one) => ({ ...one, xg: 1.84, xg_against: 0.96 })),
+  },
+  away: {
+    ...MATCH.away,
+    recent: played('llldwdllll').map((one) => ({ ...one, xg: 1, xg_against: 2 })),
+  },
 };
 
 describe('a robot speaking', () => {
   it('works its figures out of the facts', () => {
-    expect(figuresOf(MATCH)).toEqual({
+    expect(figuresOf(MATCH)).toMatchObject({
       home_points: 13,
       away_points: 5,
       home_rank: 1,
@@ -157,6 +230,40 @@ describe('a robot speaking', () => {
     });
     expect(figuresOf({ ...MATCH, at_home: false }).gap).toBe(150);
     expect(figuresOf({ ...MATCH, at_home: null }).gap).toBeNull();
+    expect(figuresOf(MATCH)).toMatchObject({
+      home_scored: null,
+      many_draws: null,
+      home_xg: null,
+      home_rest: 6,
+      away_rest: 2,
+      meetings: 4,
+      home_wins: 2,
+      away_wins: 1,
+    });
+    expect(figuresOf(LONG)).toMatchObject({
+      home_scored: 6,
+      away_scored: 1,
+      home_let_in: 2,
+      away_let_in: 7,
+      // Four of twenty, and far apart in strength: Deadlock has no reason to name.
+      many_draws: null,
+      close_gap: null,
+      home_xg: 1.8,
+      home_xga: 1,
+      away_xg: 1,
+      away_xga: 2,
+    });
+    // Every figure a sentence may name is worked out.
+    expect(Object.keys(figuresOf(LONG)).sort()).toEqual([...FIGURES].sort());
+  });
+
+  it('writes a decimal as each language does', () => {
+    const used = new Set(SENTENCES['chances']!.map((one) => one.key));
+    used.delete('chances.1');
+    expect(say('chances', { home: 2, away: 1 }, LONG, used)).toMatchObject({
+      en: 'Six measured matches back, the hosts made 1.8 expected goals a match and allowed 1.',
+      fa: 'میانگین گل مورد انتظار میزبان در شش بازی آخری که اندازه‌گیری شده ۱٫۸ است و حریفانش ۱.',
+    });
   });
 
   it('says a sentence that fits its pick, with each language’s digits', () => {

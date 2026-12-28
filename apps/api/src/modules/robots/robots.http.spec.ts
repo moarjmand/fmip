@@ -34,7 +34,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the robots a
   const [strong, weak, fresh, other] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
   const teams = [strong, weak, fresh, other];
   const fixtures: string[] = [];
-  const names = ['homeside', 'form', 'skeptic', 'coin'];
+  const names = ['homeside', 'form', 'skeptic', 'coin', 'memory'];
   const [cup, ground, far] = [randomUUID(), randomUUID(), randomUUID()];
   const ids: Record<string, string> = {};
   let person = '';
@@ -133,6 +133,12 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the robots a
         i % 2 === 0 ? [2, 0] : [0, 1],
         i === 10 ? { venue: ground } : {},
       );
+    await pool.query(
+      `INSERT INTO fixture_stat (participant_id, metric, value)
+       SELECT id, 'expected_goals', CASE team_id WHEN $2 THEN 1.9 ELSE 0.4 END
+         FROM fixture_participant WHERE fixture_id = $1`,
+      [fixtures.at(-1), strong],
+    );
     for (const name of names) {
       const id = await insertRobot(pool, `${name}${RUN}`);
       ids[name] = id;
@@ -234,9 +240,23 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the robots a
     expect(rows[0]!.facts).toMatchObject({
       fixture_id: id,
       at_home: true,
-      home: { rank: 2, seen: 12, recent: expect.arrayContaining([{ scored: 0, conceded: 2 }]) },
-      away: { rank: 1, seen: 12 },
+      kickoff_at: at(25).toISOString(),
+      home: { rank: 2, seen: 12 },
+      away: { rank: 1, seen: 12, last_match_at: at(23).toISOString() },
+      // Five of the twelve, as the side at home this time saw them: lost, every one.
+      meetings: [
+        { scored: 0, conceded: 1 },
+        { scored: 0, conceded: 2 },
+        { scored: 0, conceded: 1 },
+        { scored: 0, conceded: 2 },
+        { scored: 0, conceded: 1 },
+      ],
     });
+    const { recent } = rows[0]!.facts['home'] as { recent: unknown[] };
+    expect(recent).toHaveLength(10);
+    // Only the newest of them was measured.
+    expect(recent[0]).toEqual({ scored: 0, conceded: 1, xg: 0.4, xg_against: 1.9 });
+    expect(recent[1]).toEqual({ scored: 0, conceded: 2, xg: null, xg_against: null });
     expect((await predictions.own(ids['form']!, id))?.latest.score).toEqual({ home: 1, away: 2 });
   });
 
@@ -249,6 +269,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the robots a
       prediction_id: null,
     });
     expect(await predictions.own(ids['form']!, id)).toBeNull();
+    expect(await callOf('memory', id)).toMatchObject({ reason: 'too_few_meetings' });
     // Homeside and Coin need no facts.
     expect(await callOf('homeside', id)).toMatchObject({ outcome: 'picked' });
   });
@@ -302,11 +323,14 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the robots a
     );
     const store = app.get(RobotsStore, { strict: false });
     const recent = await store.recent([fresh, other], at(day));
-    expect(recent.get(fresh)).toEqual([
+    const met = [
       { scored: 0, conceded: 0 },
       { scored: 1, conceded: 2 },
-    ]);
-    expect(recent.get(other)?.[1]).toEqual({ scored: 2, conceded: 1 });
+    ];
+    expect(recent.get(fresh)).toMatchObject(met);
+    expect(recent.get(fresh)).toHaveLength(2);
+    expect(recent.get(other)?.[1]).toMatchObject({ scored: 2, conceded: 1 });
+    expect(await store.meetings(fresh, other, at(day))).toEqual(met);
     // A strength moves by what a pick is settled by, the score after ninety minutes.
     const result = (await store.results(at(day))).filter((one) => one.home_team_id === fresh);
     expect(result).toMatchObject([{ home_goals: 1, away_goals: 1 }]);
@@ -361,7 +385,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the robots a
         return real(robotId, fixtureId, body);
       });
     robots.setClock(() => at(day));
-    await expect(robots.tick()).rejects.toThrow(/5 failure\(s\).*a fault of the spec/);
+    await expect(robots.tick()).rejects.toThrow(/6 failure\(s\).*a fault of the spec/);
     expect(await calls(first)).toEqual([]);
     expect(await callOf('homeside', second)).toMatchObject({ outcome: 'picked' });
     expect(await callOf('form', second)).toBeUndefined();

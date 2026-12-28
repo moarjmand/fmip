@@ -119,8 +119,11 @@ export class RobotsService {
     now: Date,
     strong: ReadonlyMap<string, Strength>,
   ): Promise<MatchFacts> {
-    const [recent, { table }] = await Promise.all([
-      this.store.recent([match.home_team_id, match.away_team_id], now),
+    const teams = [match.home_team_id, match.away_team_id];
+    const [recent, last, meetings, { table }] = await Promise.all([
+      this.store.recent(teams, now),
+      this.store.lastMatchAt(teams, match.kickoff_at),
+      this.store.meetings(match.home_team_id, match.away_team_id, now),
       this.standings.tableBefore(match.season_id, now.toISOString(), match.group),
     ]);
     const place = (teamId: string): number | null =>
@@ -129,12 +132,15 @@ export class RobotsService {
       recent: recent.get(teamId) ?? [],
       rank: place(teamId),
       ...(strong.get(teamId) ?? UNSEEN),
+      last_match_at: last.get(teamId) ?? null,
     });
     return {
       fixture_id: match.fixture_id,
+      kickoff_at: match.kickoff_at.toISOString(),
       at_home: match.at_home,
       home: side(match.home_team_id),
       away: side(match.away_team_id),
+      meetings,
     };
   }
 
