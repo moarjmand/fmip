@@ -17,11 +17,13 @@ import {
   type CompetitionTab,
   type LeagueModel,
   type MatchView,
+  catchUpMatches,
   matchList,
   seasonRounds,
 } from '@/lib/competition-overview';
 import type { CardForecast } from '@/lib/score-card-products';
 import {
+  CatchUpCard,
   MatchLine,
   MatchesTab,
   MatchweekCard,
@@ -814,6 +816,91 @@ describe('a round’s matches (T-1636)', () => {
   });
 });
 
+describe('the matches put off from earlier rounds (T-2393, D-640)', () => {
+  const words = {
+    'freshness.checked': message('en', 'freshness.checked'),
+    'freshness.behind': message('en', 'freshness.behind'),
+  };
+  const put = fixture({ id: 'cu1', kickoff_at: '2026-10-28T19:00:00.000Z' });
+  const season = page({
+    results: [
+      fixture({
+        id: 'r10',
+        round: 'Regular Season - 10',
+        kickoff_at: '2026-10-24T14:00:00.000Z',
+        status: 'finished',
+        score: { home: 1, away: 0 },
+      }),
+    ],
+    fixtures: [
+      put,
+      fixture({ id: 'n11', round: 'Regular Season - 11', kickoff_at: '2026-11-07T15:00:00.000Z' }),
+    ],
+  });
+  const card = (locale: string, forecasts: Record<string, CardForecast> = {}) => {
+    const rounds = seasonRounds(locale, season, 'Europe/London');
+    return renderToStaticMarkup(
+      <CatchUpCard
+        matches={catchUpMatches(rounds, rounds.at(-1)!)}
+        forecasts={forecasts}
+        page={season}
+        locale={locale}
+        timeZone="Europe/London"
+        now={Date.parse('2026-10-27T10:00:00.000Z')}
+        freshnessWords={words}
+      />,
+    );
+  };
+
+  it('heads each with its day and its own round, and links to the match', () => {
+    const html = card('en');
+    expect(html).toContain('Rearranged matches');
+    expect(html).toContain('Wednesday 28 October');
+    expect(html).toMatch(/data-testid="catch-up-round">Matchweek 9</);
+    expect(html).toContain('href="/en/match/cu1"');
+    expect(html).not.toContain('/en/match/n11');
+    expect(html).not.toMatch(PHYSICAL);
+  });
+
+  it('says whose percentages they are, and the kick-offs’ zone', () => {
+    const receipt = (html: string) => /catch-up-receipt">(.*?)<\/p>/.exec(html)?.[1] ?? '';
+    expect(receipt(card('en'))).not.toContain('0.7.0');
+    const html = card('en', {
+      cu1: {
+        state: 'available',
+        model_version: 'dixon-coles-elo@0.7.0',
+        version: 1,
+        computed_at: '2026-10-27T09:00:00.000Z',
+        home: 50,
+        draw: 30,
+        away: 20,
+      },
+    });
+    expect(receipt(html)).toContain('0.7.0');
+    expect(html).toContain('50%');
+  });
+
+  it('is in Persian on the Persian site', () => {
+    expect(card('fa')).toContain('دیدارهای معوقه');
+  });
+
+  it('draws nothing when no match was put off', () => {
+    expect(
+      renderToStaticMarkup(
+        <CatchUpCard
+          matches={[]}
+          forecasts={{}}
+          page={season}
+          locale="en"
+          timeZone="UTC"
+          now={0}
+          freshnessWords={words}
+        />,
+      ),
+    ).toBe('');
+  });
+});
+
 describe('the Matches tab, one round at a time (T-1762, D-378)', () => {
   const words = {
     'freshness.checked': message('en', 'freshness.checked'),
@@ -1291,9 +1378,12 @@ describe('SeasonOutlookLine (T-2009)', () => {
     );
     expect(fa).toContain('در ۱۴ روز آینده بازی‌ای نیست.');
     expect(fa).not.toContain('دی');
-    // The page sets it from the round it opens on.
+    // The page sets it from the round it opens on and the card over it.
     const source = readFileSync(join(__dirname, 'page.tsx'), 'utf8');
-    expect(source).toContain('round.fixtures.some((f) => f.kickoff_at === outlook.at)');
+    expect(source).toContain(
+      '[...(round?.fixtures ?? []), ...catchUps.map((m) => m.fixture)].some(',
+    );
+    expect(source).toContain('(f) => f.kickoff_at === outlook.at,');
   });
 
   it('draws nothing while a match is near or the season has none', () => {
