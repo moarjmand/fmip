@@ -9,6 +9,7 @@ import type {
 } from '@fmip/contracts';
 import {
   CONSOLE_ROBOT_CALLS_PAGE,
+  CONSOLE_ROBOT_OVERDUE_HOURS,
   CONSOLE_ROBOT_PAGES,
   CONSOLE_ROBOT_OUTCOMES,
   CONSOLE_ROBOTS_ALL,
@@ -117,8 +118,8 @@ export function RobotsOverview({ data }: { data: ConsoleRobotsResponse }) {
           {late > 0 ? (
             <span className="text-danger">
               {t(
-                `دیر شده: ${t.n(late)} بازی بیش از ۴ ساعت است منتظر پاسخ است`,
-                `Late: ${plural(late, 'match', 'matches')} waiting over 4 hours for an answer`,
+                `دیر شده: ${t.n(late)} بازی بیش از ${t.n(CONSOLE_ROBOT_OVERDUE_HOURS)} ساعت است که منتظر پاسخ است`,
+                `Late: ${plural(late, 'match', 'matches')} waiting over ${CONSOLE_ROBOT_OVERDUE_HOURS} hours for an answer`,
               )}
             </span>
           ) : data.looked_at === null ? (
@@ -141,6 +142,7 @@ export function RobotsOverview({ data }: { data: ConsoleRobotsResponse }) {
               robot={robot}
               now={data.generated_at}
               late={data.overdue.robots.includes(robot.name)}
+              may={data.acting === 'ready'}
             />
           ))}
         </ul>
@@ -267,8 +269,8 @@ function Records({ robots }: { robots: readonly ConsoleRobot[] }) {
           <>
             {' '}
             {t(
-              `خط عمودی، سهم «${robotName(coin!, t)}» است (${t.percent(Math.round(line))}). فاصله‌ی چند درصدی با آن می‌تواند شانسی باشد. هر ربات بازی‌های خودش را انتخاب می‌کند، پس درصدها روی بازی‌های یکسان نیستند.`,
-              `The line across is ${robotName(coin!, t)}’s share (${t.percent(Math.round(line))}). A few points either side of it may be chance. Each robot picks its own matches, so the percentages are not over the same ones.`,
+              `خط عمودی، سهم «${robotName(coin!, t)}» است (${t.percent(Math.round(line))}). وقتی نتیجه‌ها کم است، فاصله‌ی ده تا بیست درصدی با آن هم می‌تواند شانسی باشد. هر ربات بازی‌های خودش را انتخاب می‌کند، پس درصدها روی بازی‌های یکسان نیستند.`,
+              `The line across is ${robotName(coin!, t)}’s share (${t.percent(Math.round(line))}). With few results even ten or twenty points either side of it may be chance. Each robot picks its own matches, so the percentages are not over the same ones.`,
             )}
           </>
         )}
@@ -293,8 +295,11 @@ function Records({ robots }: { robots: readonly ConsoleRobot[] }) {
               <th scope="col" className={`${head} text-start`}>
                 {t('نتیجه‌ی درست', 'Right result')}
                 {line !== null && (
-                  <span className="ms-3 inline-flex items-baseline gap-1 whitespace-nowrap">
-                    <span aria-hidden className="inline-block h-3 w-0.5 self-center bg-fg" />
+                  <span
+                    aria-hidden
+                    className="ms-3 inline-flex items-baseline gap-1 whitespace-nowrap"
+                  >
+                    <span className="inline-block h-3 w-0.5 self-center bg-fg" />
                     {t(
                       `سکه، ${t.percent(Math.round(line))}`,
                       `the coin, ${t.percent(Math.round(line))}`,
@@ -469,7 +474,18 @@ function Changes({ robot }: { robot: ConsoleRobot }) {
 }
 
 /** Its rule and how it stands, and when it is behind; its buttons are on its own page, one tap away. */
-function RobotCard({ robot, now, late }: { robot: ConsoleRobot; now: string; late: boolean }) {
+function RobotCard({
+  robot,
+  now,
+  late,
+  may,
+}: {
+  robot: ConsoleRobot;
+  now: string;
+  late: boolean;
+  /** Whoever only reads finds no button there. */
+  may: boolean;
+}) {
   const t = useT();
   return (
     <li className="flex flex-col gap-3 rounded-card border border-default bg-surface p-4">
@@ -487,9 +503,11 @@ function RobotCard({ robot, now, late }: { robot: ConsoleRobot; now: string; lat
         </div>
       )}
       <Link href={`${ROBOTS_PATH}/${robot.name}`} className={`${LINK} self-start`}>
-        {robot.acting
-          ? t('جزئیات و توقف', 'Details and stop')
-          : t('جزئیات و روشن کردن', 'Details and start')}
+        {!may
+          ? t('جزئیات', 'Details')
+          : robot.acting
+            ? t('جزئیات و توقف', 'Details and stop')
+            : t('جزئیات و روشن کردن', 'Details and start')}
         <span className="sr-only"> {robotName(robot, t)}</span>
       </Link>
     </li>

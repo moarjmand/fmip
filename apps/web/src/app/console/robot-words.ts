@@ -167,8 +167,8 @@ export function robotOffer(
         danger: true,
         button: all ? t('همه را پنهان کن…', 'Hide them all…') : t('پنهان کن…', 'Hide…'),
         confirm: t(
-          `${all ? 'همه‌ی ربات‌ها، با هم،' : `«${name}»`} از بازدیدکننده‌های سایت پنهان ${all ? 'شوند' : 'شود'}؟ پیش‌بینی ادامه دارد و چیزی پاک نمی‌شود، پس بعداً می‌شود دوباره نشان داد؛ ولی نه از این صفحه، بلکه با تأیید مدیر پروژه و به دست کسی که سرور را اداره می‌کند.`,
-          `Hide ${all ? 'all the robots, at once,' : name} from the site’s visitors? The predictions go on and nothing is deleted, so showing again stays possible: not from this page, but on the project owner’s word, by whoever runs the server.`,
+          `${all ? 'همه‌ی ربات‌ها، با هم،' : `«${name}»`} از بازدیدکننده‌های سایت پنهان ${all ? 'شوند' : 'شود'}؟ پنهان کردن جلوی پیش‌بینی را نمی‌گیرد و چیزی را پاک نمی‌کند، پس بعداً می‌شود دوباره نشان داد؛ ولی نه از این صفحه، بلکه با تأیید مدیر پروژه و به دست کسی که سرور را اداره می‌کند.`,
+          `Hide ${all ? 'all the robots, at once,' : name} from the site’s visitors? Hiding does not stop the predictions and deletes nothing, so showing again stays possible: not from this page, but on the project owner’s word, by whoever runs the server.`,
         ),
         submit: all ? t('همه را پنهان کن', 'Hide them all') : t('پنهان کن', 'Hide'),
         reasons: ROBOT_CHANGE_REASONS[act].map((reason) => t(reason)),

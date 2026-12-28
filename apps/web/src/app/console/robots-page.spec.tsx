@@ -190,6 +190,7 @@ describe('all of them (T-2363)', () => {
       const html = overview({ acting });
       expect(html, acting).toContain(words);
       expect(buttons(html)).toEqual([]);
+      expect(text(html)).not.toMatch(/جزئیات و/);
       expect(buttons(one({ acting }))).toEqual([]);
     }
   });
@@ -200,7 +201,7 @@ describe('all of them (T-2363)', () => {
     for (const words of ['دیر شده', 'عقب افتاده', 'آخرین پاسخ'])
       expect(calm, words).not.toContain(words);
     const html = overview({ overdue: { matches: 3, robots: ['form'] } });
-    expect(text(html)).toContain('دیر شده: ۳ بازی بیش از ۴ ساعت است منتظر پاسخ است');
+    expect(text(html)).toContain('دیر شده: ۳ بازی بیش از ۵ ساعت است که منتظر پاسخ است');
     expect(html.match(/پاسخ‌هایش عقب افتاده است/g)).toHaveLength(1);
     expect(html.match(/آخرین پاسخ: ۳۵ دقیقه پیش/g)).toHaveLength(1);
   });
