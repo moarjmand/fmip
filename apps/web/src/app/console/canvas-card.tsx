@@ -44,6 +44,7 @@ import {
   canvasJson,
   cardText,
 } from './canvas-words';
+import { useWordedNow } from './lang-context';
 
 /**
  * The business model canvas's one client part (T-1856, D-441): a card with
@@ -276,6 +277,7 @@ export function CanvasCard({
   const act = canvasActions(useCanvasKey());
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const worded = useWordedNow(error);
   const [pending, start] = useTransition();
   const shown = cardText(card, lang);
   const run = (work: () => Promise<CanvasResult>, after?: () => void) => {
@@ -419,7 +421,7 @@ export function CanvasCard({
         )}
       </p>
       <p role="status" aria-live="polite" className="text-xs text-danger empty:hidden">
-        {error}
+        {worded && error}
       </p>
     </li>
   );
@@ -464,6 +466,7 @@ export function CardEditor({
     source: initial.source,
   });
   const [error, setError] = useState<string | null>(null);
+  const worded = useWordedNow(error);
   const [pending, start] = useTransition();
   const first = useRef<HTMLTextAreaElement>(null);
   useEffect(() => first.current?.focus(), []);
@@ -590,7 +593,7 @@ export function CardEditor({
         </select>
       </label>
       <p role="status" aria-live="polite" className="text-xs text-danger empty:hidden">
-        {error}
+        {worded && error}
       </p>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex gap-2">
@@ -645,6 +648,7 @@ export function RestoreButton({ id, lang }: { id: string; lang: CanvasLang }) {
   const toast = useContext(ToastContext);
   const act = canvasActions(useCanvasKey());
   const [error, setError] = useState<string | null>(null);
+  const worded = useWordedNow(error);
   const [pending, start] = useTransition();
   return (
     <span className="flex flex-col items-start gap-1">
@@ -652,18 +656,19 @@ export function RestoreButton({ id, lang }: { id: string; lang: CanvasLang }) {
         type="button"
         className={SECONDARY}
         disabled={pending}
-        onClick={() =>
+        onClick={() => {
+          setError(null);
           start(async () => {
             const result = await act.restore(id);
             if (result.ok) toast({ words: w.restored });
             else setError(result.error);
-          })
-        }
+          });
+        }}
       >
         {w.restore}
       </button>
       <span role="status" aria-live="polite" className="text-xs text-danger empty:hidden">
-        {error}
+        {worded && error}
       </span>
     </span>
   );

@@ -1218,6 +1218,17 @@ Accepted · 2026-12-27 · T-2299, T-2320 · Amends D-352 (Persian only) and D-44
 **Consequences.** A new page of the console is written in both languages, and `console-persian.spec.tsx` renders every page in each: no English word in the Persian one, no Persian in the English one but what the data brought. It also refuses Persian that takes the direction of the English line around it. Reminders and pushes are worded by the API and stay Persian for now.
 
 
+## D-585 — An invitation to the console names its origin to the console itself
+
+Accepted · 2026-12-27 · T-2322 · Amends the invitation page of D-340 (T-1696)
+
+**Context.** The invitation's address is a key, so its page asked for no referrer at all. Under that policy a browser that posts a form itself sends `Origin: null`, and Next refuses a server action whose origin is not the host's. The account form and the language button there did nothing until the page's script had loaded, and nothing at all without it.
+
+**Decision.** The page asks for `same-origin`, as the rest of the console does. Another site still learns nothing, the origin included; only requests to the console's own host carry the address, which that host has just served.
+
+**Rejected.** *`null` among Next's allowed origins*: a sandboxed frame on any site sends the same. *The group invitation of the site*: the same fault, in a page that a spec holds to no referrer (T-1021); a task of its own, T-2323.
+
+
 ## D-590 — The site's settings are changed from one page of the console
 
 Accepted · 2026-12-27 · T-2300 to T-2307 · The maintainer asked for the page on 2026-12-27 and left its content to the engineering session with the agents' advice · Extends D-488, D-153, D-154, D-207 and D-155; acts as D-575 decided
@@ -1278,7 +1289,7 @@ Accepted · 2026-12-27 · T-2308 · The maintainer chose it on 2026-12-27 over c
 
 **Decision.**
 1. Sign-ups are closed when the server says so (`SIGNUPS_CLOSED=on`) **or** the console does (`signup_switch`, one row at most). The console neither opens nor closes them while the server has them closed; its own row stays as it was and holds again when the server opens.
-2. Closing takes a reason and nothing else, from any console account with an active site administrator behind it, and no ceiling refuses it. Opening takes a reason, the closing it saw, **and the console password**, under the sign-in's own count of five wrong ones, and counts in `console_site_change`. A name locked from the sign-in form can still close, in a session that is open. The fifth wrong password typed inside the console ends that person's sessions too (D-575), so for those 15 minutes the other person closes, or the server does. A wrong one is audited with what it was asked for.
+2. Closing takes a reason and nothing else, from any console account with an active site administrator behind it, and no ceiling refuses it. Opening takes a reason, the closing it saw, **and the console password**, under the sign-in's own count of five wrong ones, and counts in `console_site_change`. A name locked from the sign-in form can still close, in a session that is open. The fifth wrong password typed inside the console ends that person's sessions too (D-575), so for those 15 minutes the other person closes, or the server does. A wrong one is audited with what it was asked for, and the fifth as the lock it brings.
 3. The row is read at every sign-up and kept in no memory: a copy of a few seconds is right for a pause of the chat and wrong for a door. A read that fails is a sign-up refused, never one let through, and the page then says it does not know.
 4. The identity module owns the row, because it owns the door. What a visitor is told is unchanged: 403 `registration_closed` and the same sentence for both switches, so nobody outside learns which one it was.
 5. The audit has `signups.close` and `signups.open` with the reason and what was before, and the console's audit its own row. The password is in neither.
@@ -1286,6 +1297,26 @@ Accepted · 2026-12-27 · T-2308 · The maintainer chose it on 2026-12-27 over c
 **Rejected.** *A third name in `incident_switch`*: that module asks identity who is signed in, so identity cannot ask it back, and its readers keep a copy for five seconds. *The console writing the environment file*: it would give a page the server's secrets. *The password for closing too*: a stop would then wait for whoever locked the name. *Opening from here what the server closed*: the server's switch is what is left when the console itself is not trusted.
 
 **Consequences.** Migration `1765901971000`. One short read more for a sign-up refused here, two for one that goes through. A registration already being written when the door closes is finished. The server's command line has no command for this switch: with the console out of reach, `SIGNUPS_CLOSED` closes, and a closing made on the console waits for the console to be opened. A release from before this one does not know the row, so a rollback to it opens what the console had closed: `SIGNUPS_CLOSED=on` goes first (runbook section 6).
+
+
+## D-630 — The Stadio Mind logo, the ball on the line, and a stand with the slogan on the home page
+
+Accepted · 2026-12-27 · T-2400 · Supersedes D-262's wordmark and mark in the header and the footer, and D-421's strap on the home page · Amends D-263 and D-267 (turquoise is no longer the model's alone: the logo has its own), D-281 and T-1991 (the header's search field), D-435 point 6 (the results page's own field) and D-376 (the home page's header, point 4) · The maintainer chose the logo, the menu and the slogan's design from pictures on 2026-12-26 and 2026-12-27
+
+**Context.** The maintainer brought a logo of their own (two arcs over "Stadio Mind", a football for the last o) and chose, from ten each, the menu "the ball on the line" and the slogan "Where football thinks together" set as supporters' dots. The amber and the grounds stay as they are.
+
+**Decision.**
+1. The logo is one drawing in the theme's colours (`BrandLogo`, the `--token-mark` colours), in the header and the footer. The product's name stays "Stadiomind", as text beside it: titles, addresses and what a screen reader says do not change.
+2. The logo's turquoise is a token of its own. It colours the logo, the stand and the slogan's second line and no figure, label or control; what the model says keeps `--token-model` and its word "Model" (rule 6).
+3. In the bar the current entry is ink, with the ball under it on the header's line; below 1024px the ball rolls along the line as the page is read, by the browser's scroll timeline and no script, and not where less motion is asked for.
+4. The home page alone has a stand over the header: rows of seats round the logo, a few lit, and the slogan in the same dots. It scrolls away, and the header then shows the logo. One copy of every link: the header's home link lies over the stand's logo, and on a phone the header itself lies over the stand. A script says when the stand has gone; without one the home page's header does not stick on a phone, and on a desktop it sticks without its logo.
+5. The slogan is English in every language, as the logo is, and is text for a screen reader. A lite page (D-205) and one whose colours the reader forces show it as words, with no picture asked for.
+6. "A forecast model that shows its record in public" leaves the home page, in every language, with its link. The model's record is one press away in the header ("The model"). The line stays in the page description, on About and on the share cards until the maintainer says otherwise.
+7. From 1280px search is a magnifier that opens into the same field, 18rem wide, over the nav's end. In the row it had 112px beside a guest's two buttons. A results page therefore keeps its own field with the term at every width; D-435 left it to the header's from 1280px.
+
+**Rejected.** *The logo as a picture file for each theme*: a request more, and a flash when the theme changes. *The seats as markup*: 20 KB in every page; they are masks a page asks for only where they are drawn. The logo is markup all the same, 3 kB of it in the header, because it follows the theme; the footer points at the header's paths instead of repeating them. *A second header for the home page's phone*: every link twice for a keyboard and a screen reader.
+
+**Consequences.** The favicon, the app icons, the share cards, the social pictures and the clips still wear D-262's mark (T-2401). The origin of the drawing and the likeness to other marks are open questions on the decision desk (d-2026-12-27-03 to -05, -07, -08): a changed letter or ball changes `brand-logo.tsx` alone.
 
 
 ## D-620 — The console's page of competitors: pictures taken by people, kept privately for a set time; no automatic capture without a site's written permission

@@ -2,6 +2,7 @@ import { type ConsoleMessage, type ConsoleMessageStatus } from '@fmip/contracts'
 import { Badge, agentTitle } from './ui';
 import { useT } from '#console-t';
 import type { Words } from '@/lib/console-lang';
+import { written } from './markdown';
 
 /**
  * The chat with an agent (T-1722, D-350), drawn on the server: no model
@@ -50,7 +51,7 @@ function MessageBubble({ message }: { message: ConsoleMessage }) {
           </span>
           <span>{t.when(message.created_at)}</span>
         </div>
-        <p className="whitespace-pre-wrap break-words text-sm text-fg" dir="auto">
+        <p className="whitespace-pre-wrap break-words text-sm text-fg" {...written(message.body)}>
           {message.body}
         </p>
       </div>
