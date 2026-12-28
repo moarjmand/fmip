@@ -465,6 +465,25 @@ export class PostgresNewsStore {
     return rows[0]?.found === true;
   }
 
+  /**
+   * The articles whose story has words and no original, the oldest first: an
+   * item that failed between its words and its place (T-2396).
+   */
+  async leftOver(after: string, limit: number): Promise<string[]> {
+    const { rows } = await this.pool.query<{ id: string }>(
+      `SELECT a.id
+         FROM story s
+         JOIN article a ON a.story_id = s.id
+         JOIN LATERAL (SELECT min(v.created_at) AS at FROM article_version v
+                        WHERE v.article_id = a.id) words ON true
+        WHERE s.promoted_article_id IS NULL AND words.at < now() - $1::interval
+        ORDER BY words.at, a.id
+        LIMIT $2`,
+      [after, limit],
+    );
+    return rows.map((r) => r.id);
+  }
+
   async addVersion(
     articleId: string,
     language: string,

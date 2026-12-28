@@ -3,9 +3,10 @@ import { Test } from '@nestjs/testing';
 import type { Transport, TransportResponse } from '@fmip/ingestion';
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DatabaseModule } from '../../database/database.module';
 import { NEWS_TRANSPORT } from './internal/news-transport';
+import { NewsClusteringService } from './news-clustering.service';
 import { NewsIngestionService } from './news-ingestion.service';
 import { NewsModule } from './news.module';
 
@@ -369,6 +370,80 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('news ingesti
       [a, b],
     );
     expect(empty.rows[0].n).toBe(0);
+  });
+
+  it('goes on past an item that fails, and places its story later (T-2396)', async () => {
+    const url = `https://scripted.test/faulty-${RUN}.xml`;
+    const guids = ['before', 'faulty', 'after'].map((name) => `${name}-${RUN}`);
+    transport.answers.set(url, {
+      status: 200,
+      body: feedOf(guids.map((guid) => ({ headline: `A report of its own, ${guid}`, guid }))),
+    });
+    const id = await source('summary', url);
+    const src = (await pool.query(`SELECT * FROM news_source WHERE id = $1`, [id])).rows[0];
+    const clustering = app.get(NewsClusteringService);
+    const place = clustering.place.bind(clustering);
+    let placing = 0;
+    const spy = vi.spyOn(clustering, 'place').mockImplementation(async (article, firstSeen) => {
+      placing += 1;
+      if (placing === 2) throw new Error('canceling statement due to statement timeout');
+      return place(article, firstSeen);
+    });
+    expect(await service.fetchSource(src)).toMatchObject({
+      itemsSeen: 3,
+      itemsWritten: 2,
+      partial:
+        '1 item(s) could not be written; the first: canceling statement due to statement timeout',
+    });
+    spy.mockRestore();
+    expect((await fetches(id)).rows).toMatchObject([
+      { status: 'partial', items_seen: 3, items_written: 2 },
+    ]);
+    expect((await versions(id)).rows).toHaveLength(3);
+
+    const unplaced = async () =>
+      (
+        await pool.query<{ external_id: string }>(
+          `SELECT a.external_id FROM article a JOIN story s ON s.id = a.story_id
+            WHERE a.source_id = $1 AND s.promoted_article_id IS NULL`,
+          [id],
+        )
+      ).rows.map((r) => r.external_id);
+    // The feed says the same again: nothing new to write, and the story still has no original.
+    expect(await service.fetchSource(src)).toMatchObject({ itemsWritten: 0, partial: null });
+    expect(await unplaced()).toEqual([guids[1]]);
+    // One left so earlier gets its place; this one's words are a moment old, and a run may be at it.
+    const story = await pool.query<{ id: string }>(`INSERT INTO story DEFAULT VALUES RETURNING id`);
+    const older = await pool.query<{ id: string }>(
+      `INSERT INTO article (source_id, story_id, external_id, url) VALUES ($1, $2, $3, $4) RETURNING id`,
+      [id, story.rows[0]!.id, `older-${RUN}`, `https://scripted.test/older-${RUN}`],
+    );
+    await pool.query(
+      `INSERT INTO article_version (article_id, language, version_number, headline, published_at, created_at)
+       VALUES ($1, 'en', 1, $2, now() - interval '2 days', now() - interval '16 minutes')`,
+      [older.rows[0]!.id, `An older report of its own, ${RUN}`],
+    );
+    expect(await unplaced()).toHaveLength(2);
+    expect(await service.placeLeftOver()).toBeGreaterThanOrEqual(1);
+    expect(await unplaced()).toEqual([guids[1]]);
+  });
+
+  it('fails the run when every item fails, as when the database is away (T-2396)', async () => {
+    const url = `https://scripted.test/all-faulty-${RUN}.xml`;
+    transport.answers.set(url, {
+      status: 200,
+      body: feedOf([{ headline: `Lost ${RUN}`, guid: `lost-${RUN}` }]),
+    });
+    const id = await source('summary', url);
+    const src = (await pool.query(`SELECT * FROM news_source WHERE id = $1`, [id])).rows[0];
+    const spy = vi
+      .spyOn(app.get(NewsClusteringService), 'place')
+      .mockRejectedValue(new Error('connection refused'));
+    expect(await service.fetchSource(src)).toMatchObject({ partial: 'connection refused' });
+    spy.mockRestore();
+    expect((await fetches(id)).rows).toMatchObject([
+      { status: 'failed', error: 'connection refused' },
+    ]);
   });
 
   it('does not read a dropped source at all', async () => {

@@ -1514,3 +1514,19 @@ Accepted · 2026-12-28 · T-2395 · Amends D-567 (point 5, and its consequence o
 **Rejected.** *Every half hour*, this change's first version: in a simulated month with X at fault the 2,000 were gone on day 22, and Instagram stopped too (the review of 2026-12-28). *Asking when the page is opened*, as in D-567: a visit would spend the account's requests. *A button to look now*: a route, an audit row and a limit of its own; it can be added if two hours are too long.
 
 **Consequences.** A channel reconnected in Buffer is seen within about two hours, or within an hour when an approved post waits. A network that breaks while nothing is approved is still found only at the next post.
+
+## D-643 — One news item's error is its own, and a story left without its place is placed later
+
+Accepted · 2026-12-28 · T-2396 · Amends D-061 (what closes a run) · From the review of T-2298
+
+**Context.** A news run wrote its feed's items one after another with no guard between them: one item's error closed the publisher's run as failed, with nothing seen and nothing written, and the items after it were not read, hour after hour while the item stayed in the feed. In December Mehr News' runs failed so twenty times in two days over one photo (T-2298). An item that failed after its words were written also left its story with no original: the next run found the same words and passed it by. On 28 December 2026 there were 41 such stories, the oldest of 11 October.
+
+**Decision.**
+1. An item that cannot be written is counted and logged, and the run goes on. Such a run is `partial`, with the count and the first reason in its record.
+2. The run still fails when every item failed, or five in a row did: that is the database or the disk, not the items.
+3. After each hourly reading of the publishers, stories whose words are fifteen minutes old and that have no original are placed as a first-seen report is: an original of their own, or joined to the report they repeat. Fifty a run, the oldest first. No follower is told of them.
+4. The same guard holds for GNews' run.
+
+**Rejected.** *A command for the 41 alone*: the next cause would leave others. *Placing on the feed's next reading of the item*: most of the 41 have left their feeds.
+
+**Consequences.** A publisher with one bad item shows as partial, not failed, on the news sources page, and its other stories appear. A follower who asked for transfer or injury news is not told of a story whose item failed after its words were written.

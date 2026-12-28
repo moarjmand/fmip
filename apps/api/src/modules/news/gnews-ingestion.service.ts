@@ -8,6 +8,7 @@ import {
   readGNews,
   siteHost,
 } from '@fmip/ingestion';
+import { ItemFaults } from './internal/item-faults';
 import { NEWS_TRANSPORT, askedOnce } from './internal/news-transport';
 import { PostgresNewsStore } from './internal/news-store';
 import {
@@ -216,6 +217,8 @@ export class GNewsIngestionService {
     let refused = 0;
     let otherCode = 0;
     let notFootballPage = 0;
+    let tried = 0;
+    const faults = new ItemFaults((reason) => this.writer.itemFailed(aggregator.id, reason));
     for (const [index, item] of items.entries()) {
       // Another sport that shares the word (T-1400, D-215): not football news here.
       if (otherCodeOf(item.headline, item.summary) !== null) {
@@ -248,7 +251,8 @@ export class GNewsIngestionService {
       }
       // No photo: GNews' photos are on each publisher's host, outside any
       // licence a row here records (D-177, D-185).
-      if (await this.writer.writeItem(publisher, item, null)) written += 1;
+      tried += 1;
+      if (await faults.guard(() => this.writer.writeItem(publisher, item, null))) written += 1;
     }
 
     if (duplicates > 0 || refused > 0 || otherCode > 0 || notFootballPage > 0) {
@@ -266,7 +270,13 @@ export class GNewsIngestionService {
       result.data.skipped > 0
         ? `${result.data.skipped} article(s) had no headline, no link or no publisher and were not written`
         : null;
-    return this.report(aggregator, items.length, written, skipped);
+    const failed = faults.sentence(tried);
+    return this.report(
+      aggregator,
+      items.length,
+      written,
+      [failed, skipped].filter((s) => s !== null).join('; ') || null,
+    );
   }
 
   private report(
