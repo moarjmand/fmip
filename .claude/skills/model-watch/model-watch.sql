@@ -13,8 +13,10 @@
 -- Versions whose decision fixes ONE look (T-1876, D-450): the version, the first kick-off its paired
 -- record counts, and the paired count the look is taken at. Until then, while in shadow, the watch
 -- gives counts only: no log loss, Brier, accuracy, difference or interval, and D-140's 300 does not apply.
-\set one_look 'VALUES (''dixon-coles-elo@0.9.0'', TIMESTAMPTZ ''2026-11-18 00:00:00+00'', 1000)'
-WITH one_look(model_id, from_at, look_at) AS (:one_look), counted AS (:counted), v AS (
+-- The last column is the day the look was taken, or NULL::date: from then on it is counts only again
+-- (T-2414), since a second reading of the same figures is a second look. The verdict is in that day's report.
+\set one_look 'VALUES (''dixon-coles-elo@0.9.0'', TIMESTAMPTZ ''2026-11-18 00:00:00+00'', 1000, DATE ''2026-12-21'')'
+WITH one_look(model_id, from_at, look_at, taken_on) AS (:one_look), counted AS (:counted), v AS (
   SELECT c.model_id, c.role, count(*) AS n, avg(c.log_loss) AS ll, avg(c.brier) AS b, avg(c.rps) AS rps,
          avg(c.correct::int) AS acc, min(c.kickoff_at)::date AS first_ko, max(c.kickoff_at)::date AS last_ko,
          bool_or(c.role = 'shadow' AND o.model_id IS NOT NULL) AS withheld
@@ -37,12 +39,12 @@ SELECT mv.id AS cur_id, mv.model_id AS cur_model
 
 \echo == paired: each shadow version against the current published one on the same matches (shadow | n | identical % | published LL | shadow LL | diff [95%] | published Brier | shadow Brier)
 \echo == !! a version being judged under D-336 gets ONE look per condition (T-1720): before its count, report the count only
-\echo == !! dixon-coles-elo@0.9.0 (D-450) gets ONE look, by the three conditions of D-139, at 1,000 paired matches kicked off from 2026-11-18: counted from that day only, figures withheld below the count; the 300 of D-140 does not apply
-WITH one_look(model_id, from_at, look_at) AS (:one_look), counted AS (:counted), d AS (
+\echo == !! dixon-coles-elo@0.9.0 (D-450) gets ONE look, by the three conditions of D-139, at 1,000 paired matches kicked off from 2026-11-18: counted from that day only, figures withheld below the count, and again once the look is taken; the 300 of D-140 does not apply
+WITH one_look(model_id, from_at, look_at, taken_on) AS (:one_look), counted AS (:counted), d AS (
   SELECT s.model_id, s.log_loss - p.log_loss AS diff, p.log_loss AS pll, s.log_loss AS sll,
          p.brier AS pb, s.brier AS sb,
          (s.p_home = p.p_home AND s.p_draw = p.p_draw AND s.p_away = p.p_away) AS same,
-         o.look_at
+         o.look_at, o.taken_on
     FROM counted s JOIN counted p ON p.fixture_id = s.fixture_id
     LEFT JOIN one_look o ON o.model_id = s.model_id
    WHERE s.role = 'shadow' AND p.role = 'published' AND p.model_id = :'cur_model'
@@ -50,19 +52,22 @@ WITH one_look(model_id, from_at, look_at) AS (:one_look), counted AS (:counted),
      -- rows are no other version: leave them out, or it is compared with itself.
      AND s.model_id <> :'cur_model'
      AND (o.model_id IS NULL OR s.kickoff_at >= o.from_at)), g AS (
-  SELECT model_id, count(*) AS n, max(look_at) AS look_at, avg(same::int) AS same, avg(pll) AS pll, avg(sll) AS sll,
+  SELECT model_id, count(*) AS n, max(look_at) AS look_at, max(taken_on) AS taken_on,
+         max(look_at) IS NOT NULL AND (count(*) < max(look_at) OR max(taken_on) IS NOT NULL) AS withheld,
+         avg(same::int) AS same, avg(pll) AS pll, avg(sll) AS sll,
          avg(diff) AS diff, coalesce(stddev_samp(diff), 0) AS sd, avg(pb) AS pb, avg(sb) AS sb
     FROM d GROUP BY 1)
 SELECT model_id,
-       CASE WHEN look_at IS NOT NULL AND n < look_at THEN n || ' of ' || look_at || ' (counts only)' ELSE n::text END,
-       CASE WHEN look_at IS NOT NULL AND n < look_at THEN 'withheld' ELSE round(100.0 * same, 1)::text END,
-       CASE WHEN look_at IS NOT NULL AND n < look_at THEN 'withheld' ELSE round(pll, 4)::text END,
-       CASE WHEN look_at IS NOT NULL AND n < look_at THEN 'withheld' ELSE round(sll, 4)::text END,
-       CASE WHEN look_at IS NOT NULL AND n < look_at THEN 'withheld'
+       CASE WHEN taken_on IS NOT NULL THEN n || ' (look taken ' || taken_on || ', counts only)'
+            WHEN withheld THEN n || ' of ' || look_at || ' (counts only)' ELSE n::text END,
+       CASE WHEN withheld THEN 'withheld' ELSE round(100.0 * same, 1)::text END,
+       CASE WHEN withheld THEN 'withheld' ELSE round(pll, 4)::text END,
+       CASE WHEN withheld THEN 'withheld' ELSE round(sll, 4)::text END,
+       CASE WHEN withheld THEN 'withheld'
             ELSE round(diff, 5) || ' [' || round(diff - 1.96 * sd / sqrt(n)::numeric, 5)
                  || ', ' || round(diff + 1.96 * sd / sqrt(n)::numeric, 5) || ']' END,
-       CASE WHEN look_at IS NOT NULL AND n < look_at THEN 'withheld' ELSE round(pb, 4)::text END,
-       CASE WHEN look_at IS NOT NULL AND n < look_at THEN 'withheld' ELSE round(sb, 4)::text END
+       CASE WHEN withheld THEN 'withheld' ELSE round(pb, 4)::text END,
+       CASE WHEN withheld THEN 'withheld' ELSE round(sb, 4)::text END
   FROM g ORDER BY 1;
 
 \echo == coverage: finished matches a shadow version forecast that no published version did (shadow | matches)
