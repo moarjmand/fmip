@@ -554,16 +554,16 @@ function NowSection({
           <p data-testid="unscored">
             {t(
               <>
-                از {t.n(published.unscored.finished)} مسابقه‌ی تمام‌شده‌ی رقابت‌های این نسخه از آن
-                زمان، {t.n(published.unscored.without)} مسابقه هیچ پیش‌بینی منتشرشده‌ی پیش از شروعی
-                ندارد و در کارنامه نیست
+                از وقتی این نسخه روی سایت رفت، {t.n(published.unscored.finished)} مسابقه در
+                رقابت‌هایش تمام شده است؛ {t.n(published.unscored.without)} تای آن‌ها هیچ پیش‌بینی
+                سنجیده‌شده‌ای از پیش از شروع ندارد و در کارنامه نیست
                 {published.unscored.competitions == null ? '.' : '؛ علتش پایین‌تر آمده است.'}
               </>,
               <>
                 Of {plural(published.unscored.finished, 'finished match', 'finished matches')} in
                 this version’s competitions since it went on the site,{' '}
-                {plural(published.unscored.without, 'match has', 'matches have')} no published
-                forecast from before kick-off and no place in the record
+                {plural(published.unscored.without, 'match has', 'matches have')} no scored forecast
+                from before kick-off and no place in the record
                 {published.unscored.competitions == null ? '.' : '; the reason is given below.'}
               </>,
             )}
@@ -2899,8 +2899,8 @@ function UnknownSection({ report, verdicts }: { report: ConsoleModelReport; verd
                       `${t(OUTCOME_WORDS[b.outcome])} ${percent(b.band / 10, t, 0)} تا ${percent((b.band + 1) / 10, t, 0)}، مدل ${percent(b.said, t)} گفته و ${percent(b.seen.mean, t)} رخ داده (${t.n(b.forecasts)} مسابقه)`,
                   )
                   .join('؛ ')}. با این همه باند، یکی دو مورد می‌تواند فقط شانس باشد.`
-        } تنظیم احتمال‌ها یک بار آزموده شد: 0.9.0 برای مساوی بیش از اندازه‌ی پاییز ۲۰۲۶ ساخته شد (D-450) و حکمش در جدول نسخه‌ها است.`,
-        `${judged.length === 0 ? 'No band has the 100 matches it needs to be measured yet.' : off.length === 0 ? `Of ${plural(judged.length, 'band')} with 100 matches or more, none is outside the rule.` : `Of ${plural(judged.length, 'band')} with 100 matches or more: ${off.map((b) => `${t(OUTCOME_WORDS[b.outcome])} ${percent(b.band / 10, t, 0)} to ${percent((b.band + 1) / 10, t, 0)}, the model said ${percent(b.said, t)} and it happened in ${percent(b.seen.mean, t)} (${plural(b.forecasts, 'match', 'matches')})`).join('; ')}. With this many bands, one or two cases can be chance alone.`} Adjusting the probabilities was tried once: 0.9.0 was built for autumn 2026’s excessive draw probabilities (D-450), and its verdict is in the table of versions.`,
+        } تنظیم احتمال‌ها یک بار آزموده شد: در پاییز ۲۰۲۶ مدل برای مساوی احتمالی بیشتر از آنچه رخ می‌داد می‌گفت و 0.9.0 برای اصلاح همین ساخته شد (D-450)؛ حکمش در جدول نسخه‌ها است.`,
+        `${judged.length === 0 ? 'No band has the 100 matches it needs to be measured yet.' : off.length === 0 ? `Of ${plural(judged.length, 'band')} with 100 matches or more, none is outside the rule.` : `Of ${plural(judged.length, 'band')} with 100 matches or more: ${off.map((b) => `${t(OUTCOME_WORDS[b.outcome])} ${percent(b.band / 10, t, 0)} to ${percent((b.band + 1) / 10, t, 0)}, the model said ${percent(b.said, t)} and it happened in ${percent(b.seen.mean, t)} (${plural(b.forecasts, 'match', 'matches')})`).join('; ')}. With this many bands, one or two cases can be chance alone.`} Adjusting the probabilities was tried once: in autumn 2026 the model expected more draws than there were, and 0.9.0 was built to correct that (D-450); its verdict is in the table of versions.`,
       ),
     },
     {

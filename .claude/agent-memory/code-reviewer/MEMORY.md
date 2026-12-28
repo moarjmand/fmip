@@ -19,3 +19,4 @@
 - [Model version review leads](model-version-review-leads.md) — contract examples compared not written; backtest_version guard (tune.py not); one_look list; SQL probe
 - [Console security review leads](console-security-review-leads.md) — uncached session check, PUBLIC_WRITES = guest writes, run marks are queued work, member push gap, search flake
 - [Hook and ops-tool review](hook-and-ops-tool-review.md) — fresh scratch clone per round, team-guard probes, OPS_ROOT isolation proof, PR-on-disk forms T-1885 allows
+- [Console client form leads](console-client-form-leads.md) — select reset after an action, 10-minute self-refresh under an open form, real-browser harness
