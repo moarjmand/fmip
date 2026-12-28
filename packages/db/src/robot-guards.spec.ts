@@ -17,6 +17,7 @@ const OPEN: Record<string, string> = {
   'rate_window.user_id': 'its own predictions of an hour are counted and capped',
   'member_follow.followed_id': 'a person may follow it',
   'user_block.blocked_id': 'a person may block it',
+  'robot.user_id': 'it is one: the key takes no other account',
 };
 
 /** Columns that name who on the staff did it: a role is closed to robots, so no robot can. */
