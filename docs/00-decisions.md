@@ -1335,7 +1335,7 @@ Accepted · 2026-12-27 · T-2400 · Supersedes D-262's wordmark and mark in the 
 
 *Rejected:* the logo's own ball in the icon (its lines run into a grey disc at 32px), the letter S under the roof (it is not in the logo as a sign of its own), and an amber ball (amber is the site's accent, not the logo's).
 
-The clips keep the bars until T-2414: their reference frames are drawn in a container of their own.
+The clips follow (T-2414): they carry the same paths, held to the site's by a test, as template 2.1.0. A clip already rendered keeps the look it was approved in.
 
 
 ## D-601 — How our posts' counts are read against each other: few claims, each with its posts

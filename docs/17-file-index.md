@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3460), grouped by folder, with one line on
+Every file in the repository (3461), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -396,7 +396,7 @@ machine, `docs/18-handover.md`.
 - [`packages/social-video/fixtures`](#packagessocial-videofixtures) — 6
 - [`packages/social-video/golden`](#packagessocial-videogolden) — 25
 - [`packages/social-video/scripts`](#packagessocial-videoscripts) — 5
-- [`packages/social-video/src`](#packagessocial-videosrc) — 14
+- [`packages/social-video/src`](#packagessocial-videosrc) — 15
 - [`packages/social-video/src/compositions`](#packagessocial-videosrccompositions) — 4
 - [`packages/social-video/src/scenes`](#packagessocial-videosrcscenes) — 4
 - [`scripts`](#scripts) — 10
@@ -5760,6 +5760,7 @@ machine, `docs/18-handover.md`.
 | `golden.spec.ts` | A channel may differ by this much (font edges across machines) ... |
 | `index.ts` | Re-exports this folder’s public parts. |
 | `label.spec.ts` | Each format's own fixture, in Persian with the names a Persian clip needs. |
+| `logo.ts` | The Stadio Mind logo's paths (T-2414, D-630), as `apps/web`'s `components/brand-logo.tsx` holds them: `packages/*` may not import from an app, so they are written here a second time and `colours.spec.ts` fails if one of… |
 | `props.spec.ts` | Tests for `props`. |
 | `props.ts` | The matchday preview's props (T-1931, the spike's seed of T-1935's `props.ts`): what one clip is drawn from, and the check that refuses a clip the rules forbid before a frame is rendered. - Rule 6, D-454 point 6: one pr… |
 | `root.tsx` | One composition per format and aspect (D-454 point 10): 15 s at 30 frames a second. |
