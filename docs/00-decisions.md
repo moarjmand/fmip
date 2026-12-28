@@ -1638,3 +1638,17 @@ Accepted · 2026-12-28 · T-2399 · Amends the gate of T-411 (D-070 stands); tak
 
 **Consequences.** No match page has a written report for now. The tokens of about eighteen texts a day are saved. What could replace it is a report put together by rule from the timeline, which cannot say what the record does not, or a stronger model tried as in point 2; neither is decided here. Before any trial the record must say which player came on and which end of the recent form is the newest: today it says neither, so no model could know.
 
+## D-647 — The founder's call and the members' picks are read at ninety minutes too, and say so
+
+Accepted · 2026-12-28 · T-2415 · Carries out what D-317 and D-479 left; the settlement rules and rule 6 stand
+
+**Context.** D-317 says that all three products are set against the ninety minutes, and members' picks are settled by them. D-479 made the model's card say so and left the other two. They were still handed the score after extra time when the ninety minutes' is not stored, and named no minute when it is: under a score band reading 1–0 after extra time, the founder's draw "matched the result".
+
+**Decision.**
+1. The founder's analysis and the community's panel take the score the model's card takes (`modelResult`): after ninety minutes, or none. Neither takes the score after extra time.
+2. When the match went past ninety minutes each says so in its own words, with that score. When the score after ninety is not supplied, each says that, and shows no verdict and no share (rule 3).
+3. "How the forecast was reached" names the ninety minutes in its evaluation line as well.
+
+**Rejected.** *Reading the founder's call as who goes through*: it has a draw among its answers, and a tie has none. *One sentence over the three*: each product speaks for itself (rule 6).
+
+**Consequences.** Six catalogue keys, English and Persian; the other languages show the English, marked untranslated. Nothing stored changes, and no rating.

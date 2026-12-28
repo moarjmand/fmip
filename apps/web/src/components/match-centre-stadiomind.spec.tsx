@@ -526,11 +526,13 @@ describe('the forecast is drawn once: headline, details, and why (T-1744)', () =
     f: ForecastVersionsResponse | null = factored,
     e: FixtureEvaluationsResponse | null = scored,
     locale = 'en',
+    pastNinety = false,
   ) =>
     renderToStaticMarkup(
       <ForecastPanel
         forecasts={f}
         evaluations={e}
+        pastNinety={pastNinety}
         about={f === null ? null : (f.versions.find((v) => v.version_number === 3) ?? null)}
         home="Aston Villa"
         away="Manchester City"
@@ -538,6 +540,13 @@ describe('the forecast is drawn once: headline, details, and why (T-1744)', () =
         locale={locale}
       />,
     );
+
+  it('names the ninety minutes in the evaluation of a match that went past them', () => {
+    const said = (html: string) => html.replace(/<[^>]+>/g, '');
+    expect(said(how())).toMatch(/Result \S+: /);
+    expect(said(how(factored, scored, 'en', true))).toMatch(/Result after 90 minutes, \S+: /);
+    expect(said(how(factored, scored, 'fa', true))).toContain('نتیجه پس از ۹۰ دقیقه، ');
+  });
 
   it('before kick-off the card is the headline: title, bar and one receipt line', () => {
     const html = card('scheduled');
