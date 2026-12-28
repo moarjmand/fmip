@@ -28,6 +28,7 @@ import { COMMAND_WORDS, outcomeWords } from '../../../words';
 import { useT } from '#console-t';
 import { plural, type Words } from '@/lib/console-lang';
 import { consoleT } from '@/lib/console-t-server';
+import { written } from '../../../markdown';
 
 type Params = { params: Promise<{ name: string }> };
 
@@ -320,7 +321,7 @@ export default async function ConsoleAgentPage({ params }: Params) {
                   <Link
                     href={`/reports?path=${encodeURIComponent(report.path)}&date=${encodeURIComponent(report.date)}`}
                     className="text-fg hover:underline"
-                    dir="auto"
+                    {...written(report.title)}
                   >
                     {report.title}
                   </Link>

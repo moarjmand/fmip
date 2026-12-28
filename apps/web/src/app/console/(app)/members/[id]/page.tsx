@@ -26,6 +26,7 @@ import { Badge, Card, PageTitle, Stat } from '../../../ui';
 import { useT } from '#console-t';
 import { plural } from '@/lib/console-lang';
 import { consoleT } from '@/lib/console-t-server';
+import { written } from '../../../markdown';
 
 /** No name here: a browser keeps its tabs' titles in its history. */
 export async function generateMetadata(): Promise<Metadata> {
@@ -403,7 +404,7 @@ function Entry({
     <li className="flex flex-col gap-0.5 border-t border-default py-2.5 text-sm first:border-t-0 first:pt-0 last:pb-0">
       <p className="font-bold text-fg">{children}</p>
       {text !== undefined && text !== '' && (
-        <p className="break-words whitespace-pre-line text-muted" dir="auto">
+        <p className="break-words whitespace-pre-line text-muted" {...written(text)}>
           {text}
         </p>
       )}

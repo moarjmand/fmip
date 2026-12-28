@@ -19,7 +19,9 @@ import { ConsoleAudit } from '../../agents-console/console-audit.service';
 import type { StoredCredential } from './buffer-client';
 import type { SealedSecret } from './secret-box';
 import {
+  NETWORK_REFUSED,
   type RunEvent,
+  VALIDITY_ENDED,
   afterEvent,
   approver,
   canMove,
@@ -554,7 +556,7 @@ export class PostgresSocialPostStore {
               : notSent === 'not_sent'
                 ? 'nothing was sent'
                 : answer.state === 'refused'
-                  ? 'the network refused it'
+                  ? NETWORK_REFUSED
                   : 'the network did not answer',
         previous: {
           state: post.state,
@@ -625,7 +627,7 @@ export class PostgresSocialPostStore {
     );
     let ended = 0;
     for (const { id } of rows) {
-      if ((await this.end(id, 'expired', 'its validity ended')).ok) ended += 1;
+      if ((await this.end(id, 'expired', VALIDITY_ENDED)).ok) ended += 1;
     }
     return ended;
   }
