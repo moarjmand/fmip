@@ -24,7 +24,7 @@ const UNIQUE_VIOLATION = '23505';
  * original (T-2396): long past any run that may yet be placing it.
  */
 const LEFT_OVER_AFTER = '15 minutes';
-/** Left-over stories placed a run: the oldest first, the rest at the next. */
+/** Left-over stories placed a run, the rest at the next. */
 const LEFT_OVER_BATCH = 50;
 
 /** What writing an item needs of its source: where it is filed, what it grants, its language. */
@@ -91,23 +91,26 @@ export class NewsIngestionService {
    * the feed's next reading finds the same words and does not write them again,
    * so nothing else would. The story gets its original or joins the report it
    * repeats, and its type; no follower is told, since the news may be old by
-   * now. One that fails is logged and tried again at the next run; it holds
-   * back neither the others nor the run.
+   * now. It never fails the run, and one failure ends it: a statement may take
+   * ten minutes to give up, and the rest wait for the next hour.
    */
   async placeLeftOver(): Promise<number> {
     let placed = 0;
-    for (const articleId of await this.store.leftOver(LEFT_OVER_AFTER, LEFT_OVER_BATCH)) {
-      try {
-        const { storyId } = await this.clustering.place(articleId, true);
+    try {
+      for (const articleId of await this.store.leftOver(LEFT_OVER_AFTER, LEFT_OVER_BATCH)) {
+        // An earlier one of this list may have joined its story and given it an original: then it
+        // stays there, and only what it names is linked. Moved on, it would leave that one behind.
+        const alone = await this.store.isLeftOver(articleId);
+        const { storyId } = await this.clustering.place(articleId, alone);
         await this.labels.refreshPublisher(storyId);
         placed += 1;
-      } catch (error: unknown) {
-        this.log.error('a news story left over could not be placed', {
-          event: 'news.left_over_failed',
-          article: articleId,
-          error: error instanceof Error ? error.message : String(error),
-        });
       }
+    } catch (error: unknown) {
+      this.log.error('a news story left over could not be placed', {
+        event: 'news.left_over_failed',
+        placed,
+        error: error instanceof Error ? error.message : String(error),
+      });
     }
     if (placed > 0) {
       this.log.log('news stories left over placed', { event: 'news.left_over_placed', placed });
@@ -187,7 +190,7 @@ export class NewsIngestionService {
       return this.report(source, 0, 0, `${result.error.kind}: ${result.error.message}`);
     }
 
-    const faults = new ItemFaults((reason) => this.itemFailed(source.id, reason));
+    const faults = new ItemFaults({ said: (reason) => this.itemFailed(source.id, reason) });
     let written = 0;
     for (const item of result.data.items) {
       const photo =
@@ -195,13 +198,14 @@ export class NewsIngestionService {
           ? { right, feedOrigin: feed.origin, robots: robotsTxt }
           : null;
       if (await faults.guard(() => this.writeItem(source, item, photo))) written += 1;
+      if (faults.stopped) break;
     }
 
     const skipped =
       result.data.skipped > 0
         ? `${result.data.skipped} item(s) had no headline or no link and were not written`
         : null;
-    const failed = faults.sentence(result.data.items.length);
+    const failed = faults.sentence();
     return this.report(
       source,
       result.data.items.length,

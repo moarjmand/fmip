@@ -232,6 +232,26 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('gnews ingest
     expect((await fetches(id)).rows.map((r) => r.status)).toEqual(['partial', 'partial']);
   });
 
+  it('goes on past an article that fails, and keeps the key out of the reason (T-2396)', async () => {
+    const id = await aggregator();
+    const article = (n: number): Article => ({
+      title: `Guarded ${n} ${RUN}`,
+      url: `https://guarded-${RUN}.example/a/${n}`,
+      source: { name: `Guarded ${RUN}`, url: `https://guarded-${RUN}.example` },
+    });
+    transport.answer([article(1), article(2)]);
+    const spy = vi
+      .spyOn(service['gnews'], 'publisher')
+      .mockRejectedValueOnce(new Error(`refused with ${KEY}`));
+    expect(await service.run(ON, id)).toMatchObject({
+      itemsSeen: 2,
+      itemsWritten: 1,
+      partial: '1 item(s) could not be written; the first: refused with [key]',
+    });
+    spy.mockRestore();
+    expect((await filed(id)).rows.map((r) => r.headline)).toEqual([`Guarded 2 ${RUN}`]);
+  });
+
   it('does not write a page another source already carries', async () => {
     const id = await aggregator();
     const feed = await pool.query<{ id: string }>(
