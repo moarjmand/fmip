@@ -19,10 +19,10 @@
  *     or with the noun the number counts ("...-extend-6-point-lead-...").
  *     Or it ends in the first half of a word written with a hyphen, and the
  *     address holds the other half: "Joao Pedro's Hat", "...-pedros-hat-trick-"
- *     (T-2394). Nine of 7,937 headlines in the 40 days to 2026-12-28, every one
- *     of them cut. "Ex" and "non" ended ten stored headlines, all cut, so
- *     those two need no address. That holds for English, the only language with
- *     such words that the searches bring: "dit non" is a whole one in French.
+ *     (T-2394, D-641). "Ex" and "non" ended ten stored headlines, all read as
+ *     cut, so those two count unless the address ends there too ("a swipe at
+ *     her ex", ".../swipe-at-her-ex"). The searches bring English only
+ *     (GNews's row); "dit non" would be a whole headline in French.
  */
 
 /** A first word all in lower case, after any opening quote or bracket. */
@@ -54,15 +54,20 @@ const slug = (text: string): string =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
 
-/** Halves that do not end an English headline. */
+/** Halves that hardly ever end an English headline. */
 const NEVER_LAST = /(?:^|[\s\p{P}])(ex|non)$/iu;
 
-/** First halves: whatever word the address goes on with was joined to them. */
-const FIRST_HALF = /^(ex|al|co|non|pre|anti|semi|mid|hat)$/;
+/** First halves: whatever word the address goes on with was joined to them. "Ait" is Ait-Nouri's. */
+const FIRST_HALF = /^(ex|al|ait|non|pre|anti)$/;
 
-/** Words joined by a hyphen whose first half can also end a headline: only the pair tells. */
+/**
+ * Words joined by a hyphen whose first half can also end a headline: only the
+ * pair tells ("Carabao Cup semi", "...-semi-with-win-over-fulham" is whole).
+ * Left out are pairs that also follow one another in a plain sentence, such as
+ * "stand-in" ("where Arsenal stand in the table") and "sell-out".
+ */
 const JOINED =
-  /^(must-win|in-form|kick-off|play-offs?|shoot-out|runners?-up|stand-in|sell-out|[a-z]+-(winning|breaking|topping|chasing|clinching|equalling|saving|defining|deciding))$/;
+  /^(hat-tricks?|must-win|in-form|match-fixing|kick-offs?|play-offs?|shoot-outs?|runners?-up|semi-(finals?|finalists?|pro|professional)|mid-(season|table|week)|co-(owners?|chairman|founder|hosts?))$/;
 
 /** The most goals a side has in a score read from an address. */
 const SCORE_MAX = 15;
@@ -78,23 +83,26 @@ function pathOf(url: string): string | null {
 
 /** Whether a headline ends in the first half of a word whose other half is in its address. */
 function halfWordLost(headline: string, path: string): boolean {
-  const words = headline.trim().split(/\s+/).map(slug).filter(Boolean);
+  // Cut at a hyphen, it ends in a letter: "Who could they sell?" was not.
+  if (!/\p{L}$/u.test(headline)) return false;
+  const words = headline.split(/\s+/).map(slug).filter(Boolean);
   if (words.length < 2) return false;
   const last = words.at(-1)!.split('-').at(-1)!;
   // The word before it is asked for too, so that "ex" elsewhere in the address does not count.
-  const next = new RegExp(`(?:^|[/_-])${words.slice(-2).join('-')}-([a-z]{2,})(?=[-_/.]|$)`).exec(
-    path,
-  );
-  if (next === null) return false;
-  return FIRST_HALF.test(last) || JOINED.test(`${last}-${next[1]!}`);
+  const tail = `(?:^|[/_-])${words.slice(-2).join('-')}`;
+  const next = new RegExp(`${tail}-([a-z]{2,})(?=[-_/.]|$)`).exec(path);
+  if (next !== null) return FIRST_HALF.test(last) || JOINED.test(`${last}-${next[1]!}`);
+  // The address ends with the headline, but for a story's number.
+  const whole = new RegExp(`${tail}(?:[-_]\\d+)?(?:[/.]|$)`).test(path);
+  return !whole && NEVER_LAST.test(headline);
 }
 
-function endLost(headline: string, url: string | null): boolean {
-  if (NEVER_LAST.test(headline.trim())) return true;
+function endLost(written: string, url: string | null): boolean {
+  const headline = written.trim();
   const path = url === null ? null : pathOf(url);
-  if (path === null) return false;
+  if (path === null) return NEVER_LAST.test(headline);
   if (halfWordLost(headline, path)) return true;
-  const end = NUMBER_END.exec(headline.trim());
+  const end = NUMBER_END.exec(headline);
   if (end === null) return false;
   const before = end[1]!;
   const number = end[2]!.toLowerCase();

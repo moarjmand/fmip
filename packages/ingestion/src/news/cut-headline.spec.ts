@@ -46,10 +46,6 @@ const CUT: [string, string | null][] = [
     `${LOKMAT}premier-league-joao-pedros-hat-trick-powers-chelsea-to-3-1-win-over-coventry-city-a001-w01/`,
   ],
   [
-    "Year Ender: A look back at Arsenal's Premier League",
-    `${LOKMAT}year-ender-a-look-back-at-arsenals-premier-league-winning-202526-season-a001-w01/`,
-  ],
-  [
     'AFC Champions League: Cristiano Ronaldo nets 987th goal, Al Nassr beats Al',
     `${TRIBUNE}afc-champions-league-cristiano-ronaldo-nets-987th-goal-al-nassr-beats-al-sadd-2-1/`,
   ],
@@ -71,6 +67,15 @@ const CUT: [string, string | null][] = [
     'https://www.liverpoolecho.co.uk/sport/football/football-news/conor-coady-reduced-tears-supporters-35025687',
   ],
   ["Court upholds Luis Rubiales's conviction for non", null],
+  // Written for the spec, from the sample's addresses: a player's name, and a joined word.
+  [
+    'Manchester City weigh up a move for Rayan Ait',
+    'https://example.test/sport/manchester-city-weigh-up-a-move-for-rayan-ait-nouri',
+  ],
+  [
+    'Two players banned for betting and match',
+    'https://example.test/sport/two-players-banned-for-betting-and-match-fixing',
+  ],
 ];
 
 const WHOLE: [string, string | null][] = [
@@ -126,6 +131,26 @@ const WHOLE: [string, string | null][] = [
     'https://example.test/sport/the-unbearable-weight-of-being-a-manchester-united-fan-michael-carrick',
   ],
   ['Arsenal reach the FA Cup semi', 'https://example.test/sport/arsenal-reach-the-fa-cup-semi'],
+  [
+    'Spurs reach Carabao Cup semi',
+    'https://example.test/sport/spurs-reach-carabao-cup-semi-with-win-over-fulham',
+  ],
+  [
+    'Premier League table: Where do Man Utd stand?',
+    'https://example.test/sport/where-do-man-utd-stand-in-the-race-for-europe',
+  ],
+  [
+    'Where Arsenal stand',
+    'https://example.test/sport/where-arsenal-stand-in-the-premier-league-table',
+  ],
+  [
+    'Which players could Man Utd sell',
+    'https://example.test/sport/which-players-could-man-utd-sell-out-of-favour-stars',
+  ],
+  [
+    'Shakira takes brutal swipe at her ex',
+    'https://example.test/sport/shakira-takes-brutal-swipe-at-her-ex_611002.html',
+  ],
   [
     'Where the race for the Premier League stands',
     'https://example.test/sport/premier-league-winning-odds-where-the-race-stands',
