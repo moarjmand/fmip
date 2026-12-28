@@ -257,6 +257,12 @@ describe('one of them (T-2363)', () => {
     expect(text(one())).not.toContain('با نسخه‌ی');
   });
 
+  it('offers no page past the last one that may be asked for', () => {
+    const last = one({ total: 20_000, page: 500 });
+    expect(text(last)).toContain('صفحه‌ی ۵۰۰ از ۵۰۰');
+    expect(last).not.toContain('page=501');
+  });
+
   it('keeps the group while it turns the page', () => {
     const html = one({ total: 64, page: 2 }, 'picked');
     expect(html).toContain('href="/robots/form?outcome=picked&amp;page=3"');

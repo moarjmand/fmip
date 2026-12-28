@@ -9,6 +9,7 @@ import type {
 } from '@fmip/contracts';
 import {
   CONSOLE_ROBOT_CALLS_PAGE,
+  CONSOLE_ROBOT_PAGES,
   CONSOLE_ROBOT_OUTCOMES,
   CONSOLE_ROBOTS_ALL,
 } from '@fmip/contracts/console';
@@ -244,7 +245,7 @@ function Records({ robots }: { robots: readonly ConsoleRobot[] }) {
           <>
             {' '}
             {t(
-              `خط عمودی سهم «${robotName(coin!, t)}» است (${t.percent(Math.round(line))}): قاعده‌ای که از آن رد نشده، تا اینجا از شیر یا خط جلوتر نیست.`,
+              `خط عمودی سهم «${robotName(coin!, t)}» است (${t.percent(Math.round(line))}): قاعده‌ای که از آن نگذشته، تا اینجا از شیر یا خط جلوتر نیست.`,
               `The line across is ${robotName(coin!, t)}’s share (${t.percent(Math.round(line))}): a rule that has not passed it is not ahead of a tossed coin so far.`,
             )}
           </>
@@ -612,7 +613,10 @@ export function RobotPage({
         )}
         <Pager
           page={data.page}
-          pages={Math.max(1, Math.ceil(data.total / CONSOLE_ROBOT_CALLS_PAGE))}
+          pages={Math.min(
+            CONSOLE_ROBOT_PAGES,
+            Math.max(1, Math.ceil(data.total / CONSOLE_ROBOT_CALLS_PAGE)),
+          )}
           hrefOf={(page) => href(outcome, page)}
           label={t('صفحه‌های پاسخ‌ها', 'Answer pages')}
         />

@@ -102,7 +102,7 @@ export const CHANGE_WORDS: Record<string, Words> = {
 /** One tap in place of a sentence; stored in Persian (D-584), so `site-words.ts` lists them too. */
 export const ROBOT_CHANGE_REASONS: Record<'robot-stop' | 'robot-hide', readonly Words[]> = {
   'robot-stop': [
-    { fa: 'پیش‌بینی‌هایش عجیب است', en: 'Its picks look odd' },
+    { fa: 'پیش‌بینی‌های عجیب', en: 'Odd picks' },
     { fa: 'خطای داده', en: 'A data error' },
   ],
   'robot-hide': [

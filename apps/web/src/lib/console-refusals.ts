@@ -46,8 +46,8 @@ export function refusal(status: number, error: ApiError | null, t: ConsoleT): st
     );
   if (status === 429)
     return t(
-      'این کار در این ساعت به سقف رسید؛ ساعت بعد دوباره امتحان کنید.',
-      'This action reached its limit for this hour; try again next hour.',
+      'تغییرهای شما در این ساعت به سقف رسید؛ ساعت بعد دوباره امتحان کنید.',
+      'Your changes have reached this hour’s limit; try again next hour.',
     );
   return t(
     'معلوم نیست ثبت شد یا نه؛ صفحه را دوباره باز کنید و ببینید.',
