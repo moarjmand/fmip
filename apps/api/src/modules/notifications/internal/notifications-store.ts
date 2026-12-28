@@ -196,7 +196,9 @@ export class PostgresNotificationsStore {
    *   the one copy of that rule;
    * - **quiet hours delay, never drop:** `deliver_after` is when the
    *   member's window ends (`quiet_hours_end`), the reason says so;
-   * - **once:** the dedupe key's unique index, `ON CONFLICT DO NOTHING`.
+   * - **once:** the dedupe key's unique index, `ON CONFLICT DO NOTHING`;
+   * - **people only (D-610):** the database takes a robot's row back without a
+   *   word, and this answer would still name it as written.
    *
    * Sourceless only, and the caller refuses a kind with an hourly cap (both
    * are `emit`'s): the block guard can refuse only a row with a source, and
@@ -220,7 +222,7 @@ export class PostgresNotificationsStore {
          SELECT DISTINCT a.user_id,
                 CASE WHEN $8::boolean THEN quiet_hours_end(a.user_id, now()) END AS quiet_until
            FROM unnest($1::uuid[]) AS a (user_id)
-           JOIN user_account u ON u.id = a.user_id
+           JOIN person_account u ON u.id = a.user_id
           WHERE coalesce((SELECT p.in_product FROM notification_preference p
                            WHERE p.user_id = a.user_id AND p.kind = $2), $4::boolean)
             AND NOT EXISTS (SELECT 1 FROM notification_mute m
