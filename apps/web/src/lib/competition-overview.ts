@@ -124,7 +124,7 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
  * The round the Overview shows (T-1385): the one a live match belongs to,
- * else the next scheduled match's, with every match of that round played or
+ * the page's own round first when two are being played (D-640 point 5), else the next scheduled match's, with every match of that round played or
  * not; when the season has nothing left to play, its last round. A
  * catch-up match of a round the season has moved past names its round only
  * when nothing else is to come (T-2053, as `defaultRound`). A match
@@ -142,8 +142,10 @@ export function currentMatchweek(
   // zone the rounds are built in does not change the answer (review 2026-12-08, minor 4).
   const rounds = seasonRounds(locale, page, 'UTC');
   const past = new Set([...movedPast(rounds)].flatMap((r) => r.fixtures));
+  const live = (f: SeasonFixture): boolean => f.status === 'live';
   const anchor =
-    page.fixtures.find((f) => f.status === 'live') ??
+    defaultRound(rounds)?.fixtures.find(live) ??
+    page.fixtures.find(live) ??
     page.fixtures.find((f) => toCome(f) && !past.has(f)) ??
     page.fixtures.find((f) => toCome(f)) ??
     page.results[0];

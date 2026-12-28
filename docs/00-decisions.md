@@ -1489,7 +1489,7 @@ Accepted · 2026-12-28 · T-2393 · Amends D-497 (point 1, and what it calls a r
 2. A match with no new date, one awaiting an update, and one to be played after the next match of the rounds not moved past are not in it: they are in their own round, as before.
 3. The round shown is never in the card, since it lists its own matches. Another round the reader picks stands alone. With no such match there is no card and no sentence.
 4. A later round moves the season past the ones before it only when it has at least half as many results as the stage's rounds commonly have matches (their median, so one unusually large round changes nothing). D-497 asked for one result with nothing left to come, so one match brought forward, its round stored with it alone or with the rest postponed, would have headed whole ordinary rounds "Rearranged matches".
-5. While a match of a round moved past and one of a round that is not are both being played, the page opens on the second and the card holds the first. D-497 opened on the first of the two in the season's order, and the other was on neither list.
+5. While a match of a round moved past and one of a round that is not are both being played, the page opens on the second, its header names that one, and the card holds the first. D-497 opened on the first of the two in the season's order, and the other was on neither list.
 
 **Rejected.** *Opening on the earliest match's round*: D-497 left that for its reasons, a page headed "Matchweek 11" in December. *A line saying "2 matches come sooner"*: it names the lack and sends the reader to a menu for the matches. *Mixing them into the round's list*: a match would stand under a round it is not of.
 

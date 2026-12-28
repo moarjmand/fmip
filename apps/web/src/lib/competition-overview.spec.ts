@@ -916,8 +916,11 @@ describe('the season round by round (T-1636, D-298)', () => {
     it('opens on the current round while it and a match put off are both being played', () => {
       const late = mw(13, '2027-01-12T12:00:00.000Z', { id: 'late', status: 'live' });
       const own = mw(18, '2027-01-12T13:00:00.000Z', { id: 'own', status: 'live' });
-      const rounds = at([late, own, mw(18, '2027-01-13T13:00:00.000Z')]);
+      const fixtures = [late, own, mw(18, '2027-01-13T13:00:00.000Z')];
+      const rounds = at(fixtures);
       expect(defaultRound(rounds)?.label).toBe('Matchweek 18');
+      // The header names the same round.
+      expect(currentMatchweek('en', { results, fixtures })?.label).toBe('Matchweek 18');
       expect(ids(rounds)).toEqual([['Matchweek 13', 'late']]);
     });
 
