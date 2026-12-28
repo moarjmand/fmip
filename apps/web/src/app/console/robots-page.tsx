@@ -30,6 +30,7 @@ import {
   robotOffer,
   robotReason,
   robotSection,
+  ruleWords,
 } from './robot-words';
 import { SiteChange, SiteForms, SiteReadAt, SiteSaid, SiteStale } from './site-change';
 import { Mark } from './site-mark';
@@ -433,7 +434,7 @@ function RobotCard({ robot, now }: { robot: ConsoleRobot; now: string }) {
         </h3>
         <States robot={robot} />
       </div>
-      <p className="flex-1 text-sm text-fg">{t.lang === 'fa' ? robot.rule.fa : robot.rule.en}</p>
+      <p className="flex-1 text-sm text-fg">{ruleWords(robot.rule, t)}</p>
       <div className="flex flex-col gap-1">
         <LastAnswer robot={robot} now={now} />
         <LastChange robot={robot} />
@@ -477,9 +478,7 @@ export function RobotPage({
         <SiteSaid section={robotSection(robot.name)} />
         <div className="flex flex-col gap-3">
           <States robot={robot} />
-          <p className="max-w-measure text-sm text-fg">
-            {t.lang === 'fa' ? robot.rule.fa : robot.rule.en}
-          </p>
+          <p className="max-w-measure text-sm text-fg">{ruleWords(robot.rule, t)}</p>
           <p className="text-xs text-muted">
             {t(
               `نسخه‌ی ${t.n(robot.rule.version)} قاعده، از ${t.when(now?.since ?? robot.rule.since, false)}.`,
@@ -503,7 +502,7 @@ export function RobotPage({
                         `Version ${t.n(rule.version)}, since ${t.when(rule.since, false)}`,
                       )}
                     </span>
-                    <p className="text-fg">{t.lang === 'fa' ? rule.fa : rule.en}</p>
+                    <p className="text-fg">{ruleWords(rule, t)}</p>
                   </li>
                 ))}
               </ul>

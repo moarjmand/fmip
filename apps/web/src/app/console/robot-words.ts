@@ -111,6 +111,10 @@ export const ROBOT_CHANGE_REASONS: Record<'robot-stop' | 'robot-hide', readonly 
   ],
 };
 
+/** A rule as it is read; a score in it never breaks across two lines. */
+export const ruleWords = (rule: { en: string; fa: string }, t: ConsoleT): string =>
+  (t.lang === 'fa' ? rule.fa : rule.en).replace(/(?<=\p{Nd})–(?=\p{Nd})/gu, '\u2060–\u2060');
+
 /** Where what became of a change is said: beside the robot it was made to, or beside all of them. */
 export const robotSection = (target: string): RobotSection => `robot-${target}`;
 

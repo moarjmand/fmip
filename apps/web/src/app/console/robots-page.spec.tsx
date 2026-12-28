@@ -133,7 +133,11 @@ describe('all of them (T-2363)', () => {
       'جدا از مدل پیش‌بینی و جدا از امتیاز کاربران',
     ])
       expect(html, words).toContain(words);
-    for (const robot of ROBOT_DATA) expect(html, robot.name).toContain(robot.rule_fa);
+    for (const robot of ROBOT_DATA)
+      expect(html.replaceAll('\u2060', ''), robot.name).toContain(robot.rule_fa);
+    // A score in a rule never breaks across two lines.
+    expect(html).toMatch(/[۰-۹]\u2060–\u2060[۰-۹]/);
+    expect(html).not.toMatch(/[۰-۹]–[۰-۹]\./);
   });
 
   it('orders the records by their share, and only counts those too small for one', () => {
