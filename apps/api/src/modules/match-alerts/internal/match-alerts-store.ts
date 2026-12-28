@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { MatchAlertKind } from '@fmip/contracts';
 import { Pool } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
@@ -41,22 +41,32 @@ export interface TeamNewsReading {
  */
 @Injectable()
 export class MatchAlertsStore {
+  private readonly log = new Logger(MatchAlertsStore.name);
+
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
     private readonly names: LocalisedNamesService,
   ) {}
 
-  /** The two sides as an alert calls them: its words are English, so by their names there (T-2398). */
+  /**
+   * The two sides as an alert calls them: its words are English, so by their names there (T-2398).
+   * A failed look for a name leaves the stored one: a reading lost here would lose the goal, since
+   * the next one already holds the new score.
+   */
   private async sides(row: {
     home_id: string;
     home: string;
     away_id: string;
     away: string;
   }): Promise<{ home: string; away: string }> {
-    const named = await this.names.localise(
-      { home: { id: row.home_id, name: row.home }, away: { id: row.away_id, name: row.away } },
-      'en',
-    );
+    const stored = {
+      home: { id: row.home_id, name: row.home },
+      away: { id: row.away_id, name: row.away },
+    };
+    const named = await this.names.localise(stored, 'en').catch((error: unknown) => {
+      this.log.warn(`the sides' names were not read: ${String(error)}`);
+      return stored;
+    });
     return { home: named.home.name, away: named.away.name };
   }
 

@@ -10,7 +10,7 @@ import type {
 } from '@fmip/ingestion';
 import { Queue } from 'bullmq';
 import { Pool } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DatabaseModule } from '../../database/database.module';
 import { OUTBOUND_DELIVERY, type OutboundPush } from '../delivery/delivery.port';
 import { IngestionJobsService } from '../ingestion/ingestion-jobs.service';
@@ -322,11 +322,14 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         [HOME],
       );
       try {
-        // Its own names service: the module's keeps what it found for a minute.
-        const fresh = new MatchAlertsStore(pool, new LocalisedNamesService(pool));
+        const names = new LocalisedNamesService(pool);
+        const fresh = new MatchAlertsStore(pool, names);
         const teams = { home: 'Alert Town', away: 'Alert Away' };
         expect((await fresh.reading(FIXTURE))?.teams).toEqual(teams);
         expect((await fresh.teamNews(FIXTURE))?.teams).toEqual(teams);
+        // A name that cannot be read costs the spelling, never the alert.
+        vi.spyOn(names, 'localise').mockRejectedValue(new Error('the names are away'));
+        expect((await fresh.reading(FIXTURE))?.teams.home).toBe('Alert Home');
       } finally {
         await pool.query(`DELETE FROM entity_alias WHERE entity_id = $1`, [HOME]);
       }
