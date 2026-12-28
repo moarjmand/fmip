@@ -3,11 +3,15 @@ import { Test } from '@nestjs/testing';
 import type { Transport, TransportResponse } from '@fmip/ingestion';
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DatabaseModule } from '../../database/database.module';
 import { NEWS_TRANSPORT } from './internal/news-transport';
+import { PostgresNewsStore } from './internal/news-store';
+import { PostgresStoryLabelStore } from './internal/story-label-store';
+import { NewsClusteringService } from './news-clustering.service';
 import { NewsIngestionService } from './news-ingestion.service';
 import { NewsModule } from './news.module';
+import { StoryTypeAlertsService } from './story-type-alerts.service';
 
 /**
  * The news job against the real schema (T-142, D-061), with every response
@@ -33,6 +37,8 @@ const REGULAR_SEASON = '00000000-0000-4000-8000-000000000401';
 const HOME = randomUUID();
 const AWAY = randomUUID();
 const MATCH = randomUUID();
+/** Who hid a story here. */
+const ADMIN = randomUUID();
 const HOME_NAME = `Testville Rovers ${RUN}`;
 const AWAY_NAME = `Otherton Athletic ${RUN}`;
 
@@ -116,6 +122,27 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('news ingesti
       [sourceId],
     );
 
+  /** A report an item left with words sixteen minutes old and a story with no original. */
+  const leftOver = async (
+    sourceId: string,
+    externalId: string,
+    headline: string,
+    hoursAgo: number,
+  ): Promise<string> => {
+    const { rows } = await pool.query<{ id: string }>(
+      `WITH s AS (INSERT INTO story DEFAULT VALUES RETURNING id)
+       INSERT INTO article (source_id, story_id, external_id, url)
+       SELECT $1, s.id, $2, 'https://scripted.test/' || $2 FROM s RETURNING id`,
+      [sourceId, externalId],
+    );
+    await pool.query(
+      `INSERT INTO article_version (article_id, language, version_number, headline, published_at, created_at)
+       VALUES ($1, 'en', 1, $2, now() - make_interval(hours => $3), now() - interval '16 minutes')`,
+      [rows[0]!.id, headline, hoursAgo],
+    );
+    return rows[0]!.id;
+  };
+
   const fetches = (sourceId: string) =>
     pool.query<{ status: string; items_seen: number; items_written: number; error: string | null }>(
       `SELECT status, items_seen, items_written, error FROM news_fetch WHERE source_id = $1 ORDER BY started_at`,
@@ -161,6 +188,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('news ingesti
     await pool.query(
       `DELETE FROM story WHERE NOT EXISTS (SELECT 1 FROM article a WHERE a.story_id = story.id)`,
     );
+    await pool.query(`DELETE FROM user_account WHERE id = $1`, [ADMIN]);
     await pool.query(`DELETE FROM fixture WHERE id = $1`, [MATCH]);
     await pool.query(`DELETE FROM entity_alias WHERE entity_id IN ($1, $2)`, [HOME, AWAY]);
     await pool.query(`DELETE FROM team WHERE id IN ($1, $2)`, [HOME, AWAY]);
@@ -369,6 +397,171 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('news ingesti
       [a, b],
     );
     expect(empty.rows[0].n).toBe(0);
+  });
+
+  it('goes on past an item that fails, and places its story later (T-2396)', async () => {
+    const url = `https://scripted.test/faulty-${RUN}.xml`;
+    const guids = ['before', 'faulty', 'after'].map((name) => `${name}-${RUN}`);
+    transport.answers.set(url, {
+      status: 200,
+      body: feedOf(guids.map((guid) => ({ headline: `A report of its own, ${guid}`, guid }))),
+    });
+    const id = await source('summary', url);
+    const src = (await pool.query(`SELECT * FROM news_source WHERE id = $1`, [id])).rows[0];
+    const clustering = app.get(NewsClusteringService);
+    const place = clustering.place.bind(clustering);
+    let placing = 0;
+    const spy = vi.spyOn(clustering, 'place').mockImplementation(async (article, firstSeen) => {
+      placing += 1;
+      if (placing === 2) throw new Error('canceling statement due to statement timeout');
+      return place(article, firstSeen);
+    });
+    expect(await service.fetchSource(src)).toMatchObject({
+      itemsSeen: 3,
+      itemsWritten: 2,
+      partial:
+        '1 item(s) could not be written; the first: canceling statement due to statement timeout',
+    });
+    spy.mockRestore();
+    expect((await fetches(id)).rows).toMatchObject([
+      { status: 'partial', items_seen: 3, items_written: 2 },
+    ]);
+    expect((await versions(id)).rows).toHaveLength(3);
+
+    const unplaced = async () =>
+      (
+        await pool.query<{ external_id: string }>(
+          `SELECT a.external_id FROM article a JOIN story s ON s.id = a.story_id
+            WHERE a.source_id = $1 AND s.promoted_article_id IS NULL`,
+          [id],
+        )
+      ).rows.map((r) => r.external_id);
+    // The feed says the same again: nothing new to write, and the story still has no original.
+    expect(await service.fetchSource(src)).toMatchObject({ itemsWritten: 0, partial: null });
+    expect(await unplaced()).toEqual([guids[1]]);
+    // One left so earlier gets its place, after the hour's reading and with no follower told; this
+    // one's words are a moment old, and a run may still be at it.
+    const older = await leftOver(id, `older-${RUN}`, `An older report of its own, ${RUN}`, 48);
+    const hidden = await leftOver(id, `hidden-${RUN}`, `A hidden report, ${RUN}`, 48);
+    await pool.query(
+      `WITH admin AS (
+         INSERT INTO user_account
+           (id, username, display_name, email, country_id, preferred_language, timezone,
+            accepted_rules_at, email_verified_at)
+         VALUES ($2, $3::text, 'News admin', $3 || '@example.test', $4, 'en', 'Europe/London',
+                 now(), now()) RETURNING id)
+       INSERT INTO story_hidden (story_id, reason, hidden_by)
+       SELECT a.story_id, 'spec', admin.id FROM article a, admin WHERE a.id = $1`,
+      [hidden, ADMIN, `news_${RUN}`, ENGLAND],
+    );
+    expect(await unplaced()).toHaveLength(3);
+    const told = vi.spyOn(app.get(StoryTypeAlertsService), 'tell');
+    // It gains a type, which tells followers of a fresh report and not of a late one.
+    const typed = vi
+      .spyOn(app.get(PostgresStoryLabelStore), 'refreshPublisher')
+      .mockResolvedValue('labelled');
+    transport.answers.set(url, { status: 200, body: feedOf([]) });
+    await service.fetchAll();
+    expect((await unplaced()).sort()).toEqual([guids[1], `hidden-${RUN}`].sort());
+    const { rows } = await pool.query<{ story_id: string }>(
+      `SELECT story_id FROM article WHERE id = $1`,
+      [older],
+    );
+    expect(typed).toHaveBeenCalledWith(rows[0]!.story_id);
+    expect(told).not.toHaveBeenCalledWith(rows[0]!.story_id);
+    typed.mockRestore();
+    told.mockRestore();
+  });
+
+  it('keeps together two left-over reports that repeat each other and a placed one (T-2396)', async () => {
+    const headline = `The same words from three publishers ${RUN}`;
+    const [a, b, c] = await Promise.all(
+      ['a', 'b', 'c'].map((name) =>
+        source('summary', `https://scripted.test/same-${name}-${RUN}.xml`),
+      ),
+    );
+    // The first joins the second's story, the older; the second's own oldest twin is the third's.
+    const first = await leftOver(a!, `same-a-${RUN}`, headline, 10);
+    const second = await leftOver(b!, `same-b-${RUN}`, headline, 30);
+    const third = await leftOver(c!, `same-c-${RUN}`, headline, 20);
+    await pool.query(
+      `UPDATE story SET promoted_article_id = $1 WHERE id = (SELECT story_id FROM article WHERE id = $1)`,
+      [third],
+    );
+    const list = vi
+      .spyOn(app.get(PostgresNewsStore), 'leftOver')
+      .mockResolvedValue([first, second]);
+    expect(await service.placeLeftOver()).toBe(2);
+    list.mockRestore();
+    const { rows } = await pool.query<{ id: string; story_id: string; original_in: string | null }>(
+      `SELECT a.id, a.story_id, p.story_id AS original_in
+         FROM article a JOIN story s ON s.id = a.story_id
+         LEFT JOIN article p ON p.id = s.promoted_article_id
+        WHERE a.id = ANY ($1::uuid[])`,
+      [[first, second, third]],
+    );
+    // Every story's original is a report of that story.
+    for (const row of rows) expect(row.original_in).toBe(row.story_id);
+    const storyOf = (id: string) => rows.find((r) => r.id === id)!.story_id;
+    expect(storyOf(first)).toBe(storyOf(second));
+  });
+
+  it('stops at a story left over that cannot be placed, and does not fail the hour (T-2396)', async () => {
+    const id = await source('summary', `https://scripted.test/stuck-${RUN}.xml`);
+    const stuck = await leftOver(id, `stuck-${RUN}`, `A stuck report, ${RUN}`, 48);
+    const list = vi.spyOn(app.get(PostgresNewsStore), 'leftOver');
+    const place = vi.spyOn(app.get(NewsClusteringService), 'place');
+    list.mockResolvedValueOnce([stuck, stuck]);
+    place.mockRejectedValue(new Error('canceling statement due to statement timeout'));
+    expect(await service.placeLeftOver()).toBe(0);
+    expect(place).toHaveBeenCalledTimes(1);
+    list.mockRejectedValueOnce(new Error('connection refused'));
+    expect(await service.placeLeftOver()).toBe(0);
+    list.mockRestore();
+    place.mockRestore();
+  });
+
+  it('stops after five failures in a row and keeps what it had written (T-2396)', async () => {
+    const url = `https://scripted.test/away-${RUN}.xml`;
+    const items = Array.from({ length: 7 }, (_, i) => ({
+      headline: `Before the database went, ${i} ${RUN}`,
+      guid: `away-${i}-${RUN}`,
+    }));
+    transport.answers.set(url, { status: 200, body: feedOf(items) });
+    const id = await source('summary', url);
+    const src = (await pool.query(`SELECT * FROM news_source WHERE id = $1`, [id])).rows[0];
+    const clustering = app.get(NewsClusteringService);
+    const place = clustering.place.bind(clustering);
+    const spy = vi
+      .spyOn(clustering, 'place')
+      .mockRejectedValue(new Error('connection refused'))
+      .mockImplementationOnce(place);
+    const report = await service.fetchSource(src);
+    expect(spy).toHaveBeenCalledTimes(6);
+    spy.mockRestore();
+    expect(report).toMatchObject({ itemsSeen: 7, itemsWritten: 1 });
+    expect(report.partial).toContain('connection refused');
+    expect((await fetches(id)).rows).toMatchObject([
+      { status: 'partial', items_seen: 7, items_written: 1 },
+    ]);
+  });
+
+  it('fails the run when every item fails, as when the database is away (T-2396)', async () => {
+    const url = `https://scripted.test/all-faulty-${RUN}.xml`;
+    transport.answers.set(url, {
+      status: 200,
+      body: feedOf([{ headline: `Lost ${RUN}`, guid: `lost-${RUN}` }]),
+    });
+    const id = await source('summary', url);
+    const src = (await pool.query(`SELECT * FROM news_source WHERE id = $1`, [id])).rows[0];
+    const spy = vi
+      .spyOn(app.get(NewsClusteringService), 'place')
+      .mockRejectedValue(new Error('connection refused'));
+    expect(await service.fetchSource(src)).toMatchObject({ partial: 'connection refused' });
+    spy.mockRestore();
+    expect((await fetches(id)).rows).toMatchObject([
+      { status: 'failed', error: 'connection refused' },
+    ]);
   });
 
   it('does not read a dropped source at all', async () => {
