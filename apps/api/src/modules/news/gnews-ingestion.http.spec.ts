@@ -232,6 +232,47 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('gnews ingest
     expect((await fetches(id)).rows.map((r) => r.status)).toEqual(['partial', 'partial']);
   });
 
+  it('goes on past an article that fails, and keeps the key out of the reason (T-2396)', async () => {
+    const id = await aggregator();
+    const article = (n: number): Article => ({
+      title: `Guarded ${n} ${RUN}`,
+      url: `https://guarded-${RUN}.example/a/${n}`,
+      source: { name: `Guarded ${RUN}`, url: `https://guarded-${RUN}.example` },
+    });
+    transport.answer([article(1), article(2)]);
+    const spy = vi
+      .spyOn(service['gnews'], 'publisher')
+      .mockRejectedValueOnce(new Error(`refused with ${KEY}`));
+    expect(await service.run(ON, id)).toMatchObject({
+      itemsSeen: 2,
+      itemsWritten: 1,
+      partial: '1 item(s) could not be written; the first: refused with [key]',
+    });
+    spy.mockRestore();
+    expect((await filed(id)).rows.map((r) => r.headline)).toEqual([`Guarded 2 ${RUN}`]);
+  });
+
+  it('stops after five failures in a row and keeps what it had written (T-2396)', async () => {
+    const id = await aggregator();
+    transport.answer(
+      Array.from({ length: 7 }, (_, n) => ({
+        title: `Away ${n} ${RUN}`,
+        url: `https://away-${RUN}.example/a/${n}`,
+        source: { name: `Away ${RUN}`, url: `https://away-${RUN}.example` },
+      })),
+    );
+    const gnews = service['gnews'];
+    const publisher = gnews.publisher.bind(gnews);
+    const spy = vi
+      .spyOn(gnews, 'publisher')
+      .mockRejectedValue(new Error('connection refused'))
+      .mockImplementationOnce(publisher);
+    const report = await service.run(ON, id);
+    expect(spy).toHaveBeenCalledTimes(6);
+    spy.mockRestore();
+    expect(report).toMatchObject({ itemsSeen: 7, itemsWritten: 1 });
+  });
+
   it('does not write a page another source already carries', async () => {
     const id = await aggregator();
     const feed = await pool.query<{ id: string }>(
