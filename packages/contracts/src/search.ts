@@ -84,7 +84,8 @@ export interface StorySearchResult {
   source_name: string;
   /** The publisher's own page. */
   url: string;
-  published_at: string;
+  /** `null` when the publisher gave none, as on the news pages (T-2409). */
+  published_at: string | null;
   score: number;
 }
 
