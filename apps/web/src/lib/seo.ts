@@ -17,6 +17,7 @@ import {
 import { t } from '../i18n/messages';
 import { demonstrationTitle, isDemonstrationData } from './demonstration';
 import { DESCRIPTION_LIMIT } from './match-meta';
+import { clubClaim } from './player';
 import { resultLine } from './scores';
 import { isSiteNoindex } from './site-noindex';
 import { CARD_SIZE, cardAlt } from './share-card';
@@ -389,23 +390,16 @@ export function competitionJsonLd(
   };
 }
 
-/**
- * The club the page's own header names with certainty (T-2403): a spell, a
- * squad list or a recorded move. One known only from a line-up is left out:
- * the header says so beside it, and structured data has no place to.
- */
-function clubOf(page: Pick<PlayerPage, 'club' | 'current_spell'>) {
-  if (page.club === undefined) return page.current_spell?.team ?? null;
-  return page.club.coverage === 'available' ? (page.club.data?.team ?? null) : null;
-}
-
 export function playerJsonLd(
   locale: string,
   page: Pick<PlayerPage, 'person' | 'club' | 'current_spell'>,
   origin = siteUrl(),
 ): JsonLd {
   const p = page.person;
-  const club = clubOf(page);
+  // A club known only from a line-up is no membership (T-2403): the header says
+  // what names it, and this record has no place to.
+  const claim = clubClaim(page);
+  const club = claim !== null && claim.basis !== 'lineup' ? claim.team : null;
   return {
     '@context': CONTEXT,
     '@type': 'Person',
@@ -489,14 +483,14 @@ export function teamBreadcrumbJsonLd(
   return trail(locale, [{ name: t.localised_name ?? t.name, path: `/team/${t.id}` }], origin);
 }
 
-/** Home, the player's club when the page is sure of it, the player (T-2403). */
+/** Home, the club the page's header leads to when it names one, the player (T-2403). */
 export function playerBreadcrumbJsonLd(
   locale: string,
   page: Pick<PlayerPage, 'person' | 'club' | 'current_spell'>,
   origin = siteUrl(),
 ): JsonLd {
   const p = page.person;
-  const club = clubOf(page);
+  const club = clubClaim(page)?.team ?? null;
   return trail(
     locale,
     [
