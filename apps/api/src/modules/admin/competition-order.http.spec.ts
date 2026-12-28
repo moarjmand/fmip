@@ -4,6 +4,7 @@ import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fa
 import type {
   AdminCompetitionsResponse,
   ApiError,
+  AuditResponse,
   SetCompetitionOrderResponse,
 } from '@fmip/contracts';
 import { Pool } from 'pg';
@@ -167,6 +168,39 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('competition 
       previous: { display_order: null },
       next: { display_order: FIRST },
     });
+  });
+
+  it('lists a save of many competitions as one record with its count, and a member’s rows apart (T-2408)', async () => {
+    const save = async (reason: string, rows: readonly (readonly [string, string, string])[]) => {
+      await pool.query(
+        `INSERT INTO audit_log (actor_id, action, target_type, target_id, reason, previous, next)
+         SELECT $1, action, type, id, $2, '{}', '{}'
+           FROM unnest($3::text[], $4::text[], $5::text[]) AS r (action, type, id)`,
+        [admin.id, reason, rows.map((r) => r[0]), rows.map((r) => r[1]), rows.map((r) => r[2])],
+      );
+    };
+    const order = 'catalog.competition_order_set';
+    const whole = `The whole list ${RUN}`;
+    await save(`Alone ${RUN}`, [[order, 'competition', alpha]]);
+    await save(whole, [
+      ...Array.from({ length: 60 }, () => [order, 'competition', randomUUID()] as const),
+      ['user.status', 'user_account', member.id],
+    ]);
+
+    const read = async (query: string) =>
+      (await inject('GET', `/admin/audit?${query}`, admin.cookie))
+        .json<AuditResponse>()
+        .records.filter((r) => r.reason.endsWith(RUN))
+        .map((r) => [r.action, r.reason, r.rows]);
+    // Three records of the newest rows, though the order's save wrote sixty.
+    expect((await read('limit=50')).sort()).toEqual(
+      [
+        [order, `Alone ${RUN}`, 1],
+        [order, whole, 60],
+        ['user.status', whole, 1],
+      ].sort(),
+    );
+    expect(await read(`member=${member.id}`)).toEqual([['user.status', whole, 1]]);
   });
 
   it('clears a place with null, recording the one it had', async () => {

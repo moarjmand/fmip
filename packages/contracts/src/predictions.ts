@@ -270,7 +270,7 @@ export const PREDICTION_SHARE_TOKEN = /^[A-Za-z0-9_-]{22}$/;
  */
 export interface CalledItCard {
   fixture_id: string;
-  /** Canonical (English) names: the card's words stay English (T-1309, T-1506). */
+  /** The names the English pages show: the card's words stay English (T-1309, T-1506, T-2405). */
   competition: string;
   round: string | null;
   home: { name: string; short_name: string | null };

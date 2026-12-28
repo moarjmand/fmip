@@ -29,11 +29,17 @@ export interface MessageRow {
   card_id: string | null;
 }
 
-/** What a card resolves to. One row per shared entity, read now, never stored. */
-export interface FixtureCardRow {
-  id: string;
+/** The two sides a card names, by their ids too, so the reader's names can be put on them. */
+export interface CardSides {
+  home_id: string;
   home: string;
+  away_id: string;
   away: string;
+}
+
+/** What a card resolves to. One row per shared entity, read now, never stored. */
+export interface FixtureCardRow extends CardSides {
+  id: string;
   home_goals: number | null;
   away_goals: number | null;
   status: string;
@@ -47,11 +53,9 @@ export interface NamedCardRow {
   short_name: string | null;
 }
 
-export interface PredictionCardRow {
+export interface PredictionCardRow extends CardSides {
   id: string;
   fixture_id: string;
-  home: string;
-  away: string;
   outcome: string;
   confidence: number;
   by: string;
@@ -882,8 +886,8 @@ export class CardStore {
     if (ids.length === 0) return new Map();
     const { rows } = await this.pool.query<FixtureCardRow>(
       `SELECT f.id,
-              home_team.name AS home,
-              away_team.name AS away,
+              home_team.id AS home_id, home_team.name AS home,
+              away_team.id AS away_id, away_team.name AS away,
               s.home AS home_goals,
               s.away AS away_goals,
               f.status,
@@ -939,8 +943,8 @@ export class CardStore {
     const { rows } = await this.pool.query<PredictionCardRow>(
       `SELECT up.id,
               up.fixture_id,
-              home_team.name AS home,
-              away_team.name AS away,
+              home_team.id AS home_id, home_team.name AS home,
+              away_team.id AS away_id, away_team.name AS away,
               v.outcome,
               v.confidence,
               u.username AS by

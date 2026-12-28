@@ -24,9 +24,22 @@ function first(value: unknown): string | undefined {
   return typeof v === 'string' && v.trim() !== '' ? v.trim() : undefined;
 }
 
-/** Collapses runs of whitespace; the store folds accents and case itself. */
+/**
+ * Collapses runs of whitespace; the store folds accents and case itself. A
+ * control character (a NUL is an error to Postgres) counts as whitespace.
+ */
 export function normaliseQuery(raw: string): string {
-  return raw.trim().replace(/\s+/g, ' ');
+  return raw.replace(/[\s\p{Cc}]+/gu, ' ').trim();
+}
+
+/**
+ * Whether a query has anything a name could match (T-2406): a letter or a
+ * digit, the Arabic stretch mark not counted, since `search_key` drops it. An
+ * index of three-letter pieces has none to look for otherwise, so every
+ * headline would be read.
+ */
+export function hasSomethingToFind(q: string): boolean {
+  return /[\p{L}\p{N}]/u.test(q.replaceAll('\u0640', ''));
 }
 
 export function parseSearchQuery(raw: Record<string, unknown>): ParsedSearchQuery {

@@ -8,7 +8,7 @@ import type {
 } from '@fmip/contracts';
 import { SEARCH_ENTITY_TYPES } from '@fmip/contracts';
 import { IntelligenceService } from '../intelligence/intelligence.service';
-import { SearchService } from '../search/search.service';
+import { hasSomethingToFind, SearchService } from '../search/search.service';
 
 /** The standing instruction: stable across every question, so the provider can cache it. */
 export const INTENT_SYSTEM = [
@@ -58,7 +58,7 @@ export class AskService {
 
   /**
    * `beforeModel` runs only when the model is about to be asked -- never for
-   * a known name or without a model -- so a name searched costs no ceiling.
+   * a known name, for signs alone or without a model -- so a name searched costs no ceiling.
    */
   async ask(
     question: string,
@@ -81,6 +81,8 @@ export class AskService {
     const top = plain.results[0];
     if (top !== undefined && top.score >= KNOWN_NAME_SCORE) return keywords('known_name');
     if (this.intelligence.describe().absent) return keywords('no_model');
+    // Signs alone name nothing: no model is asked, no ceiling spent (T-2409).
+    if (!hasSomethingToFind(question)) return keywords('nothing_named');
 
     await beforeModel();
     const answer = await this.intelligence.complete({

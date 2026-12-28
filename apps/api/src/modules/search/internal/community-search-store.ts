@@ -3,6 +3,7 @@ import type { GroupSearchResult, MemberSearchResult, StorySearchResult } from '@
 import { hiddenHeadline, notFootballOf } from '@fmip/ingestion';
 import { Pool } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
+import { prefixOf } from './prefix';
 import { MIN_SIMILARITY, queryAtMinSimilarity } from './search-store';
 
 /** Rows read past a search's limit, for the headlines D-413 and D-426 leave out (T-1818, T-1833). */
@@ -52,7 +53,7 @@ export class PostgresCommunitySearchStore {
       language: string;
       source_name: string;
       url: string;
-      published_at: Date;
+      published_at: Date | null;
       score: string;
       summary: string | null;
       categories: string[] | null;
@@ -66,7 +67,7 @@ export class PostgresCommunitySearchStore {
          SELECT DISTINCT mv.article_id
            FROM article_version mv
           WHERE search_key($1) <% search_key(mv.headline)
-             OR search_key(mv.headline) LIKE search_key($1) || '%'
+             OR search_key(mv.headline) LIKE ${prefixOf('search_key($1)')}
        ),
        candidates AS (
          SELECT ma.story_id AS id FROM article ma JOIN matching m ON m.article_id = ma.id
@@ -80,7 +81,7 @@ export class PostgresCommunitySearchStore {
                 a.id AS article_id,
                 GREATEST(
                   word_similarity(q.key, search_key(v.headline)),
-                  CASE WHEN search_key(v.headline) LIKE q.key || '%' THEN 1 ELSE 0 END
+                  CASE WHEN search_key(v.headline) LIKE ${prefixOf('q.key')} THEN 1 ELSE 0 END
                 ) AS score
            FROM story s
            JOIN candidates cs ON cs.id = s.id
@@ -107,7 +108,7 @@ export class PostgresCommunitySearchStore {
                      WHERE m.story_id = hits.story_id) AS entity_types
          FROM hits
         WHERE score >= $3
-        ORDER BY score DESC, published_at DESC, story_id
+        ORDER BY score DESC, published_at DESC NULLS LAST, story_id
         LIMIT $2`,
       [q, limit + HIDDEN_HEADROOM, MIN_SIMILARITY, locale],
     );
@@ -135,7 +136,7 @@ export class PostgresCommunitySearchStore {
       language: r.language,
       source_name: r.source_name,
       url: r.url,
-      published_at: r.published_at.toISOString(),
+      published_at: r.published_at?.toISOString() ?? null,
       score: Number(r.score),
     }));
   }
@@ -154,8 +155,8 @@ export class PostgresCommunitySearchStore {
                 (SELECT count(*)::int FROM group_member m WHERE m.group_id = g.id) AS member_count,
                 GREATEST(
                   word_similarity(q.key, search_key(g.name)),
-                  CASE WHEN search_key(g.name) LIKE q.key || '%' THEN 1 ELSE 0 END,
-                  CASE WHEN g.slug LIKE q.key || '%' THEN 1 ELSE 0 END
+                  CASE WHEN search_key(g.name) LIKE ${prefixOf('q.key')} THEN 1 ELSE 0 END,
+                  CASE WHEN g.slug LIKE ${prefixOf('q.key')} THEN 1 ELSE 0 END
                 ) AS score
            FROM user_group g CROSS JOIN q
           WHERE g.visibility IN ('public', 'discoverable') AND g.closed_at IS NULL
@@ -187,8 +188,8 @@ export class PostgresCommunitySearchStore {
          SELECT u.username, u.display_name,
                 GREATEST(
                   word_similarity(q.key, search_key(u.display_name)),
-                  CASE WHEN search_key(u.display_name) LIKE q.key || '%' THEN 1 ELSE 0 END,
-                  CASE WHEN u.username LIKE q.key || '%' THEN 1 ELSE 0 END
+                  CASE WHEN search_key(u.display_name) LIKE ${prefixOf('q.key')} THEN 1 ELSE 0 END,
+                  CASE WHEN u.username LIKE ${prefixOf('q.key')} THEN 1 ELSE 0 END
                 ) AS score
            FROM user_account u
            CROSS JOIN q
