@@ -1368,7 +1368,7 @@ Accepted · 2026-12-27 · T-2400 · Supersedes D-262's wordmark and mark in the 
 
 *Rejected:* the logo's own ball in the icon (its lines run into a grey disc at 32px), the letter S under the roof (it is not in the logo as a sign of its own), and an amber ball (amber is the site's accent, not the logo's).
 
-The clips follow (T-2414): they carry the same paths, held to the site's by a test, as template 2.1.0. A clip already rendered keeps the look it was approved in.
+The clips follow (T-2414): they carry the same paths, held to the site's by a test, as template 2.1.0. A clip already rendered keeps its look, approved or still waiting: `SOCIAL_VIDEO_TEMPLATE_VERSIONS` is not raised, because one post was waiting on the day and the renderer is built after the API, so the older renderer could have drawn a clip under the new number.
 
 
 ## D-601 — How our posts' counts are read against each other: few claims, each with its posts
@@ -1733,6 +1733,7 @@ Accepted · 2026-12-29 · T-2367, T-2368 · Builds on D-610 point 9 · Touches C
 2. A pick that waits for the e-mail confirmation is no prediction, and opens nothing.
 3. The robots' picks on a match are listed one by one. There is no majority, no share and no sum of them: twelve rules on the same facts would read as a forecast, which they are not (rule 6).
 4. A robot has no favourite teams. None is kept, and one would be made up (rule 3).
+5. A pick set aside because the match's two sides were turned round (D-645) is on no visitor's page and in no count there: under the sides as they stand now it would say the opposite of what the robot said. The console keeps it, void, with its reason, and it was never in the robot's record.
 
 **Accepted.** A match postponed and past its old kick-off is locked until it has a new one. In between the robot's pick is public, as every member's is; with the new date it is held back again. A member may see a robot's pick after their own and then change theirs: the rule protects the first answer, as the community's split does (D-206).
 

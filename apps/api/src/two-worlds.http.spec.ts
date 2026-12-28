@@ -153,6 +153,12 @@ const ROUTES: Record<string, Row> = {
 
   // Where a robot shown to readers is found, by its own name.
   'GET /robots': { shown: 'the robots that are shown, each with its own record (T-2366)' },
+  'GET /fixtures/:fixtureId/robots': {
+    shown: 'the robots’ picks on a match, under their own name and in no other answer (T-2368)',
+  },
+  'GET /me/robots': {
+    shown: 'the reader beside each robot that is shown, on the matches both picked (T-2369)',
+  },
   'GET /robots/:name': { shown: 'the robot named, when it is shown (T-2367)' },
   'GET /profiles/:username': { shown: 'the profile of the account named, and its label (T-2359)' },
   'GET /search': { shown: 'a search for a name finds a robot that is shown' },

@@ -935,6 +935,9 @@ export type {
   SetUserStatusResponse,
 } from './admin';
 export type {
+  AgainstRobotsResponse,
+  MatchRobotsResponse,
+  RobotCall,
   RobotPick,
   RobotRecord,
   RobotResponse,

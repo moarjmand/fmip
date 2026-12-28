@@ -1,4 +1,5 @@
 import type {
+  AgainstRobotsResponse,
   AdminIncidentResponse,
   IncidentSwitchesResponse,
   CoachPage,
@@ -127,6 +128,7 @@ import type {
   RatingResponse,
   ScoresResponse,
   FollowStatus,
+  MatchRobotsResponse,
   RobotResponse,
   RobotsResponse,
   SearchResponse,
@@ -1146,6 +1148,24 @@ export function fetchRobot(
 ): Promise<ApiResult<RobotResponse>> {
   return apiRequest<RobotResponse>(
     `/robots/${encodeURIComponent(username.replace(/^agent-/, ''))}?page=${page}`,
+    cookie === undefined ? {} : { cookie },
+  );
+}
+
+/** The reader beside each robot, on the matches both picked (T-2369). */
+export function fetchAgainstRobots(
+  cookie: string | undefined,
+): Promise<ApiResult<AgainstRobotsResponse>> {
+  return apiRequest<AgainstRobotsResponse>('/me/robots', cookie === undefined ? {} : { cookie });
+}
+
+/** The robots' picks on a match, as this reader may see them (T-2368). */
+export function fetchMatchRobots(
+  fixtureId: string,
+  cookie: string | undefined,
+): Promise<ApiResult<MatchRobotsResponse>> {
+  return apiRequest<MatchRobotsResponse>(
+    `/fixtures/${fixtureId}/robots`,
     cookie === undefined ? {} : { cookie },
   );
 }

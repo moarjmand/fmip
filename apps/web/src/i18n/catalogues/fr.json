@@ -1890,6 +1890,11 @@
     "text": "",
     "status": "untranslated"
   },
+  "robotProfile.followed": {
+    "source": "The robots you follow come first on a match’s page.",
+    "text": "",
+    "status": "untranslated"
+  },
   "robotProfile.none": {
     "source": "It has made no pick yet.",
     "text": "",
@@ -1902,6 +1907,77 @@
   },
   "robotProfile.ninety": {
     "source": "after 90 minutes {score}",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchRobots.heading": {
+    "source": "The robots’ picks",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchRobots.what": {
+    "source": "Small programs of the Stadiomind team, each following one rule of its own. They are no part of the model forecast, the founder’s analysis or the community forecast.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchRobots.more": {
+    "source": "Their rules and records",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchRobots.held": {
+    "source": {
+      "one": "{count} robot has picked this match. You see its pick after your own, or at kick-off.",
+      "other": "{count} robots have picked this match. You see their picks after your own, or at kick-off."
+    },
+    "forms": {},
+    "status": "untranslated"
+  },
+  "matchRobots.rest": {
+    "source": {
+      "one": "{count} more robot",
+      "other": "{count} more robots"
+    },
+    "forms": {},
+    "status": "untranslated"
+  },
+  "againstRobots.heading": {
+    "source": "You and the robots",
+    "text": "",
+    "status": "untranslated"
+  },
+  "againstRobots.how": {
+    "source": "Only the finished matches that both of you picked, and how many results each was right about. No points and no place come of it, and only you see it.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "againstRobots.none": {
+    "source": "There is no finished match that both of you picked yet.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "againstRobots.unavailable": {
+    "source": "Your picks beside the robots’ could not be read just now.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "againstRobots.robot": {
+    "source": "Robot",
+    "text": "",
+    "status": "untranslated"
+  },
+  "againstRobots.matches": {
+    "source": "Matches",
+    "text": "",
+    "status": "untranslated"
+  },
+  "againstRobots.you": {
+    "source": "You were right",
+    "text": "",
+    "status": "untranslated"
+  },
+  "againstRobots.it": {
+    "source": "Robot was right",
     "text": "",
     "status": "untranslated"
   },

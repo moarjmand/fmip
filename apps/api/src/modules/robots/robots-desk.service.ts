@@ -1,10 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import type {
+  AgainstRobotsResponse,
   ConsoleRobotOutcome,
   ConsoleRobotResponse,
   ConsoleRobotsResponse,
   ConsoleRobot,
+  ConsoleRobotCall,
   ConsoleRobotRule,
+  MatchRobotsResponse,
+  RobotCall,
   RobotResponse,
   RobotRule,
   RobotView,
@@ -83,17 +87,53 @@ export class RobotsDeskService {
     return {
       robot,
       rules: (await this.store.rules(one.id)).map(ruleOf),
-      picks: picks.map((call) => ({
-        match: call.match,
-        pick: call.pick!,
-        said: call.said,
-        picked_at: call.answered_at,
-        result: call.result,
-      })),
+      picks: picks.map((call) => ({ match: call.match, ...saidOf(call) })),
       total,
       withheld,
       page,
     };
+  }
+
+  /**
+   * What the robots picked on one match (T-2368), each for itself and never
+   * summed; those the reader follows come first. Null for a match that is none.
+   */
+  async onMatch(
+    fixtureId: string,
+    viewerId: string | null,
+  ): Promise<Omit<MatchRobotsResponse, 'generated_at'> | null> {
+    const names = new Map((await this.store.shownOnes()).map((one) => [one.id, one.username]));
+    // No robot is shown: nothing more is asked, not even whether there is such a match.
+    if (names.size === 0) return { state: 'none', count: 0, robots: [] };
+    const found = await this.store.onMatch(fixtureId, viewerId, [...names.keys()]);
+    if (found === null) return null;
+    const { open, count, followed, calls } = found;
+    if (count === 0) return { state: 'none', count, robots: [] };
+    if (!open) return { state: 'held', count, robots: [] };
+    return {
+      state: 'shown',
+      count,
+      robots: calls
+        .map((call) => ({
+          username: names.get(call.robot_id)!,
+          followed: followed.includes(call.robot_id),
+          ...saidOf(call),
+        }))
+        .sort(
+          (a, b) =>
+            Number(b.followed) - Number(a.followed) || a.username.localeCompare(b.username, 'en'),
+        ),
+    };
+  }
+
+  /** The reader beside each robot that is shown, on the matches both picked (T-2369). */
+  async against(personId: string): Promise<AgainstRobotsResponse['robots']> {
+    const names = new Map((await this.store.shownOnes()).map((one) => [one.id, one.username]));
+    if (names.size === 0) return [];
+    const rows = await this.store.against(personId, [...names.keys()]);
+    return rows
+      .map(({ robot_id, ...counts }) => ({ username: names.get(robot_id)!, ...counts }))
+      .sort((a, b) => a.username.localeCompare(b.username, 'en'));
   }
 
   private async viewsOf(ones: { username: string }[]): Promise<RobotView[]> {
@@ -156,6 +196,13 @@ export class RobotsDeskService {
     return this.store.hideWithin(client, which, { actorId, reason });
   }
 }
+
+const saidOf = (call: ConsoleRobotCall): RobotCall => ({
+  pick: call.pick!,
+  said: call.said,
+  picked_at: call.answered_at,
+  result: call.result,
+});
 
 const ruleOf = ({ version, en, fa, since }: ConsoleRobotRule): RobotRule => ({
   version,

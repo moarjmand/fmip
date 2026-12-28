@@ -11,12 +11,12 @@ import { ScorePair } from '@/components/score';
 import { Translated } from '@/components/translated';
 import Link from '@/components/ui/link';
 import type { Locale } from '@/i18n/locales';
-import { type MessageKey, attribute, message } from '@/i18n/messages';
+import { attribute, message } from '@/i18n/messages';
 import { setRobotFollowAction } from '@/lib/panel-social-actions';
 import { formatSubmitted } from '@/lib/prediction-history';
 import { confidenceText, plainNumber, richMessage, scoreText } from '@/lib/prediction-text';
 import { loginHref } from '@/lib/return-to';
-import { ROBOT_FLOOR } from '@/lib/robots-page';
+import { ROBOT_FLOOR, robotStanding } from '@/lib/robots-page';
 import { NAME_WRAP } from '@/lib/word-fit';
 import { formatPercent } from '@/lib/words';
 
@@ -74,8 +74,14 @@ export function RobotProfile({
           </p>
         ) : (
           following !== null && (
-            <form action={setRobotFollowAction.bind(null, locale, username, !following)}>
+            <form
+              action={setRobotFollowAction.bind(null, locale, username, !following)}
+              className="flex flex-wrap items-center gap-x-3 gap-y-1"
+            >
               <FollowSubmit locale={locale} followed={following} size="sm" testId="robot-follow" />
+              <span className="text-sm text-muted">
+                <Translated locale={locale} message="robotProfile.followed" />
+              </span>
             </form>
           )
         )}
@@ -164,18 +170,6 @@ export function RobotProfile({
   );
 }
 
-/** How it stands: the words a member's pick has, but a robot never changes one. */
-function standing({ match, result }: RobotPick, now: Date): MessageKey {
-  if (result === null) {
-    const open =
-      ['scheduled', 'postponed'].includes(match.status) && Date.parse(match.kickoff_at) > +now;
-    return open ? 'robotProfile.ahead' : 'history.settlement.awaiting';
-  }
-  if (result.kind === 'void') return 'history.settlement.void';
-  if (result.score_right) return 'history.settlement.exact';
-  return result.outcome_right ? 'history.settlement.correct' : 'history.settlement.wrong';
-}
-
 function Pick({
   locale,
   pick,
@@ -188,6 +182,8 @@ function Pick({
   now: Date;
 }) {
   const { match, result, said } = pick;
+  const isOpen =
+    ['scheduled', 'postponed'].includes(match.status) && Date.parse(match.kickoff_at) > +now;
   const score = (home: number, away: number) => (
     <ScorePair locale={locale}>{scoreText(locale, home, away)}</ScorePair>
   );
@@ -215,7 +211,7 @@ function Pick({
       </p>
       {said !== null && <RobotSentence locale={locale} words={said} testId="robot-said" />}
       <p className="text-sm text-muted" data-testid="robot-result">
-        <Translated locale={locale} message={standing(pick, now)} />
+        <Translated locale={locale} message={robotStanding(result, isOpen)} />
         {result?.kind === 'settled' && (
           <>
             {' · '}
