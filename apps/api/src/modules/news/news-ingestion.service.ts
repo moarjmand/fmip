@@ -6,6 +6,7 @@ import {
   nonArticleKind,
   readFeed,
 } from '@fmip/ingestion';
+import { ItemFaults } from './internal/item-faults';
 import { NEWS_TRANSPORT } from './internal/news-transport';
 import { type NewsSourceRow, PostgresNewsStore, type VersionFields } from './internal/news-store';
 import { NEWS_USER_AGENT, robotsAllows } from './internal/robots';
@@ -17,6 +18,14 @@ import { StoryTypeAlertsService } from './story-type-alerts.service';
 
 /** Postgres' unique_violation: a run of this source is already open. */
 const UNIQUE_VIOLATION = '23505';
+
+/**
+ * A story is left over once its words are this old and it still has no
+ * original (T-2396): long past any run that may yet be placing it.
+ */
+const LEFT_OVER_AFTER = '15 minutes';
+/** Left-over stories placed a run, the rest at the next. */
+const LEFT_OVER_BATCH = 50;
 
 /** What writing an item needs of its source: where it is filed, what it grants, its language. */
 export type WritableSource = Pick<NewsSourceRow, 'id' | 'rights' | 'language'>;
@@ -73,7 +82,43 @@ export class NewsIngestionService {
     for (const source of await this.store.activeSources()) {
       reports.push(await this.fetchSource(source));
     }
+    await this.placeLeftOver();
     return reports;
+  }
+
+  /**
+   * Places the stories a failed item left with words and no original (T-2396):
+   * the feed's next reading finds the same words and does not write them again,
+   * so nothing else would. The story gets its original or joins the report it
+   * repeats, and its type; no follower is told, since the news may be old by
+   * now. It never fails the run, and one failure ends it: a statement may take
+   * ten minutes to give up, and the rest wait for the next hour.
+   */
+  async placeLeftOver(): Promise<number> {
+    let placed = 0;
+    let at: string | null = null;
+    try {
+      for (const articleId of await this.store.leftOver(LEFT_OVER_AFTER, LEFT_OVER_BATCH)) {
+        at = articleId;
+        // An earlier one of this list may have joined its story and given it an original: then it
+        // stays there, and only what it names is linked. Moved on, it would leave that one behind.
+        const alone = await this.store.isLeftOver(articleId);
+        const { storyId } = await this.clustering.place(articleId, alone);
+        await this.labels.refreshPublisher(storyId);
+        placed += 1;
+      }
+    } catch (error: unknown) {
+      this.log.error('a news story left over could not be placed', {
+        event: 'news.left_over_failed',
+        article: at,
+        placed,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+    if (placed > 0) {
+      this.log.log('news stories left over placed', { event: 'news.left_over_placed', placed });
+    }
+    return placed;
   }
 
   async fetchSource(source: NewsSourceRow): Promise<FetchReport> {
@@ -148,20 +193,37 @@ export class NewsIngestionService {
       return this.report(source, 0, 0, `${result.error.kind}: ${result.error.message}`);
     }
 
+    const faults = new ItemFaults({ said: (reason) => this.itemFailed(source.id, reason) });
     let written = 0;
     for (const item of result.data.items) {
       const photo =
         right !== null && item.imageUrl !== null
           ? { right, feedOrigin: feed.origin, robots: robotsTxt }
           : null;
-      if (await this.writeItem(source, item, photo)) written += 1;
+      if (await faults.guard(() => this.writeItem(source, item, photo))) written += 1;
+      if (faults.stopped) break;
     }
 
     const skipped =
       result.data.skipped > 0
         ? `${result.data.skipped} item(s) had no headline or no link and were not written`
         : null;
-    return this.report(source, result.data.items.length, written, skipped);
+    const failed = faults.sentence();
+    return this.report(
+      source,
+      result.data.items.length,
+      written,
+      [failed, skipped].filter((s) => s !== null).join('; ') || null,
+    );
+  }
+
+  /** One item that could not be written: said, and the run goes on (T-2396). Shared with GNews. */
+  itemFailed(sourceId: string, reason: string): void {
+    this.log.error('a news item could not be written', {
+      event: 'news.item_failed',
+      source: sourceId,
+      error: reason,
+    });
   }
 
   /**

@@ -92,6 +92,8 @@ export interface SocialPublisher {
    * a post is claimed, so nothing is claimed that cannot go out (T-1839).
    */
   readiness(now?: Date, network?: SocialNetwork): Promise<SocialPublisherReadiness>;
+  /** When the channels its last answer rests on were read at the provider; null: never, or forgotten. */
+  channelsReadAt(): Date | null;
   /** The stored key's state, for the health answer and the console. */
   keyState(): Promise<SocialKeyState>;
   /** The pause the provider asked for (a 429), or null. */

@@ -84,7 +84,8 @@ export interface PoolSettings {
  *   120000; past it the request is answered 503 `busy` and logged as an error.
  * - `DATABASE_JOBS_STATEMENT_TIMEOUT_MS`: a job's or a CLI's, 600000 unless
  *   set, 10000 to 3600000; past it that run fails and the next repeat runs
- *   as usual (a news item whose linking was cut stays unlinked until
+ *   as usual (a new news item whose linking was cut is linked and placed by
+ *   the next hourly reading, T-2396; a changed headline's waits for
  *   `relink-news`, rev-2026-12-25-01).
  *
  * A transaction left open with nothing running is ended after

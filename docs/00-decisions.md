@@ -1343,6 +1343,9 @@ Accepted · 2026-12-27 · T-2400 · Supersedes D-262's wordmark and mark in the 
 
 **Consequences.** The favicon, the app icons, the share cards, the social pictures and the clips still wear D-262's mark (T-2401). The origin of the drawing and the likeness to other marks are open questions on the decision desk (d-2026-12-27-03 to -05, -07, -08): a changed letter or ball changes `brand-logo.tsx` alone.
 
+**Addition 2026-12-28 (T-2402, the maintainer's word: "yes, take it off").** The line of point 6 leaves the rest of the site too, which ends D-421 but for the home page's title (its point 3). About opens with the paragraph that stood under it; the site's description is what followed it, "Live football scores, match centres and the model's published accuracy, match by match."; the brand card (D-419, B10) says the slogan, with "together" lit, over the same strap. Nothing new is claimed in its place, and the model's record stays where it was, on its own pages. The card's alt text names the slogan in English inside each language's words. The card keeps D-262's mark until T-2401.
+
+
 ## D-601 — How our posts' counts are read against each other: few claims, each with its posts
 
 Accepted · 2026-12-27 · T-2332 · Builds on D-600 · Asked of the growth analyst, the social editor and the business adviser on the same day
@@ -1493,3 +1496,54 @@ Accepted · 2026-12-28 · T-2362 · Carries out D-610 point 4, adds to D-611
 6. Two sentences say what most matches do: that they have a winner, and that they have fewer goals than Goals says. Of our 47,851 finished matches of four years, 24.2 per cent ended level and 68 per cent had under four goals.
 
 **Rejected.** *Line-ups and injuries for Fresh Legs*: they are known an hour before the match, and a robot answers a day ahead. *Expected goals estimated where none were measured*: a value nobody supplied (rule 3).
+
+
+## D-641 — A headline cut inside a hyphenated word is told by its address
+
+Accepted · 2026-12-28 · T-2394 · Amends D-561 (point 4, and its last consequence but one) · From the walk's finding qa-2026-12-25-01
+
+**Context.** D-561 leaves out a searched headline that GNews cut at a hyphen when its lost end is a number's. "Premier League: Joao Pedro's Hat" ends in half a word instead, and D-561 says such a one is not recognised. It was among the first twenty headlines of the English news page on 28 December 2026.
+
+**Decision.**
+1. The end is lost too when the headline ends in a letter and its own address goes on with the other half of a hyphenated word: any word after "ex", "al", "ait", "non", "pre" and "anti", and a listed pair for a first half that can end a headline ("hat-trick", "must-win", "play-off", "match-fixing", "semi-final").
+2. "Ex" or "non" as the last word is taken for a cut without the address's word, unless the address ends there as well.
+3. A pair that also stands in a plain sentence ("stand in", "sell out") is not listed: a cut headline that stays is a smaller fault than a whole one that goes.
+
+**Rejected.** *Every headline whose address goes on*: 742 of 7,937 do, most of them whole headlines with a site's own code or a longer address. *A list of hyphenated words from a dictionary*: most first halves are whole words.
+
+**Consequences.** Of the 7,937 English headlines of the 40 days to 28 December, fifteen more are left out, each read: fourteen are plainly cut, and one ("... sparks worries for ex") could be read as whole. A cut that neither a listed pair nor the address shows stays in the list.
+
+
+## D-642 — A network at fault is asked about again every two hours, whether or not a post waits
+
+Accepted · 2026-12-28 · T-2395 · Amends D-567 (point 5, and its consequence on the state's age)
+
+**Context.** D-567 records whether a network can be posted to when the job is about to send an approved post. On 27 December 2026 at 16:25Z Buffer had no usable X channel, and the console said so. The channel was reconnected, but no post was approved after that, so nothing asked again: the console went on saying that X was not connected, and the maintainer reported it.
+
+**Decision.**
+1. While a network's record names a fault, the job asks again two hours after the last look, with or without a post to send, and while sending is stopped: reading the channels posts nothing. A look Buffer does not answer counts as one. A network with nothing against it is asked about as before, only before a post.
+2. The account's organizations are kept for a day, so reading the channels is one request, not two. The list of channels is kept for an hour, as before.
+3. The record's last look is the time the channels were read, not the time the kept list was looked at.
+4. The console's message says that it is looked at again about every two hours and goes by itself.
+
+**What it costs.** Buffer allows 1,000 requests a channel in 30 days for everything, 2,000 with our two channels: that is the limit a fault standing for weeks meets, not the 600 a day. Twelve looks a day are about 400 a month; an approved post that waits all that time makes it about 750 (the hour of the kept list). Reading the posts' figures (T-2330) may take up to 1,200.
+
+**Rejected.** *Every half hour*, this change's first version: in a simulated month with X at fault the 2,000 were gone on day 22, and Instagram stopped too (the review of 2026-12-28). *Asking when the page is opened*, as in D-567: a visit would spend the account's requests. *A button to look now*: a route, an audit row and a limit of its own; it can be added if two hours are too long.
+
+**Consequences.** A channel reconnected in Buffer is seen within about two hours, or within an hour when an approved post waits. A network that breaks while nothing is approved is still found only at the next post.
+
+## D-643 — One news item's error is its own, and a story left without its place is placed later
+
+Accepted · 2026-12-28 · T-2396 · From the review of T-2298
+
+**Context.** A news run wrote its feed's items one after another with no guard between them: one item's error closed the publisher's run as failed, with nothing seen and nothing written, and the items after it were not read, hour after hour while the item stayed in the feed. In December Mehr News' runs failed so twenty times in two days over one photo (T-2298). An item that failed after its words were written also left its story with no original: the next run found the same words and passed it by. On 28 December 2026 there were 41 such stories, the oldest of 11 October.
+
+**Decision.**
+1. An item that cannot be written is counted and logged, and the run goes on. Such a run is `partial`, with the count and the first reason in its record.
+2. The run stops after five failures in a row: that is the database or the disk, not the items. It keeps the count of what it had written, and is `failed` only when every item it tried failed.
+3. After each hourly reading of the publishers, stories whose words are fifteen minutes old and that have no original are placed as a first-seen report is: an original of their own, or joined to the report they repeat. Fifty a run, in no order, and the first failure ends it for that hour. One that another has joined meanwhile stays where it is. No follower is told of them, and a story an administrator hid is left alone: joined to another it would be shown again.
+4. The same guard holds for GNews' run.
+
+**Rejected.** *A command for the 41 alone*: the next cause would leave others. *Placing on the feed's next reading of the item*: most of the 41 have left their feeds.
+
+**Consequences.** A joined story's own address stops answering, as it does for any joined story; an editor's marks on it would go with it (none of them is hidden, marked breaking, typed or under debate; counted 2026-12-28). A publisher with one bad item shows as partial, not failed, on the news sources page, and its other stories appear. A follower who asked for transfer or injury news is not told of a story whose item failed after its words were written.

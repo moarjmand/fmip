@@ -35,13 +35,13 @@ test.describe('SEO surface without JavaScript', () => {
     await expect(page.locator('meta[name="robots"]')).not.toHaveAttribute('content', /noindex/);
   });
 
-  test('the description of the home page leads with the brand line, and it shows the brand card (T-1825)', async ({
+  test('the description of the home page says what the site is, and it shows the brand card (T-1825, T-2402)', async ({
     page,
   }) => {
     await page.goto('/en');
     await expect(page.locator('meta[name="description"]')).toHaveAttribute(
       'content',
-      /^A forecast model that shows its record in public\. Live football scores/,
+      /^Live football scores, match centres/,
     );
     await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
       'content',
@@ -55,10 +55,13 @@ test.describe('SEO surface without JavaScript', () => {
     await expect(page.getByTestId('home-slogan')).toHaveText('Where football thinks together');
     await expect(page.locator('main')).not.toContainText('shows its record in public');
 
+    // The older line is gone from About too, in both languages (T-2402).
+    await page.goto('/en/about');
+    await expect(page.getByTestId('about-lead')).toContainText('Live scores and match centres');
+    await expect(page.locator('main')).not.toContainText('record in public');
     await page.goto('/fa/about');
-    await expect(page.getByTestId('about-lead')).toHaveText(
-      'مدل پیش‌بینی‌ای که کارنامه‌اش را علنی نشان می‌دهد.',
-    );
+    await expect(page.getByTestId('about-lead')).toContainText('نتایج زنده و مرکز مسابقه');
+    await expect(page.locator('main')).not.toContainText('کارنامه‌اش را علنی');
   });
 
   test('the pseudo-locale and a member page are not indexed', async ({ page }) => {
