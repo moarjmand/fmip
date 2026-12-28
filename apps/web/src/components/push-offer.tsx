@@ -14,6 +14,7 @@ import {
   isDismissed,
   rememberDismissal,
   shouldOffer,
+  shouldShowHomeScreen,
   takeFollowIntent,
 } from '@/lib/push-offer';
 import { pushSupported, subscribeThisDevice } from '@/lib/push-subscribe';
@@ -87,9 +88,15 @@ export function PushOffer({
       }
       if (intent.current === null) return;
       if (!pushSupported()) {
-        if (!homeScreenWouldHelp() || isDismissed(localStore(), now)) return;
-        // A deployment without push has nothing to send there either.
-        if ((await pushOfferKeyAction()) !== null && !cancelled) setView('homeScreen');
+        const facts = {
+          wouldHelp: homeScreenWouldHelp(),
+          dismissed: isDismissed(localStore(), now),
+        };
+        // Every other browser without push stops here, before the server is asked.
+        if (!shouldShowHomeScreen({ ...facts, deploymentHasPush: true })) return;
+        const deploymentHasPush = (await pushOfferKeyAction()) !== null;
+        if (shouldShowHomeScreen({ ...facts, deploymentHasPush }) && !cancelled)
+          setView('homeScreen');
         return;
       }
       // No service worker, no push: the offer would promise what the device cannot do.

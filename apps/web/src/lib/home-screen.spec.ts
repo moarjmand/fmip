@@ -1,16 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { needsHomeScreen } from './home-screen';
+import { type DeviceFacts, needsHomeScreen } from './home-screen';
 
 const SAFARI =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1';
-const ask = (userAgent: string, more: { maxTouchPoints?: number; standalone?: boolean } = {}) =>
-  needsHomeScreen({ userAgent, maxTouchPoints: 5, standalone: false, ...more });
+const ask = (userAgent: string, more: Partial<DeviceFacts> = {}) =>
+  needsHomeScreen({ userAgent, maxTouchPoints: 5, inTelegram: false, standalone: false, ...more });
 
 describe('who is shown how to add the site to the home screen (T-2422)', () => {
-  it('an iPhone in Safari or Chrome, from iOS 16.4 on', () => {
+  it('an iPhone in a full browser, from iOS 16.4 on', () => {
     expect(ask(SAFARI)).toBe(true);
     expect(ask(SAFARI.replace('18_6', '16_4').replace('26.0', '16.4'))).toBe(true);
-    expect(ask(SAFARI.replace('Version/26.0', 'CriOS/143.0.7499.38'))).toBe(true);
+    for (const browser of [
+      'CriOS/143.0.7499.38',
+      'FxiOS/146.0',
+      'EdgiOS/143.0.3650.75',
+      'OPT/6.4.1',
+    ])
+      expect(ask(SAFARI.replace('Version/26.0', browser))).toBe(true);
   });
 
   it('an iPad, which says it is a Mac', () => {
@@ -32,7 +38,10 @@ describe('who is shown how to add the site to the home screen (T-2422)', () => {
 
   it("not another app's own browser, which has no such button", () => {
     expect(ask(SAFARI.replace(' Version/26.0', '').replace(' Safari/604.1', ''))).toBe(false);
-    expect(ask(`${SAFARI} Instagram 400.0.0`)).toBe(false);
+    for (const app of ['Instagram 400.0.0', '[FBAN/FBIOS;FBAV/540.0]', 'Line/15.20.0', 'GSA/398.0'])
+      expect(ask(`${SAFARI} ${app}`)).toBe(false);
+    // Telegram's has Safari's name to the letter.
+    expect(ask(SAFARI, { inTelegram: true })).toBe(false);
   });
 
   it('not an Android phone or a Windows computer', () => {

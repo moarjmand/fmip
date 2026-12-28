@@ -4916,12 +4916,12 @@
     "status": "untranslated"
   },
   "homeScreen.why": {
-    "source": "On an iPhone or iPad, alerts reach you only when Stadiomind is on your home screen.",
+    "source": "An iPhone or iPad shows alerts only from a site on its home screen.",
     "text": "",
     "status": "untranslated"
   },
   "homeScreen.share": {
-    "source": "Tap the browser's Share button. In newer versions it is behind the ••• button.",
+    "source": "Tap the browser's Share button, a square with an arrow pointing up. In newer versions it is behind the ••• button.",
     "text": "",
     "status": "untranslated"
   },
@@ -4931,7 +4931,7 @@
     "status": "untranslated"
   },
   "homeScreen.open": {
-    "source": "Open Stadiomind from the new icon, sign in there, and turn push on in Settings, Notifications.",
+    "source": "Open Stadiomind from the new icon and sign in if it asks. In its Settings, under “Following”, open “Alerts on this device” and turn push on.",
     "text": "",
     "status": "untranslated"
   },

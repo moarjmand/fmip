@@ -1734,7 +1734,7 @@ Accepted · 2026-12-29 · T-2422 · The third wave of the design review of 2026-
 1. Where push is missing and the device is an iPhone or iPad with iOS 16.4 or later, in a full browser and not yet on the home screen, the offer after a follow shows three steps: Share, Add to Home Screen, open from the icon and turn push on.
 2. The rules of D-221 hold: after a follow only, once per click, never on a page load, never on a deployment without push, and "Got it" quiets it for sixty days as "Not now" does.
 3. Settings, Notifications shows the same steps in place of "not supported".
-4. The browser inside another app (Instagram, Telegram) has no such button and is shown nothing.
-5. The steps keep the menu's English name in Persian too, because iOS has no Persian menus. They say to sign in from the icon, whose storage is its own.
+4. The browser inside another app (Instagram, Telegram) has no such button and is shown nothing. Telegram's gives Safari's own name, so it is known by the object it puts in every page.
+5. The steps keep the menu's English name in Persian too, because iOS has no Persian menus. The way to the switch is given in the site's own names, not "Notifications", which is a part of the phone's own settings. They say to sign in "if it asks": from iOS 17.2 the icon starts with the browser's cookies.
 
 **Rejected.** *A banner on every page*: a nag, and it is useful to a member who follows something, not to every reader. *A picture of the menus*: they change with each iOS version.
