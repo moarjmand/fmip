@@ -29,6 +29,7 @@ modules inside one deployable (D-011).
 | `identity` | Users, credentials, sessions, permissions | `user`, `credential`, `session`, `role` |
 | `profile` | Profiles, privacy, following, favourites | `profile`, `followed_entity`, `privacy_setting` |
 | `predictions` | User predictions, locking, settlement | `user_prediction`, `prediction_version`, `settlement` |
+| `robots` | The site's robots: a fixed rule each, one answer a match, through `predictions` (D-610) | `robot`, `robot_rule`, `robot_facts`, `robot_call` |
 | `reputation` | Performance Rating, Career Points, leaderboards | `rating_snapshot`, `points_transaction`, `leaderboard_entry` |
 | `search` | Entity and text search | — (index) |
 | `admin` | Coverage, config, moderation, audit | `audit_log`, `config` |

@@ -62,7 +62,9 @@ export async function changeUserStatus(
     await client.query(`SELECT pg_advisory_xact_lock(hashtext('user_account.suspend'))`);
   }
   const current = await client.query<{ status: AccountStatus }>(
-    `SELECT status FROM user_account WHERE id = $1 AND status <> 'deleted' FOR UPDATE`,
+    // A robot is not suspended here: it has its own switch (D-610).
+    `SELECT status FROM user_account
+      WHERE id = $1 AND kind = 'person' AND status <> 'deleted' FOR UPDATE`,
     [userId],
   );
   const previous = current.rows[0]?.status;
@@ -220,7 +222,7 @@ export class PostgresAdminStore {
               (u.email_verified_at IS NOT NULL) AS email_verified,
               (SELECT array_agg(r.role ORDER BY r.role) FROM user_role r WHERE r.user_id = u.id) AS roles,
               u.created_at
-         FROM user_account u
+         FROM person_account u
         WHERE u.username ILIKE $1 OR u.email ILIKE $1 OR u.display_name ILIKE $1
         -- The exact username first (T-1164): a member's page finds its account
         -- through this search, and a common name must not push it past the limit.

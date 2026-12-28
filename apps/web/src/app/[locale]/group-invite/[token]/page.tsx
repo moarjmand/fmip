@@ -14,7 +14,10 @@ export const dynamic = 'force-dynamic';
 
 /**
  * A link is a key: never indexed, and never sent onward in a `Referer` to
- * whatever the page links to.
+ * another site. The site itself, which has just served it, is told: under
+ * `no-referrer` a browser that posts the button's form itself, before the
+ * page's script or without it, sends `Origin: null`, which Next refuses
+ * (T-2323, D-586).
  */
 export async function generateMetadata({
   params,
@@ -26,7 +29,7 @@ export async function generateMetadata({
   return {
     title: `${t(resolved, 'groupsPage.invite.title')} · Stadiomind`,
     robots: { index: false, follow: false },
-    referrer: 'no-referrer',
+    referrer: 'same-origin',
   };
 }
 

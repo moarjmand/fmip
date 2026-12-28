@@ -84,13 +84,14 @@ export class PostgresProfileStore {
   }
 
   /**
-   * Active members whose chosen interface language is `language` (T-844):
+   * People whose chosen interface language is `language`, active (T-844; no
+   * robot, D-610):
    * `preferred_language` compared by its primary subtag, so `pt-BR` reads
    * in Portuguese. `language` is a lower-case primary subtag.
    */
   async idsByLanguage(language: string): Promise<string[]> {
     const { rows } = await this.pool.query<{ id: string }>(
-      `SELECT id FROM user_account
+      `SELECT id FROM person_account
         WHERE status = 'active' AND lower(split_part(preferred_language, '-', 1)) = $1`,
       [language],
     );

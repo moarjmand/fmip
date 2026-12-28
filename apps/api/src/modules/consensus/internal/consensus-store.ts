@@ -1,7 +1,8 @@
 /**
  * The SQL for community consensus (T-134). All of it, and nothing else.
  *
- * It reads `user_prediction` / `prediction_version` and `rating_snapshot`
+ * It reads `person_prediction` (the community is people: a robot's pick is
+ * never a vote, D-610) / `prediction_version` and `rating_snapshot`
  * directly rather than through the predictions and reputation services. That is
  * the right call here and worth saying why: what this needs is one aggregate
  * over two tables, and asking two public services for every member's prediction
@@ -78,7 +79,7 @@ export class ConsensusStore {
       `WITH standing AS (
          SELECT DISTINCT ON (up.fixture_id, up.user_id)
                 up.fixture_id, up.user_id, pv.outcome, pv.submitted_at
-           FROM user_prediction up
+           FROM person_prediction up
            JOIN prediction_version pv ON pv.prediction_id = up.id
           WHERE up.fixture_id = ANY($1)
           ORDER BY up.fixture_id, up.user_id, pv.version_number DESC

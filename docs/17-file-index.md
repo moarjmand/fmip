@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3413), grouped by folder, with one line on
+Every file in the repository (3440), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -48,7 +48,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api`](#appsapi) — 6
 - [`apps/api/backtest`](#appsapibacktest) — 22
 - [`apps/api/scripts`](#appsapiscripts) — 3
-- [`apps/api/src`](#appsapisrc) — 14
+- [`apps/api/src`](#appsapisrc) — 18
 - [`apps/api/src/cli`](#appsapisrccli) — 16
 - [`apps/api/src/database`](#appsapisrcdatabase) — 12
 - [`apps/api/src/modules/activity`](#appsapisrcmodulesactivity) — 4
@@ -145,6 +145,8 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/reputation/internal`](#appsapisrcmodulesreputationinternal) — 15
 - [`apps/api/src/modules/retention`](#appsapisrcmodulesretention) — 5
 - [`apps/api/src/modules/retention/internal`](#appsapisrcmodulesretentioninternal) — 1
+- [`apps/api/src/modules/robots`](#appsapisrcmodulesrobots) — 4
+- [`apps/api/src/modules/robots/internal`](#appsapisrcmodulesrobotsinternal) — 9
 - [`apps/api/src/modules/search`](#appsapisrcmodulessearch) — 8
 - [`apps/api/src/modules/search/internal`](#appsapisrcmodulessearchinternal) — 7
 - [`apps/api/src/modules/server-metrics`](#appsapisrcmodulesserver-metrics) — 3
@@ -166,7 +168,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/observability`](#appsapisrcobservability) — 6
 - [`apps/api/src/pictures`](#appsapisrcpictures) — 6
 - [`apps/api/src/security`](#appsapisrcsecurity) — 4
-- [`apps/api/src/testing`](#appsapisrctesting) — 3
+- [`apps/api/src/testing`](#appsapisrctesting) — 4
 - [`apps/api/src/text`](#appsapisrctext) — 4
 - [`apps/model`](#appsmodel) — 3
 - [`apps/model/contract`](#appsmodelcontract) — 3
@@ -360,11 +362,11 @@ machine, `docs/18-handover.md`.
 - [`packages/contracts/src`](#packagescontractssrc) — 95
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 257
-- [`packages/db/scripts`](#packagesdbscripts) — 14
-- [`packages/db/scripts/data`](#packagesdbscriptsdata) — 2
+- [`packages/db/migrations`](#packagesdbmigrations) — 261
+- [`packages/db/scripts`](#packagesdbscripts) — 15
+- [`packages/db/scripts/data`](#packagesdbscriptsdata) — 3
 - [`packages/db/seed`](#packagesdbseed) — 7
-- [`packages/db/src`](#packagesdbsrc) — 31
+- [`packages/db/src`](#packagesdbsrc) — 34
 - [`packages/ingestion`](#packagesingestion) — 5
 - [`packages/ingestion/bakeoff`](#packagesingestionbakeoff) — 3
 - [`packages/ingestion/scripts`](#packagesingestionscripts) — 2
@@ -798,6 +800,10 @@ machine, `docs/18-handover.md`.
 | `http-options.ts` | How the API's HTTP application is created: by `main.ts`, and by the security spec that has to test the same server (T-813). |
 | `launch-measure.spec.ts` | The launch measure's queries (T-1966, T-1968, D-459 point 4) on hand-counted fixtures. |
 | `main.ts` | Process entry point: builds and starts the application. |
+| `people-only-counts.spec.ts` | Every count and list of accounts is of people (T-2353, D-610): one robot and one person who are alike in all a query could tell, and each reader finds the person only. |
+| `people-only-reads.spec.ts` | A read that does not say which kind of account it wants fails here (T-2355, D-610). |
+| `robot-named.http.spec.ts` | Naming a robot is refused in words (T-2357, D-610): over HTTP, with the filter the live API answers through. |
+| `two-worlds.http.spec.ts` | Two worlds (T-2356, D-610). Six people predict; every route that says something about people is asked. Twelve robots then predict the same matches, all of them right, and a second copy of the API is asked the same quest… |
 
 ## apps/api/src/cli
 
@@ -1110,7 +1116,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
-| `consensus-store.ts` | The SQL for community consensus (T-134). All of it, and nothing else. It reads `user_prediction` / `prediction_version` and `rating_snapshot` directly rather than through the predictions and reputation services. That is… |
+| `consensus-store.ts` | The SQL for community consensus (T-134). All of it, and nothing else. It reads `person_prediction` (the community is people: a robot's pick is never a vote, D-610) / `prediction_version` and `rating_snapshot` directly r… |
 | `distribution.ts` | Turning a fixture's standing predictions into the two distributions blueprint 6.6 asks for (T-134). |
 
 ## apps/api/src/modules/console-acting
@@ -2165,6 +2171,29 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `retention-store.ts` | The retention purge's bounded delete statements, one per table (T-1715, D-345). |
 
+## apps/api/src/modules/robots
+
+| File | What it is |
+|---|---|
+| `robots-scheduler.service.ts` | The robots' queue and worker (T-2361, D-610). |
+| `robots.http.spec.ts` | The robots at work against the database (T-2361, D-610 points 4 and 5). |
+| `robots.module.ts` | The robots boundary (D-610): fixed rules on our own results and tables, a robot's answer on each match, and nothing of the forecast, the founder's analysis, the consensus or any odds (`internal/rules.spec.ts`). |
+| `robots.service.ts` | Matches a tick: with a tick every ten minutes, eighteen an hour a robot. |
+
+## apps/api/src/modules/robots/internal
+
+| File | What it is |
+|---|---|
+| `facts.ts` | What a robot may know of a match (T-2359, D-610 point 4): our own stored results and tables, as they stood when it looked. |
+| `robots-store.ts` | The word of its username, the key of its rule. |
+| `rules.spec.ts` | The robots' rules (T-2359, T-2362, D-610): each version is held to its examples, a pass included, so that a rule cannot change without its version changing. |
+| `rules.ts` | What each robot makes of a match (T-2359, D-610): a fixed rule on the facts and nothing else, so the same facts and version always give the same pick. |
+| `say.ts` | What a robot says of one pick: which sentence, and how it reads in each language. |
+| `sentences-seven.ts` | What the later seven robots may say (T-2362, D-614). |
+| `sentences.spec.ts` | What the robots say (T-2360, D-610 point 4): written beforehand in both languages, with no figure that is not one of the facts, no claim to have watched or felt, and no word of betting. |
+| `sentences.ts` | What a robot may say of its pick (T-2360, D-610 point 4): sentences written beforehand in both languages, never a language model's. |
+| `strength.ts` | The robots' own strength ratings (T-2359, D-610): Elo in its plainest form, worked out again from the stored results each time, so nothing is kept that could drift from them. |
+
 ## apps/api/src/modules/search
 
 | File | What it is |
@@ -2452,6 +2481,7 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `cleanup.spec.ts` | The cleanup convention, made enforceable (`docs/03-project-map.md`). |
 | `cleanup.ts` | Deleting the rows a cascade cannot reach, without turning a guard off for everybody else. **The bug this exists to stop happening a third time.** Immutable tables are guarded by `refuse_change()` triggers, so a spec's o… |
+| `robot.ts` | One robot account for a spec (T-2352, D-610): the only shape the database takes, with no e-mail address, country or accepted rules. |
 | `settled-pick.ts` | Settled picks for a database spec, each on a fixture of its own in a season only this spec uses (T-2061). |
 
 ## apps/api/src/text
@@ -3115,7 +3145,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
-| `page.tsx` | A link is a key: never indexed, and never sent onward in a `Referer` to whatever the page links to. |
+| `page.tsx` | A link is a key: never indexed, and never sent onward in a `Referer` to another site. |
 
 ## apps/web/src/app/[locale]/groups
 
@@ -5301,6 +5331,10 @@ machine, `docs/18-handover.md`.
 | `1765901971000_signup-switch.sql` | Sign-ups closed from the agents console (T-2308, D-592). |
 | `1765901980000_social-insight.sql` | T-2331 (D-600): how our social posts were received, read once or twice a day from the service that sends them, and kept. |
 | `1765901981000_social-learning.sql` | T-2333 (D-602): what the team learns from its social posts, written down by the console's own people. |
+| `1765901990000_account-kind.sql` | An account says whether it is a person or a robot (T-2350, D-610). |
+| `1765901991000_robot-guards.sql` | A robot's row is refused wherever a member acts (T-2351, D-610 point 2). |
+| `1765901992000_people-only-contributors.sql` | The contributors' requirements are read of people only (T-2353, D-610). |
+| `1765901993000_robots.sql` | The robots, their rules, and what each did with a match (T-2358, D-610). |
 | `1765902000000_competitors.sql` | The agents console's page of the site's competitors (T-2371, D-620): who they are, their pages and accounts, pictures of those that a person took, what was noted on a picture, and saved comparisons. |
 | `1765902001000_competitor-seed.sql` | The first competitors of the console's page, their pages and their accounts (T-2371, D-620), as the product strategist found and opened them on 2026-12-27; our own site is the first. |
 
@@ -5320,6 +5354,7 @@ machine, `docs/18-handover.md`.
 | `name-repair.mjs` | Names stored as doubled UTF-8, put right (T-2015, D-485, aud-2026-12-03-11): node scripts/name-repair.mjs --reason "<why>" --by <admin e-mail> [--dry-run] Highlightly sent some names as UTF-8 read once more as Windows-1… |
 | `person-merge.mjs` | Duplicate persons, as an operator sees them (T-1864, D-446). |
 | `person-rename.mjs` | A person's name put right by an administrator (T-2020, D-487). |
+| `robot.mjs` | Create, start, stop and list the site's robots (T-2358, D-610). docker compose run --rm migrate node scripts/robot.mjs --list docker compose run --rm migrate node scripts/robot.mjs --check docker compose run --rm migrat… |
 | `team-merge.mjs` | Two clubs that are one, as an operator merges them (T-2013, D-483). |
 | `viewing.mjs` | The editorial desk's watch listings, from a terminal (T-1360, D-181). docker compose run --rm -T migrate node scripts/viewing.mjs --list-defaults docker compose run --rm -T migrate node scripts/viewing.mjs --set-default… |
 
@@ -5328,6 +5363,7 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `club-country-exceptions.csv` | CSV data (fixture or reference). |
+| `robots.json` | JSON data or settings. |
 | `training-aliases.csv` | CSV data (fixture or reference). |
 
 ## packages/db/seed
@@ -5346,6 +5382,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `account-kind.spec.ts` | An account is a person or a robot, and never half of each (T-2350, D-610). |
 | `append-only-guards.spec.ts` | Every table whose rows refuse DELETE refuses TRUNCATE too (T-2262, after T-2059 and T-2069): a TRUNCATE fires no row trigger, so without its own guard one statement empties a record that is otherwise append-only. |
 | `catalog-club-country.spec.ts` | `catalog.mjs --derive-club-country` (T-2014, D-484): a club with no country takes the one country of the domestic competitions it plays in; the exception list by provider id overrides or holds it; two countries, or inte… |
 | `catalog-colour.spec.ts` | `catalog.mjs --set-colour` (T-1416, D-218): an editor's club colour, which the shirts' derivation never overwrites, and `none` to hand the club back to it -- audited with the reason and the colour before (rule 10). |
@@ -5370,6 +5407,8 @@ machine, `docs/18-handover.md`.
 | `person-candidates.spec.ts` | T-1864 (D-446 points 2 and 4): `person_duplicate_candidates()`, the function the data-quality check and `catalog.mjs --person-candidates` both read, and the operator's commands `--merge-people` (one pair, a batch file,… |
 | `person-merge.spec.ts` | `merge_person` and `merge_person_undo` (T-1863, D-446), against the real schema. |
 | `person-rename.spec.ts` | `catalog.mjs --rename-person` / `--rename-persons` (T-2020, D-487): a person's name put right by an administrator, audited with the previous value, all or nothing, never a mapping or a merge; and `--adopt-people` holds… |
+| `robot-guards.spec.ts` | A robot has a place in few tables, and somebody decided which (T-2351, D-610). |
+| `robot.spec.ts` | The robots' tables and the command that makes them (T-2358, D-610): only from the list, only by an administrator with a reason, born stopped and hidden, and what they did never rewritten. |
 | `round-stage-twins.spec.ts` | The round rule -- the season's stage named as a match's round or as its first words, the longest name first -- is written three times (T-2010, rev-2026-12-02-02): `IngestStore.stageId` (what every poll derives), `catalo… |
 | `season-display-label.spec.ts` | `season_display_label` (T-1483, D-256): a season played within one calendar year is shown by its year; every other label is shown as stored. |
 | `seed.spec.ts` | Tests for `seed`. |
