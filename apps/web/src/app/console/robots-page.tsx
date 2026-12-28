@@ -293,8 +293,8 @@ function Records({ robots }: { robots: readonly ConsoleRobot[] }) {
               <th scope="col" className={`${head} text-start`}>
                 {t('نتیجه‌ی درست', 'Right result')}
                 {line !== null && (
-                  <span className="ms-3 inline-flex items-center gap-1 whitespace-nowrap">
-                    <span aria-hidden className="inline-block h-3 w-0.5 bg-fg" />
+                  <span className="ms-3 inline-flex items-baseline gap-1 whitespace-nowrap">
+                    <span aria-hidden className="inline-block h-3 w-0.5 self-center bg-fg" />
                     {t(
                       `سکه، ${t.percent(Math.round(line))}`,
                       `the coin, ${t.percent(Math.round(line))}`,
