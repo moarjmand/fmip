@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { CONSOLE_ROBOT_OVERDUE_HOURS } from '@fmip/contracts/console';
 import type { Pool } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
 import {
@@ -43,8 +44,6 @@ export const MATCHES_A_DAY = 40;
 /** How long before kick-off a match comes up, and until when it is not too late. */
 export const HOURS_AHEAD = 24;
 export const HOURS_TOO_LATE = 1;
-/** From when an answer is overdue: at eighteen matches an hour, the most there can be take less. */
-export const HOURS_OVERDUE = 4;
 /** Days a robot does not repeat a sentence. */
 export const QUIET_DAYS = 7;
 
@@ -191,9 +190,12 @@ export class RobotsStore {
   }
 
   /**
-   * The matches that came up over four hours ago and still wait for a robot
-   * that was on all that time, and the names of those robots. While the job
-   * runs there are none; a match nobody can answer any more is not one of them.
+   * The matches that came up over five hours ago and still wait for a robot
+   * that was on all that time, and the names of those robots. A day ahead has
+   * matches of two days in it, eighty at most, and eighteen an hour are
+   * answered: while the job runs there are none, but for one that has just come
+   * in late, moved forward or into its day's forty, which shows until the next
+   * look. A match nobody can answer any more is not one of them.
    */
   async overdue(robotIds: string[], now: Date): Promise<{ matches: number; robots: string[] }> {
     const { rows } = await this.pool.query<{ matches: number; robots: string[] }>(
@@ -206,9 +208,9 @@ export class RobotsStore {
         WHERE l.place <= ${MATCHES_A_DAY} AND done.robot_id IS NULL AND l.status = 'scheduled'
           AND (SELECT count(*) FROM fixture_participant p WHERE p.fixture_id = l.id) = 2
           AND l.kickoff_at >= $2::timestamptz + interval '${HOURS_TOO_LATE} hours'
-          AND l.kickoff_at <= $2::timestamptz + interval '${HOURS_AHEAD - HOURS_OVERDUE} hours'
-          AND l.created_at < $2::timestamptz - interval '${HOURS_OVERDUE} hours'
-          AND r.updated_at < $2::timestamptz - interval '${HOURS_OVERDUE} hours'`,
+          AND l.kickoff_at <= $2::timestamptz + interval '${HOURS_AHEAD - CONSOLE_ROBOT_OVERDUE_HOURS} hours'
+          AND l.created_at < $2::timestamptz - interval '${CONSOLE_ROBOT_OVERDUE_HOURS} hours'
+          AND r.updated_at < $2::timestamptz - interval '${CONSOLE_ROBOT_OVERDUE_HOURS} hours'`,
       [robotIds, now],
     );
     return rows[0]!;
