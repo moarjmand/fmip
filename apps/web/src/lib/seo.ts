@@ -389,12 +389,23 @@ export function competitionJsonLd(
   };
 }
 
+/**
+ * The club the page's own header names with certainty (T-2403): a spell, a
+ * squad list or a recorded move. One known only from a line-up is left out:
+ * the header says so beside it, and structured data has no place to.
+ */
+function clubOf(page: Pick<PlayerPage, 'club' | 'current_spell'>) {
+  if (page.club === undefined) return page.current_spell?.team ?? null;
+  return page.club.coverage === 'available' ? (page.club.data?.team ?? null) : null;
+}
+
 export function playerJsonLd(
   locale: string,
-  page: Pick<PlayerPage, 'person' | 'current_spell'>,
+  page: Pick<PlayerPage, 'person' | 'club' | 'current_spell'>,
   origin = siteUrl(),
 ): JsonLd {
   const p = page.person;
+  const club = clubOf(page);
   return {
     '@context': CONTEXT,
     '@type': 'Person',
@@ -408,9 +419,7 @@ export function playerJsonLd(
     ...(p.height_cm !== null
       ? { height: { '@type': 'QuantitativeValue', value: p.height_cm, unitCode: 'CMT' } }
       : {}),
-    ...(page.current_spell !== null
-      ? { memberOf: team(locale, page.current_spell.team, origin) }
-      : {}),
+    ...(club !== null ? { memberOf: team(locale, club, origin) } : {}),
   };
 }
 
@@ -474,20 +483,20 @@ export function competitionBreadcrumbJsonLd(
 /** Home, the team (T-2403). It plays in several competitions, so none of them is said to hold it. */
 export function teamBreadcrumbJsonLd(
   locale: string,
-  t: Pick<TeamPage['team'], 'id' | 'name'>,
+  t: Pick<TeamPage['team'], 'id' | 'name' | 'localised_name'>,
   origin = siteUrl(),
 ): JsonLd {
-  return trail(locale, [{ name: t.name, path: `/team/${t.id}` }], origin);
+  return trail(locale, [{ name: t.localised_name ?? t.name, path: `/team/${t.id}` }], origin);
 }
 
-/** Home, the club of the current spell when one is held, the player (T-2403). */
+/** Home, the player's club when the page is sure of it, the player (T-2403). */
 export function playerBreadcrumbJsonLd(
   locale: string,
-  page: Pick<PlayerPage, 'person' | 'current_spell'>,
+  page: Pick<PlayerPage, 'person' | 'club' | 'current_spell'>,
   origin = siteUrl(),
 ): JsonLd {
   const p = page.person;
-  const club = page.current_spell?.team ?? null;
+  const club = clubOf(page);
   return trail(
     locale,
     [

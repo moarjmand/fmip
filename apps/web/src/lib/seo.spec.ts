@@ -463,22 +463,53 @@ describe('the trails of a team and a player (T-2403)', () => {
     );
 
   it('leads from the home page to the team', () => {
-    expect(items(teamBreadcrumbJsonLd('en', { id: 't1', name: 'Club' }, ORIGIN))).toEqual([
+    const t = { id: 't1', name: 'Club', localised_name: null };
+    expect(items(teamBreadcrumbJsonLd('en', t, ORIGIN))).toEqual([
       [1, 'Stadiomind', `${ORIGIN}/en`],
       [2, 'Club', `${ORIGIN}/en/team/t1`],
     ]);
+    const fa = teamBreadcrumbJsonLd('fa', { ...t, localised_name: 'باشگاه' }, ORIGIN);
+    expect(items(fa)[1]).toEqual([2, 'باشگاه', `${ORIGIN}/fa/team/t1`]);
   });
 
   it('leads through the club a player is at now, and names none when none is held', () => {
-    expect(items(player({ current_spell: { team: { id: 't1', name: 'Club' } } }))).toEqual([
+    const club = (coverage: string) => ({
+      club: { coverage, data: { team: { id: 't1', name: 'Club' }, basis: 'squad' } },
+    });
+    expect(items(player(club('available')))).toEqual([
       [1, 'Stadiomind', `${ORIGIN}/fa`],
       [2, 'Club', `${ORIGIN}/fa/team/t1`],
       [3, 'Known', `${ORIGIN}/fa/player/p1`],
     ]);
-    expect(items(player({}))).toEqual([
+    const alone = [
       [1, 'Stadiomind', `${ORIGIN}/fa`],
       [2, 'Known', `${ORIGIN}/fa/player/p1`],
-    ]);
+    ];
+    // A club read from a line-up is a guess the trail has no words for.
+    expect(items(player(club('limited')))).toEqual(alone);
+    expect(items(player({ club: { coverage: 'not_supplied', data: null } }))).toEqual(alone);
+    expect(items(player({}))).toEqual(alone);
+    // The person's own record names the same club, and is as silent about a guess.
+    const described = (coverage: string) =>
+      playerJsonLd(
+        'en',
+        {
+          person: { id: 'p1', known_as: null, date_of_birth: null, nationality: null },
+          current_spell: null,
+          ...club(coverage),
+        } as unknown as Parameters<typeof playerJsonLd>[1],
+        ORIGIN,
+      ).memberOf;
+    expect(described('available')).toMatchObject({ name: 'Club' });
+    expect(described('limited')).toBeUndefined();
+    // The Persian name stands in the Persian trail.
+    const person = {
+      id: 'p1',
+      full_name: 'Full Name',
+      known_as: 'Known',
+      localised_name: 'بازیکن',
+    };
+    expect(items(player({ person }))[1]?.[1]).toBe('بازیکن');
   });
 });
 
