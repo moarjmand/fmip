@@ -86,6 +86,7 @@ export const robotsAnswer = (over: Partial<ConsoleRobotsResponse> = {}): Console
   acting: 'ready',
   robots: ROBOTS,
   looked_at: before(12),
+  overdue: { matches: 0, robots: [] },
   ...over,
 });
 

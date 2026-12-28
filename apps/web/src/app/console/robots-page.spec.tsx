@@ -129,6 +129,7 @@ describe('all of them (T-2363)', () => {
     for (const words of [
       'روشن‌اند ۱۱ ۱ ربات متوقف است',
       'بازدیدکننده‌ها می‌بینند ۰ همه پنهان‌اند',
+      /جا مانده [۰-۹]+ بی‌پاسخ ماند، در کنار [۰-۹]+ پاسخ به‌موقع/.exec(html)?.[0] ?? 'no missed',
       '۱۲ دقیقه پیش',
       'جدا از مدل پیش‌بینی و جدا از امتیاز کاربران',
     ])
@@ -155,8 +156,10 @@ describe('all of them (T-2363)', () => {
 
   it('draws the coin’s line across the bars only once the coin has a share', () => {
     const line = 'inset-inline-start:calc(35% - 1px)';
-    expect(overview().split(line)).toHaveLength(4);
-    expect(text(overview())).toContain('خط عمودی سهم «ربات سکه» است');
+    // Three bars in their rows, and the same three under them on a phone.
+    expect(overview().split(line)).toHaveLength(7);
+    expect(text(overview())).toContain('خط عمودی، سهم «ربات سکه» است (۳۵٪)');
+    expect(text(overview())).toContain('سکه، ۳۵٪');
     const young = overview({
       robots: without('coin', { record: { ...ROBOTS[0]!.record, settled: 9, outcome_right: 3 } }),
     });
@@ -191,11 +194,24 @@ describe('all of them (T-2363)', () => {
     }
   });
 
-  it('says when each last answered, since on is only its switch', () => {
-    const html = text(overview());
-    expect(html.match(/آخرین پاسخ: ۳۵ دقیقه پیش/g)).toHaveLength(4);
-    expect(html.match(/هنوز به هیچ بازی‌ای پاسخ نداده است\./g)).toHaveLength(8);
+  it('says that matches wait too long, and which robot is behind, since on is only a switch', () => {
     expect(text(one())).toContain('آخرین پاسخ: ۳۵ دقیقه پیش');
+    const calm = text(overview());
+    for (const words of ['دیر شده', 'عقب افتاده', 'آخرین پاسخ'])
+      expect(calm, words).not.toContain(words);
+    const html = overview({ overdue: { matches: 3, robots: ['form'] } });
+    expect(text(html)).toContain('دیر شده: ۳ بازی بیش از ۴ ساعت است منتظر پاسخ است');
+    expect(html.match(/پاسخ‌هایش عقب افتاده است/g)).toHaveLength(1);
+    expect(html.match(/آخرین پاسخ: ۳۵ دقیقه پیش/g)).toHaveLength(1);
+  });
+
+  it('has the cards in the order of the records, each with its way to stop or start it', () => {
+    const html = overview({ robots: without('coin', { acting: false }) });
+    const cards = [...html.matchAll(/<h3[^>]*>([^<]*)<\/h3>/g)].map((found) => found[1]);
+    expect(cards).toHaveLength(12);
+    expect(cards.slice(0, 4)).toEqual(['ربات فرم', 'ربات میزبان', 'ربات سکه', 'ربات موقعیت']);
+    expect(text(html).match(/جزئیات و توقف/g)).toHaveLength(11);
+    expect(text(html)).toContain('جزئیات و روشن کردن ربات سکه');
   });
 
   it('says there is none yet, in place of an empty table', () => {
@@ -333,7 +349,7 @@ describe('a change (T-2363)', () => {
     expect(robotOffer('robot-stop', about, fa).confirm).toContain('پیش‌بینی‌های قبلی می‌ماند');
     expect(robotOffer('robot-start', about, fa).confirm).toContain('پنهان می‌ماند');
     expect(robotOffer('robot-hide', about, fa).confirm).toContain(
-      'نشان‌دادن دوباره از این صفحه ممکن نیست',
+      'با تأیید مدیر پروژه و به دست کسی که سرور را اداره می‌کند',
     );
   });
 

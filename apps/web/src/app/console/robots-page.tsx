@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import type {
   ConsoleRobot,
   ConsoleRobotCall,
@@ -73,6 +73,8 @@ export function RobotsOverview({ data }: { data: ConsoleRobotsResponse }) {
   const acting = robots.filter((robot) => robot.acting).length;
   const shown = robots.filter((robot) => robot.shown).length;
   const answered = robots.reduce((sum, { record }) => sum + record.picked + record.passed, 0);
+  const missed = robots.reduce((sum, { record }) => sum + record.missed, 0);
+  const { matches: late } = data.overdue;
   return (
     <SiteForms send={changeRobots}>
       <SiteStale at={data.generated_at} />
@@ -98,8 +100,11 @@ export function RobotsOverview({ data }: { data: ConsoleRobotsResponse }) {
             ? t('همه پنهان‌اند', 'All are hidden')
             : t(`از ${t.n(robots.length)} ربات`, `of ${plural(robots.length, 'robot')}`)}
         </Figure>
-        <Figure label={t('پاسخ داده‌اند', 'Answers given')} value={t.n(answered)}>
-          {t('پیش‌بینی یا نظر ندادن، روی همه‌ی بازی‌ها', 'A pick or a pass, over all matches')}
+        <Figure label={t('جا مانده', 'Missed')} value={t.n(missed)}>
+          {t(
+            `بی‌پاسخ ماند، در کنار ${t.n(answered)} پاسخ به‌موقع`,
+            `Left without an answer, beside ${t.n(answered)} given in time`,
+          )}
         </Figure>
         <Figure
           label={t('آخرین بازی بررسی‌شده', 'Last match looked at')}
@@ -107,8 +112,20 @@ export function RobotsOverview({ data }: { data: ConsoleRobotsResponse }) {
             data.looked_at === null ? '—' : t.ago(minutesBetween(data.looked_at, data.generated_at))
           }
           small
+          tone={late > 0 ? 'text-danger' : undefined}
         >
-          {data.looked_at === null ? t('هنوز هیچ بازی‌ای', 'No match yet') : t.when(data.looked_at)}
+          {late > 0 ? (
+            <span className="text-danger">
+              {t(
+                `دیر شده: ${t.n(late)} بازی بیش از ۴ ساعت است منتظر پاسخ است`,
+                `Late: ${plural(late, 'match', 'matches')} waiting over 4 hours for an answer`,
+              )}
+            </span>
+          ) : data.looked_at === null ? (
+            t('هنوز هیچ بازی‌ای', 'No match yet')
+          ) : (
+            t.when(data.looked_at)
+          )}
         </Figure>
       </dl>
       <Everyone robots={robots} may={data.acting === 'ready'} />
@@ -118,8 +135,13 @@ export function RobotsOverview({ data }: { data: ConsoleRobotsResponse }) {
           {t('قاعده‌ی هر ربات', 'Each robot’s rule')}
         </h2>
         <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {robots.map((robot) => (
-            <RobotCard key={robot.name} robot={robot} now={data.generated_at} />
+          {ordered(robots).map((robot) => (
+            <RobotCard
+              key={robot.name}
+              robot={robot}
+              now={data.generated_at}
+              late={data.overdue.robots.includes(robot.name)}
+            />
           ))}
         </ul>
       </section>
@@ -217,18 +239,18 @@ const share = ({ record }: ConsoleRobot): number | null =>
 const countOf = (right: number, settled: number, t: ConsoleT): string =>
   t(`${t.n(right)} از ${t.n(settled)}`, `${t.n(right)} of ${t.n(settled)}`);
 
-/**
- * The records side by side, those with enough behind them first, the best on
- * top; the line across the bars is the coin's share, once it has one.
- */
-function Records({ robots }: { robots: readonly ConsoleRobot[] }) {
-  const t = useT();
-  const ordered = [...robots].sort(
+/** Those with enough results behind them first, the best on top; the cards keep the table's order. */
+const ordered = (robots: readonly ConsoleRobot[]): ConsoleRobot[] =>
+  [...robots].sort(
     (a, b) =>
       (share(b) ?? -1) - (share(a) ?? -1) ||
       b.record.settled - a.record.settled ||
       a.name.localeCompare(b.name),
   );
+
+/** The records side by side; the line across the bars is the coin's share, once it has one. */
+function Records({ robots }: { robots: readonly ConsoleRobot[] }) {
+  const t = useT();
   const coin = robots.find((robot) => robot.name === BASELINE);
   const line = coin === undefined ? null : share(coin);
   const few = robots.some((robot) => share(robot) === null);
@@ -245,8 +267,8 @@ function Records({ robots }: { robots: readonly ConsoleRobot[] }) {
           <>
             {' '}
             {t(
-              `خط عمودی سهم «${robotName(coin!, t)}» است (${t.percent(Math.round(line))}): قاعده‌ای که از آن نگذشته، تا اینجا از شیر یا خط جلوتر نیست.`,
-              `The line across is ${robotName(coin!, t)}’s share (${t.percent(Math.round(line))}): a rule that has not passed it is not ahead of a tossed coin so far.`,
+              `خط عمودی، سهم «${robotName(coin!, t)}» است (${t.percent(Math.round(line))}). فاصله‌ی چند درصدی با آن می‌تواند شانسی باشد. هر ربات بازی‌های خودش را انتخاب می‌کند، پس درصدها روی بازی‌های یکسان نیستند.`,
+              `The line across is ${robotName(coin!, t)}’s share (${t.percent(Math.round(line))}). A few points either side of it may be chance. Each robot picks its own matches, so the percentages are not over the same ones.`,
             )}
           </>
         )}
@@ -270,6 +292,15 @@ function Records({ robots }: { robots: readonly ConsoleRobot[] }) {
               </th>
               <th scope="col" className={`${head} text-start`}>
                 {t('نتیجه‌ی درست', 'Right result')}
+                {line !== null && (
+                  <span className="ms-3 inline-flex items-center gap-1 whitespace-nowrap">
+                    <span aria-hidden className="inline-block h-3 w-0.5 bg-fg" />
+                    {t(
+                      `سکه، ${t.percent(Math.round(line))}`,
+                      `the coin, ${t.percent(Math.round(line))}`,
+                    )}
+                  </span>
+                )}
               </th>
               <th scope="col" className={`${head} hidden text-end sm:table-cell`}>
                 {t('نتیجه‌ی دقیق', 'Exact score')}
@@ -286,29 +317,39 @@ function Records({ robots }: { robots: readonly ConsoleRobot[] }) {
             </tr>
           </thead>
           <tbody>
-            {ordered.map((robot) => (
-              <tr key={robot.name} className="border-t border-default">
-                <th scope="row" className={`${cell} text-start font-normal`}>
-                  <RobotLink robot={robot} />
-                </th>
-                <td className={`${cell} w-1/2`}>
-                  <Share robot={robot} line={line} />
-                </td>
-                <td className={`${cell} hidden text-end tabular-nums sm:table-cell`}>
-                  {robot.record.settled === 0 ? '—' : t.n(robot.record.score_right)}
-                </td>
-                <td className={`${cell} hidden text-end tabular-nums md:table-cell`}>
-                  {t.n(robot.record.picked)}
-                </td>
-                <td className={`${cell} hidden text-end tabular-nums md:table-cell`}>
-                  {t.n(robot.record.passed)}
-                </td>
-                <td
-                  className={`${cell} hidden text-end tabular-nums md:table-cell ${robot.record.missed > 0 ? 'text-warning' : ''}`}
-                >
-                  {t.n(robot.record.missed)}
-                </td>
-              </tr>
+            {ordered(robots).map((robot) => (
+              <Fragment key={robot.name}>
+                <tr className="border-t border-default">
+                  <th scope="row" className={`${cell} text-start font-normal`}>
+                    <RobotLink robot={robot} />
+                  </th>
+                  <td className={`${cell} text-end sm:w-1/2 sm:text-start`}>
+                    <Share robot={robot} line={line} />
+                  </td>
+                  <td className={`${cell} hidden text-end tabular-nums sm:table-cell`}>
+                    {robot.record.settled === 0 ? '—' : t.n(robot.record.score_right)}
+                  </td>
+                  <td className={`${cell} hidden text-end tabular-nums md:table-cell`}>
+                    {t.n(robot.record.picked)}
+                  </td>
+                  <td className={`${cell} hidden text-end tabular-nums md:table-cell`}>
+                    {t.n(robot.record.passed)}
+                  </td>
+                  <td
+                    className={`${cell} hidden text-end tabular-nums md:table-cell ${robot.record.missed > 0 ? 'text-warning' : ''}`}
+                  >
+                    {t.n(robot.record.missed)}
+                  </td>
+                </tr>
+                {/* On a phone the bar has the whole width under its row, or it would be too short to read. */}
+                {share(robot) !== null && (
+                  <tr aria-hidden className="sm:hidden">
+                    <td colSpan={2} className="px-3 pb-4">
+                      <Bar part={share(robot)!} line={line} />
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
             ))}
           </tbody>
         </table>
@@ -320,10 +361,7 @@ function Records({ robots }: { robots: readonly ConsoleRobot[] }) {
 function RobotLink({ robot }: { robot: ConsoleRobot }) {
   const t = useT();
   return (
-    <Link
-      href={`${ROBOTS_PATH}/${robot.name}`}
-      className={`inline-flex min-h-touch items-center font-bold text-fg hover:underline ${FOCUS}`}
-    >
+    <Link href={`${ROBOTS_PATH}/${robot.name}`} className={`${LINK} font-bold`}>
       {robotName(robot, t)}
     </Link>
   );
@@ -339,26 +377,32 @@ function Share({ robot, line }: { robot: ConsoleRobot; line: number | null }) {
     );
   if (part === null) return <span className="tabular-nums">{countOf(right, settled, t)}</span>;
   return (
-    <span className="flex items-center gap-3">
-      <span
-        aria-hidden
-        className="relative block h-3 min-w-16 flex-1 rounded-e-sm bg-surface-raised"
-      >
-        <span
-          className="absolute inset-y-0 start-0 rounded-e-sm bg-brand"
-          style={{ inlineSize: `${part}%` }}
-        />
-        {line !== null && (
-          <span
-            className="absolute -inset-y-1 w-0.5 bg-fg"
-            style={{ insetInlineStart: `calc(${line}% - 1px)` }}
-          />
-        )}
+    <span className="flex items-center justify-end gap-3">
+      <span className="hidden flex-1 sm:block">
+        <Bar part={part} line={line} />
       </span>
-      <span className="w-24 shrink-0 text-end tabular-nums sm:w-32">
+      <span className="shrink-0 text-end tabular-nums sm:w-32">
         <b>{t.percent(Math.round(part))}</b>{' '}
         <span className="text-xs text-muted">{countOf(right, settled, t)}</span>
       </span>
+    </span>
+  );
+}
+
+/** A share as a bar, with the coin's across it; the numbers beside it say the same. */
+function Bar({ part, line }: { part: number; line: number | null }) {
+  return (
+    <span aria-hidden className="relative block h-3 rounded-e-sm bg-surface-raised">
+      <span
+        className="absolute inset-y-0 start-0 rounded-e-sm bg-brand"
+        style={{ inlineSize: `${part}%` }}
+      />
+      {line !== null && (
+        <span
+          className="absolute -inset-y-1 w-0.5 bg-fg"
+          style={{ insetInlineStart: `calc(${line}% - 1px)` }}
+        />
+      )}
     </span>
   );
 }
@@ -424,22 +468,30 @@ function Changes({ robot }: { robot: ConsoleRobot }) {
   );
 }
 
-/** Its rule and how it stands; its own buttons are on its page, one tap away. */
-function RobotCard({ robot, now }: { robot: ConsoleRobot; now: string }) {
+/** Its rule and how it stands, and when it is behind; its buttons are on its own page, one tap away. */
+function RobotCard({ robot, now, late }: { robot: ConsoleRobot; now: string; late: boolean }) {
   const t = useT();
   return (
     <li className="flex flex-col gap-3 rounded-card border border-default bg-surface p-4">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <h3 className="text-base">
-          <RobotLink robot={robot} />
-        </h3>
+        <h3 className="text-base font-bold text-fg">{robotName(robot, t)}</h3>
         <States robot={robot} />
       </div>
       <p className="flex-1 text-sm text-fg">{ruleWords(robot.rule, t)}</p>
-      <div className="flex flex-col gap-1">
-        <LastAnswer robot={robot} now={now} />
-        <LastChange robot={robot} />
-      </div>
+      {late && (
+        <div className="flex flex-col gap-1 rounded-tile border border-danger p-3">
+          <p className="text-sm font-bold text-danger">
+            {t('پاسخ‌هایش عقب افتاده است', 'Its answers are behind')}
+          </p>
+          <LastAnswer robot={robot} now={now} />
+        </div>
+      )}
+      <Link href={`${ROBOTS_PATH}/${robot.name}`} className={`${LINK} self-start`}>
+        {robot.acting
+          ? t('جزئیات و توقف', 'Details and stop')
+          : t('جزئیات و روشن کردن', 'Details and start')}
+        <span className="sr-only"> {robotName(robot, t)}</span>
+      </Link>
     </li>
   );
 }
