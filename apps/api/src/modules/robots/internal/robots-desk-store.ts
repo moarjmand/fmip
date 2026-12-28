@@ -292,18 +292,14 @@ export class RobotsDeskStore {
     {
       robot_id: string;
       matches: number;
-      you_outcome: number;
-      you_score: number;
-      robot_outcome: number;
-      robot_score: number;
+      you_right: number;
+      robot_right: number;
     }[]
   > {
     const { rows } = await this.pool.query(
       `SELECT c.robot_id, count(*)::int AS matches,
-              count(*) FILTER (WHERE mine.outcome_correct)::int AS you_outcome,
-              count(*) FILTER (WHERE mine.score_correct)::int AS you_score,
-              count(*) FILTER (WHERE its.outcome_correct)::int AS robot_outcome,
-              count(*) FILTER (WHERE its.score_correct)::int AS robot_score
+              count(*) FILTER (WHERE mine.outcome_correct)::int AS you_right,
+              count(*) FILTER (WHERE its.outcome_correct)::int AS robot_right
          FROM person_prediction own
          JOIN person_settlement mine ON mine.prediction_id = own.id AND mine.status = 'settled'
          JOIN robot_call c ON c.fixture_id = own.fixture_id AND c.outcome = 'picked'

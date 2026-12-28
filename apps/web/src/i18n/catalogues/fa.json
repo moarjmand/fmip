@@ -2362,7 +2362,7 @@
   },
   "againstRobots.how": {
     "source": "Only the finished matches that both of you picked, and how many results each was right about. No points and no place come of it, and only you see it.",
-    "text": "فقط بازی‌های تمام‌شده‌ای که هر دو پیش‌بینی کرده‌اید، و این‌که هر کدام نتیجه‌ی چند بازی را درست گفته‌اید. امتیاز یا رتبه‌ای ندارد و فقط خودتان می‌بینید.",
+    "text": "فقط بازی‌های تمام‌شده‌ای که هر دو پیش‌بینی کرده‌اید، و این‌که هر کدام نتیجه‌ی چند بازی را درست گفته‌اید. امتیاز یا رتبه‌ای ندارد و فقط خودتان آن را می‌بینید.",
     "status": "translated",
     "note": "The reader beside the robots (T-2369); not yet reviewed by a translator."
   },
@@ -2391,14 +2391,14 @@
     "note": "The reader beside the robots (T-2369); not yet reviewed by a translator."
   },
   "againstRobots.you": {
-    "source": "You right",
-    "text": "درستِ شما",
+    "source": "You were right",
+    "text": "درست‌های شما",
     "status": "translated",
     "note": "The reader beside the robots (T-2369); not yet reviewed by a translator."
   },
   "againstRobots.it": {
-    "source": "Robot right",
-    "text": "درستِ ربات",
+    "source": "Robot was right",
+    "text": "درست‌های ربات",
     "status": "translated",
     "note": "The reader beside the robots (T-2369); not yet reviewed by a translator."
   },

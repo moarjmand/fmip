@@ -132,12 +132,7 @@ export class RobotsDeskService {
     if (names.size === 0) return [];
     const rows = await this.store.against(personId, [...names.keys()]);
     return rows
-      .map((row) => ({
-        username: names.get(row.robot_id)!,
-        matches: row.matches,
-        you: { outcome_right: row.you_outcome, score_right: row.you_score },
-        robot: { outcome_right: row.robot_outcome, score_right: row.robot_score },
-      }))
+      .map(({ robot_id, ...counts }) => ({ username: names.get(robot_id)!, ...counts }))
       .sort((a, b) => a.username.localeCompare(b.username, 'en'));
   }
 

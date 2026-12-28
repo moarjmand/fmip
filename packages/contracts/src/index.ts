@@ -937,7 +937,6 @@ export type {
 export type {
   AgainstRobotsResponse,
   MatchRobotsResponse,
-  RightPicks,
   RobotCall,
   RobotPick,
   RobotRecord,

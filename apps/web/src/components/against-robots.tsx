@@ -65,7 +65,7 @@ export function AgainstRobots({
               </tr>
             </thead>
             <tbody>
-              {robots.map(({ username, matches, you, robot }) => (
+              {robots.map(({ username, matches, you_right, robot_right }) => (
                 <tr key={username} className="border-t border-default" data-robot={username}>
                   <th scope="row" className="py-2 text-start font-semibold">
                     <MemberName
@@ -75,7 +75,7 @@ export function AgainstRobots({
                       className="hover:underline"
                     />
                   </th>
-                  {[matches, you.outcome_right, robot.outcome_right].map((figure, i) => (
+                  {[matches, you_right, robot_right].map((figure, i) => (
                     <td key={i} className="ps-3 text-end tabular-nums">
                       {plainNumber(locale, figure)}
                     </td>

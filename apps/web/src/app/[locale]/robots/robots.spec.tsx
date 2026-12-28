@@ -167,8 +167,8 @@ describe('the reader beside the robots (T-2369)', () => {
   const pair = {
     username: 'agent-form',
     matches: 12,
-    you: { outcome_right: 7, score_right: 2 },
-    robot: { outcome_right: 5, score_right: 1 },
+    you_right: 7,
+    robot_right: 5,
   };
 
   it('is not there for a guest, and nothing is asked', async () => {

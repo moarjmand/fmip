@@ -1972,12 +1972,12 @@
     "status": "untranslated"
   },
   "againstRobots.you": {
-    "source": "You right",
+    "source": "You were right",
     "text": "",
     "status": "untranslated"
   },
   "againstRobots.it": {
-    "source": "Robot right",
+    "source": "Robot was right",
     "text": "",
     "status": "untranslated"
   },
