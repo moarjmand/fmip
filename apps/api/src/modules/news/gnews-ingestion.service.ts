@@ -8,6 +8,7 @@ import {
   readGNews,
   siteHost,
 } from '@fmip/ingestion';
+import { ItemFaults } from './internal/item-faults';
 import { NEWS_TRANSPORT, askedOnce } from './internal/news-transport';
 import { PostgresNewsStore } from './internal/news-store';
 import {
@@ -216,6 +217,10 @@ export class GNewsIngestionService {
     let refused = 0;
     let otherCode = 0;
     let notFootballPage = 0;
+    const faults = new ItemFaults({
+      said: (reason) => this.writer.itemFailed(aggregator.id, reason),
+      clean: (reason) => redact(reason, config.apiKey),
+    });
     for (const [index, item] of items.entries()) {
       // Another sport that shares the word (T-1400, D-215): not football news here.
       if (otherCodeOf(item.headline, item.summary) !== null) {
@@ -232,23 +237,27 @@ export class GNewsIngestionService {
         duplicates += 1;
         continue;
       }
-      const host = siteHost(item.publisher.homepage);
-      if (host !== null && (await this.gnews.hostDropped(host, aggregator.id))) {
-        refused += 1;
-        continue;
-      }
-      const publisher = await this.gnews.publisher(
-        aggregator,
-        item.publisher.name,
-        item.publisher.homepage,
-      );
-      if (publisher.dropped) {
-        refused += 1;
-        continue;
-      }
-      // No photo: GNews' photos are on each publisher's host, outside any
-      // licence a row here records (D-177, D-185).
-      if (await this.writer.writeItem(publisher, item, null)) written += 1;
+      const wrote = await faults.guard(async () => {
+        const host = siteHost(item.publisher.homepage);
+        if (host !== null && (await this.gnews.hostDropped(host, aggregator.id))) {
+          refused += 1;
+          return false;
+        }
+        const publisher = await this.gnews.publisher(
+          aggregator,
+          item.publisher.name,
+          item.publisher.homepage,
+        );
+        if (publisher.dropped) {
+          refused += 1;
+          return false;
+        }
+        // No photo: GNews' photos are on each publisher's host, outside any
+        // licence a row here records (D-177, D-185).
+        return this.writer.writeItem(publisher, item, null);
+      });
+      if (wrote) written += 1;
+      if (faults.stopped) break;
     }
 
     if (duplicates > 0 || refused > 0 || otherCode > 0 || notFootballPage > 0) {
@@ -266,7 +275,13 @@ export class GNewsIngestionService {
       result.data.skipped > 0
         ? `${result.data.skipped} article(s) had no headline, no link or no publisher and were not written`
         : null;
-    return this.report(aggregator, items.length, written, skipped);
+    const failed = faults.sentence();
+    return this.report(
+      aggregator,
+      items.length,
+      written,
+      [failed, skipped].filter((s) => s !== null).join('; ') || null,
+    );
   }
 
   private report(
