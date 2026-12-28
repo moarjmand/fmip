@@ -3110,7 +3110,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
-| `page.tsx` | A link is a key: never indexed, and never sent onward in a `Referer` to whatever the page links to. |
+| `page.tsx` | A link is a key: never indexed, and never sent onward in a `Referer` to another site. |
 
 ## apps/web/src/app/[locale]/groups
 
