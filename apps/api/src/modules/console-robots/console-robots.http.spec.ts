@@ -382,6 +382,16 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
 
       expect((await get(`/${wall}?outcome=won`)).statusCode).toBe(400);
       expect((await get(`/${wall}?page=0`)).statusCode).toBe(400);
+      expect((await get(`/${wall}?page=500`)).statusCode).toBe(200);
+      expect((await get(`/${wall}?page=501`)).statusCode).toBe(400);
+
+      // Missing a match is not answering on it.
+      const { last_answer_at: answered } = (await one(wall)).robot;
+      expect(answered).not.toBeNull();
+      await match(at(26));
+      expect((await tick(at(25.5))).missed).toBeGreaterThan(0);
+      const { robot: idle } = await one(wall);
+      expect([idle.record.missed, idle.last_answer_at]).toEqual([1, answered]);
       for (const unknown of ['nobody', 'all', 'Wall', "x'--", 'a'.repeat(60)])
         expect((await get(`/${encodeURIComponent(unknown)}`)).statusCode, unknown).toBe(404);
     });
@@ -464,6 +474,25 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         next: { robots: [coin], acting: true },
       });
       expect((await one(coin)).robot.last_change).toMatchObject({ change: 'started', by: admin });
+    });
+
+    it('counts a start among the site’s changes of the hour, and never refuses a stop for it', async () => {
+      await pool.query(
+        `INSERT INTO console_audit (actor_id, actor_name, action, target_type, target_id, reason)
+         SELECT $1, $2, 'site.order_saved', 'spec', 'spec', 'used up' FROM generate_series(1, 19)`,
+        [OWNER.id, OWNER.username],
+      );
+      const start = async (name: string) =>
+        post(`${name}/start`, { reason: WHY, seen: (await one(name)).robot.switched_at });
+      expect((await post(`${coin}/stop`)).statusCode).toBe(200);
+      expect((await start(coin)).statusCode).toBe(200);
+      expect((await post(`${coin}/stop`)).statusCode).toBe(200);
+      const refused = await start(coin);
+      expect(refused.statusCode).toBe(429);
+      expect(Number(refused.headers['retry-after'])).toBeGreaterThan(0);
+      expect((await one(coin)).robot.acting).toBe(false);
+      expect((await post('all/stop')).statusCode).toBe(200);
+      expect((await post('all/hide')).statusCode).toBe(200);
     });
 
     it('starts all of them that stand still, and touches no other', async () => {

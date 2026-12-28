@@ -9,6 +9,8 @@ import type { ConsoleSiteActing, ConsoleSiteMark, ConsoleSiteNamed } from './con
 
 /** How many answers one page of a robot's list has. */
 export const CONSOLE_ROBOT_CALLS_PAGE = 30;
+/** The last page that may be asked for: a year of forty matches a day. */
+export const CONSOLE_ROBOT_PAGES = 500;
 /** What a robot did with a match: a pick, a pass with its reason, or nothing in time. */
 export const CONSOLE_ROBOT_OUTCOMES = ['picked', 'passed', 'missed'] as const;
 export type ConsoleRobotOutcome = (typeof CONSOLE_ROBOT_OUTCOMES)[number];
@@ -55,7 +57,7 @@ export interface ConsoleRobot {
   /** The newest version. */
   rule: ConsoleRobotRule;
   record: ConsoleRobotRecord;
-  /** ISO 8601; null before its first answer. */
+  /** ISO 8601; null before its first answer. A match it missed is no answer. */
   last_answer_at: string | null;
   /** When it was last started or stopped, which a start names as `seen` (ISO 8601). */
   switched_at: string;

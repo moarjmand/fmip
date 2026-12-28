@@ -1391,10 +1391,11 @@ Accepted · 2026-12-28 · T-2363 · Carries out D-610 point 10
 2. The record is counted when the page is read, from the stored answers and the newest settlement of each pick (rule 8). It is right results and exact scores out of settled picks, never a rating or points, and it stands beside no forecast and no member's record (rule 6).
 3. The page changes three things, for one robot or for all: stop, start, hide. Each asks for a reason, is made as the linked site administrator (D-591), and leaves one row a robot in the site's audit and one in the console's, with what was before.
 4. A stopped robot answers on no new match from its next look on, ten minutes at most. What it said stands and is settled. Matches that go by meanwhile are not written down as missed.
-5. Starting is on the page as well as on the server, so that a stop can be taken back by the one who made it. It names the last switch the person saw, and is refused when somebody has stopped or started one since. It counts under the console's hourly ceiling; stopping and hiding never do.
+5. Starting is on the page as well as on the server, so that a stop can be taken back by the one who made it. It names the last switch the person saw, and is refused when somebody has stopped or started one since. It is one of the twenty changes of the site an hour, counted together with those of the settings page; stopping and hiding never count.
 6. Hiding all is one statement in one transaction: nobody sees half of them gone. Hiding does not stop, and stopping does not hide: a robot may work unseen, as in its first weeks.
 7. No button shows a robot to visitors. That waits for the pages that name it as a robot (T-2391) and for the maintainer's word.
 8. Making a robot and changing its rule stay with the command: both need the code that has the rule.
+9. A share of right results is written only from thirty settled picks; below that the counts stand alone. Beside the shares stands the coin's, as the mark to compare with, and the page says only who is ahead of it so far: at thirty picks a rule that is right 45 times in 100 falls behind a coin about once in six.
 
 **Cost.** The records are counted anew on each read: about forty answers a day a robot. A year of twelve robots is 175,000 rows; when the page takes over a second, the counts get a table of their own.
 
