@@ -428,6 +428,8 @@
     "one": "{count} pick is held back: its match has not started. You see it once you have predicted that match yourself, or at kick-off.",
     "other": "{count} picks are held back: their matches have not started. You see each once you have predicted that match yourself, or at kick-off."
   },
+  "robotProfile.ahead": "Not started yet",
+  "robotProfile.from": "From {date}",
   "robotProfile.none": "It has made no pick yet.",
   "robotProfile.pick": "{score} · {confidence}",
   "robotProfile.ninety": "after 90 minutes {score}",

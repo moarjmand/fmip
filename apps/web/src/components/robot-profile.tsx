@@ -1,7 +1,12 @@
-import { type RobotPick, ROBOT_PICKS_PAGE, type RobotResponse } from '@fmip/contracts';
+import {
+  ROBOT_PICKS_LAST_PAGE,
+  ROBOT_PICKS_PAGE,
+  type RobotPick,
+  type RobotResponse,
+} from '@fmip/contracts';
 import { FollowSubmit } from '@/components/follow-submit';
 import { MemberHandle, MemberName } from '@/components/member-name';
-import { RobotRecordLine, RobotRuleText, RobotSentence } from '@/components/robot-parts';
+import { RobotDay, RobotRecordLine, RobotRuleText, RobotSentence } from '@/components/robot-parts';
 import { ScorePair } from '@/components/score';
 import { Translated } from '@/components/translated';
 import Link from '@/components/ui/link';
@@ -32,7 +37,7 @@ export function RobotProfile({
 }: {
   locale: Locale;
   view: RobotResponse;
-  /** Whether the reader follows it; null for a guest, or when that could not be read. */
+  /** Whether the reader follows it; null when they cannot, or when that could not be read. */
   following: boolean | 'guest' | null;
   timeZone: string;
   now: Date;
@@ -94,6 +99,11 @@ export function RobotProfile({
               {earlier.map((rule) => (
                 <li key={rule.version}>
                   <RobotSentence locale={locale} words={rule} testId="robot-earlier-rule" />
+                  <p className="text-xs text-muted">
+                    {richMessage(message(locale, 'robotProfile.from'), {
+                      date: <RobotDay locale={locale} iso={rule.since} />,
+                    })}
+                  </p>
                 </li>
               ))}
             </ol>
@@ -111,7 +121,14 @@ export function RobotProfile({
           </b>
         )}
         <RobotRecordLine locale={locale} robot={robot} share={share} />
-        <p className="text-sm text-muted">
+        <p className="text-sm text-muted" data-testid="robot-how">
+          {share === null && (
+            <>
+              {richMessage(message(locale, 'robotsPage.waitingWhy'), {
+                floor: plainNumber(locale, ROBOT_FLOOR),
+              })}{' '}
+            </>
+          )}
           <Translated locale={locale} message="robotsPage.recordHow" />
         </p>
       </section>
@@ -147,12 +164,12 @@ export function RobotProfile({
   );
 }
 
-/** How it stands: the same words a member's pick has. */
+/** How it stands: the words a member's pick has, but a robot never changes one. */
 function standing({ match, result }: RobotPick, now: Date): MessageKey {
   if (result === null) {
     const open =
       ['scheduled', 'postponed'].includes(match.status) && Date.parse(match.kickoff_at) > +now;
-    return open ? 'history.settlement.open' : 'history.settlement.awaiting';
+    return open ? 'robotProfile.ahead' : 'history.settlement.awaiting';
   }
   if (result.kind === 'void') return 'history.settlement.void';
   if (result.score_right) return 'history.settlement.exact';
@@ -247,7 +264,7 @@ function Pages({
           params={{ page: plainNumber(locale, page), pages: plainNumber(locale, pages) }}
         />
       </span>
-      {page < pages && (
+      {page < Math.min(pages, ROBOT_PICKS_LAST_PAGE) && (
         <Link href={to(page + 1)} className="underline">
           <Translated locale={locale} message="history.older" />
         </Link>

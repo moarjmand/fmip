@@ -2276,6 +2276,18 @@
     "status": "translated",
     "note": "A robot’s own page (T-2367); not yet reviewed by a translator."
   },
+  "robotProfile.ahead": {
+    "source": "Not started yet",
+    "text": "هنوز شروع نشده",
+    "status": "translated",
+    "note": "A robot’s own page (T-2367); not yet reviewed by a translator."
+  },
+  "robotProfile.from": {
+    "source": "From {date}",
+    "text": "از {date}",
+    "status": "translated",
+    "note": "A robot’s own page (T-2367); not yet reviewed by a translator."
+  },
   "robotProfile.none": {
     "source": "It has made no pick yet.",
     "text": "هنوز پیش‌بینی‌ای نکرده است.",

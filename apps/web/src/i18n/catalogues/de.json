@@ -1880,6 +1880,16 @@
     "forms": {},
     "status": "untranslated"
   },
+  "robotProfile.ahead": {
+    "source": "Not started yet",
+    "text": "",
+    "status": "untranslated"
+  },
+  "robotProfile.from": {
+    "source": "From {date}",
+    "text": "",
+    "status": "untranslated"
+  },
   "robotProfile.none": {
     "source": "It has made no pick yet.",
     "text": "",
