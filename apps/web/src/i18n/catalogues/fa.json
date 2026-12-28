@@ -19515,6 +19515,12 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "matchCentre.absent.title": {
+    "source": "Not available for this match",
+    "text": "برای این بازی نداریم",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "matchCentre.notPlayed": {
     "source": "Not played",
     "text": "برگزار نشد",

@@ -204,9 +204,18 @@ export function HeaderCoverage({
  */
 export type ComingState = 'coming' | 'limited' | 'delayed' | 'not_supplied';
 
-/** One module the card names: its title, where its tab is, and its state. */
+/** One module a card names: its title, where its tab is, and its state. */
 export interface ComingItem {
-  id: 'timeline' | 'statistics' | 'player_statistics' | 'expected_goals' | 'lineups';
+  id:
+    | 'timeline'
+    | 'statistics'
+    | 'player_statistics'
+    | 'expected_goals'
+    | 'lineups'
+    // After the match alone (T-2284).
+    | 'availability'
+    | 'key_players'
+    | 'summary';
   title: Key;
   tab: 'summary' | 'stats' | 'lineups';
   state: ComingState;
@@ -227,6 +236,63 @@ const COMING_GLYPH = {
   delayed: 'delayed',
   not_supplied: 'not_supplied',
 } as const satisfies Record<ComingState, CoverageState>;
+
+/** The absent card's groups: what will not come, then what still may. */
+const ABSENT_GROUPS = [
+  ['not_supplied', 'matchCentre.absent.title'],
+  ['delayed', 'status.coverage.delayed'],
+] as const satisfies readonly (readonly [ComingState, Key])[];
+
+/**
+ * "Not available for this match" (T-2284, D-572): once the match is over, the
+ * one line that stands where each module without data showed a card of its
+ * own. Every absence is named, and one that is only delayed is named apart,
+ * because it may still come (rule 3). `phone` is the copy a phone's Line-ups
+ * or Stats tab shows for its own modules, as `ComingCard`'s is.
+ */
+export function AbsentCard({
+  items,
+  words,
+  phone = false,
+}: {
+  items: readonly ComingItem[];
+  words: MatchWords;
+  phone?: boolean;
+}) {
+  const m = words.m;
+  const groups = ABSENT_GROUPS.map(
+    ([state, label]) => [state, label, items.filter((item) => item.state === state)] as const,
+  ).filter(([, , group]) => group.length > 0);
+  if (groups.length === 0) return null;
+  return (
+    <section
+      className={cx(CARD, phone && 'md:hidden')}
+      data-testid="absent"
+      data-absent={phone ? 'tab' : 'all'}
+    >
+      {groups.map(([state, label, group]) => (
+        <div
+          key={state}
+          className="flex flex-wrap items-center gap-x-3 gap-y-2"
+          data-absent-group={state}
+        >
+          <h2 className="text-sm font-extrabold text-muted">
+            <span className="inline-block first-letter:uppercase">
+              <MessageText message={m[label]} />
+            </span>
+          </h2>
+          <ul className="flex flex-wrap gap-1.5">
+            {group.map((item) => (
+              <CoverageChip key={item.id} state={state} word={m[label]} module={item.id}>
+                <MessageText message={m[item.title]} />
+              </CoverageChip>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
+  );
+}
 
 /**
  * One module in the card (T-1745): its name behind its state's glyph, the

@@ -39,6 +39,7 @@ import {
 } from '@/lib/team';
 import { tabHref } from '@/lib/competition-overview';
 import { awaitingUpdate } from '@/lib/live';
+import { yearOfMatch } from '@/lib/match-year';
 import { withTerritory } from '@/lib/viewing';
 
 /**
@@ -251,6 +252,7 @@ export function RecentResults({
                 day: 'numeric',
                 month: 'short',
               });
+              const year = yearOfMatch(locale, fixture.kickoff_at, timeZone);
               const competition = fixture.competition.short_name ?? fixture.competition.name;
               const mine = fixture.score === null ? null : side.home ? 'home' : 'away';
               return (
@@ -266,6 +268,7 @@ export function RecentResults({
                   >
                     <time dateTime={fixture.kickoff_at} className="hidden text-caption md:block">
                       {day}
+                      {year !== null && ` ${year}`}
                     </time>
                     {side.result === null ? (
                       <span aria-hidden="true" className="size-6" />
@@ -287,6 +290,7 @@ export function RecentResults({
                       </span>
                       <span className="text-xs text-caption md:hidden">
                         <bdi>{competition}</bdi> · {day}
+                        {year !== null && ` ${year}`}
                         {note !== null && ` · ${note}`}
                       </span>
                       {note !== null && (

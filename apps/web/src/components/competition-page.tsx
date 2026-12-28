@@ -31,6 +31,7 @@ import { formatDate, formatNumber } from '@/i18n/format';
 import type { MessageKey } from '@/i18n/messages';
 import { followAction, unfollowAction } from '@/lib/auth-actions';
 import { awaitingUpdate } from '@/lib/live';
+import { yearOfMatch } from '@/lib/match-year';
 import {
   COVERAGE_KEY,
   STATUS_KEY,
@@ -394,7 +395,10 @@ export function CardFollow({
 /** "UK time" or "Tehran time": the zone every kick-off on the page is in (D-207). */
 export { zoneWords };
 
-/** When, or what happened instead: the day and time, "live", "postponed". */
+/**
+ * When, or what happened instead: the day and time, "live", "postponed". A
+ * match of another year says which one after its day (T-2411).
+ */
 export function When({
   fixture,
   locale,
@@ -415,6 +419,7 @@ export function When({
     minute: '2-digit',
     hourCycle: 'h23',
   });
+  const year = yearOfMatch(locale, fixture.kickoff_at, timeZone);
   // Still scheduled long after its kick-off (T-1710, D-343), as the API
   // derived it: the day stays, the kick-off time gives way to the word.
   const awaiting = awaitingUpdate(fixture);
@@ -422,7 +427,16 @@ export function When({
   return (
     <span className="flex flex-col font-mono text-xs [:root:is(:lang(fa),:lang(ar))_&]:font-sans leading-snug text-muted">
       <time dateTime={fixture.kickoff_at}>
-        <span className="block">{day}</span>
+        {/* The year after the month, so that a long Persian day is two lines, not three. */}
+        <span className="block">
+          {day}
+          {year !== null && (
+            <>
+              {' '}
+              <span data-testid="match-year">{year}</span>
+            </>
+          )}
+        </span>
         {status !== 'finished' && !awaiting && <span className="block">{time}</span>}
       </time>
       {word !== undefined && (

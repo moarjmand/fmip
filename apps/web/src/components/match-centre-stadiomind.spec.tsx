@@ -973,7 +973,8 @@ describe('live', () => {
     expect(stats).toContain('Not in yet');
     expect(stats).toContain(EN['matchCentre.notInYetWhy']);
     expect(stats).not.toContain('data-coverage-badge');
-    // After full time the same gap is the coverage state, not a wait.
+    // After full time the same gap is the coverage state, not a wait: named in
+    // the one line of what the match has no data for (T-2284).
     const done = section(
       view(
         centre({
@@ -982,10 +983,10 @@ describe('live', () => {
           scores: { ...centre().fixture.scores, full_time: { home: 0, away: 0 } },
         }),
       ),
-      'statistics',
+      'absent',
     );
     expect(done).not.toContain('not-in-yet');
-    expect(done).toContain('data-coverage-badge="not_supplied"');
+    expect(done).toContain('data-coverage-chip="not_supplied" data-module="statistics"');
   });
 
   it('says when a live match’s statistics were last updated, and that they may be behind past ten minutes (T-1782)', () => {
@@ -1691,9 +1692,9 @@ describe('the match centre review (T-1550)', () => {
   });
 
   it('once played, a missing module is its coverage state again', () => {
-    const done = section(view(centre({ status: 'finished', minute: null })), 'statistics');
+    const done = section(view(centre({ status: 'finished', minute: null })), 'absent');
     expect(done).not.toContain('data-not-yet');
-    expect(done).toContain('data-coverage-badge="not_supplied"');
+    expect(done).toContain('data-coverage-chip="not_supplied" data-module="statistics"');
   });
 });
 

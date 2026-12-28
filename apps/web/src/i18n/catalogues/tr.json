@@ -16037,6 +16037,11 @@
     "text": "",
     "status": "untranslated"
   },
+  "matchCentre.absent.title": {
+    "source": "Not available for this match",
+    "text": "",
+    "status": "untranslated"
+  },
   "matchCentre.notPlayed": {
     "source": "Not played",
     "text": "",

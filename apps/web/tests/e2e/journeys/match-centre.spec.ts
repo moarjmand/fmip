@@ -60,7 +60,17 @@ for (const locale of ['en', 'fa', 'x-rtl'] as const) {
         }
         await expect(page.getByTestId('three-products-note')).toHaveCount(1);
         await expect(page.getByTestId('verdict')).toHaveCount(0);
-        await expect(page.getByTestId('timeline')).toBeVisible();
+        // The seed loads no events, statistics or line-ups: one line names every
+        // one of them (T-2284, D-572), and none has an empty card of its own.
+        const absent = page.locator('[data-testid="absent"][data-absent="all"]');
+        await expect(absent).toHaveCount(1);
+        await expect(absent).toBeVisible();
+        for (const id of ['timeline', 'statistics', 'player_statistics', 'lineups', 'summary']) {
+          await expect(absent.locator(`[data-module="${id}"]`)).toBeVisible();
+        }
+        for (const id of ['timeline', 'statistics', 'lineups', 'match-summary']) {
+          await expect(page.getByTestId(id)).toHaveCount(0);
+        }
         // The section tabs, at every width, directly under the band (T-1742).
         const nav = page.getByTestId('section-nav');
         await expect(nav).toBeVisible();
@@ -142,15 +152,18 @@ for (const locale of ['en', 'fa', 'x-rtl'] as const) {
           const nav = page.getByTestId('section-nav');
           // The past meetings sit in the side column, and on a phone in the Summary.
           await expect(page.getByTestId('head-to-head')).toBeVisible();
-          await expect(page.getByTestId('statistics')).toBeHidden();
+          // Each tab with nothing of its own holds a copy of the line (T-2284).
+          const line = page.locator('[data-testid="absent"][data-absent="tab"]');
+          const stats = line.locator('[data-module="statistics"]');
+          await expect(stats).toBeHidden();
           await nav.locator('[data-tab-link="stats"]').click();
-          await expect(page.getByTestId('statistics')).toBeVisible();
+          await expect(stats).toBeVisible();
           await expect(page.getByTestId('head-to-head')).toBeHidden();
           await expect(page.getByTestId('forecast-reality')).toBeHidden();
           // The data footer is on every tab.
           await expect(page.getByTestId('coverage')).toBeVisible();
           await nav.locator('[data-tab-link="lineups"]').click();
-          await expect(page.getByTestId('lineups')).toBeVisible();
+          await expect(line.locator('[data-module="lineups"]')).toBeVisible();
           expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
         });
       }

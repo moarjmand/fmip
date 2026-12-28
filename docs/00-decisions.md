@@ -1198,6 +1198,39 @@ Accepted · 2026-12-27 · T-2297 · Amends D-284 (the row of four cards, and the
 **Consequences.** On the day of the change the page of forty stories went from 8,300 to 5,800 pixels on a phone, from 7,000 to 4,300 on a desktop.
 
 
+## D-572 — What a finished match has no data for is one line, not a card each
+
+Accepted · 2026-12-26 · T-2284 · Extends D-366 (the one card before kick-off) to the match that is over; from full time on it supersedes the empty card's own badge in D-384 and its sentence in D-272 and T-1364
+
+**Context.** A module without data draws its own card to say so (rule 3). A Persian Gulf Pro League match showed seven of them a day after it was played: statistics, player statistics, expected goals, line-ups, absences, key players and the written summary, some 730 px of a desktop page that each said "nothing". Of the 328 matches finished in the two weeks to 2026-12-26, 37 had no statistics. The maintainer approved one line for them with the UI review of 2026-12-25.
+
+**Decision.**
+1. Once a match is finished or abandoned, every module of its payload with no data, and what the page's own reads came back without (key players, the written summary), is named in one card, "Not available for this match", after what the match has. None of them draws a card of its own.
+2. A module whose state is `delayed` is named apart under "Data delayed": it may still come, and that is a different answer from "not supplied" (rule 3). So is a summary the writer has not come to yet, for the three days it still tries. The data footer keeps saying what the season's declared coverage of its modules is, as before; it does not name the key players or the summary.
+3. In play nothing changes: a module says "Not in yet" on its own card, because the feed may still send it. Nor for a match postponed, cancelled or awarded, whose cards say it was not played.
+4. A read that failed is not an absence and keeps its own card. An editor keeps the summary's card, which says why there is none and asks for one.
+5. On a phone the Stats and Line-ups tabs hold a copy of the line for their own modules; from 768 px their links land on it.
+
+**Rejected.** *Leaving the empty modules out*: a reader could not tell "none" from "forgotten" (rule 3). *Folding them behind "Show what is missing"*: a tap for a line that is shorter than its own fold. *The same line in play*: a module would jump out of it when its first figure arrives.
+
+**Consequences.** The sentence that said why there is no expected goals by player when the side's total is known is read in play alone; after the match the line's own words, "Expected goals by player", say which part is missing.
+
+## D-573 — On a phone a player's record keeps two columns, goals and assists; the rest stands under the competition
+
+**Status:** Accepted · 2026-12-26 (agent, under the maintainer's approval of the UI review of 2026-12-25, wave two) · **Task:** T-2285 · **Amends T-1500's table on a phone**
+
+**Context.** The career by season is a table of eight columns (ten on the Stats tab) with a floor of 640 px in its own scrolling box. At 390 px a reader saw the season, the club and the competition; starts, goals, assists and minutes all began past the edge of the screen, with nothing to say they were there. What a reader opens a player's page for was the part they could not see. The feed's own season table on the Stats tab had the same shape and the same fault.
+
+**Decision.**
+1. Below 768 px both tables have no minimum width and keep two figures as columns: goals and assists, so a reader compares seasons down the page.
+2. The club stands over its competition, and under them every other figure the table holds, each behind its column's own word. Minutes keep "at least" with the matches it covers, and a figure the feed did not give stays a dash (rule 3).
+3. On a phone the Overview draws the three newest seasons and links to the Career tab for the rest. The rows are taller than they were, and the whole career there would push the last matches a screen and a half further down. The Career and Stats tabs draw every season.
+4. From 768 px nothing changes. A figure is read once at every width: its column is not drawn on a phone, or the list is not drawn above it. `components/phone-figures.tsx` is the list for both tables.
+
+**Rejected.** *Every figure in the list under the name*, the first build: the figures did not line up, so two seasons could not be compared, and the table was twice as tall. *Goals and assists moved next to the season, still scrolling*: the club and the competition would leave the screen instead. *Single-letter columns*: they need a key, in each of the nine languages. *Leaving out zeros*: a zero is an answer, and its absence would read as missing data.
+
+**Consequences.** On the Stats and Career tabs a long career is about twice as tall on a phone as it was, in exchange for never scrolling sideways. A new column has to be added to the list as well as to the table; a spec compares the two.
+
 ## D-584 — The agents console is read in Persian or in English
 
 Accepted · 2026-12-27 · T-2299, T-2320 · Amends D-352 (Persian only) and D-441 (the canvas's own language) · The maintainer's request of the same day · Replaces the paused T-1922
