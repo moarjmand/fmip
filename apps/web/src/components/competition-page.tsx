@@ -397,7 +397,7 @@ export { zoneWords };
 
 /**
  * When, or what happened instead: the day and time, "live", "postponed". A
- * match of another year says which one under its day (T-2411).
+ * match of another year says which one after its day (T-2411).
  */
 export function When({
   fixture,
@@ -427,12 +427,16 @@ export function When({
   return (
     <span className="flex flex-col font-mono text-xs [:root:is(:lang(fa),:lang(ar))_&]:font-sans leading-snug text-muted">
       <time dateTime={fixture.kickoff_at}>
-        <span className="block">{day}</span>
-        {year !== null && (
-          <span className="block" data-testid="match-year">
-            {year}
-          </span>
-        )}
+        {/* The year after the month, so that a long Persian day is two lines, not three. */}
+        <span className="block">
+          {day}
+          {year !== null && (
+            <>
+              {' '}
+              <span data-testid="match-year">{year}</span>
+            </>
+          )}
+        </span>
         {status !== 'finished' && !awaiting && <span className="block">{time}</span>}
       </time>
       {word !== undefined && (
