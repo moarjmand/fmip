@@ -50,6 +50,7 @@ import {
   notFoundMetadata,
   pageMetadata,
   readUnavailable,
+  teamBreadcrumbJsonLd,
   teamJsonLd,
   unavailableMetadata,
 } from '@/lib/seo';
@@ -211,7 +212,7 @@ export default async function TeamPage({
 
   return (
     <main data-mode="data" className="pb-16" data-testid="team-page" data-tab={tab}>
-      <JsonLd data={teamJsonLd(locale, t)} />
+      <JsonLd data={[teamJsonLd(locale, t), teamBreadcrumbJsonLd(locale, t)]} />
       <ClubBand
         page={page}
         locale={locale}
