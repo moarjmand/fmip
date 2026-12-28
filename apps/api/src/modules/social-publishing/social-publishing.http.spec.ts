@@ -848,15 +848,20 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
 
     it("takes the feed's spelling of a match's names out of a headline too (T-2397)", async () => {
       const own = (await social['candidates'](NOW)).find((c) => c.card.id === f.sensitive)!;
+      // The short name as well, which a card given another name no longer has.
+      expect(own.card.home.short_name ?? null).toBeNull();
       expect(own.feedNames).toEqual(
-        expect.arrayContaining([`Calderford ${RUN}`, `Dunmere ${RUN}`]),
+        expect.arrayContaining([`Calderford ${RUN}`, 'Calderford', `Dunmere ${RUN}`]),
       );
       const spy = vi.spyOn(headlines, 'recent').mockResolvedValue(['Military Stars win again']);
-      expect(await social['sensitivityOf'](own, NOW)).toBe('politics');
-      expect(
-        await social['sensitivityOf']({ card: own.card, feedNames: ['Military Stars'] }, NOW),
-      ).toBeNull();
-      spy.mockRestore();
+      try {
+        expect(await social['sensitivityOf'](own, NOW)).toBe('politics');
+        expect(
+          await social['sensitivityOf']({ card: own.card, feedNames: ['Military Stars'] }, NOW),
+        ).toBeNull();
+      } finally {
+        spy.mockRestore();
+      }
     });
 
     it('drafts once: a second run, and a second live row by hand, are refused', async () => {

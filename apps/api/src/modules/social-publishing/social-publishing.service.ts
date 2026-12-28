@@ -353,7 +353,7 @@ interface Candidate {
   /** The clubs and the competition by the names the English match page gives them (T-2397). */
   card: ScoreCard;
   rank: number | null;
-  /** The same three as the feed spells them, which a publisher's headline may use too. */
+  /** The same three as the feed spells them, long and short: a headline may use those too. */
   feedNames: readonly string[];
 }
 
@@ -445,7 +445,8 @@ export function shownForecast(
  * pre-match forecast, "did the model get it right" after the match, and the
  * result -- for X and Instagram from our own API's answers only, read through
  * the public services (`FixturesService.rankedScores`, the scores list a guest
- * is given with the English competition order, T-504, T-2276; `ForecastService`;
+ * is given with the English competition order, T-504, T-2276, named by
+ * `LocalisedNamesService` as an English page is, T-2397; `ForecastService`;
  * `EvaluationService.countedFor`, D-209; `NewsHeadlines`). Each candidate goes
  * through the gates and the sensitive-topic check of `social-rules.ts`, and a
  * post is drafted frozen with its text, card payload, inputs, gates, template
@@ -1642,11 +1643,15 @@ export class SocialPublishingService {
     };
     // The posts are English: ranked as the English scores page is, not by the Persian default (T-2276).
     const { response, statedOrder } = await this.fixtures.rankedScores(filters, 'en');
+    // The short names too: a card given another name has none (`withNames`).
     const feedNames = new Map(
       response.groups.flatMap((group) =>
-        group.fixtures.map(
-          (card) => [card.id, [card.home.name, card.away.name, card.competition.name]] as const,
-        ),
+        group.fixtures.map((card) => [
+          card.id,
+          [card.home, card.away, card.competition]
+            .flatMap((e) => [e.name, e.short_name])
+            .filter((n): n is string => n !== null && n !== undefined),
+        ]),
       ),
     );
     // Named as the page a post links to names them, "Gil Vicente" and not the feed's "GIL Vicente":
