@@ -1865,6 +1865,11 @@
     "text": "",
     "status": "untranslated"
   },
+  "auth.api.field.nameKept": {
+    "source": "names that begin with this word are kept; choose another",
+    "text": "",
+    "status": "untranslated"
+  },
   "auth.api.field.rules": {
     "source": "the platform rules must be accepted",
     "text": "",

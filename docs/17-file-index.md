@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3465), grouped by folder, with one line on
+Every file in the repository (3467), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -170,7 +170,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/pictures`](#appsapisrcpictures) — 6
 - [`apps/api/src/security`](#appsapisrcsecurity) — 4
 - [`apps/api/src/testing`](#appsapisrctesting) — 4
-- [`apps/api/src/text`](#appsapisrctext) — 4
+- [`apps/api/src/text`](#appsapisrctext) — 6
 - [`apps/model`](#appsmodel) — 3
 - [`apps/model/contract`](#appsmodelcontract) — 3
 - [`apps/model/fmip_model`](#appsmodelfmip-model) — 1
@@ -2509,6 +2509,8 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `address-shape.spec.ts` | Tests for `address-shape`. |
 | `address-shape.ts` | The shapes of an address in text a language model wrote (T-2000, T-2174): shared by the briefing gate (`briefings/internal/briefing-document.ts`) and the clip caption director (`social-publishing/internal/video-director… |
+| `robot-name.spec.ts` | T-2364 (D-646): a person cannot take a name that reads as one of the site's robots. |
+| `robot-name.ts` | Whether a member's name begins as the names of the site's robots do (T-2364, D-646): "Agent …" and «ربات …», `agent-…` in a username. |
 | `visible-text.spec.ts` | T-2079: text made only of invisible characters is empty. |
 | `visible-text.ts` | Text a member types that must show something (T-2079, qa-2026-12-10-01): a display name, a prediction note. |
 
