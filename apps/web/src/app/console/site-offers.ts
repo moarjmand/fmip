@@ -15,7 +15,6 @@ import {
   SIGNUP_WORDS,
   STORY_WORDS,
   SWITCH_WORDS,
-  type SiteSection,
   holdWords,
   languageName,
   matchName,
@@ -39,14 +38,18 @@ export type SiteAct =
   | 'clear'
   | 'hold'
   | 'release';
+/** What the robots' page changes (T-2363): one of them, or all. */
+export type RobotAct = 'robot-stop' | 'robot-start' | 'robot-hide';
 
 export interface SiteOffer {
   /** Its own on the page. */
   key: string;
-  section: SiteSection;
+  /** The part of the page that says what became of it. */
+  section: string;
   /** What it is about, said with the button to a screen reader; the data's own name keeps its direction. */
   about: string;
-  act: SiteAct;
+  /** A word of the page's own action: `SiteAct` here, `RobotAct` on the robots' page (T-2363). */
+  act: SiteAct | RobotAct;
   target: string;
   /** For a change that takes one back: which one, by its instant. */
   seen?: string;

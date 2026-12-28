@@ -1,0 +1,190 @@
+import type { ConsoleRobot, ConsoleRobotCall, ConsoleRobotOutcome } from '@fmip/contracts';
+import { CONSOLE_ROBOTS_ALL } from '@fmip/contracts/console';
+import { type ConsoleT, type Words, plural } from '@/lib/console-lang';
+import type { RobotAct, SiteOffer } from './site-offers';
+
+/**
+ * The words of the console's page of the site's robots (T-2363, D-615), in
+ * both of its languages, and what may be done to one of them or to all. The
+ * person who reads them is not an engineer.
+ */
+
+export const ROBOTS_PATH = '/robots';
+export const ROBOTS_TITLE: Words = { fa: 'ربات‌های سایت', en: 'Site robots' };
+
+/** Each robot by the word of its username; English is its account's own name. */
+const NAMES: Record<string, string> = {
+  homeside: 'ربات میزبان',
+  form: 'ربات فرم',
+  ledger: 'ربات رده‌بندی',
+  skeptic: 'ربات محتاط',
+  coin: 'ربات سکه',
+  wall: 'ربات دیوار',
+  underdog: 'ربات ضعیف‌نواز',
+  deadlock: 'ربات مساوی',
+  goals: 'ربات گل‌دوست',
+  'fresh-legs': 'ربات نفس‌تازه',
+  memory: 'ربات حافظه',
+  chances: 'ربات موقعیت',
+};
+export const robotName = (
+  robot: Pick<ConsoleRobot, 'name' | 'display_name'>,
+  t: ConsoleT,
+): string => (t.lang === 'fa' ? (NAMES[robot.name] ?? robot.display_name) : robot.display_name);
+
+/** The robot that tosses a coin: what no rule should do worse than. */
+export const BASELINE = 'coin';
+
+/**
+ * Under so many settled picks a share says nothing yet: at thirty, a robot
+ * that is right half the time is still anywhere from a third to two thirds.
+ */
+export const ENOUGH_SETTLED = 30;
+
+/** Why a robot had no pick; the rules' own words, and the two of the job. */
+export const ROBOT_REASONS: Record<string, Words> = {
+  neutral_ground: { fa: 'زمین بی‌طرف بود', en: 'Neutral ground' },
+  ground_not_known: {
+    fa: 'از داده‌ها معلوم نبود زمین مال کیست',
+    en: 'Our records could not tell whose ground it was',
+  },
+  too_few_matches: { fa: 'بازی کافی از دو تیم نداشتیم', en: 'Too few matches in our records' },
+  too_few_meetings: { fa: 'دیدار کافی میان دو تیم نداشتیم', en: 'Too few meetings of the two' },
+  no_table: { fa: 'جدولی برای مقایسه نبود', en: 'There was no table to compare' },
+  not_agreed: { fa: 'نشانه‌ها یک تیم را نشان نمی‌دادند', en: 'The signs did not agree on a side' },
+  too_even: { fa: 'دو تیم خیلی نزدیک بودند', en: 'The two sides were too even' },
+  no_sign_of_a_draw: { fa: 'نشانه‌ای از مساوی نبود', en: 'There was no sign of a draw' },
+  rested_alike: {
+    fa: 'دو تیم به یک اندازه استراحت کرده بودند',
+    en: 'Both sides were rested alike',
+  },
+  chances_not_measured: {
+    fa: 'گل مورد انتظار به‌اندازه‌ی کافی اندازه‌گیری نشده بود',
+    en: 'Expected goals were not measured often enough',
+  },
+  late: { fa: 'تا یک ساعت پیش از بازی نوبتش نشد', en: 'Not reached an hour before kick-off' },
+  locked: { fa: 'بازی دیگر پیش‌بینی نمی‌پذیرفت', en: 'The match took no more predictions' },
+};
+export const robotReason = (reason: string, t: ConsoleT): string =>
+  t.or(ROBOT_REASONS[reason], reason);
+
+export const OUTCOME_FILTERS: Record<ConsoleRobotOutcome | 'all', Words> = {
+  all: { fa: 'همه', en: 'All' },
+  picked: { fa: 'پیش‌بینی کرد', en: 'Predicted' },
+  passed: { fa: 'نظر نداد', en: 'Passed' },
+  missed: { fa: 'جا ماند', en: 'Missed' },
+};
+
+export const RESULT_WORDS: Record<'exact' | 'right' | 'wrong' | 'void' | 'waiting', Words> = {
+  exact: { fa: 'نتیجه‌ی دقیق', en: 'Exact score' },
+  right: { fa: 'درست', en: 'Right' },
+  wrong: { fa: 'نادرست', en: 'Wrong' },
+  void: { fa: 'بی‌نتیجه', en: 'Void' },
+  waiting: { fa: 'منتظر نتیجه', en: 'Waiting for the result' },
+};
+/** How a pick came out; null for a match it did not pick. */
+export function resultOf(call: ConsoleRobotCall): keyof typeof RESULT_WORDS | null {
+  if (call.pick === null) return null;
+  if (call.result === null) return 'waiting';
+  if (call.result.kind === 'void') return 'void';
+  if (call.result.score_right) return 'exact';
+  return call.result.outcome_right ? 'right' : 'wrong';
+}
+
+export const CHANGE_WORDS: Record<string, Words> = {
+  created: { fa: 'ساخته شد', en: 'Made' },
+  started: { fa: 'روشن شد', en: 'Started' },
+  stopped: { fa: 'متوقف شد', en: 'Stopped' },
+  hidden: { fa: 'پنهان شد', en: 'Hidden' },
+  rule_changed: { fa: 'قاعده‌اش عوض شد', en: 'Its rule was changed' },
+};
+
+const REASONS: Record<'robot-stop' | 'robot-hide', readonly Words[]> = {
+  'robot-stop': [
+    { fa: 'پیش‌بینی‌هایش عجیب است', en: 'Its picks look odd' },
+    { fa: 'خطای داده', en: 'A data error' },
+  ],
+  'robot-hide': [
+    { fa: 'شکایت کاربر', en: 'A member’s complaint' },
+    { fa: 'خطای داده', en: 'A data error' },
+  ],
+};
+
+/** The changes of one robot, or of all: `section` is where the answer is said. */
+export function robotOffer(
+  act: RobotAct,
+  about: { target: string; name: string; seen: string; section: string },
+  t: ConsoleT,
+): SiteOffer {
+  const { target, name, seen, section } = about;
+  const all = target === CONSOLE_ROBOTS_ALL;
+  const shared = { key: `${act}-${target}`, section, about: name, target, act } as const;
+  switch (act) {
+    case 'robot-stop':
+      return {
+        ...shared,
+        danger: true,
+        button: all ? t('همه را متوقف کن…', 'Stop them all…') : t('متوقف کن…', 'Stop…'),
+        confirm: t(
+          `${all ? 'همه‌ی ربات‌ها متوقف شوند' : `«${name}» متوقف شود`}؟ حداکثر تا ده دقیقه‌ی دیگر برای بازی تازه‌ای پیش‌بینی نمی‌کنند. پیش‌بینی‌های قبلی می‌ماند و درست و نادرستشان مثل همیشه حساب می‌شود.`,
+          `Stop ${all ? 'all the robots' : name}? Within ten minutes no new match is predicted. Earlier picks stay, and are judged by the results as always.`,
+        ),
+        submit: all ? t('همه را متوقف کن', 'Stop them all') : t('متوقف کن', 'Stop'),
+        reasons: REASONS[act].map((reason) => t(reason)),
+      };
+    case 'robot-start':
+      return {
+        ...shared,
+        seen,
+        button: all ? t('همه را روشن کن…', 'Start them all…') : t('روشن کن…', 'Start…'),
+        confirm: t(
+          `${all ? 'همه‌ی ربات‌های متوقف روشن شوند' : `«${name}» روشن شود`}؟ حداکثر تا ده دقیقه‌ی دیگر پیش‌بینی بازی‌های یک روز آینده شروع می‌شود. اگر از بازدیدکننده‌ها پنهان باشد، پنهان می‌ماند.`,
+          `Start ${all ? 'all the robots that are stopped' : name}? Within ten minutes the matches of the next day are being predicted. What is hidden from visitors stays hidden.`,
+        ),
+        submit: all ? t('همه را روشن کن', 'Start them all') : t('روشن کن', 'Start'),
+      };
+    case 'robot-hide':
+      return {
+        ...shared,
+        danger: true,
+        button: all ? t('همه را پنهان کن…', 'Hide them all…') : t('پنهان کن…', 'Hide…'),
+        confirm: t(
+          `${all ? 'همه‌ی ربات‌ها، با هم،' : `«${name}»`} از بازدیدکننده‌های سایت پنهان ${all ? 'شوند' : 'شود'}؟ کارشان ادامه دارد و چیزی پاک نمی‌شود. نشان‌دادن دوباره از این صفحه ممکن نیست.`,
+          `Hide ${all ? 'all the robots, at once,' : name} from the site’s visitors? The work goes on and nothing is deleted. This page cannot show them again.`,
+        ),
+        submit: all ? t('همه را پنهان کن', 'Hide them all') : t('پنهان کن', 'Hide'),
+        reasons: REASONS[act].map((reason) => t(reason)),
+      };
+  }
+}
+
+/** What is said once it is made; `count` when it was asked for all of them. */
+export const ROBOT_DONE: Record<RobotAct, (count: number | null, t: ConsoleT) => string> = {
+  'robot-stop': (count, t) =>
+    count === null
+      ? t(
+          'متوقف شد. حداکثر تا ده دقیقه‌ی دیگر آخرین کارش هم تمام می‌شود.',
+          'Stopped. Within ten minutes its last look is over too.',
+        )
+      : t(
+          `${t.n(count)} ربات متوقف شد. حداکثر تا ده دقیقه‌ی دیگر آخرین کارشان هم تمام می‌شود.`,
+          `${plural(count, 'robot')} stopped. Within ten minutes their last look is over too.`,
+        ),
+  'robot-start': (count, t) =>
+    count === null
+      ? t(
+          'روشن شد. حداکثر تا ده دقیقه‌ی دیگر شروع می‌کند.',
+          'Started. It begins within ten minutes.',
+        )
+      : t(
+          `${t.n(count)} ربات روشن شد. حداکثر تا ده دقیقه‌ی دیگر شروع می‌کنند.`,
+          `${plural(count, 'robot')} started. They begin within ten minutes.`,
+        ),
+  'robot-hide': (count, t) =>
+    count === null
+      ? t('از بازدیدکننده‌ها پنهان شد.', 'Hidden from visitors.')
+      : t(
+          `${t.n(count)} ربات از بازدیدکننده‌ها پنهان شد.`,
+          `${plural(count, 'robot')} hidden from visitors.`,
+        ),
+};
