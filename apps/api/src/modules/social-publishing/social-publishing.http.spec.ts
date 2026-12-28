@@ -539,6 +539,12 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         [ash],
       );
 
+      // The feed says Calderford; the site's English pages have a name of their own for it (T-2397).
+      await pool.query(
+        `INSERT INTO entity_alias (entity_type, entity_id, alias, kind, language, source)
+         VALUES ('team', $1, $2, 'name', 'en', 'test')`,
+        [calder, `Calder Town ${RUN}`],
+      );
       const AB: [string, string] = [ash, brook];
       await fixture(f.forecast, 'scheduled', at('18:00'), at('12:00'), AB, null);
       await fixture(f.noForecast, 'scheduled', at('18:30'), at('12:00'), AB, null);
@@ -685,6 +691,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         await pool.query(`DELETE FROM story WHERE id = ANY($1::uuid[])`, [stories]);
       }
       await pool.query(`DELETE FROM fixture WHERE id = ANY($1::uuid[])`, [fixtures]);
+      await pool.query(`DELETE FROM entity_alias WHERE entity_id = $1`, [calder]);
       await pool.query(`DELETE FROM team WHERE id = ANY($1::uuid[])`, [[ash, brook, calder, dun]]);
       await pool.query(`DELETE FROM season WHERE id = $1`, [season]);
       await pool.query(`DELETE FROM competition WHERE id = $1`, [competition]);
@@ -824,6 +831,37 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect(report.automatic).toBe(0);
       expect(report.drafted).toBe(2 + 4 + 2 + 4 + 2 + 2);
       expect(report.not_shortlisted).toBe(0);
+    });
+
+    it('names a club as the match page does, on the card and in the words (T-2397)', async () => {
+      const drafted = await posts(f.sensitive);
+      expect(drafted.length).toBeGreaterThan(0);
+      for (const p of drafted) {
+        expect(p.payload).toMatchObject({
+          home: { id: calder, name: `Calder Town ${RUN}` },
+          away: { id: dun, name: `Dunmere ${RUN}` },
+        });
+        expect(p.body).toContain(`Calder Town ${RUN}`);
+        expect(p.body).not.toContain('Calderford');
+      }
+    });
+
+    it("takes the feed's spelling of a match's names out of a headline too (T-2397)", async () => {
+      const own = (await social['candidates'](NOW)).find((c) => c.card.id === f.sensitive)!;
+      // The short name as well, which a card given another name no longer has.
+      expect(own.card.home.short_name ?? null).toBeNull();
+      expect(own.feedNames).toEqual(
+        expect.arrayContaining([`Calderford ${RUN}`, 'Calderford', `Dunmere ${RUN}`]),
+      );
+      const spy = vi.spyOn(headlines, 'recent').mockResolvedValue(['Military Stars win again']);
+      try {
+        expect(await social['sensitivityOf'](own, NOW)).toBe('politics');
+        expect(
+          await social['sensitivityOf']({ card: own.card, feedNames: ['Military Stars'] }, NOW),
+        ).toBeNull();
+      } finally {
+        spy.mockRestore();
+      }
     });
 
     it('drafts once: a second run, and a second live row by hand, are refused', async () => {

@@ -1032,13 +1032,15 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       it('marks no post that is not out, and says which field is wrong', async () => {
         const given = { verdict: 'good', about: 'angle' };
         const waiting = randomUUID();
+        // Of a forecast that is nobody's, so it must never fall due: the posts' own spec runs its job
+        // in 2046 beside this one, and would fail on ending it.
         await withTriggersOff(pool, async (c) => {
           await c.query(
             `INSERT INTO social_post
                (id, fixture_id, kind, network, state, template_version, body, payload, inputs,
                 gates, expires_at, forecast_id, model_version)
              VALUES ($1, $2, 'model_verdict', 'x', 'pending_approval', 'model_verdict@1',
-                'The model said so', '{}', '{}', '{}', now() + interval '1 day',
+                'The model said so', '{}', '{}', '{}', TIMESTAMPTZ '2200-01-01',
                 gen_random_uuid(), 'spec')`,
             [waiting, fixture],
           );
