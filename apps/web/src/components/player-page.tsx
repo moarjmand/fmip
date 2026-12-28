@@ -1025,10 +1025,14 @@ export function LastMatchesPanel({
             return (
               <li
                 key={m.fixture.id}
-                className="grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-2 border-b border-default px-4 py-2 last:border-b-0"
+                className="grid grid-cols-[4.25rem_minmax(0,1fr)_auto] items-center gap-2 border-b border-default px-4 py-2 last:border-b-0"
                 data-testid="player-match"
               >
-                <time dateTime={m.fixture.kickoff_at} className="text-xs text-caption tabular-nums">
+                {/* One line for the day, the longest Persian month too («۲۸ اردیبهشت»). */}
+                <time
+                  dateTime={m.fixture.kickoff_at}
+                  className="text-xs whitespace-nowrap text-caption tabular-nums"
+                >
                   {formatDate(locale, m.fixture.kickoff_at, timeZone, {
                     day: 'numeric',
                     month: 'short',
