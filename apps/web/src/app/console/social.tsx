@@ -961,6 +961,15 @@ export function TabLinks({
             </a>
           </li>
         ))}
+        {/* A page of its own, with its own address and its own reading (T-2334). */}
+        <li>
+          <a
+            href={`${base}/social/analytics`}
+            className="inline-flex min-h-touch items-center border-b-2 border-transparent px-4 text-sm text-muted"
+          >
+            {t('بازخورد پست‌ها', 'How they were received')}
+          </a>
+        </li>
       </ul>
     </nav>
   );

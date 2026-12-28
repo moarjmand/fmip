@@ -692,6 +692,11 @@ export function checkCaptionEdit(
 // The daily cap (D-427 point 4): slots 1-5 of a network's Europe/London day.
 // ---------------------------------------------------------------------------
 
+/** What a post that ran out of time says of its end (`last_error`). */
+export const VALIDITY_ENDED = 'its validity ended';
+/** What the audit row of a post the network refused gives as its reason. */
+export const NETWORK_REFUSED = 'the network refused it';
+
 /** Nothing is published from 23:00 to 07:00, London time. */
 export const QUIET_FROM_MINUTES = 23 * 60;
 export const QUIET_UNTIL_MINUTES = 7 * 60;
@@ -879,7 +884,7 @@ export interface NetworkState {
 }
 
 /** The publisher could not be asked: no word on the channel either way. */
-const NO_ANSWER: readonly (SocialNotReadyReason | null)[] = ['paused', 'channel_unread'];
+export const NO_ANSWER: readonly (SocialNotReadyReason | null)[] = ['paused', 'channel_unread'];
 const CHANNEL_FAULTS: readonly (SocialNotReadyReason | null)[] = [
   'channel_none',
   'channel_many',
