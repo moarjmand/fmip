@@ -976,7 +976,8 @@ function MatchLink({ match, locale }: { match: PlayerMatch; locale: string }) {
  * The Overview's last six matches (T-1500), newest first, one dense row each:
  * the day, the two sides and the score, the competition and his role, and
  * his goals and assists in the brand's text colour (a dash when he had
- * none). The whole log, with cards and expected goals, is the Matches tab's.
+ * none). A match of another year says which, under its day (T-2410): without
+ * it a June and an August read as if out of order. The whole log, with cards and expected goals, is the Matches tab's.
  */
 export function LastMatchesPanel({
   page,
@@ -991,6 +992,9 @@ export function LastMatchesPanel({
   timeZone: string;
   footer?: ReactNode;
 }) {
+  // By the locale's own calendar: on /fa the Persian year.
+  const yearOf = (iso: string) => formatDate(locale, iso, timeZone, { year: 'numeric' });
+  const thisYear = yearOf(new Date().toISOString());
   return (
     <section
       aria-labelledby="recent-matches-heading"
@@ -1029,6 +1033,11 @@ export function LastMatchesPanel({
                     day: 'numeric',
                     month: 'short',
                   })}
+                  {yearOf(m.fixture.kickoff_at) !== thisYear && (
+                    <span className="block" data-testid="player-match-year">
+                      {yearOf(m.fixture.kickoff_at)}
+                    </span>
+                  )}
                 </time>
                 <span className="flex min-w-0 flex-col">
                   <MatchLink match={m} locale={locale} />
