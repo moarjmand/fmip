@@ -34,6 +34,7 @@ const QUEUES: Record<string, Words> = {
   media: { fa: 'عکس‌ها', en: 'Photos' },
   retention: { fa: 'پاک‌سازی دوره‌ای', en: 'Regular clean-up' },
   'social-publishing': { fa: 'شبکه‌های اجتماعی', en: 'Social media' },
+  'social-insights': { fa: 'آمار پست‌های شبکه‌های اجتماعی', en: 'Social posts’ figures' },
   'console-reminders': { fa: 'یادآورهای کنسول', en: 'Console reminders' },
   watchdog: { fa: 'خود نگهبان', en: 'The watchdog itself' },
 };

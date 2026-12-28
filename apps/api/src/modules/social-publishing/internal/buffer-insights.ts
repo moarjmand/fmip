@@ -95,6 +95,7 @@ type Refusal = Extract<SocialReadings, { ok: false }>;
 
 export class BufferInsights implements SocialInsightsSource {
   readonly source = BUFFER_PROVIDER;
+  readonly mostRequests = INSIGHTS_REQUESTS_MAX;
 
   constructor(private readonly client: BufferClient) {}
 

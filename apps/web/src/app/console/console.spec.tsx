@@ -169,6 +169,16 @@ describe('the console pieces', () => {
     expect(box).toContain('tabindex="0"');
     expect(box).toContain('role="group"');
     expect(box).toMatch(/aria-label="[^"]*نمودار اجراها[^"]*"/);
+    // T-2322: laid out from its end, so a box narrower than its bars opens on the newest.
+    expect(box).toContain('flex-row-reverse');
+    const run = (day: number, findings: number) => ({
+      at: `2026-11-0${day}T08:00:00.000Z`,
+      status: 'ok' as const,
+      findings,
+      duration_seconds: null,
+    });
+    const two = renderToStaticMarkup(<RunsBars runs={[run(2, 5), run(1, 4)]} />);
+    expect(two.indexOf('۵ یافته')).toBeLessThan(two.indexOf('۴ یافته'));
   });
 
   it('draws a conversation: who wrote what, where a message is, and why one failed (T-1722)', () => {
