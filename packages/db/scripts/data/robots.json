@@ -93,6 +93,6 @@
     "display_name_fa": "ربات موقعیت",
     "version": 1,
     "rule_en": "Expected goals made less expected goals allowed, over each side’s last six measured matches: the better side, 2–1, when it leads by over half a goal a match; otherwise 1–1. It passes where fewer than six of the last ten were measured.",
-    "rule_fa": "گل مورد انتظارِ ساخته منهای داده، در شش بازی آخرِ هر تیم که اندازه‌گیری شده: تیم بهتر ۲–۱، اگر در هر بازی بیش از نیم گل جلوتر باشد؛ وگرنه ۱–۱. اگر از ده بازی آخر کمتر از شش بازی اندازه‌گیری شده باشد، نظر نمی‌دهد."
+    "rule_fa": "گل مورد انتظار خودِ تیم منهای گل مورد انتظار حریفانش، در شش بازی آخری که اندازه‌گیری شده: تیم بهتر ۲–۱، اگر در هر بازی بیش از نیم گل جلوتر باشد؛ وگرنه ۱–۱. اگر از ده بازی آخر کمتر از شش بازی اندازه‌گیری شده باشد، نظر نمی‌دهد."
   }
 ]

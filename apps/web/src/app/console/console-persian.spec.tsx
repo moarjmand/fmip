@@ -30,6 +30,7 @@ import {
 import { MEMBER_ROWS, memberAnswer, membersAnswer } from './members.fixture';
 import { PROVIDERS } from './providers.fixture';
 import { condition, serverReport } from './server-report.fixture';
+import { ROBOTS, robotAnswer, robotsAnswer } from './robots.fixture';
 import { orderAnswer, siteInTrouble } from './site.fixture';
 import { SOCIAL_VIDEO_VIEW, SOCIAL_VIEW } from './social.fixture';
 import {
@@ -197,6 +198,9 @@ vi.mock('@/lib/console-site-actions', () => ({
   saveSiteOrder: async () => ({ error: null, done: null, section: null, conflict: false }),
   findForSite: async () => ({ typed: '', error: null, found: null }),
 }));
+vi.mock('@/lib/console-robots-actions', () => ({
+  changeRobots: async () => ({ error: null, done: null, section: null, conflict: false }),
+}));
 vi.mock('@/lib/console-api', () => {
   const ok = <T,>(data: T) =>
     Promise.resolve({ ok: true as const, status: 200, data, setCookie: null });
@@ -225,6 +229,18 @@ vi.mock('@/lib/console-api', () => {
     // T-2306: the site's settings, with something of each kind paused, hidden, featured and held.
     consoleSite: () => ok(siteInTrouble()),
     consoleSiteOrder: () => ok(orderAnswer()),
+    // T-2363: the site's robots, one of them stopped and one shown to visitors.
+    consoleRobots: () =>
+      ok(
+        robotsAnswer({
+          robots: ROBOTS.map((robot) => ({
+            ...robot,
+            acting: robot.name !== 'wall',
+            shown: robot.name === 'form',
+          })),
+        }),
+      ),
+    consoleRobot: () => ok(robotAnswer()),
     // T-2288: the site's members.
     consoleMembers: () =>
       ok(
@@ -1379,6 +1395,17 @@ describe('the Persian-only scan', () => {
       async () =>
         render((await import('./(app)/settings/order/page')).default({ searchParams: params({}) })),
     ],
+    ['the site’s robots', async () => render((await import('./(app)/robots/page')).default())],
+    [
+      'one of the site’s robots',
+      async () =>
+        render(
+          (await import('./(app)/robots/[name]/page')).default({
+            params: params({ name: 'form' }),
+            searchParams: params({}),
+          }),
+        ),
+    ],
     [
       'the site’s members',
       async () =>
@@ -1670,6 +1697,8 @@ describe('the Persian-only scan', () => {
       './(app)/providers/page',
       './(app)/reports/page',
       './(app)/requests/page',
+      './(app)/robots/page',
+      './(app)/robots/[name]/page',
       './(app)/server/page',
       './(app)/settings/page',
       './(app)/settings/order/page',
