@@ -1,6 +1,6 @@
-import { isDeletedMember } from '@fmip/contracts';
+import { isDeletedMember, isRobotMember } from '@fmip/contracts';
 import { DEFAULT_LOCALE, isLocale } from '@/i18n/locales';
-import { t } from '@/i18n/messages';
+import { type MessageKey, t } from '@/i18n/messages';
 
 /**
  * What a member is called on a page (T-908, D-094).
@@ -12,6 +12,10 @@ import { t } from '@/i18n/messages';
  * `account.deletedMember` in the reader's language. This file and
  * `components/member-name.tsx` are the only places in `apps/web` that read a
  * member's `display_name` for display; `member-names.spec.ts` holds that.
+ *
+ * One of the site's robots is called by its name in the reader's language
+ * (T-2365): it begins with "Agent" or «ربات», so it says what it is where no
+ * label fits, a title or a line of text. `MemberName` puts the label beside it.
  */
 export interface NamedMember {
   username: string;
@@ -19,10 +23,29 @@ export interface NamedMember {
   display_name?: string;
 }
 
+/** The robots' names in every language, by username; `robots.json` holds the two they are made with. */
+const ROBOT_NAMES: Readonly<Record<string, MessageKey>> = {
+  'agent-homeside': 'robot.name.homeside',
+  'agent-form': 'robot.name.form',
+  'agent-ledger': 'robot.name.ledger',
+  'agent-skeptic': 'robot.name.skeptic',
+  'agent-coin': 'robot.name.coin',
+  'agent-wall': 'robot.name.wall',
+  'agent-underdog': 'robot.name.underdog',
+  'agent-deadlock': 'robot.name.deadlock',
+  'agent-goals': 'robot.name.goals',
+  'agent-fresh-legs': 'robot.name.fresh-legs',
+  'agent-memory': 'robot.name.memory',
+  'agent-chances': 'robot.name.chances',
+};
+
 /** The name as plain text, for a title or a line built as a string. */
 export function memberName(locale: string, member: NamedMember): string {
-  if (isDeletedMember(member.username)) {
-    return t(isLocale(locale) ? locale : DEFAULT_LOCALE, 'account.deletedMember');
+  const l = isLocale(locale) ? locale : DEFAULT_LOCALE;
+  if (isDeletedMember(member.username)) return t(l, 'account.deletedMember');
+  if (isRobotMember(member.username)) {
+    const key = ROBOT_NAMES[member.username];
+    if (key !== undefined) return t(l, key);
   }
   return member.display_name ?? `@${member.username}`;
 }

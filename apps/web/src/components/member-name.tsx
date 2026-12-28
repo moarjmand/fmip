@@ -1,7 +1,7 @@
 import Link from '@/components/ui/link';
-import { isDeletedMember } from '@fmip/contracts';
+import { isDeletedMember, isRobotMember } from '@fmip/contracts';
 import { Translated } from '@/components/translated';
-import { memberProfileHref, type NamedMember } from '@/lib/member-name';
+import { memberName, memberProfileHref, type NamedMember } from '@/lib/member-name';
 
 /**
  * A member's name on a page (T-908): the display name, a link to the profile
@@ -12,6 +12,9 @@ import { memberProfileHref, type NamedMember } from '@/lib/member-name';
  * name in `<bdi>` (its direction from its first letter), a handle in
  * `<bdi dir="ltr">`, so `@ali_fan` keeps its `@` in front on a Persian page
  * and a Persian name does not turn an English line around.
+ *
+ * One of the site's robots has its name in the reader's language and a label in
+ * words beside it, outside the link (T-2365, D-610).
  */
 export function MemberName({
   locale,
@@ -31,16 +34,33 @@ export function MemberName({
       </span>
     );
   }
-  const displayName = member.display_name ?? null;
+  const robot = isRobotMember(member.username);
+  const displayName = robot ? memberName(locale, member) : (member.display_name ?? null);
   const name =
     displayName === null ? <bdi dir="ltr">@{member.username}</bdi> : <bdi>{displayName}</bdi>;
   const href = memberProfileHref(locale, member.username);
-  return link && href !== null ? (
-    <Link href={href} className={className}>
-      {name}
-    </Link>
-  ) : (
-    <span className={className}>{name}</span>
+  const named =
+    link && href !== null ? (
+      <Link href={href} className={className}>
+        {name}
+      </Link>
+    ) : (
+      <span className={className}>{name}</span>
+    );
+  if (!robot) return named;
+  return (
+    <span data-member="robot">
+      {named} <RobotLabel locale={locale} />
+    </span>
+  );
+}
+
+/** The word that tells a robot from a person: text, never a colour or an icon alone. */
+export function RobotLabel({ locale }: { locale: string }) {
+  return (
+    <span className="rounded-xs border border-default px-1 text-xs font-normal whitespace-nowrap text-muted">
+      <Translated locale={locale} message="robot.label" />
+    </span>
   );
 }
 
