@@ -11,6 +11,8 @@ import type { ConsoleSiteActing, ConsoleSiteMark, ConsoleSiteNamed } from './con
 export const CONSOLE_ROBOT_CALLS_PAGE = 30;
 /** The last page that may be asked for: a year of forty matches a day. */
 export const CONSOLE_ROBOT_PAGES = 500;
+/** How long a match may wait for the answer of a robot that is on, before the page says so. */
+export const CONSOLE_ROBOT_OVERDUE_HOURS = 5;
 /** What a robot did with a match: a pick, a pass with its reason, or nothing in time. */
 export const CONSOLE_ROBOT_OUTCOMES = ['picked', 'passed', 'missed'] as const;
 export type ConsoleRobotOutcome = (typeof CONSOLE_ROBOT_OUTCOMES)[number];
@@ -72,8 +74,9 @@ export interface ConsoleRobotsResponse {
   /** When the robots last gathered the facts of a match; null when they never did. */
   looked_at: string | null;
   /**
-   * Matches that came up hours ago and still wait for the answer of a robot
-   * that is on, and the names of those robots: none while the work goes on.
+   * Matches that came up over `CONSOLE_ROBOT_OVERDUE_HOURS` ago and still wait
+   * for the answer of a robot that is on, and the names of those robots. One
+   * that has just moved into the day ahead may show until the next look.
    */
   overdue: { matches: number; robots: string[] };
 }

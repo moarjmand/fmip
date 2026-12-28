@@ -311,6 +311,24 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect(await overdue(at(19.5))).toEqual(none);
     });
 
+    it('gives a robot just started, and a match that came late, the same hours', async () => {
+      const desk = app.get(RobotsDeskService, { strict: false });
+      const waiting = async (now: Date) => (await desk.overview(now)).overdue.robots;
+      const late = await match(at(20));
+      // An update would stamp the hour of the test, which is years before the match.
+      await pool.query(`DELETE FROM robot WHERE user_id = $1`, [ids[wall]]);
+      await pool.query(`INSERT INTO robot (user_id, acting, updated_at) VALUES ($1, true, $2)`, [
+        ids[wall],
+        at(-2),
+      ]);
+      expect(await waiting(at(2))).toEqual([coin, homeside].sort());
+      expect(await waiting(at(4))).toEqual([coin, homeside, wall].sort());
+
+      await pool.query(`UPDATE fixture SET created_at = $2 WHERE id = $1`, [late, at(5)]);
+      expect(await waiting(at(9))).toEqual([]);
+      expect(await waiting(at(11))).toEqual([coin, homeside, wall].sort());
+    });
+
     it('shows a robot by its rule, and its record out of its own answers', async () => {
       const [first] = await list();
       expect(first).toEqual({
