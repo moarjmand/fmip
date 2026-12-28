@@ -234,6 +234,8 @@ export async function change(
   const lines = [];
   await client.query('BEGIN');
   try {
+    // The console's lock too: two people who change all of them take turns.
+    await client.query(`SELECT pg_advisory_xact_lock(hashtext('robots'))`);
     for (const robot of robots.filter((one) => options.names.includes(one.name))) {
       const done = await DO[options.command](client, robot, actor.id, options.reason);
       lines.push(`${robot.display_name} (@${usernameOf(robot.name)}) ${done}`);

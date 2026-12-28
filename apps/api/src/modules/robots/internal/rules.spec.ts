@@ -334,6 +334,9 @@ describe('the strengths', () => {
 const FORBIDDEN =
   /from '[^']*\/(?:forecast|founder|analysis|consensus|intelligence|summaries|model-upset|console-model)\b|\bforecast|founder_|community_analysis|consensus|power_index|bookmaker|\bodds\b|\b(?:user|person)_prediction\b|\bprediction_version\b|\bsettlement\b|\btraining\.|callsOn/i;
 
+/** The record of the robots, for the console: it reads the picks and settlements no rule may. */
+const DESK = 'robots-desk-store.ts';
+
 describe('what the robots read', () => {
   const files = (readdirSync(resolve(HERE, '..'), { recursive: true }) as string[]).filter(
     (file) => file.endsWith('.ts') && !file.endsWith('.spec.ts'),
@@ -344,10 +347,20 @@ describe('what the robots read', () => {
 
   it('is never the forecast, an analysis, the consensus or odds', () => {
     expect(files.length).toBeGreaterThanOrEqual(3);
-    const found = files.filter((file) =>
-      FORBIDDEN.test(code(readFileSync(resolve(HERE, '..', file), 'utf8'))),
-    );
+    const found = files.filter((file) => {
+      const source = code(readFileSync(resolve(HERE, '..', file), 'utf8'));
+      return FORBIDDEN.test(
+        file.endsWith(DESK) ? source.replace(/\b(?:prediction_version|settlement)\b/g, '') : source,
+      );
+    });
     expect(found).toEqual([]);
+  });
+
+  it('is not what the team reads of them: their picks and how those came out (T-2363)', () => {
+    const importers = files.filter((file) =>
+      /robots-desk/.test(code(readFileSync(resolve(HERE, '..', file), 'utf8'))),
+    );
+    expect(importers.sort()).toEqual(['robots-desk.service.ts', 'robots.module.ts']);
   });
 
   it('is caught by the words above', () => {

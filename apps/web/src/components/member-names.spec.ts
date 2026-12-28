@@ -62,6 +62,9 @@ const FIELDS: Record<string, Rule> = {
   // one, by the stored username, and the publisher of a hidden story.
   'console-site.ts:ConsoleSiteMark.by': { exempt: STAFF },
   'console-site.ts:ConsoleSiteFeature.by': { exempt: STAFF },
+  // The robots on the console (T-2363): a robot's own name; the administrator who
+  // changed one is `ConsoleSiteMark.by`, above.
+  'console-robots.ts:ConsoleRobot.display_name': { exempt: 'a robot of the site, not a member' },
   'console-site.ts:ConsoleSiteStory.source': { exempt: 'a news publisher, not a member' },
   // The business model canvas (T-1856): the console accounts that change it, shown
   // only in the agents console; a card's source is a document or a decision, never a person.

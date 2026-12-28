@@ -40,6 +40,14 @@ export {
   CONSOLE_MODEL_NO_WORSE_MARGIN,
   CONSOLE_MODEL_PAIRED_MINIMUM,
 } from './console-model';
+// T-2363: the page of the site's robots.
+export {
+  CONSOLE_ROBOT_CALLS_PAGE,
+  CONSOLE_ROBOT_OVERDUE_HOURS,
+  CONSOLE_ROBOT_PAGES,
+  CONSOLE_ROBOT_OUTCOMES,
+  CONSOLE_ROBOTS_ALL,
+} from './console-robots';
 // T-2288: the page of the site's members.
 export {
   CONSOLE_MEMBER_FILTERS,

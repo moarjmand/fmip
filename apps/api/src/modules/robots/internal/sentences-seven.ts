@@ -406,7 +406,7 @@ export const CHANCES: Written[] = [
   [
     'home',
     'Chances made less chances allowed, over six matches: the hosts come out better.',
-    'موقعیت‌های ساخته منهای موقعیت‌های داده، در شش بازی: میزبان بهتر است.',
+    'موقعیت‌های خودی منهای موقعیت‌های حریف، در شش بازی: میزبان بهتر است.',
   ],
   [
     'away',
@@ -421,12 +421,12 @@ export const CHANCES: Written[] = [
   [
     'away',
     'Chances made less chances allowed, over six matches: the visitors come out better.',
-    'موقعیت‌های ساخته منهای موقعیت‌های داده، در شش بازی: مهمان بهتر است.',
+    'موقعیت‌های خودی منهای موقعیت‌های حریف، در شش بازی: مهمان بهتر است.',
   ],
   [
     'level',
     'Chances made less chances allowed: no more than half a goal a match between them.',
-    'موقعیت‌های ساخته منهای موقعیت‌های داده: فرقشان در هر بازی از نیم گل بیشتر نیست.',
+    'موقعیت‌های خودی منهای موقعیت‌های حریف: فرقشان در هر بازی از نیم گل بیشتر نیست.',
   ],
   [
     'level',

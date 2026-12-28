@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3391), grouped by folder, with one line on
+Every file in the repository (3400), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -70,12 +70,13 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/channel-post/internal`](#appsapisrcmoduleschannel-postinternal) — 10
 - [`apps/api/src/modules/consensus`](#appsapisrcmodulesconsensus) — 6
 - [`apps/api/src/modules/consensus/internal`](#appsapisrcmodulesconsensusinternal) — 2
-- [`apps/api/src/modules/console-acting`](#appsapisrcmodulesconsole-acting) — 4
+- [`apps/api/src/modules/console-acting`](#appsapisrcmodulesconsole-acting) — 6
 - [`apps/api/src/modules/console-acting/internal`](#appsapisrcmodulesconsole-actinginternal) — 1
 - [`apps/api/src/modules/console-members`](#appsapisrcmodulesconsole-members) — 6
 - [`apps/api/src/modules/console-members/internal`](#appsapisrcmodulesconsole-membersinternal) — 5
 - [`apps/api/src/modules/console-model`](#appsapisrcmodulesconsole-model) — 3
 - [`apps/api/src/modules/console-reminders`](#appsapisrcmodulesconsole-reminders) — 7
+- [`apps/api/src/modules/console-robots`](#appsapisrcmodulesconsole-robots) — 4
 - [`apps/api/src/modules/console-server`](#appsapisrcmodulesconsole-server) — 3
 - [`apps/api/src/modules/console-site`](#appsapisrcmodulesconsole-site) — 7
 - [`apps/api/src/modules/console-site/internal`](#appsapisrcmodulesconsole-siteinternal) — 4
@@ -143,8 +144,8 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/reputation/internal`](#appsapisrcmodulesreputationinternal) — 15
 - [`apps/api/src/modules/retention`](#appsapisrcmodulesretention) — 5
 - [`apps/api/src/modules/retention/internal`](#appsapisrcmodulesretentioninternal) — 1
-- [`apps/api/src/modules/robots`](#appsapisrcmodulesrobots) — 4
-- [`apps/api/src/modules/robots/internal`](#appsapisrcmodulesrobotsinternal) — 9
+- [`apps/api/src/modules/robots`](#appsapisrcmodulesrobots) — 5
+- [`apps/api/src/modules/robots/internal`](#appsapisrcmodulesrobotsinternal) — 10
 - [`apps/api/src/modules/search`](#appsapisrcmodulessearch) — 8
 - [`apps/api/src/modules/search/internal`](#appsapisrcmodulessearchinternal) — 8
 - [`apps/api/src/modules/server-metrics`](#appsapisrcmodulesserver-metrics) — 3
@@ -351,7 +352,7 @@ machine, `docs/18-handover.md`.
 - [`packages/console-publisher/src`](#packagesconsole-publishersrc) — 22
 - [`packages/contracts`](#packagescontracts) — 6
 - [`packages/contracts/glossary`](#packagescontractsglossary) — 9
-- [`packages/contracts/src`](#packagescontractssrc) — 94
+- [`packages/contracts/src`](#packagescontractssrc) — 95
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
 - [`packages/db/migrations`](#packagesdbmigrations) — 259
@@ -1092,8 +1093,10 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `ceilings.ts` | The changes of the site made from the console, each by its name in the console's audit, with the ceiling of an hour it counts under (D-590, D-615). |
 | `console-acting.module.ts` | How the console changes the site (T-2301, D-591): `ConsoleActing`, and the answers its pages share (`console-replies.ts`). |
 | `console-acting.service.ts` | A change of the site made by a console person (D-575, D-591): one transaction in which the right to act is read, the ceiling counted, the change made by the module that owns it, the right read once more, and the console… |
+| `console-reasons.ts` | What a console person types when they change the site: why, and which state they saw (T-2304, D-590). |
 | `console-replies.ts` | Asked for before anything typed is judged, so a stranger learns nothing from a refusal. |
 | `owners-within.spec.ts` | T-2302 (D-591) against the real schema: what the modules that own a setting promise somebody who changes it inside a transaction of their own. |
 
@@ -1144,6 +1147,15 @@ machine, `docs/18-handover.md`.
 | `console-request-alerts.service.ts` | New teammate requests by browser notification (T-1832, D-425): the same Web Push channel and console browsers as the calendar's reminders. |
 | `console-request-alerts.spec.ts` | New-request notifications (T-1832, D-425), without a database: what the notification says and where it opens, that the filer is never sent one, that a gone browser is removed and a failing one does not stop the rest, th… |
 
+## apps/api/src/modules/console-robots
+
+| File | What it is |
+|---|---|
+| `console-robots.controller.ts` | The site's robots on the agents console (T-2363, D-610 point 10): a console session first, so a stranger learns nothing; then what was typed; then an active site administrator behind the console account, read inside the… |
+| `console-robots.http.spec.ts` | T-2363 (D-615) against the real schema: what the console shows of the robots, and its switches. |
+| `console-robots.module.ts` | The agents console's page of the site's robots (T-2363, D-615). |
+| `console-robots.service.ts` | What the console shows and changes of the robots (T-2363, D-615). |
+
 ## apps/api/src/modules/console-server
 
 | File | What it is |
@@ -1168,9 +1180,9 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
-| `site-actions.ts` | Each change's name in the console's audit, and its ceiling. |
+| `site-actions.ts` | A change of this page, by its name in the console's audit less `site.`. |
 | `site-rules.spec.ts` | Tests for `site-rules`. |
-| `site-rules.ts` | What a body or a search was, or what is wrong with it, field by field. |
+| `site-rules.ts` | Sign-ups opened again: a change taken back, with the console password typed again. |
 | `site-store.ts` | The last changes of the settings on the page, whoever made them: this page, the site's own pages and the server's command all write `audit_log`, so that is what is read (T-2303, D-590 point 5). |
 
 ## apps/api/src/modules/conversations
@@ -2146,6 +2158,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `robots-desk.service.ts` | The robots for whoever runs them (T-2363, D-610 point 10): what each does and has done, and the switches. |
 | `robots-scheduler.service.ts` | The robots' queue and worker (T-2361, D-610). |
 | `robots.http.spec.ts` | The robots at work against the database (T-2361, D-610 points 4 and 5). |
 | `robots.module.ts` | The robots boundary (D-610): fixed rules on our own results and tables, a robot's answer on each match, and nothing of the forecast, the founder's analysis, the consensus or any odds (`internal/rules.spec.ts`). |
@@ -2156,6 +2169,7 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `facts.ts` | What a robot may know of a match (T-2359, D-610 point 4): our own stored results and tables, as they stood when it looked. |
+| `robots-desk-store.ts` | What a change did, or why it did nothing. |
 | `robots-store.ts` | The word of its username, the key of its rule. |
 | `rules.spec.ts` | The robots' rules (T-2359, T-2362, D-610): each version is held to its examples, a pass included, so that a rule cannot change without its version changing. |
 | `rules.ts` | What each robot makes of a match (T-2359, D-610): a fixed rule on the facts and nothing else, so the same facts and version always give the same pick. |
@@ -4892,6 +4906,7 @@ machine, `docs/18-handover.md`.
 | `console-model.ts` | The agents console's forecast-model page (T-1729, D-355): what the published model version is, what is in shadow, and how accurate the published version is now -- every figure from the stored pre-kick-off evaluations (T… |
 | `console-providers.ts` | The football data providers' comparison on the agents console (T-1830, D-423): which data API the project could buy from, measured on the project's own criteria. |
 | `console-requests.ts` | The teammate requests' runtime constants (T-1728, D-354; pictures T-1731, D-357), on the console's entry point only (`./console`). |
+| `console-robots.ts` | The agents console's page of the site's robots (T-2363, D-610, D-615): the rule each follows, what it said and how that came out, and what the page changes. |
 | `console-server.ts` | The agents console's server page (T-2274, D-566): what the machine under the site uses, now and over time. |
 | `console-site.ts` | The agents console's page of the site's settings (T-2303 to T-2305, D-590): what the page changes, the states only the server sets, and the last changes whoever made them. |
 | `console.ts` | The agents console's runtime constants (T-1728, T-1729, T-1752, T-1830), on their own entry point `@fmip/contracts/console`: the main barrel is in every public page's first-load bundle, and these are only the console's… |

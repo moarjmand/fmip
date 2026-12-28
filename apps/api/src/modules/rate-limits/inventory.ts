@@ -286,7 +286,7 @@ export const CEILINGS: readonly CeilingDefinition[] = [
     action: 'console_site_change',
     subject: 'console_user',
     enforced: 'api',
-    what: "Changes to the site's settings from the agents console: the chat or the panels opened again, a story hidden or shown, a featured match ended, a language held back or offered again, the competitions' order saved, sign-ups opened again.",
+    what: "Changes to the site's settings from the agents console: the chat or the panels opened again, a story hidden or shown, a featured match ended, a language held back or offered again, the competitions' order saved, sign-ups opened again, a robot started again.",
     routes: [
       'POST /console/site/switches/:name/resume',
       'POST /console/site/stories/:id/hide',
@@ -296,6 +296,7 @@ export const CEILINGS: readonly CeilingDefinition[] = [
       'POST /console/site/languages/:locale/release',
       'PUT /console/site/order',
       'POST /console/site/signups/open',
+      'POST /console/robots/:which/start',
     ],
   },
   // T-2333 (D-602): counted from the person's own audit rows of these five in
@@ -551,6 +552,11 @@ export const EXEMPT: Readonly<Record<string, string>> = {
   // T-2308 (D-592): nor is closing the door to new accounts.
   'POST /console/site/signups/close':
     'Closes sign-ups from the agents console: one switch, set in place, so a repeat is refused as already closed; opening them again asks for the console password and is what is counted.',
+  // T-2363 (D-615): nor is stopping or hiding the site's robots, one of them or all.
+  'POST /console/robots/:which/stop':
+    "Stops one of the site's robots, or all of them, from the agents console: a switch each, set in place, so a repeat is refused as already stopped; starting again is what is counted.",
+  'POST /console/robots/:which/hide':
+    "Hides one of the site's robots, or all of them, from visitors: set in place, so a repeat is refused as already hidden; no page shows one again.",
   // T-1908: withdrawing a finding's triage command still in the queue; it creates nothing.
   'DELETE /console/commands/:id': CONSOLE_PERSON,
   'POST /console/board': CONSOLE_PERSON,

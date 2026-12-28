@@ -1480,6 +1480,27 @@ Accepted · 2026-12-28 · T-2362 · Carries out D-610 point 4, adds to D-611
 
 **Rejected.** *Line-ups and injuries for Fresh Legs*: they are known an hour before the match, and a robot answers a day ahead. *Expected goals estimated where none were measured*: a value nobody supplied (rule 3).
 
+## D-615 — The console shows what the robots do, stops them, and hides them
+
+Accepted · 2026-12-28 · T-2363 · Carries out D-610 point 10
+
+**Context.** D-610 lets the team stop and hide the robots at once. Until now that was a command on the server, which one person runs, and nobody could see a robot's record without a query.
+
+**Decision.**
+1. A page of the agents console lists the robots: each one's rule in its newest version, how many matches it picked, passed on and missed, and how its picks came out. A robot's own page has every version of its rule, why it did not pick, and its answers match by match.
+2. The record is counted when the page is read, from the stored answers and the newest settlement of each pick (rule 8). It is right results and exact scores out of settled picks, never a rating or points, and it stands beside no forecast and no member's record (rule 6).
+3. The page changes three things, for one robot or for all: stop, start, hide. Each asks for a reason, is made as the linked site administrator (D-591), and leaves one row a robot in the site's audit and one in the console's, with what was before.
+4. A stopped robot answers on no new match from its next look on, ten minutes at most. What it said stands and is settled. Matches that go by meanwhile are not written down as missed.
+5. Starting is on the page as well as on the server, so that a stop can be taken back by the one who made it. It names the last switch the person saw, and is refused when somebody has stopped or started one since. It is one of the twenty changes of the site an hour, counted together with those of the settings page; stopping and hiding never count.
+6. Hiding all is one statement in one transaction: nobody sees half of them gone. Hiding does not stop, and stopping does not hide: a robot may work unseen, as in its first weeks.
+7. No button shows a robot to visitors. That waits for the pages that name it as a robot (T-2391) and for the maintainer's word.
+8. Making a robot and changing its rule stay with the command: both need the code that has the rule.
+9. A share of right results is written only from thirty settled picks; below that the counts stand alone. Beside the shares stands the coin's, as the mark to compare with, and the page says that with few results ten or twenty points between them may be chance, and that each robot picks its own matches. Thirty is few: with thirty settled picks each, a rule that is right 45 times in 100 is behind the robots' three-sided coin about once in seven, and not ahead of it about once in five.
+10. «On» is a switch, not proof of work. The page says so when a match that came up over five hours ago still waits for a robot that is on, and names the robot. One day's forty matches take under two and a half hours at eighteen an hour, and two days' at once, eighty, up to four and a half. The watchdog sees a job that fails, this sees one that does not run.
+
+**Cost.** The records are counted anew on each read: about forty answers a day a robot. A year of twelve robots is 175,000 rows; when the page takes over a second, the counts get a table of their own.
+
+**Rejected.** *A button that shows a robot*: one press would put it before every visitor before the pages say what it is. *One switch that stops and hides*: the shadow weeks need a robot that works and is not seen. *The records in the members' rating tables*: D-610 keeps the two apart.
 
 ## D-640 — Matches put off from earlier rounds stand over the round a league's page opens on
 
@@ -1562,3 +1583,4 @@ Accepted · 2026-12-28 · T-2399 · Amends the gate of T-411 (D-070 stands); tak
 **Rejected.** *Correcting the gate for possessives alone*: it would have put about ten times as many wrong texts on the site. *Checking the result only*: the winner was wrong once in twelve, other statements in nine more. *Deleting the texts*: versions are immutable, and they are the evidence. *A reason of its own in the answer*: the web still serving while a release replaces it fails on a reason it does not know, so the page of every finished match would have broken for about a minute (the review of 2026-12-28).
 
 **Consequences.** No match page has a written report for now. The tokens of about eighteen texts a day are saved. What could replace it is a report put together by rule from the timeline, which cannot say what the record does not, or a stronger model tried as in point 2; neither is decided here. Before any trial the record must say which player came on and which end of the recent form is the newest: today it says neither, so no model could know.
+
