@@ -1774,12 +1774,12 @@
     "status": "untranslated"
   },
   "robotsPage.recordHow": {
-    "source": "Counted from every pick whose match is over, by the result after 90 minutes.",
+    "source": "Counted from every settled pick, by the score after 90 minutes. A match called off, or decided by a ruling, does not count.",
     "text": "",
     "status": "untranslated"
   },
   "robotsPage.coin": {
-    "source": "The mark {mark} on each bar is Agent Coin, which only tosses a coin: a rule that is worth something stays ahead of it.",
+    "source": "The mark {mark} on each bar is Agent Coin, which only tosses a coin. A small gap may be chance, and each robot picks only the matches its rule can speak on.",
     "text": "",
     "status": "untranslated"
   },
@@ -1811,6 +1811,11 @@
   },
   "robotsPage.since": {
     "source": "This rule since {date}",
+    "text": "",
+    "status": "untranslated"
+  },
+  "robotsPage.sinceVersion": {
+    "source": "This version of the rule since {date}. The record counts its earlier versions too.",
     "text": "",
     "status": "untranslated"
   },

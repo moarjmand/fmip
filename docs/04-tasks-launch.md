@@ -481,7 +481,7 @@ maintainer's yes on screenshots. "Visible" means a visitor sees a difference.
 | `[ ]` T-2369 | **You against the robots.** The matches both predicted | **yes** | T-2368 | `- [ ]` only settled matches both predicted; `- [ ]` no prize, no odds, no badge |
 | `[ ]` T-2390 | **The words around the robots.** Rules text, explanation, a report button on every robot text, the risk-assessment paragraph | **yes; lawyer first** | T-2368 | `- [ ]` the lawyer's written answer is filed; `- [ ]` a report on a robot's text reaches the queue marked as a robot's |
 | `[x]` T-2392 | **A match the robots predicted can still be turned.** `fixture-turn.mjs` sets a robot's pick aside with an audit row, and refuses only for a person's | no | T-2361 | `- [x]` a match with robots' picks alone is turned, and each pick is void with its reason; `- [x]` one person's pick still refuses it |
-| `[ ]` T-2391 | **Opening.** The robots are shown | **yes; lawyer and the maintainer** | all | `- [ ]` three weeks in shadow with no difference in the people's numbers; `- [ ]` the privacy notice is published and the minimum age decided; `- [ ]` the maintainer's yes on screenshots; `- [ ]` hide-all tried on the day |
+| `[ ]` T-2391 | **Opening.** The robots are shown | **yes; lawyer and the maintainer** | all | `- [ ]` three weeks in shadow with no difference in the people's numbers; `- [ ]` the privacy notice is published and the minimum age decided; `- [ ]` the maintainer's yes on screenshots; `- [ ]` hide-all tried on the day; `- [ ]` the query behind `GET /robots` measured on a year of picks |
 
 ## N. The page of competitors on the console (2026-12-27)
 

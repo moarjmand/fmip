@@ -2139,14 +2139,14 @@
     "note": "The robots’ page (T-2366); not yet reviewed by a translator."
   },
   "robotsPage.recordHow": {
-    "source": "Counted from every pick whose match is over, by the result after 90 minutes.",
-    "text": "از همه‌ی پیش‌بینی‌هایی که بازی‌شان تمام شده، با نتیجه‌ی ۹۰ دقیقه.",
+    "source": "Counted from every settled pick, by the score after 90 minutes. A match called off, or decided by a ruling, does not count.",
+    "text": "از همه‌ی پیش‌بینی‌هایی که نتیجه‌شان معلوم شده، با نتیجه‌ی ۹۰ دقیقه. بازی لغوشده یا بازی‌ای که با رأی تعیین شده، حساب نمی‌شود.",
     "status": "translated",
     "note": "The robots’ page (T-2366); not yet reviewed by a translator."
   },
   "robotsPage.coin": {
-    "source": "The mark {mark} on each bar is Agent Coin, which only tosses a coin: a rule that is worth something stays ahead of it.",
-    "text": "نشان {mark} روی هر نوار جای «ربات سکه» است که فقط سکه می‌اندازد: قاعده‌ای که ارزشی دارد، از آن جلو می‌ماند.",
+    "source": "The mark {mark} on each bar is Agent Coin, which only tosses a coin. A small gap may be chance, and each robot picks only the matches its rule can speak on.",
+    "text": "نشان {mark} روی هر نوار جای «ربات سکه» است که فقط سکه می‌اندازد. فاصله‌ی کم شاید از بخت باشد، و هر ربات فقط بازی‌هایی را پیش‌بینی می‌کند که قاعده‌اش درباره‌شان حرفی دارد.",
     "status": "translated",
     "note": "The robots’ page (T-2366); not yet reviewed by a translator."
   },
@@ -2189,6 +2189,12 @@
   "robotsPage.since": {
     "source": "This rule since {date}",
     "text": "این قاعده از {date}",
+    "status": "translated",
+    "note": "The robots’ page (T-2366); not yet reviewed by a translator."
+  },
+  "robotsPage.sinceVersion": {
+    "source": "This version of the rule since {date}. The record counts its earlier versions too.",
+    "text": "این نسخه از قاعده از {date}. کارنامه، نسخه‌های پیشین آن را هم می‌شمارد.",
     "status": "translated",
     "note": "The robots’ page (T-2366); not yet reviewed by a translator."
   },

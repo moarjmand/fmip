@@ -24,7 +24,12 @@ const { default: RobotsPage, generateMetadata } = await import('./page');
 const robot = (name: string, settled: number, right: number, over: Partial<RobotView> = {}) => ({
   username: `agent-${name}`,
   acting: true,
-  rule: { en: `The rule of ${name}.`, fa: `قاعده‌ی ${name}.`, since: '2026-12-29T00:00:00.000Z' },
+  rule: {
+    version: 1,
+    en: `The rule of ${name}.`,
+    fa: `قاعده‌ی ${name}.`,
+    since: '2026-12-29T00:00:00.000Z',
+  },
   record: { settled, outcome_right: right, score_right: 3, passed: 12 },
   ...over,
 });
@@ -116,10 +121,22 @@ describe('the page', () => {
   });
 
   it('keeps a score in the rule on one line', async () => {
-    const rule = { en: 'It is 0–0; or 1–1.', fa: '۰–۰', since: '2026-12-29T00:00:00.000Z' };
+    const rule = {
+      version: 1,
+      en: 'It is 0–0; or 1–1.',
+      fa: '۰–۰',
+      since: '2026-12-29T00:00:00.000Z',
+    };
     answer(robot('wall', 60, 30, { rule }));
     expect(await page()).toContain('It is 0\u2060–\u20600; or 1\u2060–\u20601.');
     expect(await page('fa')).toContain('۰\u2060–\u2060۰');
+  });
+
+  it('says that a record is older than the rule it stands beside', async () => {
+    const rule = { version: 2, en: 'New.', fa: 'تازه.', since: '2027-02-01T00:00:00.000Z' };
+    answer(robot('wall', 60, 30, { rule }));
+    const said = row(await page(), 'wall');
+    expect(said).toContain('This version of the rule since 1 February 2027 . The record counts');
   });
 
   it('says when one has been stopped', async () => {
