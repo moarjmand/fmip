@@ -7,7 +7,7 @@ import { nonArticleKind } from './non-article';
 const LOKMAT = 'https://www.lokmattimes.com/football/';
 const TRIBUNE = 'https://www.tribuneindia.com/news/sports/';
 
-const CUT: [string, string][] = [
+const CUT: [string, string | null][] = [
   [
     'point lead at Christmas as Premier League returns for festive fixtures',
     `${TRIBUNE}matchweek-17-preview-arsenal-aim-to-extend-6-point-lead-at-christmas-as-premier-league-returns-for-festive-fixtures/`,
@@ -40,6 +40,37 @@ const CUT: [string, string][] = [
     'White brace punishes Chelsea as Forest prevail in five',
     'https://example.test/sport/white-brace-punishes-chelsea-as-forest-prevail-in-five-goal-thriller',
   ],
+  // T-2394: the first half of a word, the other half in the address.
+  [
+    "Premier League: Joao Pedro's Hat",
+    `${LOKMAT}premier-league-joao-pedros-hat-trick-powers-chelsea-to-3-1-win-over-coventry-city-a001-w01/`,
+  ],
+  [
+    "Year Ender: A look back at Arsenal's Premier League",
+    `${LOKMAT}year-ender-a-look-back-at-arsenals-premier-league-winning-202526-season-a001-w01/`,
+  ],
+  [
+    'AFC Champions League: Cristiano Ronaldo nets 987th goal, Al Nassr beats Al',
+    `${TRIBUNE}afc-champions-league-cristiano-ronaldo-nets-987th-goal-al-nassr-beats-al-sadd-2-1/`,
+  ],
+  [
+    'Inter Miami news: Luis Suarez issues contract update ahead of must',
+    'https://www.sportsmole.co.uk/football/inter-miami/news/suarez-issues-inter-miami-contract-update-ahead-of-must-win-game_609933.html',
+  ],
+  [
+    "Tottenham transfer news: Spurs willing to pay 'significant' fee to sign in",
+    'https://www.sportsmole.co.uk/football/spurs/transfer-talk/news/spurs-willing-to-pay-significant-fee-to-sign-in-form-serie-a-forward_609576.html',
+  ],
+  [
+    'Ireland win to serve up precious pot two and play',
+    'https://www.rte.ie/sport/soccer/2026/1117/1599556-ireland-win-to-serve-up-precious-pot-two-and-play-off/',
+  ],
+  // The address says nothing here; the last word is enough.
+  [
+    'Conor Coady reduced to tears as supporters pay emotional tribute to ex',
+    'https://www.liverpoolecho.co.uk/sport/football/football-news/conor-coady-reduced-tears-supporters-35025687',
+  ],
+  ["Court upholds Luis Rubiales's conviction for non", null],
 ];
 
 const WHOLE: [string, string | null][] = [
@@ -84,6 +115,20 @@ const WHOLE: [string, string | null][] = [
   [
     'Predicted line-ups for Gameweek 17',
     'https://example.test/sport/predicted-line-ups-for-gameweek-17-team-news',
+  ],
+  // T-2394: a headline shorter than its address, and first halves that are whole words.
+  [
+    'Prince William slams Premier League financial rules',
+    'https://example.test/sport/prince-william-slams-premier-league-financial-rules-not-fit-for-purpose',
+  ],
+  [
+    'The unbearable weight of being a Manchester United fan',
+    'https://example.test/sport/the-unbearable-weight-of-being-a-manchester-united-fan-michael-carrick',
+  ],
+  ['Arsenal reach the FA Cup semi', 'https://example.test/sport/arsenal-reach-the-fa-cup-semi'],
+  [
+    'Where the race for the Premier League stands',
+    'https://example.test/sport/premier-league-winning-odds-where-the-race-stands',
   ],
   ['Neymar renews contract with boyhood club Santos through 2027', null],
   ['هواداران استقلال در دوحه', null],
