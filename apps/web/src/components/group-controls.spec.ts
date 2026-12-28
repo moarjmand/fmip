@@ -167,9 +167,9 @@ describe('following an invite link (T-1021)', () => {
     }
   });
 
-  it('is never indexed and never hands the token onward in a Referer', () => {
+  it('is never indexed and never hands the token to another site in a Referer (D-586)', () => {
     expect(INVITE).toContain('robots: { index: false, follow: false }');
-    expect(INVITE).toContain("referrer: 'no-referrer'");
+    expect(INVITE).toContain("referrer: 'same-origin'");
   });
 
   it('leaves the 404 to the API rather than deciding it', () => {
