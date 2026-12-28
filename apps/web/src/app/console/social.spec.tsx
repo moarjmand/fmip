@@ -102,6 +102,7 @@ describe('the social tab (T-1836)', () => {
     expect(text).toContain('X را دوباره وصل کنید');
     expect(text).toContain('نخستین بار ۲۵ آبان');
     expect(text).toContain('آخرین بررسی');
+    expect(text).toContain('هر نیم ساعت دوباره از Buffer می‌پرسد');
     expect(none).not.toContain('network-instagram-not-ready');
     expect(withX('channel_many')).toContain('بیش از یک کانال');
     expect(withX('channel_paused')).toContain('در Buffer متوقف شده است');

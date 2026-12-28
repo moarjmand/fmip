@@ -43,6 +43,12 @@ export const SOCIAL_PUBLISHING_SCHEDULE = '*/5 * * * *';
  * and the record, and nothing says whether the post went out.
  */
 export const SOCIAL_STALE_CLAIM_MS = 10 * 60 * 1000;
+/**
+ * A network known to be at fault is asked about again this long after the last
+ * look, whether or not a post waits (T-2395, D-642): two requests of the
+ * publisher's 600 a day, about a hundred a day while the fault stands.
+ */
+export const SOCIAL_FAULT_RECHECK_MS = 30 * 60 * 1000;
 /** Candidates checked a network a tick (each check may end a post whose gate failed). */
 export const SOCIAL_CHECKS_PER_TICK = 5;
 
@@ -227,6 +233,7 @@ export class SocialPublishingScheduler implements OnModuleInit, OnApplicationShu
       const published: SocialTick['published'] = {};
       for (const network of SOCIAL_NETWORKS) {
         published[network] = await guarded(() => this.publishDue(network, now));
+        await guarded(() => this.askAgain(network, now));
       }
       if (errors.length > 0) throw errors[0];
       return { drafted, stale, reconciled, published, videos };
@@ -284,6 +291,22 @@ export class SocialPublishingScheduler implements OnModuleInit, OnApplicationShu
       return this.send(check.post, claim.value.slot);
     }
     return { kind: 'nothing' };
+  }
+
+  /**
+   * Asks again about a network the record says cannot be posted to (T-2395,
+   * D-642). `publishDue` asks only when an approved post is due, so a channel
+   * a person had reconnected stayed "not connected" on the console for as long
+   * as nothing was approved. Reading the channels posts nothing: it goes on
+   * while sending is stopped.
+   */
+  async askAgain(network: SocialNetwork, now = new Date()): Promise<void> {
+    const state = (await this.social.networkStates()).get(network);
+    if (state === undefined || state.reason === null) return;
+    if (now.getTime() - state.checked_at.getTime() < SOCIAL_FAULT_RECHECK_MS) return;
+    const answer = await this.publisher.readiness(now, network);
+    if (answer.ready) await this.note(network, null, now);
+    else await this.notReady(network, answer, now);
   }
 
   /** Nothing can go out on a network: said, and kept for the console with since when (T-2276). */

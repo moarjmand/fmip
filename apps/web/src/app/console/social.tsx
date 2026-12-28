@@ -193,8 +193,8 @@ function NetworkBanner({ n }: { n: SocialNetworkHealth }) {
           </>
         )}
         {t(
-          '. پس از درست شدن، این پیام در نخستین نوبتی که پست تأییدشده داشته باشد برداشته می‌شود.',
-          '. Once it is fixed, this message is removed at the first slot that has an approved post.',
+          '. تا این مشکل هست، کنسول هر نیم ساعت دوباره از Buffer می‌پرسد و پس از درست شدن، این پیام خودش برداشته می‌شود.',
+          '. While it lasts, the console asks Buffer again every half hour, and this message goes by itself once it is fixed.',
         )}
       </p>
     </div>

@@ -57,6 +57,7 @@ function world(clock: { now: Date }) {
   /** T-2276: the day's limit per network, and what was noted of each network. */
   const limits = { x: 5, instagram: 5 };
   const noted: [SocialNetwork, string | null][] = [];
+  const states = new Map<SocialNetwork, { reason: string | null; since: Date; checked_at: Date }>();
   const failing = new Set<string>();
   /** The clips still there, by id, as the publisher is handed them. */
   const clips = new Map<string, SocialPublication['medium']>();
@@ -162,7 +163,9 @@ function world(clock: { now: Date }) {
     dailyLimit: async (network: SocialNetwork) => limits[network],
     noteNetwork: async (network: SocialNetwork, reason: string | null) => {
       noted.push([network, reason]);
+      states.set(network, { reason, since: clock.now, checked_at: clock.now });
     },
+    networkStates: async () => states,
     advanceVideos: async () => null,
     sweepVideoFiles: async () => 0,
     clipMedium: async (post: { video_id: string | null }) =>
@@ -213,6 +216,7 @@ function world(clock: { now: Date }) {
     rows,
     limits,
     noted,
+    states,
     clips,
     add,
     failing,
@@ -565,6 +569,40 @@ describe('the social posts job', () => {
       throw new Error('no such table');
     };
     expect(await s.publish('x', at('12:05'))).toMatchObject({ kind: 'published', id: 'a' });
+  });
+
+  it('asks again about a network at fault every half hour, with no post approved (T-2395)', async () => {
+    const s = setup();
+    let asked = 0;
+    const readiness = s.publisher.readiness;
+    s.publisher.readiness = async (now, network) => {
+      // Without a network it is the key and the pause alone, and both are fine.
+      if (network === undefined) return { ready: true };
+      if (network === 'x') asked += 1;
+      return readiness(now, network);
+    };
+    const tick = (time: string) => {
+      s.clock.now = at(time);
+      return s.scheduler.tick(at(time));
+    };
+    // Nothing known against either network: neither is asked about.
+    await tick('12:05');
+    expect(asked).toBe(0);
+    s.states.set('x', { reason: 'channel_none', since: at('10:00'), checked_at: at('12:00') });
+    s.publisher.ready = { ready: false, reason: 'channel', fault: 'none', detail: 'no x channel' };
+    await tick('12:25');
+    expect(asked).toBe(0);
+    await tick('12:30');
+    expect(asked).toBe(1);
+    expect(s.noted).toEqual([['x', 'channel_none']]);
+    // Reconnected in Buffer: the record says so, though no post waits and sending is stopped.
+    s.publisher.ready = { ready: true };
+    s.stop(true);
+    await tick('13:00');
+    expect(s.noted.at(-1)).toEqual(['x', null]);
+    await tick('13:30');
+    expect(asked).toBe(2);
+    expect(s.publisher.sent).toEqual([]);
   });
 
   it("stops at the day's limit, except for the verdict of a published forecast (T-2276)", async () => {

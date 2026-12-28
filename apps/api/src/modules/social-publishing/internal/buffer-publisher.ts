@@ -205,6 +205,31 @@ class ChannelRefusal extends SocialRefusal {
   }
 }
 
+const usableChannels = (list: readonly BufferChannel[], network: SocialNetwork): BufferChannel[] =>
+  list.filter((c) => c.service === BUFFER_SERVICE[network] && !c.isDisconnected && !c.isLocked);
+
+/** Why a network cannot be posted to with these channels, or null: exactly one must be usable. */
+function channelFault(
+  list: readonly BufferChannel[],
+  network: SocialNetwork,
+): ChannelRefusal | null {
+  const service = BUFFER_SERVICE[network];
+  const usable = usableChannels(list, network);
+  if (usable.length === 0) {
+    return new ChannelRefusal('none', `no connected, unlocked ${service} channel on Buffer`);
+  }
+  if (usable.length > 1) {
+    return new ChannelRefusal(
+      'many',
+      `more than one ${service} channel on Buffer: which one is not ours to guess`,
+    );
+  }
+  if (usable[0]!.isQueuePaused) {
+    return new ChannelRefusal('paused', `the ${service} channel's queue is paused on Buffer`);
+  }
+  return null;
+}
+
 export class BufferPublisher implements SocialPublisher {
   readonly provider = BUFFER_PROVIDER;
   private readonly client: BufferClient;
@@ -314,8 +339,8 @@ export class BufferPublisher implements SocialPublisher {
     if (opened.state !== 'set') return { ready: false, reason: opened.state };
     if (this.rejectedKey === fingerprintOf(opened.key)) return { ready: false, reason: 'rejected' };
     if (network === undefined) return { ready: true };
-    // The channel, before anything is claimed (T-1839): cached for an hour, so
-    // this costs Buffer two requests an hour at most.
+    // The channel, before anything is claimed (T-1839): the list is kept for an
+    // hour, a quarter of one while it shows this network at fault (T-2395).
     const check = this.serial.then(() => this.channelFor(network, opened.key));
     this.serial = check.catch(() => undefined);
     try {
@@ -468,10 +493,16 @@ export class BufferPublisher implements SocialPublisher {
   private async channelFor(network: SocialNetwork, key: string): Promise<string> {
     const fingerprint = fingerprintOf(key);
     const now = this.clock();
+    // A list that shows the network at fault is old sooner: a person may have
+    // reconnected it in Buffer since (T-2395).
+    const keptFor =
+      this.channels !== null && channelFault(this.channels.list, network) !== null
+        ? Math.min(BUFFER_LOOKUP_RETRY_MS, this.channelsTtlMs)
+        : this.channelsTtlMs;
     if (
       this.channels === null ||
       this.channels.fingerprint !== fingerprint ||
-      now - this.channels.at >= this.channelsTtlMs
+      now - this.channels.at >= keptFor
     ) {
       const failed = this.lookupFailed;
       if (
@@ -497,23 +528,9 @@ export class BufferPublisher implements SocialPublisher {
         throw refusal;
       }
     }
-    const service = BUFFER_SERVICE[network];
-    const usable = this.channels.list.filter(
-      (c) => c.service === service && !c.isDisconnected && !c.isLocked,
-    );
-    if (usable.length === 0) {
-      throw new ChannelRefusal('none', `no connected, unlocked ${service} channel on Buffer`);
-    }
-    if (usable.length > 1) {
-      throw new ChannelRefusal(
-        'many',
-        `more than one ${service} channel on Buffer: which one is not ours to guess`,
-      );
-    }
-    if (usable[0]!.isQueuePaused) {
-      throw new ChannelRefusal('paused', `the ${service} channel's queue is paused on Buffer`);
-    }
-    return usable[0]!.id;
+    const fault = channelFault(this.channels.list, network);
+    if (fault !== null) throw fault;
+    return usableChannels(this.channels.list, network)[0]!.id;
   }
 
   private async listChannels(key: string): Promise<BufferChannel[]> {

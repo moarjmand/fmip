@@ -1476,3 +1476,19 @@ Accepted · 2026-12-28 · T-2362 · Carries out D-610 point 4, adds to D-611
 6. Two sentences say what most matches do: that they have a winner, and that they have fewer goals than Goals says. Of our 47,851 finished matches of four years, 24.2 per cent ended level and 68 per cent had under four goals.
 
 **Rejected.** *Line-ups and injuries for Fresh Legs*: they are known an hour before the match, and a robot answers a day ahead. *Expected goals estimated where none were measured*: a value nobody supplied (rule 3).
+
+
+## D-642 — A network at fault is asked about again every half hour, whether or not a post waits
+
+Accepted · 2026-12-28 · T-2395 · Amends D-567 (point 5, and its consequence on the state's age)
+
+**Context.** D-567 records whether a network can be posted to when the job is about to send an approved post. On 27 December 2026 at 16:25Z Buffer had no usable X channel, and the console said so. The channel was reconnected, but no post was approved after that, so nothing asked again: the console went on saying that X was not connected, and the maintainer reported it.
+
+**Decision.**
+1. While a network's record names a fault, the job asks again half an hour after the last look, with or without a post to send, and while sending is stopped: reading the channels posts nothing. A network with nothing against it is asked about as before, only before a post.
+2. The list of channels Buffer gave is kept for an hour, and for a quarter of one while it shows the network at fault, so a post that waits does not wait for the hour either.
+3. The console's message says that it is looked at again every half hour and goes by itself.
+
+**Rejected.** *Asking when the page is opened*, as in D-567: a visit would spend the account's requests. *Every five minutes*: up to 576 requests a day of the account's 600. *A button to look now*: a route, an audit row and a limit of its own for a wait of half an hour at most; it can be added if that is too long.
+
+**Consequences.** Up to about a hundred requests a day while a fault stands, of the account's 600. A network that breaks while nothing is approved is still found only at the next post.

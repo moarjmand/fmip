@@ -424,6 +424,27 @@ describe('the Buffer publisher', () => {
     });
   });
 
+  it('sees a channel connected again within a quarter of an hour, not after the list’s hour (T-2395)', async () => {
+    let connected = false;
+    const channels = () =>
+      json({ data: { channels: [{ ...CHANNELS[0], isDisconnected: !connected }, CHANNELS[2]] } });
+    const stub = stubBuffer({ channels });
+    const { buffer, time } = publisher(stub.fetch);
+    const asked = () => stub.seen.filter((s) => s.operation === 'FmipChannels').length;
+    expect(await buffer.readiness(undefined, 'x')).toMatchObject({ fault: 'none' });
+    connected = true;
+    time.advance(14 * 60 * 1000);
+    expect(await buffer.readiness(undefined, 'x')).toMatchObject({ fault: 'none' });
+    expect(asked()).toBe(1);
+    time.advance(60 * 1000);
+    expect(await buffer.readiness(undefined, 'x')).toEqual({ ready: true });
+    expect(asked()).toBe(2);
+    // Nothing wrong with it: the list is kept for its hour again.
+    time.advance(59 * 60 * 1000);
+    await buffer.readiness(undefined, 'x');
+    expect(asked()).toBe(2);
+  });
+
   describe('the key entered again, and a key Buffer rejects (T-1836)', () => {
     it('asks for the channels at once after the key is entered or cleared, not after the 15-minute wait', async () => {
       const down = stubBuffer({ organizations: json({}, 500) });
