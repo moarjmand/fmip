@@ -4199,8 +4199,8 @@
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
   "summary.reason.rejected": {
-    "source": "No summary is shown: the last draft did not agree with the match record, so it was held back.",
-    "text": "خلاصه‌ای نمایش داده نمی‌شود: آخرین پیش‌نویس با سوابق بازی همخوانی نداشت و کنار گذاشته شد.",
+    "source": "No summary is shown: no text about this match has been read against its record and passed.",
+    "text": "خلاصه‌ای نمایش داده نمی‌شود: هنوز متنی درباره‌ی این بازی نیست که با سوابق آن سنجیده و پذیرفته شده باشد.",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
