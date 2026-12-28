@@ -413,6 +413,7 @@
   "auth.api.field.email": "must be an e-mail address",
   "auth.api.field.username": "3 to 20 characters: lower-case letters, digits, underscore",
   "auth.api.field.displayName": "1 to 50 characters",
+  "auth.api.field.nameKept": "names that begin with this word are kept; choose another",
   "auth.api.field.rules": "the platform rules must be accepted",
   "auth.api.field.country": "must be a country id",
   "auth.api.field.unknownCountry": "unknown country",
@@ -2584,6 +2585,7 @@
   "history.void.abandoned": "match abandoned",
   "history.void.cancelled": "match cancelled",
   "history.void.awarded": "result awarded off the pitch",
+  "history.void.sidesTurned": "home and away were corrected after the pick",
   "history.earlier": {
     "one": "{count} earlier version",
     "other": "{count} earlier versions"

@@ -12,6 +12,7 @@ import type {
   UpdatePrivacyRequest,
   UpdateProfileRequest,
 } from '@fmip/contracts';
+import { isRobotName } from '../../text/robot-name';
 import { IdentityService } from '../identity/identity.service';
 import { PostgresFollowingStore } from './internal/following-store';
 import { PostgresProfileStore, toPrivacy, toPublicProfile } from './internal/profile-store';
@@ -202,7 +203,20 @@ export class ProfileService {
     return this.store.setViewingTerritory(userId, code);
   }
 
-  async updateProfile(userId: string, patch: UpdateProfileRequest): Promise<OwnProfile | null> {
+  /**
+   * `kept` when the new name is one of those kept for the site's robots
+   * (T-2364). The settings form sends the name with every save, so a member
+   * who had such a name before keeps it.
+   */
+  async updateProfile(
+    userId: string,
+    patch: UpdateProfileRequest,
+  ): Promise<OwnProfile | null | 'kept'> {
+    if (patch.display_name !== undefined && isRobotName(patch.display_name)) {
+      const own = await this.own(userId);
+      if (own === null) return null;
+      if (own.account.display_name !== patch.display_name) return 'kept';
+    }
     if (patch.display_name !== undefined) {
       await this.identity.updateDisplayName(userId, patch.display_name);
     }

@@ -237,7 +237,7 @@ export class PostgresSettlementStore {
       const owed = rows.filter((r) => {
         const c = now.get(r.predictionId);
         if (c === undefined) return true;
-        if (c.status === 'settled') return false;
+        if (c.status === 'settled' || c.void_reason === 'sides_turned') return false;
         return !(r.status === 'void' && c.void_reason === r.voidReason);
       });
       const counts = {
@@ -577,11 +577,12 @@ export class PostgresSettlementStore {
          FROM fixture f
          JOIN user_prediction p ON p.fixture_id = f.id
          LEFT JOIN LATERAL (
-           SELECT st.status FROM settlement st
+           SELECT st.status, st.void_reason FROM settlement st
             WHERE st.prediction_id = p.id ORDER BY st.settled_at DESC, st.id DESC LIMIT 1
          ) s ON true
         WHERE f.status IN ('finished', 'postponed', 'abandoned', 'cancelled', 'awarded')
-          AND (s.status IS NULL OR (s.status = 'void' AND f.status = 'finished'))
+          AND (s.status IS NULL
+               OR (s.status = 'void' AND s.void_reason <> 'sides_turned' AND f.status = 'finished'))
         ORDER BY f.id
         LIMIT $1`,
       [limit],

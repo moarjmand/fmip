@@ -85,7 +85,6 @@ describe('the matchday preview, frame by frame (T-1935)', () => {
       const markup = preview(0, aspect);
       const text = words(markup);
       for (const part of [
-        'STADIOMIND',
         'Model forecast',
         'Persian Gulf Pro League · Matchweek 13',
         'Kheybar Khorramabad',
@@ -95,6 +94,8 @@ describe('the matchday preview, frame by frame (T-1935)', () => {
         DISCLOSURE.en,
       ])
         expect(text, part).toContain(part);
+      // The logo is the name: it is drawn, not written (T-2414).
+      expect(markup).toContain('data-logo=""');
       // No countdown (T-2142): frozen at rendering, it is wrong when the post is seen.
       expect(text).not.toMatch(/kick-off in|\d\d:\d\d:\d\d/i);
       // The squares are still to come: its block is there, unseen.
@@ -188,9 +189,10 @@ describe('the full-time result, frame by frame (T-1936)', () => {
 
   it('is the whole result on its first frame, worded as the result card words it', () => {
     for (const aspect of ['9x16', '4x5'] as const) {
-      const text = words(result(0, real(), aspect));
+      const markup = result(0, real(), aspect);
+      const text = words(markup);
+      expect(markup).toContain('data-logo=""');
       for (const part of [
-        'STADIOMIND',
         'Full time',
         'Premier League',
         'Sunderland',

@@ -16,15 +16,12 @@ export const PAPER = {
   model: '#0e7a75',
 } as const;
 
-/** The Stadiomind mark's Day bars (D-262), never recoloured. */
-export const MARK_DAY = { home: '#0e7a75', draw: '#626c76', away: '#b87818' } as const;
-
-/** The logo's bars on its 24-unit grid, as `apps/web`'s `BrandMark` draws them. */
-export const MARK_BARS = [
-  { y: 4, width: 18, colour: 'home' },
-  { y: 10, width: 11, colour: 'draw' },
-  { y: 16, width: 7, colour: 'away' },
-] as const;
+/** The Stadio Mind logo's Day colours (T-2414, D-630); "Mind" and the inner arc are `PAPER.text`. */
+export const LOGO_DAY = {
+  mark: '#0e7c79',
+  'mark-ball': '#ffffff',
+  'mark-line': '#121518',
+} as const;
 
 /** The card's faces (`apps/web/src/lib/card-fonts.ts`) and the Persian one. */
 export const FACES = {

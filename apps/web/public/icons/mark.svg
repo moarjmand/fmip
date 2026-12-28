@@ -1,14 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <!--
-    The Stadiomind mark (T-1492, D-262): three rounded bars, home, draw and
-    away, the forecast bar turned into a sign, in the Design System's Night
-    colours on an ink tile. The source of the favicon and the app icons: after
-    an edit, run `node scripts/make-icons.mjs` and mirror the change in
-    `src/components/brand-mark.tsx`. Only a full-size first rect and then
-    rects and circles with hex fills: that is what the script can draw.
+    The Stadio Mind logo's small sign (T-2401, D-630): its roof over a
+    football, on an ink tile. The whole logo cannot be read at 32px. The ball
+    is a plain one drawn for this file, a middle panel, five seams and five
+    patches at the rim, not the logo's. The source of the favicon and the app
+    icons: after an edit, run `node scripts/make-icons.mjs`. Only a full-size
+    first rect and then rects, circles, polygons and one-crescent paths with
+    hex fills: that is what the script can draw.
   -->
   <rect x="0" y="0" width="64" height="64" rx="14" fill="#0f1215"/>
-  <rect x="14" y="16" width="36" height="8" rx="4" fill="#2bb3ad"/>
-  <rect x="14" y="28" width="22" height="8" rx="4" fill="#56616b"/>
-  <rect x="14" y="40" width="14" height="8" rx="4" fill="#eba53c"/>
+  <path d="M3.5 37.5A28.5 28.5 0 0 1 60.5 37.5A29.64 29.64 0 0 0 3.5 37.5Z" fill="#43bdb9"/>
+  <circle cx="32" cy="41.5" r="17" fill="#f4fafb"/>
+  <polygon points="33.28,35.38 33.28,27.9 30.72,27.9 30.72,35.38" fill="#0e7c79"/>
+  <polygon points="38.22,40.83 45.33,38.52 44.53,36.08 37.42,38.39" fill="#0e7c79"/>
+  <polygon points="34.56,47.2 38.95,53.25 41.03,51.75 36.64,45.7" fill="#0e7c79"/>
+  <polygon points="27.36,45.7 22.97,51.75 25.05,53.25 29.44,47.2" fill="#0e7c79"/>
+  <polygon points="26.58,38.39 19.47,36.08 18.67,38.52 25.78,40.83" fill="#0e7c79"/>
+  <polygon points="32,29.6 26.55,25.67 32,24.5 37.45,25.67" fill="#0e7c79"/>
+  <polygon points="43.32,37.82 45.37,31.42 48.17,36.25 48.74,41.79" fill="#0e7c79"/>
+  <polygon points="38.99,51.13 45.72,51.1 41.99,55.25 36.9,57.51" fill="#0e7c79"/>
+  <polygon points="25.01,51.13 27.1,57.51 22.01,55.25 18.28,51.1" fill="#0e7c79"/>
+  <polygon points="20.68,37.82 15.26,41.79 15.83,36.25 18.63,31.42" fill="#0e7c79"/>
+  <polygon points="32,34.36 38.79,39.29 36.2,47.28 27.8,47.28 25.21,39.29" fill="#0e7c79"/>
 </svg>
