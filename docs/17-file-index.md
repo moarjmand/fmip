@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3400), grouped by folder, with one line on
+Every file in the repository (3408), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -285,7 +285,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/api/search/suggest`](#appswebsrcappapisearchsuggest) — 2
 - [`apps/web/src/app/brand`](#appswebsrcappbrand) — 9
 - [`apps/web/src/app/brand-card.png`](#appswebsrcappbrand-cardpng) — 1
-- [`apps/web/src/app/console`](#appswebsrcappconsole) — 123
+- [`apps/web/src/app/console`](#appswebsrcappconsole) — 127
 - [`apps/web/src/app/console/(app)`](#appswebsrcappconsoleapp) — 4
 - [`apps/web/src/app/console/(app)/[...path]`](#appswebsrcappconsoleapppath) — 1
 - [`apps/web/src/app/console/(app)/agents/[name]`](#appswebsrcappconsoleappagentsname) — 1
@@ -307,6 +307,8 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/console/(app)/providers`](#appswebsrcappconsoleappproviders) — 1
 - [`apps/web/src/app/console/(app)/reports`](#appswebsrcappconsoleappreports) — 1
 - [`apps/web/src/app/console/(app)/requests`](#appswebsrcappconsoleapprequests) — 1
+- [`apps/web/src/app/console/(app)/robots`](#appswebsrcappconsoleapprobots) — 1
+- [`apps/web/src/app/console/(app)/robots/[name]`](#appswebsrcappconsoleapprobotsname) — 1
 - [`apps/web/src/app/console/(app)/server`](#appswebsrcappconsoleappserver) — 1
 - [`apps/web/src/app/console/(app)/settings`](#appswebsrcappconsoleappsettings) — 1
 - [`apps/web/src/app/console/(app)/settings/order`](#appswebsrcappconsoleappsettingsorder) — 1
@@ -329,7 +331,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
-- [`apps/web/src/lib`](#appswebsrclib) — 281
+- [`apps/web/src/lib`](#appswebsrclib) — 283
 - [`apps/web/tests/e2e`](#appswebtestse2e) — 33
 - [`apps/web/tests/e2e/budgets`](#appswebtestse2ebudgets) — 1
 - [`apps/web/tests/e2e/fixtures/match-band`](#appswebtestse2efixturesmatch-band) — 14
@@ -3499,6 +3501,10 @@ machine, `docs/18-handover.md`.
 | `requests-filer.spec.tsx` | Who filed a teammate request (T-1831, D-424): every card names the console account that filed it, or says it is not known; the list can be narrowed to one filer, and the status tabs and the filer filter keep each other… |
 | `requests.spec.tsx` | Teammate requests (T-1728, D-354): every state of a card, drawn on the server. |
 | `requests.tsx` | Teammate requests (T-1728, D-354), drawn on the server: each request as a card, the request at the start and Claude's result box at the end (stacked on a phone), the question for the teammate with its three answers whil… |
+| `robot-words.ts` | The words of the console's page of the site's robots (T-2363, D-615), in both of its languages, and what may be done to one of them or to all. |
+| `robots-page.spec.tsx` | The page «ربات‌های سایت» (T-2363, D-615): each robot's rule and record, a record too small for a percentage only counted, and changes that say what they will do. |
+| `robots-page.tsx` | The site's robots on the console (T-2363, D-615): what each one's rule is, what it did with the matches, how that came out, and the buttons that stop them. |
+| `robots.fixture.ts` | The robots as the command on the server makes them, their rules word for word, with made-up records and matches (T-2363): for the specs only. |
 | `schematic.tsx` | How one agent works, drawn on the server as SVG (T-1725, D-352): what starts it, what it reads, its method's steps and its model, what it may not do, what it leaves and who reads that, with a legend. |
 | `server-chart.tsx` | One measure over time (T-2274, D-566): a line for the mean of each bucket, a pale band up to its highest sample, the warning line where the measure has one, and a crosshair that says a point's time and values under the… |
 | `server-page.spec.tsx` | The console's server page (T-2274, D-566): what it says when all is well, when something is not, and when a part did not answer, which is never shown as a zero or as healthy (rules 3 and 4). |
@@ -3672,6 +3678,18 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `page.tsx` | Teammate requests (T-1728, D-354): what the teammate asks for, written down by the maintainer; Claude's result in front of each one; a question for the teammate with its answers. |
+
+## apps/web/src/app/console/(app)/robots
+
+| File | What it is |
+|---|---|
+| `page.tsx` | The site's robots (T-2363, D-615): their rules, their records, and what stops them. |
+
+## apps/web/src/app/console/(app)/robots/[name]
+
+| File | What it is |
+|---|---|
+| `page.tsx` | One robot of the site (T-2363, D-615), with a page of its answers. |
 
 ## apps/web/src/app/console/(app)/server
 
@@ -4290,6 +4308,8 @@ machine, `docs/18-handover.md`.
 | `console-host.ts` | The agents console's host (D-340): `CONSOLE_HOST`, e.g. |
 | `console-lang-action.ts` | The console's language for this browser (T-2299, D-584): a choice of display, so it needs no session and no audit. |
 | `console-lang.ts` | The console's two languages (T-2299, D-584): Persian, the default, and English. |
+| `console-refusals.ts` | Why a change of the site was refused, in the words of the page it was sent from (T-2306): one set for every page whose changes go through the same acts of the API (T-2363). |
+| `console-robots-actions.ts` | Stopping, starting and hiding the site's robots (T-2363, D-615), as a server action. |
 | `console-site-actions.ts` | The forms of the console's page «مدیریت سایت» (T-2306, D-590), as server actions. |
 | `console-t-server.ts` | The language this browser asked for (T-2299), read once a request. |
 | `contributor-actions.ts` | Granting, pausing, resuming and withdrawing a contributor from the web (T-612), over the audited API of T-250. |

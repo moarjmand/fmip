@@ -22,7 +22,7 @@ import {
 import { changeSite, findForSite } from '@/lib/console-site-actions';
 import { DANGER, FIELD, PRIMARY, SECONDARY } from './form-styles';
 import type { SiteChangeState, SiteFound, SiteOffer } from './site-offers';
-import { FEATURE_HOURS, REASON_HINT, featureHoursFor, type SiteSection } from './site-words';
+import { FEATURE_HOURS, REASON_HINT, featureHoursFor } from './site-words';
 import { PASSWORD_WORDS } from './password-words';
 import { Badge } from './ui';
 import { Own } from './own';
@@ -62,8 +62,15 @@ function useForms(): Forms {
   return forms;
 }
 
-export function SiteForms({ children }: { children: ReactNode }) {
-  const [state, run, busy] = useActionState(changeSite, NOTHING);
+/** `send` is the page's own server action; the settings page's when it names none. */
+export function SiteForms({
+  send = changeSite,
+  children,
+}: {
+  send?: (before: SiteChangeState, form: FormData) => Promise<SiteChangeState>;
+  children: ReactNode;
+}) {
+  const [state, run, busy] = useActionState(send, NOTHING);
   // A form stays open under a refusal; any other answer closes it.
   const [choice, setChoice] = useState<{ under: SiteChangeState; open: string | null }>({
     under: state,
@@ -86,7 +93,7 @@ export function SiteForms({ children }: { children: ReactNode }) {
 }
 
 /** What became of the last change of this part of the page. */
-export function SiteSaid({ section }: { section: SiteSection }) {
+export function SiteSaid({ section }: { section: SiteOffer['section'] }) {
   const { state } = useForms();
   const said = useRef<HTMLDivElement>(null);
   const worded = useWordedNow(state);
