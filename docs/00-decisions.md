@@ -1368,7 +1368,7 @@ Accepted · 2026-12-27 · T-2400 · Supersedes D-262's wordmark and mark in the 
 
 *Rejected:* the logo's own ball in the icon (its lines run into a grey disc at 32px), the letter S under the roof (it is not in the logo as a sign of its own), and an amber ball (amber is the site's accent, not the logo's).
 
-The clips follow (T-2414): they carry the same paths, held to the site's by a test, as template 2.1.0. A clip already rendered keeps the look it was approved in.
+The clips follow (T-2414): they carry the same paths, held to the site's by a test, as template 2.1.0. A clip already rendered keeps its look, approved or still waiting: `SOCIAL_VIDEO_TEMPLATE_VERSIONS` is not raised, because one post was waiting on the day and the renderer is built after the API, so the older renderer could have drawn a clip under the new number.
 
 
 ## D-601 — How our posts' counts are read against each other: few claims, each with its posts
