@@ -237,6 +237,15 @@ export class PostgresPredictionStore {
     return { prediction, appended };
   }
 
+  /** Whether the account is one of the site's robots (D-610); an account that is not there is none. */
+  async isRobot(accountId: string): Promise<boolean> {
+    const { rows } = await this.pool.query<{ robot: boolean }>(
+      `SELECT EXISTS (SELECT 1 FROM user_account WHERE id = $1 AND kind = 'robot') AS robot`,
+      [accountId],
+    );
+    return rows[0]?.robot === true;
+  }
+
   async find(userId: string, fixtureId: string): Promise<Prediction | null> {
     const { rows } = await this.pool.query<{ id: string; kickoff_at: Date; locked: boolean }>(
       `SELECT p.id, f.kickoff_at, ${LOCK_REACHED_SQL} AS locked
