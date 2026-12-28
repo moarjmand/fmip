@@ -35,6 +35,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { main as consoleCli, parseConsoleArgs } from '../../cli/agents-console';
 import { DatabaseModule } from '../../database/database.module';
 import { withTriggersOff } from '../../testing/cleanup';
+import { OWNER_TURN_MS, holdConsoleOwner } from '../../testing/console-owner';
 import { hashToken, newToken } from '../identity/identity.service';
 import { CONSOLE_OPTIONS } from './agents-console.controller';
 import { AgentsConsoleModule } from './agents-console.module';
@@ -681,6 +682,13 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('agents conso
       (await get('snapshot', who))
         .json<ConsoleSnapshotResponse>()
         .snapshot?.findings.find((f) => f.id === id);
+
+    // The owner is one account at a time, and another file names its own (T-2419).
+    let giveBackOwner: (() => Promise<void>) | undefined;
+    beforeAll(async () => {
+      giveBackOwner = await holdConsoleOwner(pool);
+    }, OWNER_TURN_MS);
+    afterAll(() => giveBackOwner?.());
 
     beforeAll(async () => {
       const token = await invite(`AC ${RUN} triage mate`);
