@@ -5,7 +5,7 @@
       "name": "home",
       "appRoute": "/[locale]",
       "path": "/en",
-      "firstLoadJsGzipKB": 159,
+      "firstLoadJsGzipKB": 160,
       "serverResponseMedianMs": 200
     },
     {

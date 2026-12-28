@@ -20,6 +20,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { ConsoleLink as Link } from '@/app/console/console-link';
 import { useT } from '#console-t';
 import { plural, type ConsoleT, type Words } from '@/lib/console-lang';
+import { written } from './markdown';
 
 /**
  * The console's calendar (T-1788, D-391), drawn on the server: the month,
@@ -318,7 +319,7 @@ export function EventRow({
         )}
         <span
           className={`min-w-0 font-bold text-fg ${compact ? 'line-clamp-2 break-words' : 'flex-1 truncate'}`}
-          dir="auto"
+          {...written(event.title)}
         >
           {event.title}
         </span>
@@ -419,7 +420,7 @@ export function MonthGrid({
                   {on.slice(0, 3).map((event) => (
                     <span
                       key={event.id}
-                      dir="auto"
+                      {...written(event.title)}
                       title={
                         event.time !== null ? `${t.digits(event.time)} ${event.title}` : event.title
                       }
@@ -600,7 +601,7 @@ export function SubscriptionStatus({ subscription }: { subscription: ConsoleSubs
         {t(SUBSCRIPTION_STATUS_WORDS[subscription.status])}
       </span>
       {subscription.status_note !== '' && (
-        <span className="text-xs text-muted" dir="auto">
+        <span className="text-xs text-muted" {...written(subscription.status_note)}>
           {subscription.status_note}
         </span>
       )}
@@ -623,7 +624,7 @@ export function ManageLink({ subscription }: { subscription: ConsoleSubscription
         {subscription.manage_label || subscription.manage_url.replace(/^https:\/\//, '')}
       </a>
       {subscription.manage_note !== '' && (
-        <span className="text-xs text-muted" dir="auto">
+        <span className="text-xs text-muted" {...written(subscription.manage_note)}>
           {subscription.manage_note}
         </span>
       )}
