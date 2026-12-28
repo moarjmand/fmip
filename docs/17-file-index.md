@@ -335,7 +335,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/sitemaps`](#appswebsrcappsitemaps) — 1
 - [`apps/web/src/app/social-card/[id]/card.png`](#appswebsrcappsocial-cardidcardpng) — 1
 - [`apps/web/src/app/social-videos/[id]/[file]`](#appswebsrcappsocial-videosidfile) — 1
-- [`apps/web/src/components`](#appswebsrccomponents) — 368
+- [`apps/web/src/components`](#appswebsrccomponents) — 367
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
@@ -396,7 +396,7 @@ machine, `docs/18-handover.md`.
 - [`packages/social-video/fixtures`](#packagessocial-videofixtures) — 6
 - [`packages/social-video/golden`](#packagessocial-videogolden) — 25
 - [`packages/social-video/scripts`](#packagessocial-videoscripts) — 5
-- [`packages/social-video/src`](#packagessocial-videosrc) — 14
+- [`packages/social-video/src`](#packagessocial-videosrc) — 15
 - [`packages/social-video/src/compositions`](#packagessocial-videosrccompositions) — 4
 - [`packages/social-video/src/scenes`](#packagessocial-videosrcscenes) — 4
 - [`scripts`](#scripts) — 10
@@ -3934,8 +3934,7 @@ machine, `docs/18-handover.md`.
 | `appearance-switch.tsx` | Text size, contrast or motion (blueprint 2.2, T-621), built as the theme switch is: one form of submit buttons named after the preference, the current one marked with `aria-pressed`, so it works before any script has lo… |
 | `audiences-admin.tsx` | Audiences (T-332, D-075): saved filters with a live size. |
 | `brand-logo.tsx` | The Stadio Mind logo (T-2400, D-630): two arcs, a stadium's roof, over the name, with a football for its last o. |
-| `brand-mark.spec.ts` | T-604: one mark. `public/icons/mark.svg` is the source; the icons are drawn from it and the inline component is a transcription of it. |
-| `brand-mark.tsx` | The logo's bars, home, draw and away, on its 24-unit grid. |
+| `brand-mark.spec.ts` | One logo (T-2401, D-630): the pages and the pictures draw the same paths, and the icons are drawn from its small sign, `public/icons/mark.svg`. |
 | `breaking-strip.spec.tsx` | The homepage's breaking strip (T-1004, D-125), left to right and right to left. |
 | `breaking-strip.tsx` | The homepage's breaking strip (blueprint 2.3, T-1004, D-125): the stories an editor marked breaking whose window has not run out, each with the editor's note, the publisher's headline (in its own language) and a way to… |
 | `briefing.tsx` | The member's briefing on the Following page (E43, T-431): a machine's prose over the feed below it, labelled as such with the model, the window and the time; the sentence that says why there is none; and the button that… |
@@ -5765,6 +5764,7 @@ machine, `docs/18-handover.md`.
 | `golden.spec.ts` | A channel may differ by this much (font edges across machines) ... |
 | `index.ts` | Re-exports this folder’s public parts. |
 | `label.spec.ts` | Each format's own fixture, in Persian with the names a Persian clip needs. |
+| `logo.ts` | The Stadio Mind logo's paths (T-2414, D-630), as `apps/web`'s `components/brand-logo.tsx` holds them: `packages/*` may not import from an app, so they are written here a second time and `colours.spec.ts` fails if one of… |
 | `props.spec.ts` | Tests for `props`. |
 | `props.ts` | The matchday preview's props (T-1931, the spike's seed of T-1935's `props.ts`): what one clip is drawn from, and the check that refuses a clip the rules forbid before a frame is rendered. - Rule 6, D-454 point 6: one pr… |
 | `root.tsx` | One composition per format and aspect (D-454 point 10): 15 s at 30 frames a second. |

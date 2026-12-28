@@ -14,7 +14,7 @@ import {
   demonstrationTitleTemplate,
   isDemonstrationData,
 } from '@/lib/demonstration';
-import { BRAND_COLOURS, MARK_COLOURS } from '@/lib/brand-colours';
+import { BRAND_COLOURS, ICON_TILE } from '@/lib/brand-colours';
 import { notFoundMetadata, pageMetadata, siteUrl } from '@/lib/seo';
 import { manifestHref } from '@/lib/web-manifest';
 import { readAppearance, readLite, readTheme } from '@/lib/theme-cookie';
@@ -104,7 +104,7 @@ export const viewport: Viewport = {
   // on a light device, the Night one -- the icons' ink -- on a dark one.
   themeColor: [
     { media: '(prefers-color-scheme: light)', color: BRAND_COLOURS.canvas },
-    { media: '(prefers-color-scheme: dark)', color: MARK_COLOURS.tile },
+    { media: '(prefers-color-scheme: dark)', color: ICON_TILE },
   ],
   width: 'device-width',
   initialScale: 1,

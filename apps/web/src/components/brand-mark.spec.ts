@@ -1,104 +1,114 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { Fragment, createElement, isValidElement, type ReactElement } from 'react';
+import { createElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { BrandMark } from './brand-mark';
+import { ICON_TILE, LOGO_COLOURS } from '@/lib/brand-colours';
+import { BrandLogo, BrandLogoPicture } from './brand-logo';
 import { PlainCard, TableCardImage } from './share-card-image';
 
 /**
- * T-604: one mark. `public/icons/mark.svg` is the source; the icons are drawn
- * from it and the inline component is a transcription of it.
+ * One logo (T-2401, D-630): the pages and the pictures draw the same paths,
+ * and the icons are drawn from its small sign, `public/icons/mark.svg`.
  */
 
 const WEB = fileURLToPath(new URL('../../', import.meta.url));
 const SOURCE = readFileSync(`${WEB}public/icons/mark.svg`, 'utf8');
 
-/** The drawing's shapes as normalised strings, comments and wrapper left out. */
-function shapes(svg: string): string[] {
-  return [...svg.replace(/<!--[\s\S]*?-->/g, '').matchAll(/<(rect|circle)\b([^>]*?)\/?>/g)].map(
-    ([, tag, rest]) =>
-      `${tag} ${[...rest!.matchAll(/([a-z-]+)="([^"]*)"/g)]
-        .map(([, name, value]) => `${name}=${value}`)
-        .sort()
-        .join(' ')}`,
-  );
+/** Every path's `d`, in paint order. */
+const paths = (svg: string) => [...svg.matchAll(/<path d="([^"]*)"/g)].map(([, d]) => d);
+
+/** Every element in a tree, or an error where one is not a plain tag. */
+function tags(node: ReactNode): string[] {
+  if (Array.isArray(node)) return node.flatMap(tags);
+  if (!isValidElement(node)) return [];
+  const { type, props } = node as ReactElement<{ children?: ReactNode }>;
+  if (typeof type !== 'string') throw new Error('not a plain element');
+  return [type, ...tags(props.children)];
 }
 
-describe('BrandMark', () => {
-  const html = renderToStaticMarkup(createElement(BrandMark, { size: 20 }));
-  const tile = renderToStaticMarkup(createElement(BrandMark, { size: 20, ground: 'tile' }));
-
-  it('draws exactly the shapes of public/icons/mark.svg on its tile', () => {
-    expect(shapes(SOURCE).length).toBe(4);
-    expect(shapes(tile)).toEqual(shapes(SOURCE));
-    expect(tile).toContain('viewBox="0 0 64 64"');
+describe('the small sign', () => {
+  it('stands on the ink tile, in the Night logo’s turquoise and ball', () => {
     expect(SOURCE).toContain('viewBox="0 0 64 64"');
+    expect(SOURCE).toContain(
+      `<rect x="0" y="0" width="64" height="64" rx="14" fill="${ICON_TILE}"/>`,
+    );
+    expect(new Set([...SOURCE.matchAll(/fill="(#[0-9a-f]{6})"/g)].map(([, fill]) => fill))).toEqual(
+      new Set([
+        ICON_TILE,
+        LOGO_COLOURS.night.mark,
+        LOGO_COLOURS.night['mark-ball'],
+        LOGO_COLOURS.day.mark,
+      ]),
+    );
   });
 
-  it('is the Design System logo off the tile: three bars, home longest, in the Day or Night set', () => {
-    expect(html).toContain('viewBox="0 0 24 24"');
-    expect(shapes(html)).toEqual([
-      'rect fill=#0e7a75 height=4 rx=2 width=18 x=3 y=4',
-      'rect fill=#626c76 height=4 rx=2 width=11 x=3 y=10',
-      'rect fill=#b87818 height=4 rx=2 width=7 x=3 y=16',
-    ]);
-    const night = renderToStaticMarkup(createElement(BrandMark, { size: 20, ground: 'night' }));
-    expect(shapes(night).map((shape) => /fill=(\S+)/.exec(shape)![1])).toEqual([
-      '#2bb3ad',
-      '#56616b',
-      '#eba53c',
-    ]);
+  it('has left D-262’s three bars behind', () => {
+    expect(SOURCE.match(/<rect /g)).toHaveLength(1);
+    expect(SOURCE).not.toMatch(/#2bb3ad|#56616b|#eba53c/);
+  });
+});
+
+describe('BrandLogoPicture', () => {
+  const picture = (height: number, ground: 'day' | 'night') =>
+    renderToStaticMarkup(createElement(BrandLogoPicture, { height, ground }));
+
+  it('draws the pages’ own paths: the full ball from 100px tall, the simpler one under it', () => {
+    const page = (detail: 'full' | 'small') =>
+      paths(renderToStaticMarkup(createElement(BrandLogo, { detail })));
+    expect(page('full')).not.toEqual(page('small'));
+    expect(paths(picture(100, 'night'))).toEqual(page('full'));
+    expect(paths(picture(99, 'day'))).toEqual(page('small'));
   });
 
-  it('draws the tile’s bars at twice the logo’s scale, centred', () => {
-    const geometry = (shape: string) => shape.replace(/ fill=\S+/, '');
-    expect(shapes(SOURCE).slice(1).map(geometry)).toEqual([
-      'rect height=8 rx=4 width=36 x=14 y=16',
-      'rect height=8 rx=4 width=22 x=14 y=28',
-      'rect height=8 rx=4 width=14 x=14 y=40',
-    ]);
+  it('keeps the logo’s shape and says its size', () => {
+    expect(picture(80, 'day')).toContain('width="290" height="80"');
   });
 
-  it('draws its shapes as siblings, never in a fragment, which next/og cannot draw', () => {
-    for (const ground of ['day', 'night', 'tile'] as const) {
-      const svg = BrandMark({ size: 20, ground }) as ReactElement<{ children: unknown }>;
-      const children = [svg.props.children].flat(2).filter(isValidElement);
-      expect(children.length).toBeGreaterThanOrEqual(3);
-      expect(children.some((child) => child.type === Fragment)).toBe(false);
+  it('is drawn by next/og: plain elements, no CSS variable, no class and no id', () => {
+    for (const ground of ['day', 'night'] as const) {
+      const html = picture(80, ground);
+      expect(html).not.toMatch(/var\(|currentColor|class=| id=|undefined/);
+      expect(html).toContain(`fill="${LOGO_COLOURS[ground].mark}"`);
+      const drawn = tags(BrandLogoPicture({ height: 80, ground }));
+      expect(drawn.filter((tag) => tag === 'path').length).toBeGreaterThan(8);
     }
-  });
-
-  it('is decorative: the name beside it is the label', () => {
-    expect(html).toContain('aria-hidden="true"');
-    expect(html).toContain('width="20"');
-  });
-
-  it('has left the D-089 green behind', () => {
-    expect(SOURCE).not.toContain('#0b6b3a');
-    expect(SOURCE).toContain('fill="#0f1215"');
   });
 });
 
 describe('the share cards', () => {
-  it('carry the mark beside the name, on the plain card and in every card footer', () => {
-    // The cards are drawn on Night (T-1723, D-351), so the mark is its Night set.
-    const night = shapes(
-      renderToStaticMarkup(createElement(BrandMark, { size: 20, ground: 'night' })),
-    );
+  it('carry the Night logo, on the plain card and in every card footer, with the address', () => {
     const plain = renderToStaticMarkup(createElement(PlainCard));
-    expect(shapes(plain)).toEqual(night);
-    expect(plain).toContain('STADIOMIND');
     const table = renderToStaticMarkup(
       createElement(TableCardImage, {
         text: { title: 'Premier League', season: '2026/27', rows: [], absence: 'No table yet' },
         host: 'example.org',
       }),
     );
-    expect(shapes(table)).toEqual(night);
-    expect(table).toContain('STADIOMIND');
+    for (const card of [plain, table]) {
+      expect(card).toContain(`fill="${LOGO_COLOURS.night.mark}"`);
+      // The logo is the name: it is not written out beside it again.
+      expect(card).not.toContain('STADIOMIND');
+    }
     expect(table).toContain('example.org');
+  });
+});
+
+describe('the service worker', () => {
+  it('keeps the icons under a number of their own: a changed icon needs a new one', () => {
+    // It answers these from its cache and never asks again (sw.js), so a
+    // returning visitor would keep the old icon. Change both lines together.
+    const worker = readFileSync(`${WEB}public/sw.js`, 'utf8');
+    const icon = (name: string) =>
+      createHash('sha256')
+        .update(readFileSync(`${WEB}public/icons/${name}`))
+        .digest('hex')
+        .slice(0, 12);
+    expect({
+      version: /const VERSION = '([^']+)'/.exec(worker)?.[1],
+      icons: [icon('icon-192.png'), icon('icon-512.png')],
+    }).toEqual({ version: 'fmip-shell-v4', icons: ['54d89c740e1c', '3d4c98297efd'] });
   });
 });
 

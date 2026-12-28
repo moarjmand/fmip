@@ -38,7 +38,7 @@ export const FOOTER_LABELS: Record<FooterLink['id'], MessageKey> = {
 /**
  * The site footer (T-1610, D-281), at the end of every page, above the
  * phone's tab bar (the layout renders it before the bar's spacer, so its
- * last line is never under the bar). The mark and the name leading home and
+ * last line is never under the bar). The logo and the name leading home and
  * a line on what the site is; then the links in three columns
  * (`FOOTER_NAV`): Football, Predictions -- the prediction league, the
  * model's record and the founder's analysis, each by its own name (rule 6)
