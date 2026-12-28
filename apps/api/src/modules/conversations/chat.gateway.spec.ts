@@ -25,6 +25,7 @@ import {
   ChatGateway,
   type ChatGatewayOptions,
   DEFAULT_CHAT_GATEWAY_OPTIONS,
+  MAX_CLIENT_FRAME_BYTES,
 } from './chat.gateway';
 import { ConversationsModule } from './conversations.module';
 
@@ -291,6 +292,19 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('chat gateway
   it('says who you are on the way in', async () => {
     const client = await connect(ada);
     expect(await client.next('ready')).toMatchObject({ type: 'ready', username: ada });
+  });
+
+  it('hangs up on a frame larger than anything a client has to say (T-2406)', async () => {
+    const small = await connect(ada);
+    await small.next('ready');
+    small.socket.send(' '.repeat(MAX_CLIENT_FRAME_BYTES));
+    // At the limit it is read, and answered as the nonsense it is.
+    expect(await small.next('error')).toMatchObject({ type: 'error' });
+
+    const large = await connect(bo);
+    await large.next('ready');
+    large.socket.send(' '.repeat(MAX_CLIENT_FRAME_BYTES + 1));
+    expect(await large.closed()).toBe(1009);
   });
 
   it('subscribes a participant and tells it where the conversation has got to', async () => {

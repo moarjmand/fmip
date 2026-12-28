@@ -4,6 +4,7 @@ import { FixturesModule } from '../fixtures/fixtures.module';
 import { ForecastModule } from '../forecast/forecast.module';
 import { IdentityModule } from '../identity/identity.module';
 import { IntelligenceModule } from '../intelligence/intelligence.module';
+import { LocalisedNamesModule } from '../localised-names/localised-names.module';
 import { PostgresMatchSummaryStore } from './internal/match-summary-store';
 import { SummariesController } from './summaries.controller';
 import { SummariesService } from './summaries.service';
@@ -16,7 +17,14 @@ import { SummariesService } from './summaries.service';
  * nothing imports this module, and the match page reads a stored row.
  */
 @Module({
-  imports: [FixturesModule, ForecastModule, ConsensusModule, IntelligenceModule, IdentityModule],
+  imports: [
+    FixturesModule,
+    ForecastModule,
+    ConsensusModule,
+    IntelligenceModule,
+    IdentityModule,
+    LocalisedNamesModule,
+  ],
   controllers: [SummariesController],
   providers: [PostgresMatchSummaryStore, SummariesService],
   exports: [SummariesService],

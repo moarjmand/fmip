@@ -120,6 +120,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('Prediction s
       `INSERT INTO team (id, name, kind, gender) VALUES ($1, $3, 'club', 'men'), ($2, $4, 'club', 'men')`,
       [HOME_TEAM, AWAY_TEAM, `Share Home ${RUN}`, `Share Away ${RUN}`],
     );
+    await pool.query(
+      `INSERT INTO entity_alias (entity_type, entity_id, alias, language, kind, source)
+       VALUES ('team', $1, $2, 'en', 'name', 'test')`,
+      [HOME_TEAM, `Share Home FC ${RUN}`],
+    );
     owner = await register(`psh_${RUN}o`);
     other = await register(`psh_${RUN}v`);
     const adm = await register(`psh_${RUN}a`);
@@ -172,6 +177,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('Prediction s
       }
       await pool.query(`DELETE FROM user_account WHERE username LIKE $1`, [accounts]);
       await pool.query(`DELETE FROM fixture WHERE id = ANY($1::uuid[])`, [fixtures]);
+      await pool.query(`DELETE FROM entity_alias WHERE entity_id = $1`, [HOME_TEAM]);
       await pool.query(`DELETE FROM team WHERE id = ANY($1::uuid[])`, [[HOME_TEAM, AWAY_TEAM]]);
     } finally {
       await pool.end();
@@ -196,6 +202,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('Prediction s
     if (body.kind !== 'called') return;
     expect(body.share).toBeNull();
     expect(body.card).toMatchObject({
+      home: { name: `Share Home FC ${RUN}` },
       actual: { home: 0, away: 1 },
       pick: { outcome: 'away', score: null },
       exact: false,
@@ -255,10 +262,16 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('Prediction s
     expect(shown.statusCode).toBe(200);
     expect((shown.json() as PublicPredictionShareResponse).card).toMatchObject({
       fixture_id: fixtures[0],
+      // The home side by its English page's name, the away side by the only one it has (T-2405).
+      home: { name: `Share Home FC ${RUN}` },
+      away: { name: `Share Away ${RUN}` },
       actual: { home: 0, away: 1 },
       pick: { outcome: 'away', score: null },
       username: owner.username,
     });
+    // A Persian page asks for the same card: its words stay English.
+    const persian = await inject('GET', `/prediction-shares/${share.token}?locale=fa`);
+    expect(persian.json()).toEqual(shown.json());
     // The private history stays private: the link opens one card, not the list.
     expect((await inject('GET', `/users/${owner.username}/predictions`)).json()).toMatchObject({
       kind: 'restricted',
