@@ -7,6 +7,8 @@ import type {
   ConsoleRobotResponse,
   ConsoleRobotsChangedResponse,
   ConsoleRobotsResponse,
+  PredictionHistoryResponse,
+  RobotResponse,
   RobotsResponse,
 } from '@fmip/contracts';
 import { Pool } from 'pg';
@@ -21,6 +23,7 @@ import { PostgresConsoleStore } from '../agents-console/internal/console-store';
 import {
   DEFAULT_IDENTITY_OPTIONS,
   IDENTITY_OPTIONS,
+  IdentityService,
   hashPassword,
 } from '../identity/identity.service';
 import { SettlementService } from '../predictions/settlement.service';
@@ -118,9 +121,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       return id;
     }
 
-    /** The robots' picks and what came of them, and the matches they were of. */
+    /** The robots' picks and the member's, what came of them, and the matches they were of. */
     async function clearMatches(): Promise<void> {
-      const accounts = Object.values(ids);
+      const accounts = [...Object.values(ids), ...siteIds];
       await withTriggersOff(pool, async (client) => {
         for (const table of ['settlement', 'prediction_version'])
           await client.query(
@@ -462,6 +465,88 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect([idle.record.missed, idle.last_answer_at]).toEqual([1, answered]);
       for (const unknown of ['nobody', 'all', 'Wall', "x'--", 'a'.repeat(60)])
         expect((await get(`/${encodeURIComponent(unknown)}`)).statusCode, unknown).toBe(404);
+    });
+
+    it('gives a reader a robot’s pick after their own, or at the lock, on every way to it', async () => {
+      const identity = app.get(IdentityService, { strict: false });
+      const session = vi.spyOn(identity, 'authenticate');
+      const reads = async (who: string | null) => {
+        session.mockResolvedValue(who === null ? null : ({ id: who } as never));
+        const [own, history] = await Promise.all([
+          app.inject({ method: 'GET', url: `/robots/${homeside}` }),
+          app.inject({ method: 'GET', url: `/users/agent-${homeside}/predictions` }),
+        ]);
+        return {
+          page: own.json<RobotResponse>(),
+          history: history.json<Extract<PredictionHistoryResponse, { kind: 'visible' }>>(),
+        };
+      };
+      try {
+        const [played, open] = [await match(at(20)), await match(at(22))];
+        await tick(at(0));
+        const hidden = await reads(null);
+        expect(hidden.page).toMatchObject({ picks: [], total: 0, withheld: 2, page: 1 });
+        expect(hidden.history).toMatchObject({ items: [], total: 0, withheld: 2 });
+
+        // A finished match is everyone's to read; one still open is not.
+        await pool.query(`UPDATE fixture SET status = 'finished' WHERE id = $1`, [played]);
+        await pool.query(
+          `INSERT INTO fixture_score (fixture_id, kind, home, away) VALUES ($1, 'full_time', 2, 1)`,
+          [played],
+        );
+        await app.get(SettlementService, { strict: false }).settleFixture(played);
+        for (const who of [null, siteIds[1]!]) {
+          const { page, history } = await reads(who);
+          expect([page.total, page.withheld]).toEqual([1, 1]);
+          expect(page.picks.map((pick) => pick.match.id)).toEqual([played]);
+          expect(page.picks[0]).toMatchObject({
+            match: { home: { id: home }, away: { id: away }, status: 'finished' },
+            pick: { home: expect.any(Number), away: expect.any(Number) },
+            result: { kind: 'settled', home: 2, away: 1, outcome_right: true },
+          });
+          expect([history.total, history.withheld]).toEqual([1, 1]);
+          expect(history.items.map((item) => item.fixture.id)).toEqual([played]);
+        }
+
+        // The member picks the open match themself, and the robot's pick is theirs to read.
+        await pool.query(`INSERT INTO user_prediction (user_id, fixture_id) VALUES ($1, $2)`, [
+          siteIds[1],
+          open,
+        ]);
+        const after = await reads(siteIds[1]!);
+        expect([after.page.total, after.page.withheld]).toEqual([2, 0]);
+        expect(after.page.picks.map((pick) => pick.match.id)).toEqual([open, played]);
+        expect(after.page.picks[0]!.result).toBeNull();
+        expect(after.history.items.map((item) => item.fixture.id)).toEqual([open, played]);
+        // Another member's pick opens nothing for anybody else.
+        expect((await reads(siteIds[0]!)).page.withheld).toBe(1);
+        expect((await reads(null)).history.withheld).toBe(1);
+
+        // Nothing of the team's: who switched it, why, or what it passed on.
+        expect(Object.keys(after.page).sort()).toEqual(
+          ['generated_at', 'page', 'picks', 'robot', 'rules', 'total', 'withheld'].sort(),
+        );
+        expect(Object.keys(after.page.robot).sort()).toEqual(
+          ['acting', 'record', 'rule', 'username'].sort(),
+        );
+        expect(after.page.rules).toEqual([
+          { version: 1, en: 'Rule.', fa: 'قاعده.', since: expect.any(String) },
+        ]);
+      } finally {
+        session.mockRestore();
+      }
+    });
+
+    it('has no page for a hidden robot, an unknown one or a page that is none', async () => {
+      const status = async (path: string) =>
+        (await app.inject({ method: 'GET', url: `/robots/${path}` })).statusCode;
+      expect(await status(coin)).toBe(200);
+      expect(await status(coin.toUpperCase())).toBe(200);
+      expect(await status('nobody')).toBe(404);
+      for (const page of ['0', '1.5', '801', 'x', ''])
+        expect(await status(`${coin}?page=${page}`)).toBe(400);
+      await post(`${coin}/hide`);
+      expect(await status(coin)).toBe(404);
     });
 
     it('stops them all: no new pick from the next look on, and the old ones are settled', async () => {

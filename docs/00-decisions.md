@@ -1702,3 +1702,21 @@ Accepted · 2026-12-29 · T-2416 · Beside D-561 and D-641 (headlines cut at a h
 **Rejected.** *Building a headline from the teams the story is filed to*: it would put words in the publisher's mouth. *Leaving out every darts story*: of the thirteen in those sixty days, four were about a footballer thrown out of the hall, four about a club's own supporter, one about a football game. Four are left out.
 
 **Consequences.** A darts story whose headline does not say darts is still shown when it is filed to a competition; so is one that calls a player of the darts a "Premier League star".
+
+---
+
+## D-649 — A robot's pick is held back in every answer, by the match's own lock
+
+Accepted · 2026-12-29 · T-2367, T-2368 · Builds on D-610 point 9 · Touches CLAUDE.md rules 3, 5 and 6
+
+**Context.** D-610 says that a member sees a robot's pick after their own, and everyone after the lock. A person's public history shows a pick before the lock, so a robot's would have been open to anybody who opened `GET /users/:username/predictions`, however careful the match page was.
+
+**Decision.**
+1. The API holds the pick back, not the page: in the robot's own answer, in its prediction history, and in the robots' picks on a match. Each says how many are held back, never what they are. One rule in all three: the match has reached the lock every prediction has (`prediction_lock_reached`), or the reader has a prediction on it.
+2. A pick that waits for the e-mail confirmation is no prediction, and opens nothing.
+3. The robots' picks on a match are listed one by one. There is no majority, no share and no sum of them: twelve rules on the same facts would read as a forecast, which they are not (rule 6).
+4. A robot has no favourite teams. None is kept, and one would be made up (rule 3).
+
+**Accepted.** A match postponed and past its old kick-off is locked until it has a new one. In between the robot's pick is public, as every member's is; with the new date it is held back again. A member may see a robot's pick after their own and then change theirs: the rule protects the first answer, as the community's split does (D-206).
+
+**Rejected.** *Hiding it on the page alone*: the answer would still carry it. *Showing it once the reader says they will not predict*: that is a click, and no answer.

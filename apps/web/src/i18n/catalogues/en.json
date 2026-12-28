@@ -414,6 +414,25 @@
   "robotsPage.waiting": "Too early to say",
   "robotsPage.waitingWhy": "With fewer than {floor} finished picks, a share says more about luck than about the rule.",
   "robotsPage.soFar": "{settled} of {floor} finished picks",
+  "robotProfile.what": "A small program of the Stadiomind team. It predicts matches by the one rule below, and there is no person behind it.",
+  "robotProfile.all": "See all the robots",
+  "robotProfile.signIn": "Sign in to follow it",
+  "robotProfile.rule": "Its rule",
+  "robotProfile.earlierRules": {
+    "one": "{count} earlier version of its rule",
+    "other": "{count} earlier versions of its rule"
+  },
+  "robotProfile.record": "Its record",
+  "robotProfile.picks": "Its picks",
+  "robotProfile.withheld": {
+    "one": "{count} pick is held back: its match has not started. You see it once you have predicted that match yourself, or at kick-off.",
+    "other": "{count} picks are held back: their matches have not started. You see each once you have predicted that match yourself, or at kick-off."
+  },
+  "robotProfile.ahead": "Not started yet",
+  "robotProfile.from": "From {date}",
+  "robotProfile.none": "It has made no pick yet.",
+  "robotProfile.pick": "{score} · {confidence}",
+  "robotProfile.ninety": "after 90 minutes {score}",
   "account.export.heading": "Download my data",
   "account.export.contents": "One file (JSON) of what this site holds about you: your account and preferences, follows, friendships, groups, every version of your predictions and how they settled, your rating history and achievements, saved stories, the messages and match panel posts you wrote, your community analysis, the reports you filed and the notifications sent to you.",
   "account.export.others": "Only your own words and rows are in it: never another member's messages, name or predictions. A conversation shows only what you wrote.",

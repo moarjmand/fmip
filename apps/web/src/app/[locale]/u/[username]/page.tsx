@@ -6,7 +6,7 @@ import { notFound } from 'next/navigation';
 import { AchievementsSection } from '@/components/achievements';
 import { StartConversation } from '@/components/conversation-controls';
 import { Pictured } from '@/components/lite-mode';
-import { isDeletedMember } from '@fmip/contracts';
+import { ROBOT_PICKS_LAST_PAGE, isDeletedMember, isRobotMember } from '@fmip/contracts';
 import { FirstStepsCard, ProfileStateRow } from '@/components/first-steps';
 import { HowRatingsWork, SettledProgressBar } from '@/components/settled-progress';
 import { Said } from '@/components/community-text';
@@ -16,6 +16,7 @@ import { MemberHandle, MemberName } from '@/components/member-name';
 import { memberName } from '@/lib/member-name';
 import { NAME_WRAP } from '@/lib/word-fit';
 import { nameIsolate } from '@/components/score';
+import { RobotProfile } from '@/components/robot-profile';
 import { ShareLink } from '@/components/share-link';
 import { PredictionHistory } from '@/components/prediction-history';
 import { RatingHistorySection } from '@/components/rating-history';
@@ -25,6 +26,7 @@ import { DEFAULT_LOCALE, directionOf, isLocale, type Locale } from '@/i18n/local
 import { interpolate, message, t } from '@/i18n/messages';
 import {
   fetchAchievements,
+  fetchFollowStatus,
   fetchFollowing,
   fetchFriendStatus,
   fetchMe,
@@ -32,6 +34,7 @@ import {
   fetchProfile,
   fetchRating,
   fetchRatingHistory,
+  fetchRobot,
 } from '@/lib/api';
 import { firstSteps } from '@/lib/first-steps';
 import { plainNumber } from '@/lib/prediction-text';
@@ -56,7 +59,7 @@ export async function generateMetadata({
   params: Promise<{ locale: string; username: string }>;
 }): Promise<Metadata> {
   const { locale, username } = await params;
-  const name = decodeURIComponent(username);
+  const name = memberInAddress(username);
   const title = `${memberName(locale, { username: name })} · Stadiomind`;
   // A member who does not exist is titled as the 404 the reader sees (T-2224);
   // a read that failed is never indexed (D-505).
@@ -64,6 +67,8 @@ export async function generateMetadata({
   if (!result.ok) {
     return result.status === 404 ? notFoundMetadata(locale) : unavailableMetadata(title);
   }
+  // A robot's page stays out of the search engines (D-610), as it has no card of its own.
+  if (isRobotMember(name)) return unavailableMetadata(title);
   return pageMetadata({
     locale,
     // The member's own card (`opengraph-image.tsx`), never the brand one.
@@ -71,6 +76,61 @@ export async function generateMetadata({
     path: `/u/${encodeURIComponent(name)}`,
     title,
   });
+}
+
+/**
+ * The username an address names. A robot's is known however it is written
+ * (`/u/Agent-Form`), so that its page and its title never fall back to a person's.
+ */
+function memberInAddress(username: string): string {
+  const name = decodeURIComponent(username);
+  const lower = name.toLowerCase();
+  return isRobotMember(lower) ? lower : name;
+}
+
+/** One of the site's robots (T-2367): its own page, and nothing of a person's. */
+async function robotPage(
+  locale: Locale,
+  username: string,
+  page: number,
+  cookie: string | undefined,
+) {
+  const [result, follow, me] = await Promise.all([
+    fetchRobot(username, Math.min(page, ROBOT_PICKS_LAST_PAGE), cookie),
+    fetchFollowStatus(username, cookie),
+    fetchMe(cookie),
+  ]);
+  if (!result.ok) {
+    if (result.status === 404) notFound();
+    return (
+      <main className="mx-auto flex max-w-3xl flex-col gap-4 p-8">
+        <h1 className="text-2xl font-semibold">
+          <MemberName locale={locale} member={{ username }} />
+        </h1>
+        <Notice tone="danger">
+          <Translated locale={locale} message="profile.unreachable" />
+        </Notice>
+      </main>
+    );
+  }
+  const { timeZone } = await pageTimeZone(locale, me);
+  // Blocked, either way round: no button, and no word of it.
+  const following = !follow.ok
+    ? null
+    : follow.data.refusal === null
+      ? follow.data.following
+      : follow.data.refusal === 'not_signed_in'
+        ? 'guest'
+        : null;
+  return (
+    <RobotProfile
+      locale={locale}
+      view={result.data}
+      following={following}
+      timeZone={timeZone}
+      now={new Date()}
+    />
+  );
 }
 
 /**
@@ -89,7 +149,8 @@ export default async function ProfilePage({
   const [{ locale, username }, query] = await Promise.all([params, searchParams]);
   const lang: Locale = isLocale(locale) ? locale : DEFAULT_LOCALE;
   const cookie = await sessionCookieHeader();
-  const name = decodeURIComponent(username);
+  const name = memberInAddress(username);
+  if (isRobotMember(name)) return robotPage(lang, name, readHistoryPage(query), cookie);
   const [result, friendStatus] = await Promise.all([
     readProfile(name),
     // The controls belong on both branches below: a friends-only profile the

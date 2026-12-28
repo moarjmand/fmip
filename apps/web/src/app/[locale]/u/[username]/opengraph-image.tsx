@@ -1,3 +1,4 @@
+import { isRobotMember } from '@fmip/contracts';
 import { drawCard } from '@/components/draw-card';
 import { DEFAULT_LOCALE } from '@/i18n/locales';
 import { MemberCardImage, PlainCard } from '@/components/share-card-image';
@@ -34,6 +35,8 @@ export default async function Image({
   const { username } = await params;
   const name = decodeURIComponent(username);
   const host = new URL(siteUrl()).host;
+  // A robot has no rating and no card of its own (T-2367).
+  if (isRobotMember(name.toLowerCase())) return drawCard(<PlainCard />);
 
   const profile = await fetchProfile(name, undefined);
   if (!profile.ok || profile.data.kind !== 'visible') {

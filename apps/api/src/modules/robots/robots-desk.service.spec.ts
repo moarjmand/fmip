@@ -34,7 +34,7 @@ describe('the robots a visitor is told of', () => {
   const service = () =>
     new RobotsDeskService(
       {
-        shownNames: async () => names.map((name) => `agent-${name}`),
+        shownOnes: async () => names.map((name) => ({ id: name, username: `agent-${name}` })),
         robots,
       } as unknown as RobotsDeskStore,
       {} as RobotsStore,

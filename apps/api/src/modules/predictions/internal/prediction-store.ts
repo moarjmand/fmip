@@ -304,18 +304,38 @@ export class PostgresPredictionStore {
    * A member's predictions, newest kick-off first (T-056), with the fixture
    * as the match centre names it, every version and the current settlement.
    * `total` counts the whole history; the page is `limit` from `offset`.
+   *
+   * With `reader` (a robot's history, D-610 point 9) a pick on a match still
+   * open is left out, and counted in `withheld`, unless that reader has
+   * picked the match too; `viewerId` is null for a visitor.
    */
   async history(
     userId: string,
     limit: number,
     offset: number,
-  ): Promise<{ total: number; items: PredictionHistoryItem[] }> {
-    const counted = await this.pool.query<{ n: string }>(
-      `SELECT count(*)::text AS n FROM user_prediction WHERE user_id = $1`,
-      [userId],
-    );
-    const total = Number(counted.rows[0]?.n ?? 0);
-    if (total === 0) return { total, items: [] };
+    reader?: { viewerId: string | null },
+  ): Promise<{ total: number; withheld: number; items: PredictionHistoryItem[] }> {
+    const seen =
+      reader === undefined
+        ? 'true'
+        : `(${LOCK_REACHED_SQL} OR EXISTS (SELECT 1 FROM user_prediction own
+                                       WHERE own.fixture_id = p.fixture_id AND own.user_id = $2))`;
+    const whose = reader === undefined ? [userId] : [userId, reader.viewerId];
+    const { rows: counts } =
+      reader === undefined
+        ? await this.pool.query<{ total: number; withheld: number }>(
+            `SELECT count(*)::int AS total, 0 AS withheld FROM user_prediction WHERE user_id = $1`,
+            whose,
+          )
+        : await this.pool.query<{ total: number; withheld: number }>(
+            `SELECT count(*) FILTER (WHERE ${seen})::int AS total,
+                    count(*) FILTER (WHERE NOT ${seen})::int AS withheld
+               FROM user_prediction p JOIN fixture f ON f.id = p.fixture_id
+              WHERE p.user_id = $1`,
+            whose,
+          );
+    const { total, withheld } = counts[0]!;
+    if (total === 0) return { total, withheld, items: [] };
 
     const { rows } = await this.pool.query<{
       id: string;
@@ -349,12 +369,12 @@ export class PostgresPredictionStore {
          JOIN team ta ON ta.id = a.team_id
          LEFT JOIN fixture_score ft ON ft.fixture_id = f.id AND ft.kind = 'full_time'
          LEFT JOIN fixture_score cur ON cur.fixture_id = f.id AND cur.kind = 'current'
-        WHERE p.user_id = $1
+        WHERE p.user_id = $1 AND ${seen}
         ORDER BY f.kickoff_at DESC, p.id
-        LIMIT $2 OFFSET $3`,
-      [userId, limit, offset],
+        LIMIT $${whose.length + 1} OFFSET $${whose.length + 2}`,
+      [...whose, limit, offset],
     );
-    if (rows.length === 0) return { total, items: [] };
+    if (rows.length === 0) return { total, withheld, items: [] };
 
     const ids = rows.map((r) => r.id);
     const versions = await this.pool.query<VersionRow & { prediction_id: string }>(
@@ -400,7 +420,7 @@ export class PostgresPredictionStore {
         },
       });
     }
-    return { total, items };
+    return { total, withheld, items };
   }
 
   /** The newest settlement row of a prediction (T-052), or null. */
