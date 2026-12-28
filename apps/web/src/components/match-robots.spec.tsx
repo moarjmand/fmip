@@ -30,7 +30,9 @@ describe('the robots on a match', () => {
   });
 
   it('are counted and not told before the reader has picked', () => {
-    const held = words(html(answer({ state: 'held', count: 9, robots: [] })));
+    // Even were one to come with the answer, a page that holds back says none.
+    const held = words(html(answer({ state: 'held', count: 9 })));
+    expect(held).not.toContain('Form');
     expect(held).toContain('9 robots have picked this match');
     expect(held).toContain('after your own, or at kick-off');
     expect(held).not.toMatch(/\d–\d/);
@@ -44,7 +46,7 @@ describe('the robots on a match', () => {
     expect(words(markup)).toContain('Agent Form Robot');
     expect(words(markup)).toContain('2–1');
     expect(words(markup)).toContain('It is 2\u2060–\u20601.');
-    expect(words(markup)).toContain('no part of the forecast');
+    expect(words(markup)).toContain('no part of the model forecast');
     expect(words(html(answer(), 'fa'))).toContain('ربات فرم');
   });
 
@@ -83,6 +85,8 @@ describe('the robots on a match', () => {
         ),
       );
     expect(said(settled(true, true))).toContain('Exact score');
+    // The page above may show the score after extra time; a pick goes by the ninety.
+    expect(said(settled(true, true))).toContain('after 90 minutes');
     expect(said(settled(true, false))).toContain('Correct outcome');
     expect(said(settled(false, false))).toContain('Wrong outcome');
     expect(said({ kind: 'void' })).toContain('Void');
@@ -90,7 +94,9 @@ describe('the robots on a match', () => {
 
   it('take nothing of the model, the founder or the members (rule 6)', () => {
     const source = readFileSync(join(__dirname, 'match-robots.tsx'), 'utf8');
-    const imports = source.match(/^import .*$/gm)!.join('\n');
+    // Whatever lines an import runs over, where it comes from is on the last.
+    const imports = [...source.matchAll(/\bfrom '([^']+)'/g)].map(([, from]) => from).join('\n');
+    expect(imports).toContain('@fmip/contracts');
     expect(imports).not.toMatch(/forecast|founder|consensus|community|voices/i);
     // Nor do the three hold a robot: they are handed no answer of theirs.
     for (const file of ['community-consensus', 'forecast-panel', 'founder-analysis', 'voices'])

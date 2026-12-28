@@ -102,6 +102,8 @@ export class RobotsDeskService {
     viewerId: string | null,
   ): Promise<Omit<MatchRobotsResponse, 'generated_at'> | null> {
     const names = new Map((await this.store.shownOnes()).map((one) => [one.id, one.username]));
+    // No robot is shown: nothing more is asked, not even whether there is such a match.
+    if (names.size === 0) return { state: 'none', count: 0, robots: [] };
     const found = await this.store.onMatch(fixtureId, viewerId, [...names.keys()]);
     if (found === null) return null;
     const { open, count, followed, calls } = found;

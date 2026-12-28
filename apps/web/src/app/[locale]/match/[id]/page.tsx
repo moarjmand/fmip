@@ -171,8 +171,6 @@ export default async function MatchPage({
   const centre = lane(() => matchCentre(id));
   // The key players (T-841), awaited where their section is placed.
   const keyPlayers = lane(() => fetchKeyPlayers(id));
-  // The robots' picks (T-2368), with the reader's cookie: held back until their own.
-  const robots = lane(() => fetchMatchRobots(id, cookie));
   // Related news (T-145): the news page's cards, for this match and its sides.
   const relatedNews = lane(() => fetchFixtureNews(id, locale));
   // No cookie: the discussion is the same document for everybody, and a
@@ -201,6 +199,9 @@ export default async function MatchPage({
     // The match summary (E41): a stored row, never a model call on this request.
     lane(() => fetchMatchSummary(id)),
   ]);
+  // The robots' picks (T-2368), with the reader's cookie: held back until their
+  // own. The last in the queue: with no robot shown there is nothing to say.
+  const robots = lane(() => fetchMatchRobots(id, cookie));
   // The model's record by competition (T-2058), one answer for every match
   // page for five minutes; the same light read the home page makes.
   const accuracy = sharedModelAccuracy(() =>
@@ -281,6 +282,9 @@ export default async function MatchPage({
         result.data.fixture.competition.name,
       )
     : null;
+
+  // Null while no robot that is shown has picked it, so that the part is not there.
+  const robotsPicked = await robots.then((r) => (r.ok && r.data.state !== 'none' ? r.data : null));
 
   // The final score, once there is one: what the three products are set against.
   const fixture = result.ok ? result.data.fixture : null;
@@ -675,14 +679,9 @@ export default async function MatchPage({
                     />
                     {/* Where the three meet on one page, said once (T-1388). */}
                     <ThreeProductsNote locale={locale} />
-                    {/* The robots' picks: a fourth thing, after the three and in none of
-                    them (T-2368, D-610). Nothing while no robot is shown. */}
-                    <MatchRobots
-                      answer={await robots.then((r) => (r.ok ? r.data : null))}
-                      locale={locale}
-                    />
                   </>
                 ),
+                robots: robotsPicked && <MatchRobots answer={robotsPicked} locale={locale} />,
                 discussion: (
                   <>
                     {/* Outside any `me !== null` guard, and deliberately: reading

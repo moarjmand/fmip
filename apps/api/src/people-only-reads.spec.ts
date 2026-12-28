@@ -250,7 +250,7 @@ const READS: [file: string, table: Table, count: number, why: string][] = [
   [
     `${MODULES}/robots/internal/robots-desk-store.ts`,
     'settlement',
-    2,
+    3,
     'how the picks came out that a robot’s own answers name: its record, for the team and, of those shown, for visitors',
   ],
   [
