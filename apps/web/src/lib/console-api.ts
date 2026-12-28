@@ -44,14 +44,36 @@ import type { ConsoleLang } from './console-lang';
  */
 
 export const CONSOLE_COOKIE = 'fmip_console';
+/**
+ * Its name in the browser on the console's own host (T-2418). The public site
+ * is the parent domain, and a script there could plant a cookie the console's
+ * host receives; a browser refuses one named `__Host-` unless this host set
+ * it, over HTTPS, for every path and no domain.
+ */
+export const CONSOLE_HOST_COOKIE = `__Host-${CONSOLE_COOKIE}`;
 const API_BASE_URL = process.env.API_BASE_URL ?? 'http://127.0.0.1:3001';
 
 export type ConsoleResult<T> =
   | { ok: true; status: number; data: T; setCookie: string | null }
   | { ok: false; status: number; error: ApiError | null; setCookie: string | null };
 
+/**
+ * The cookie's name and path here. The plain name stays where `__Host-` cannot
+ * be: over plain HTTP, and under a path of the site's own host (D-341).
+ */
+async function browserCookie(): Promise<{ name: string; path: string; secure: boolean }> {
+  const base = await consoleBase();
+  const secure = process.env.NODE_ENV === 'production';
+  return {
+    name: secure && base === '' ? CONSOLE_HOST_COOKIE : CONSOLE_COOKIE,
+    path: base || '/',
+    secure,
+  };
+}
+
 async function cookieHeader(): Promise<string | undefined> {
-  const value = (await cookies()).get(CONSOLE_COOKIE)?.value;
+  const { name } = await browserCookie();
+  const value = (await cookies()).get(name)?.value;
   return value === undefined || value === ''
     ? undefined
     : `${CONSOLE_COOKIE}=${encodeURIComponent(value)}`;
@@ -139,24 +161,20 @@ export function parseConsoleSetCookie(
 
 /**
  * Mirrors the API's console cookie onto the console's host: host-only, strict,
- * and only under the console's base path when it shares a host (D-341).
+ * and only under the console's base path when it shares a host (D-341). A
+ * sign-out carries the same marks: a browser ignores a `__Host-` cookie without
+ * them, its end included, so `cookies().delete` would leave it there.
  */
 export async function applyConsoleCookie(header: string | null): Promise<void> {
   const parsed = parseConsoleSetCookie(header);
   if (parsed === null) return;
-  const store = await cookies();
-  if (parsed.maxAge <= 0 || parsed.value === '') {
-    store.delete(CONSOLE_COOKIE);
-    return;
-  }
-  store.set({
-    name: CONSOLE_COOKIE,
-    value: parsed.value,
+  const over = parsed.maxAge <= 0 || parsed.value === '';
+  (await cookies()).set({
+    ...(await browserCookie()),
+    value: over ? '' : parsed.value,
     httpOnly: true,
     sameSite: 'strict',
-    path: (await consoleBase()) || '/',
-    maxAge: parsed.maxAge,
-    secure: process.env.NODE_ENV === 'production',
+    maxAge: over ? 0 : parsed.maxAge,
   });
 }
 
