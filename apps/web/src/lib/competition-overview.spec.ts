@@ -900,6 +900,27 @@ describe('the season round by round (T-1636, D-298)', () => {
       }
     });
 
+    it('measures a round by the usual one, not by one unusually large', () => {
+      const large = Array.from({ length: 12 }, (_, i) =>
+        played({ round: 'Regular Season - 5', kickoff_at: `2026-09-1${i % 10}T13:00:00.000Z` }),
+      );
+      const rounds = seasonRounds(
+        'en',
+        { results: [...results, ...large], fixtures: [khorramabad, babak, january] },
+        'Asia/Tehran',
+      );
+      expect(defaultRound(rounds)?.label).toBe('Matchweek 18');
+      expect(ids(rounds)).toHaveLength(2);
+    });
+
+    it('opens on the current round while it and a match put off are both being played', () => {
+      const late = mw(13, '2027-01-12T12:00:00.000Z', { id: 'late', status: 'live' });
+      const own = mw(18, '2027-01-12T13:00:00.000Z', { id: 'own', status: 'live' });
+      const rounds = at([late, own, mw(18, '2027-01-13T13:00:00.000Z')]);
+      expect(defaultRound(rounds)?.label).toBe('Matchweek 18');
+      expect(ids(rounds)).toEqual([['Matchweek 13', 'late']]);
+    });
+
     it('stands over the round the page opens on, never over another or over results', () => {
       const page = { results, fixtures: [khorramabad, babak, january] };
       const rounds = seasonRounds('en', page, 'Asia/Tehran');

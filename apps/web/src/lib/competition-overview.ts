@@ -557,8 +557,8 @@ function inNumberOrder(groups: SeasonFixture[][]): SeasonFixture[][] {
  * round with a match brought forward, the rest of it to come, is not
  * complete, so it never pushes the round before it into the past. Nor is a
  * round of which only a match or two is stored, or played with the rest
- * postponed: complete is at least half as many results as the stage's fullest
- * round has matches (D-640 point 4).
+ * postponed: complete is at least half as many results as the stage's rounds
+ * commonly have matches, their median (D-640 point 4).
  *
  * Only a later round of the same family counts (review rev-2026-12-07-09):
  * the same stage and the same words before the number, so a split league's
@@ -571,12 +571,17 @@ function inNumberOrder(groups: SeasonFixture[][]): SeasonFixture[][] {
 function movedPast(rounds: readonly SeasonRound[]): Set<SeasonRound> {
   const past = new Set<SeasonRound>();
   const completeLater = new Set<string>();
-  const fullest = new Map<string, number>();
+  const sizes = new Map<string, number[]>();
   for (const round of rounds) {
     const family = numbered(round.fixtures[0]!)?.family;
     if (family === undefined) continue;
-    fullest.set(family, Math.max(fullest.get(family) ?? 0, round.fixtures.length));
+    sizes.set(family, [...(sizes.get(family) ?? []), round.fixtures.length]);
   }
+  // The median, so that one unusually large round does not raise the bar for the rest.
+  const usual = (family: string): number => {
+    const sorted = [...sizes.get(family)!].sort((a, b) => a - b);
+    return sorted[Math.floor(sorted.length / 2)]!;
+  };
   for (let i = rounds.length - 1; i >= 0; i -= 1) {
     const round = rounds[i]!;
     const n = numbered(round.fixtures[0]!);
@@ -584,14 +589,15 @@ function movedPast(rounds: readonly SeasonRound[]): Set<SeasonRound> {
     const open = round.fixtures.some((f) => f.status === 'live' || toCome(f));
     if (open && completeLater.has(n.family)) past.add(round);
     const results = round.fixtures.filter((f) => f.status === 'finished').length;
-    if (!open && results * 2 >= fullest.get(n.family)!) completeLater.add(n.family);
+    if (!open && results * 2 >= usual(n.family)) completeLater.add(n.family);
   }
   return past;
 }
 
 /**
  * The round the page opens on (T-1636), as the season's figures name it: the
- * one a match is being played in; else the one whose match comes next (a
+ * one a match is being played in, a round not moved past before one that is
+ * (D-640 point 5); else the one whose match comes next (a
  * match marked to come hours after its kick-off is late news, not the plan,
  * as for the next match day); else the last round with a result. A round of
  * postponed matches alone never sets it. A round the season has moved past
@@ -600,9 +606,10 @@ function movedPast(rounds: readonly SeasonRound[]): Set<SeasonRound> {
  * Null for a season with no match.
  */
 export function defaultRound(rounds: readonly SeasonRound[]): SeasonRound | null {
-  const live = rounds.find((r) => r.fixtures.some((f) => f.status === 'live'));
-  if (live !== undefined) return live;
   const past = movedPast(rounds);
+  const playing = rounds.filter((r) => r.fixtures.some((f) => f.status === 'live'));
+  const live = playing.find((r) => !past.has(r)) ?? playing[0];
+  if (live !== undefined) return live;
   let next: { round: SeasonRound; at: number } | null = null;
   let catchUp: { round: SeasonRound; at: number } | null = null;
   let played: { round: SeasonRound; at: number } | null = null;
