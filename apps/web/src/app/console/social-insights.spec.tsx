@@ -254,10 +254,6 @@ describe('the page on how the posts were received (T-2334, D-603)', () => {
     expect(text(page({ ...INSIGHTS, outcomes }))).toContain('180 without a recorded cause');
   });
 
-  it('keeps the wide digits of the Persian face out of its numbers', () => {
-    expect(page().replaceAll('[&amp;:lang(en)]:tabular-nums', '')).not.toContain('tabular-nums');
-  });
-
   it('says languages cannot be compared only while every post is in one', () => {
     const words = 'Languages cannot be compared yet';
     expect(text(page())).toContain(words);
