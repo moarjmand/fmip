@@ -31,9 +31,10 @@
  * centre's founder "on the football field" and US politics' "global soccer"
  * came in.
  */
-import { cutHeadline } from './cut-headline';
+import { cutHeadline, namesNothing } from './cut-headline';
 import {
   cricketOf,
+  dartsHeadline,
   otherCodeOf,
   otherSportEventOf,
   unfiledSearchOtherCodeOf,
@@ -810,6 +811,7 @@ export type NotFootball =
   | NotFootballPage
   | BettingPage
   | 'cut_headline'
+  | 'headline_names_nothing'
   | 'other_sport_event'
   | 'other_sport_section'
   | 'not_football_section'
@@ -841,13 +843,16 @@ export interface NewsItemSignals {
  *      betting publisher's page or a publisher's betting section
  *      (`bettingPageOf`, T-1979, D-469), filed or not; and a search's item
  *      whose headline came cut at a hyphen (`cutHeadline`, T-2264, D-561):
- *      not another sport, but not a headline we can print either;
+ *      not another sport, but not a headline we can print either; nor is one
+ *      that names nothing (`namesNothing`, T-2416), whoever wrote it;
  *   1. another sport's own event in the headline (`otherSportEventOf`, D-426),
  *      or another sport named in a Persian headline, filed or not;
  *   2. a category that is another sport's section or tag, filed or not;
  *   3. a broad section that is not football (`NOT_FOOTBALL_SECTIONS`), unless
  *      the headline says football or the item is filed to a club or person of
  *      ours, and its own words name no other sport;
+ *      Cricket (T-2273) and the darts (T-2416, D-648), whose competitions share
+ *      football's names, for an item filed to no club or person of ours;
  *   4. another sport in the item's own words (`otherCodeOf`), for an item a
  *      search brought or one filed to none of ours (D-290), with the markers
  *      a football story can also carry for a search's item filed to none of
@@ -866,6 +871,7 @@ export function notFootballOf(item: NewsItemSignals): NotFootball | null {
   const page = notFootballPageOf(item.url, item.headline) ?? bettingPageOf(item.url);
   if (page !== null) return page;
   if (item.searched && cutHeadline(item.headline, item.url)) return 'cut_headline';
+  if (namesNothing(item.headline)) return 'headline_names_nothing';
   if (otherSportEventOf(item.headline) || persianOtherSportHeadline(item.headline)) {
     return 'other_sport_event';
   }
@@ -891,6 +897,10 @@ export function notFootballOf(item: NewsItemSignals): NotFootball | null {
   ) {
     return 'other_sport';
   }
+  // T-2416 (D-648): the darts, unless the headline says football beyond the names the two
+  // share; as with cricket, a football feed's own story filed to a competition is left alone.
+  const darts = ours || !unsure ? null : dartsHeadline(item.headline);
+  if (darts !== null && !footballEvidence(darts)) return 'other_sport';
   const general = !item.searched && isGeneralSportsFeed(item.feedUrl);
   if (!general) {
     if (item.searched && item.filedTo.length === 0) {

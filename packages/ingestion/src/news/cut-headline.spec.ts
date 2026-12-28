@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cutHeadline } from './cut-headline';
+import { cutHeadline, namesNothing } from './cut-headline';
 import { notFootballOf, type NewsItemSignals } from './football-only';
 import { nonArticleKind } from './non-article';
 
@@ -188,6 +188,30 @@ describe('what the lists leave out (T-2264, D-561)', () => {
   it("leaves out a search's cut headline, filed or not", () => {
     expect(notFootballOf(item({}))).toBe('cut_headline');
     expect(notFootballOf(item({ filedTo: ['team', 'fixture'] }))).toBe('cut_headline');
+  });
+
+  it('leaves out a headline that names nothing, whoever wrote it (T-2416)', () => {
+    for (const headline of [
+      'Match Report & Highlights',
+      'TV channel, live stream and kick',
+      'Team News and Predicted Lineups',
+      'Tips, odds and bet builder',
+    ])
+      for (const searched of [true, false])
+        expect(
+          notFootballOf(item({ headline, url: null, searched, filedTo: ['team'] })),
+          headline,
+        ).toBe('headline_names_nothing');
+    for (const headline of [
+      'Football latest news & gossip',
+      'Who has qualified?',
+      'Preview: Roma vs Sporting Lisbon',
+      'Liverpool player ratings',
+      'Toronto’s year in photos',
+      'گزارش بازی',
+      '',
+    ])
+      expect(namesNothing(headline), headline).toBe(false);
   });
 
   it("keeps a publisher's own feed as it writes its headlines", () => {

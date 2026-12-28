@@ -1686,3 +1686,19 @@ Accepted · 2026-12-28 · T-2364 · Carries out D-610 point 1
 4. A name taken before this stands. The settings form sends the name with every save, so an unchanged one is let through.
 
 **Rejected.** *Only the twelve names*: "Agent Forms" would pass, and a thirteenth robot would find its name taken. *Refusing the word anywhere in a name*: it takes "Real estate agent" from people and stops no confusion. *A rule in the database*: it cannot read look-alike letters without a table of them, and no other way in writes these two fields.
+
+## D-648 — A headline that names nothing, and the darts, stay out of the news lists
+
+Accepted · 2026-12-29 · T-2416 · Beside D-561 and D-641 (headlines cut at a hyphen) and T-2273 (cricket)
+
+**Context.** The news lists showed two kinds of story that tell a reader nothing about football. Some stories are titled with the words of the trade alone: "Match Report & Highlights" stood twenty times in sixty days, and 27 headlines of 44,722 had no name in them. And the darts have a Premier League and a World Championship too, so a search files their stories to our competitions by name alone.
+
+**Decision.**
+1. A headline made only of the words of the trade (`namesNothing`) is not listed, whoever wrote it. One name in it, of a team, a player or a competition, and it is.
+2. A story that names the darts and is filed to no club or person of ours needs a word of football beyond the names the two sports share. A football publisher's own story is left alone, as with cricket.
+3. A footballer at the darts is football's story: a "Premier League star", an "ex-Premier League" or "former England" player, a Premier League manager. "Champion" and "winner" are not such words; the players of the darts are called that.
+4. Both are judged when a list is read. No story is deleted, and undoing a rule brings its stories back.
+
+**Rejected.** *Building a headline from the teams the story is filed to*: it would put words in the publisher's mouth. *Leaving out every darts story*: of the thirteen in those sixty days, four were about a footballer thrown out of the hall, four about a club's own supporter, one about a football game. Four are left out.
+
+**Consequences.** A darts story whose headline does not say darts is still shown when it is filed to a competition; so is one that calls a player of the darts a "Premier League star".
