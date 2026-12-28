@@ -321,6 +321,24 @@ export function occurrences(event: Recurring, from: number, to: number): number[
 
 // --- Wall-clock time in the team's time zone --------------------------------
 
+/** Made once a zone: a formatter costs far more to make than to use, and every caller names a fixed zone. */
+const WALL_CLOCKS = new Map<string, Intl.DateTimeFormat>();
+function wallClockIn(zone: string): Intl.DateTimeFormat {
+  const made = WALL_CLOCKS.get(zone);
+  if (made !== undefined) return made;
+  const format = new Intl.DateTimeFormat('en-GB', {
+    timeZone: zone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  });
+  WALL_CLOCKS.set(zone, format);
+  return format;
+}
+
 /** The date (`YYYY-MM-DD`) and minutes after midnight an instant shows on a wall clock in `zone`. */
 export function wallClock(
   instant: Date,
@@ -329,15 +347,7 @@ export function wallClock(
   date: string;
   minutes: number;
 } {
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: zone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(instant);
+  const parts = wallClockIn(zone).formatToParts(instant);
   const part = (type: string): string => parts.find((p) => p.type === type)?.value ?? '00';
   return {
     date: `${part('year')}-${part('month')}-${part('day')}`,

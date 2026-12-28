@@ -11,6 +11,7 @@ import { WITHHELD_WORDS, titleWithheld } from './triage';
 import { Card } from './ui';
 import { useT } from '#console-t';
 import { plural, type ConsoleT } from '@/lib/console-lang';
+import { direction } from './markdown';
 
 /**
  * «منتظر شما» (T-2209): everything in the console that waits on a person, one
@@ -138,7 +139,7 @@ export function Inbox({ rows, now }: { rows: readonly InboxRow[]; now: Date }) {
                     )}
                     {row.first !== null && (
                       <bdi
-                        dir="auto"
+                        dir={direction(row.first)}
                         className={`line-clamp-1 text-xs text-muted ${t.lang === 'en' ? 'self-start' : ''}`.trim()}
                       >
                         {row.first}

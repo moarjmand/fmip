@@ -54,6 +54,8 @@ export interface SocialReadingsQuery {
 export interface SocialInsightsSource {
   /** Names the source, kept with each reading. */
   readonly source: string;
+  /** The most requests one reading sends. */
+  readonly mostRequests: number;
   /** Reads the posts' counts. Throws only when our own database cannot give the key. */
   read(query: SocialReadingsQuery): Promise<SocialReadings>;
 }

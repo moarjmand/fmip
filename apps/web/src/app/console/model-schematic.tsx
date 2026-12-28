@@ -686,8 +686,8 @@ function Drawing({
       </title>
       <desc id={`${id}-desc`}>
         {t(
-          `${t.n(inputItems.length)} ورودی، ${t.n(stepItems.length)} گام و ${t.n(outputItems.length)} خروجی؛ ${t.n(PIPELINE_OUTSIDE.length)} داده‌ی آزموده‌شده بیرون از مدل. هر گل‌میخ یک نسخه است: ${shown.map(versionNumber).join('، ')}.`,
-          `${plural(inputItems.length, 'input')}, ${plural(stepItems.length, 'step')} and ${plural(outputItems.length, 'output')}; ${plural(PIPELINE_OUTSIDE.length, 'kind')} of tested data outside the model. Each pill is a version: ${shown.map(versionNumber).join(', ')}.`,
+          `${t.n(inputItems.length)} ورودی، ${t.n(stepItems.length)} گام و ${t.n(outputItems.length)} خروجی؛ ${t.n(PIPELINE_OUTSIDE.length)} داده بیرون از محاسبه، بی‌اثر در هر نسخه. هر گل‌میخ یک نسخه است: ${shown.map(versionNumber).join('، ')}.`,
+          `${plural(inputItems.length, 'input')}, ${plural(stepItems.length, 'step')} and ${plural(outputItems.length, 'output')}; ${plural(PIPELINE_OUTSIDE.length, 'kind')} of data outside the calculation, with no effect in any version. Each pill is a version: ${shown.map(versionNumber).join(', ')}.`,
         )}
       </desc>
       <defs>
