@@ -15502,6 +15502,12 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "competitionPage.catchUp.title": {
+    "source": "Rearranged matches",
+    "text": "دیدارهای معوقه",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "competitionPage.day.none": {
     "source": "Nothing is left to play this season.",
     "text": "در این فصل بازی دیگری باقی نمانده است.",

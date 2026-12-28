@@ -2797,6 +2797,7 @@
   "competitionPage.col.goalsTitle": "Goals scored and conceded",
   "competitionPage.day.title": "Next matches",
   "competitionPage.day.modelHead": "model %",
+  "competitionPage.catchUp.title": "Rearranged matches",
   "competitionPage.day.none": "Nothing is left to play this season.",
   "competitionPage.outlook.next": "Next match on {date}.",
   "competitionPage.outlook.none": "No match scheduled.",

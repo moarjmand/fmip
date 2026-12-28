@@ -611,6 +611,58 @@ export function defaultRound(rounds: readonly SeasonRound[]): SeasonRound | null
 }
 
 /**
+ * The matches put off from rounds the season has moved past that are played
+ * before the page's own round goes on (T-2393, D-640; qa-2026-12-28-01): the
+ * page opens on that round (`defaultRound`), so without them it says nothing
+ * of a match tomorrow. Being played or still to come, by kick-off, each with
+ * its round. "Before" is before the first match still to come of the rounds
+ * the season has not moved past; with none of those left, every one of them.
+ * The round shown (`shown`) lists its own, so it is left out.
+ */
+export interface CatchUpMatch {
+  round: SeasonRound;
+  fixture: SeasonFixture;
+}
+
+export function catchUpMatches(
+  rounds: readonly SeasonRound[],
+  shown: SeasonRound | null,
+): CatchUpMatch[] {
+  const past = movedPast(rounds);
+  const ahead = rounds
+    .filter((r) => !past.has(r))
+    .flatMap((r) => r.fixtures.filter(toCome).map((f) => Date.parse(f.kickoff_at)));
+  const until = ahead.length === 0 ? Infinity : Math.min(...ahead);
+  return [...past]
+    .filter((r) => r !== shown)
+    .flatMap((round) =>
+      round.fixtures
+        .filter((f) => f.status === 'live' || (toCome(f) && Date.parse(f.kickoff_at) < until))
+        .map((fixture) => ({ round, fixture })),
+    )
+    .sort((a, b) => byKickoff(a.fixture, b.fixture));
+}
+
+/** One heading of the card of catch-up matches: a day and a round (T-2393). */
+export interface CatchUpGroup {
+  day: string;
+  round: SeasonRound;
+  fixtures: SeasonFixture[];
+}
+
+/** The catch-up matches under a heading for each day and round, in the order they are played. */
+export function catchUpGroups(matches: readonly CatchUpMatch[], timeZone: string): CatchUpGroup[] {
+  const groups: CatchUpGroup[] = [];
+  for (const { round, fixture } of matches) {
+    const day = dayKey(fixture.kickoff_at, timeZone);
+    const group = groups.find((g) => g.day === day && g.round === round);
+    if (group === undefined) groups.push({ day, round, fixtures: [fixture] });
+    else group.fixtures.push(fixture);
+  }
+  return groups;
+}
+
+/**
  * The day the latest results card counts back from (T-1636): the first day
  * of the round the page opens on, while that round still has a match to
  * play, so the card shows the day before it rather than what the round

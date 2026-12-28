@@ -59,6 +59,7 @@ import {
   type CompetitionTab,
   type LeagueModel,
   availableTabs,
+  catchUpMatches,
   currentMatchweek,
   defaultRound,
   hasTable,
@@ -91,6 +92,7 @@ import { sessionCookieHeader } from '@/lib/session';
 import { pageTimeZone } from '@/lib/reader-time-zone-server';
 import {
   Card,
+  CatchUpCard,
   CoveredCard,
   Empty,
   MatchesTab,
@@ -257,12 +259,22 @@ export default async function CompetitionPage({
         .slice(0, MAX_FORECAST_FIXTURES)
         .map((f) => f.id),
     );
-  const forecasts =
+  // The matches put off from earlier rounds that come first (T-2393, D-640),
+  // beside the round the page opens on: a round the reader picked stands alone.
+  const catchUps =
+    tab === 'overview' && round === opening
+      ? catchUpMatches(rounds, round)
+      : list !== null && list.view === 'upcoming' && list.round === opening
+        ? catchUpMatches(rounds, list.round)
+        : [];
+  const [forecasts, catchUpForecasts] = await Promise.all([
     tab === 'overview' && round !== null
-      ? await asking(round.fixtures)
+      ? asking(round.fixtures)
       : list !== null && list.view === 'upcoming'
-        ? await asking(list.fixtures)
-        : {};
+        ? asking(list.fixtures)
+        : {},
+    asking(catchUps.map((m) => m.fixture)),
+  ]);
   // Only the months of the season on the page (T-1556, D-278): an older season
   // never shows this month's record.
   const model = leagueModel(
@@ -278,6 +290,7 @@ export default async function CompetitionPage({
   const ctx = { page, locale, timeZone, now, freshnessWords };
   // A cup with no table has nothing at the top of its Overview (D-378's D12).
   const tables = tab === 'overview' ? TableModules({ page, locale, timeZone, brief: true }) : null;
+  const catchUpCard = <CatchUpCard {...ctx} matches={catchUps} forecasts={catchUpForecasts} />;
   // What comes next when no match is near (T-2009): a stored kick-off further
   // away, that none is scheduled, or that the season is over; nothing when one is.
   const outlook = tab === 'overview' ? seasonOutlook(page, now) : null;
@@ -310,6 +323,7 @@ export default async function CompetitionPage({
                 <div className="flex min-w-0 flex-[999_1_40rem] flex-col gap-5">{tables}</div>
               )}
               <div className="flex min-w-0 flex-[1_1_21rem] flex-col gap-5">
+                {catchUpCard}
                 <MatchweekCard
                   {...ctx}
                   rounds={rounds}
@@ -358,7 +372,15 @@ export default async function CompetitionPage({
           </>
         )}
         {tab === 'table' && <TableTab {...ctx} stage={readStageParam(query, page.bracket)} />}
-        {list !== null && <MatchesTab {...ctx} rounds={rounds} list={list} forecasts={forecasts} />}
+        {list !== null && (
+          <MatchesTab
+            {...ctx}
+            rounds={rounds}
+            list={list}
+            forecasts={forecasts}
+            before={catchUpCard}
+          />
+        )}
         {tab === 'players' && <PlayersTab page={page} locale={locale} timeZone={timeZone} />}
         {tab === 'model' && (
           <ModelTab
