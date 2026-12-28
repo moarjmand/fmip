@@ -186,13 +186,13 @@ describe('the search page (T-1803, D-401)', () => {
     expect(html).toContain('چیزی با «<bdi>zzqxv</bdi>» پیدا نشد');
   });
 
-  it('names the term it searched and leaves the field to the header from 1280px (T-1850)', async () => {
+  it('names the term it searched and keeps a field with it, without the button (T-1850, T-2400)', async () => {
     api.fetchAsk.mockResolvedValue(asked([], null));
     api.fetchSearch.mockResolvedValue(community(0));
     const html = await render('fa', 'arsenal');
     expect(html).toContain('نتایج برای «<bdi>arsenal</bdi>»');
     const form = /<form[^>]*data-testid="search-form"[^>]*>[\s\S]*?<\/form>/.exec(html)![0];
-    expect(form).toContain('xl:hidden');
+    expect(form).not.toMatch(/^<form[^>]*hidden/);
     expect(form).not.toContain('<button');
     expect(form).toContain('value="arsenal"');
   });

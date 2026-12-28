@@ -22,6 +22,7 @@ import { PostgresSocialDayStore } from './internal/social-day-store';
 import { PostgresSocialUsageStore } from './internal/social-usage-store';
 import { londonDay } from './internal/social-rules';
 import { SocialConsoleController } from './social-console.controller';
+import { SocialLedger } from './social-ledger.service';
 import { SocialPublishingScheduler } from './social-publishing-scheduler.service';
 import {
   SOCIAL_OPTIONS,
@@ -126,8 +127,9 @@ export class SocialPublishingHealthController {
  * the forecast's freshness), and writes its console actions' audit rows
  * through the agents console's exported writer. Publishes through the
  * `SocialPublisher` port, Buffer behind it, on its own job
- * (`SocialPublishingScheduler`), and exports `SOCIAL_INSIGHTS_SOURCE`, how
- * what was sent was received (T-2330), apart from it; the console tab (T-1836) builds on
+ * (`SocialPublishingScheduler`), and exports for `social-insights` what
+ * became of the posts (`SocialLedger`, T-2331) and how they were received
+ * (`SOCIAL_INSIGHTS_SOURCE`, T-2330); the console tab (T-1836) builds on
  * `SocialPublishingService` (`social-console.controller.ts`, behind the console's
  * session); the card's read is `social-card.module.ts`.
  * Clips are rendered through the `VideoRenderer` port (T-1933, D-454), the
@@ -155,6 +157,7 @@ export class SocialPublishingHealthController {
     { provide: SOCIAL_VIDEO_DIR, useFactory: (): string => socialVideoDirFromEnv() },
     SocialPublishingService,
     SocialPublishingScheduler,
+    SocialLedger,
     { provide: SOCIAL_OPTIONS, useFactory: (): SocialOptions => socialOptionsFromEnv() },
     { provide: SOCIAL_SECRET_BOX, useFactory: (): SecretBox | null => secretBoxFromEnv() },
     {
@@ -184,6 +187,6 @@ export class SocialPublishingHealthController {
       inject: [FixturesService],
     },
   ],
-  exports: [SocialPublishingService, SOCIAL_INSIGHTS_SOURCE],
+  exports: [SocialPublishingService, SocialLedger, SOCIAL_INSIGHTS_SOURCE],
 })
 export class SocialPublishingModule {}
