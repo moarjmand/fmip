@@ -1326,6 +1326,9 @@ Accepted · 2026-12-27 · T-2400 · Supersedes D-262's wordmark and mark in the 
 
 **Consequences.** The favicon, the app icons, the share cards, the social pictures and the clips still wear D-262's mark (T-2401). The origin of the drawing and the likeness to other marks are open questions on the decision desk (d-2026-12-27-03 to -05, -07, -08): a changed letter or ball changes `brand-logo.tsx` alone.
 
+**Addition 2026-12-28 (T-2402, the maintainer's word: "yes, take it off").** The line of point 6 leaves the rest of the site too, which ends D-421 but for the home page's title (its point 3). About opens with the paragraph that stood under it; the site's description is what followed it, "Live football scores, match centres and the model's published accuracy, match by match."; the brand card (D-419, B10) says the slogan, with "together" lit, over the same strap. Nothing new is claimed in its place, and the model's record stays where it was, on its own pages. The card's alt text names the slogan in English inside each language's words. The card keeps D-262's mark until T-2401.
+
+
 ## D-601 — How our posts' counts are read against each other: few claims, each with its posts
 
 Accepted · 2026-12-27 · T-2332 · Builds on D-600 · Asked of the growth analyst, the social editor and the business adviser on the same day
@@ -1476,6 +1479,22 @@ Accepted · 2026-12-28 · T-2362 · Carries out D-610 point 4, adds to D-611
 6. Two sentences say what most matches do: that they have a winner, and that they have fewer goals than Goals says. Of our 47,851 finished matches of four years, 24.2 per cent ended level and 68 per cent had under four goals.
 
 **Rejected.** *Line-ups and injuries for Fresh Legs*: they are known an hour before the match, and a robot answers a day ahead. *Expected goals estimated where none were measured*: a value nobody supplied (rule 3).
+
+
+## D-641 — A headline cut inside a hyphenated word is told by its address
+
+Accepted · 2026-12-28 · T-2394 · Amends D-561 (point 4, and its last consequence but one) · From the walk's finding qa-2026-12-25-01
+
+**Context.** D-561 leaves out a searched headline that GNews cut at a hyphen when its lost end is a number's. "Premier League: Joao Pedro's Hat" ends in half a word instead, and D-561 says such a one is not recognised. It was among the first twenty headlines of the English news page on 28 December 2026.
+
+**Decision.**
+1. The end is lost too when the headline ends in a letter and its own address goes on with the other half of a hyphenated word: any word after "ex", "al", "ait", "non", "pre" and "anti", and a listed pair for a first half that can end a headline ("hat-trick", "must-win", "play-off", "match-fixing", "semi-final").
+2. "Ex" or "non" as the last word is taken for a cut without the address's word, unless the address ends there as well.
+3. A pair that also stands in a plain sentence ("stand in", "sell out") is not listed: a cut headline that stays is a smaller fault than a whole one that goes.
+
+**Rejected.** *Every headline whose address goes on*: 742 of 7,937 do, most of them whole headlines with a site's own code or a longer address. *A list of hyphenated words from a dictionary*: most first halves are whole words.
+
+**Consequences.** Of the 7,937 English headlines of the 40 days to 28 December, fifteen more are left out, each read: fourteen are plainly cut, and one ("... sparks worries for ex") could be read as whole. A cut that neither a listed pair nor the address shows stays in the list.
 
 
 ## D-640 — Matches put off from earlier rounds stand over the round a league's page opens on

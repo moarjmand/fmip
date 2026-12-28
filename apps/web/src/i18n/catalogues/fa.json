@@ -132,16 +132,10 @@
     "note": "Written by the agent at the maintainer's request (D-175), T-2017."
   },
   "shell.meta.description": {
-    "source": "A forecast model that shows its record in public. Live football scores, match centres and the model’s published accuracy, match by match.",
-    "text": "مدل پیش‌بینی‌ای که کارنامه‌اش را علنی نشان می‌دهد. نتایج زنده فوتبال، مرکز مسابقه و دقت منتشرشده‌ی مدل، بازی به بازی.",
+    "source": "Live football scores, match centres and the model’s published accuracy, match by match.",
+    "text": "نتایج زنده فوتبال، مرکز مسابقه و دقت منتشرشده‌ی مدل، بازی به بازی.",
     "status": "translated",
-    "note": "The brand line of d-2026-11-09-02 and the package 10 spec (D-421), Persian as the designer wrote it."
-  },
-  "brand.line": {
-    "source": "A forecast model that shows its record in public.",
-    "text": "مدل پیش‌بینی‌ای که کارنامه‌اش را علنی نشان می‌دهد.",
-    "status": "translated",
-    "note": "The brand line of d-2026-11-09-02 and the package 10 spec (D-421), Persian as the designer wrote it."
+    "note": "The brand line left it on the maintainer's word of 2026-12-28 (T-2402, D-630); the rest as the designer wrote it (D-421)."
   },
   "shell.nav.primary": {
     "source": "Primary",
@@ -18641,10 +18635,10 @@
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
   "shared.og.brandAlt": {
-    "source": "Stadiomind: a forecast model that shows its record in public",
-    "text": "Stadiomind: مدل پیش‌بینی‌ای که کارنامه‌اش را علنی نشان می‌دهد",
+    "source": "Stadiomind: Where football thinks together",
+    "text": "Stadiomind با شعار «Where football thinks together»",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175), from the package 10 share-card spec (D-419, D-420)."
+    "note": "Written by the agent at the maintainer's request (D-175); the slogan is English in every language (D-630, T-2402)."
   },
   "shared.og.teamAlt": {
     "source": "The club, its competition and its next match",
