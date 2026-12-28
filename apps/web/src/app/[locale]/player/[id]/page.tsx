@@ -45,6 +45,7 @@ import {
 import {
   notFoundMetadata,
   pageMetadata,
+  playerBreadcrumbJsonLd,
   playerJsonLd,
   readUnavailable,
   unavailableMetadata,
@@ -156,7 +157,7 @@ export default async function PlayerPage({
 
   return (
     <main data-mode="data" className="pb-16" data-testid="player-page" data-tab={tab}>
-      <JsonLd data={playerJsonLd(locale, page)} />
+      <JsonLd data={[playerJsonLd(locale, page), playerBreadcrumbJsonLd(locale, page)]} />
       <PlayerHeader
         page={page}
         locale={locale}
