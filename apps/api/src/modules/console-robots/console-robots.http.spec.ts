@@ -6,6 +6,7 @@ import type {
   ConsoleMe,
   ConsoleRobotResponse,
   ConsoleRobotsChangedResponse,
+  AgainstRobotsResponse,
   ConsoleRobotsResponse,
   MatchRobotsResponse,
   PredictionHistoryResponse,
@@ -599,6 +600,74 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       } finally {
         session.mockRestore();
         await pool.query(`DELETE FROM member_follow WHERE follower_id = $1`, [siteIds[1]]);
+      }
+    });
+
+    it('puts a member beside each robot on the matches both picked, once those are settled', async () => {
+      const session = vi.spyOn(app.get(IdentityService, { strict: false }), 'authenticate');
+      const mine = async (who: string | null) => {
+        session.mockResolvedValue(who === null ? null : ({ id: who } as never));
+        const answer = await app.inject({ method: 'GET', url: '/me/robots' });
+        return { status: answer.statusCode, robots: answer.json<AgainstRobotsResponse>().robots };
+      };
+      try {
+        const [both, open, alone] = [await match(at(22)), await match(at(22)), await match(at(23))];
+        await tick(at(0));
+        const pick = async (fixture: string, home: number, away: number) => {
+          const { rows } = await pool.query<{ id: string }>(
+            `INSERT INTO user_prediction (user_id, fixture_id) VALUES ($1, $2) RETURNING id`,
+            [siteIds[1], fixture],
+          );
+          await pool.query(
+            `INSERT INTO prediction_version
+               (prediction_id, version_number, outcome, home_goals, away_goals, confidence)
+             VALUES ($1, 1, 'away', $2, $3, 3)`,
+            [rows[0]!.id, home, away],
+          );
+        };
+        await pick(both, 0, 2);
+        await pick(open, 0, 2);
+        const finish = async (fixture: string, status = 'finished') => {
+          await pool.query(`UPDATE fixture SET status = $2 WHERE id = $1`, [fixture, status]);
+          if (status === 'finished')
+            await pool.query(
+              `INSERT INTO fixture_score (fixture_id, kind, home, away) VALUES ($1, 'full_time', 0, 1)`,
+              [fixture],
+            );
+          await app.get(SettlementService, { strict: false }).settleFixture(fixture);
+        };
+        // One nobody but the robots picked, and one still open, are no match of the two.
+        await finish(alone);
+        expect((await mine(siteIds[1]!)).robots).toEqual([]);
+        await finish(both);
+        const { rows: of } = await pool.query<{ username: string; right: boolean; exact: boolean }>(
+          `SELECT u.username, s.outcome_correct AS right, s.score_correct AS exact
+             FROM settlement s JOIN robot_call c ON c.prediction_id = s.prediction_id
+             JOIN user_account u ON u.id = c.robot_id WHERE s.fixture_id = $1 ORDER BY 1`,
+          [both],
+        );
+        const beside = (await mine(siteIds[1]!)).robots;
+        expect(beside).toEqual(
+          of.map(({ username, right, exact }) => ({
+            username,
+            matches: 1,
+            you: { outcome_right: 1, score_right: 0 },
+            robot: { outcome_right: Number(right), score_right: Number(exact) },
+          })),
+        );
+        expect(beside).toHaveLength(2);
+
+        // A match called off settles nothing.
+        await finish(open, 'cancelled');
+        expect((await mine(siteIds[1]!)).robots).toEqual(beside);
+        expect((await mine(siteIds[0]!)).robots).toEqual([]);
+        expect((await mine(null)).status).toBe(401);
+        await post(`${coin}/hide`);
+        expect((await mine(siteIds[1]!)).robots.map((robot) => robot.username)).toEqual([
+          `agent-${homeside}`,
+        ]);
+      } finally {
+        session.mockRestore();
       }
     });
 

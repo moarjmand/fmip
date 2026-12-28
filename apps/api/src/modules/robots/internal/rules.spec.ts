@@ -338,12 +338,13 @@ const FORBIDDEN =
 
 /**
  * The record of the robots, for the console and for visitors: it reads the picks
- * and settlements no rule may, and of a person's picks one thing alone, whether
- * the reader has made theirs (T-2367, D-610 point 9).
+ * and settlements no rule may, and of a person's picks two things alone, whether
+ * the reader has made theirs (T-2367, D-610 point 9) and how the settled ones
+ * came out, for the reader (T-2369).
  */
 const DESK = 'robots-desk-store.ts';
 const OF_THE_DESK =
-  /\b(?:prediction_version|settlement)\b|\bEXISTS \(SELECT 1 FROM user_prediction own\s+WHERE own\.fixture_id = f\.id AND own\.user_id = \$2\)/g;
+  /\b(?:prediction_version|settlement)\b|\bFROM person_prediction own\s+JOIN person_settlement mine\b|\bEXISTS \(SELECT 1 FROM user_prediction own\s+WHERE own\.fixture_id = f\.id AND own\.user_id = \$2\)/g;
 
 describe('what the robots read', () => {
   const files = (readdirSync(resolve(HERE, '..'), { recursive: true }) as string[]).filter(

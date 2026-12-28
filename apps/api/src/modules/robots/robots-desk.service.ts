@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type {
+  AgainstRobotsResponse,
   ConsoleRobotOutcome,
   ConsoleRobotResponse,
   ConsoleRobotsResponse,
@@ -121,6 +122,21 @@ export class RobotsDeskService {
             Number(b.followed) - Number(a.followed) || a.username.localeCompare(b.username, 'en'),
         ),
     };
+  }
+
+  /** The reader beside each robot that is shown, on the matches both picked (T-2369). */
+  async against(personId: string): Promise<AgainstRobotsResponse['robots']> {
+    const names = new Map((await this.store.shownOnes()).map((one) => [one.id, one.username]));
+    if (names.size === 0) return [];
+    const rows = await this.store.against(personId, [...names.keys()]);
+    return rows
+      .map((row) => ({
+        username: names.get(row.robot_id)!,
+        matches: row.matches,
+        you: { outcome_right: row.you_outcome, score_right: row.you_score },
+        robot: { outcome_right: row.robot_outcome, score_right: row.robot_score },
+      }))
+      .sort((a, b) => a.username.localeCompare(b.username, 'en'));
   }
 
   private async viewsOf(ones: { username: string }[]): Promise<RobotView[]> {

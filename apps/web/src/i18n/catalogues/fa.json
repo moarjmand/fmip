@@ -2354,6 +2354,54 @@
     "status": "translated",
     "note": "The robots on the match page (T-2368); not yet reviewed by a translator."
   },
+  "againstRobots.heading": {
+    "source": "You and the robots",
+    "text": "شما و ربات‌ها",
+    "status": "translated",
+    "note": "The reader beside the robots (T-2369); not yet reviewed by a translator."
+  },
+  "againstRobots.how": {
+    "source": "Only the finished matches that both of you picked, and how many results each was right about. No points and no place come of it, and only you see it.",
+    "text": "فقط بازی‌های تمام‌شده‌ای که هر دو پیش‌بینی کرده‌اید، و این‌که هر کدام نتیجه‌ی چند بازی را درست گفته‌اید. امتیاز یا رتبه‌ای ندارد و فقط خودتان می‌بینید.",
+    "status": "translated",
+    "note": "The reader beside the robots (T-2369); not yet reviewed by a translator."
+  },
+  "againstRobots.none": {
+    "source": "There is no finished match that both of you picked yet.",
+    "text": "هنوز بازی تمام‌شده‌ای نیست که هم شما و هم یکی از ربات‌ها پیش‌بینی کرده باشید.",
+    "status": "translated",
+    "note": "The reader beside the robots (T-2369); not yet reviewed by a translator."
+  },
+  "againstRobots.unavailable": {
+    "source": "Your picks beside the robots’ could not be read just now.",
+    "text": "پیش‌بینی‌های شما در کنار ربات‌ها اکنون خوانده نشد.",
+    "status": "translated",
+    "note": "The reader beside the robots (T-2369); not yet reviewed by a translator."
+  },
+  "againstRobots.robot": {
+    "source": "Robot",
+    "text": "ربات",
+    "status": "translated",
+    "note": "The reader beside the robots (T-2369); not yet reviewed by a translator."
+  },
+  "againstRobots.matches": {
+    "source": "Matches",
+    "text": "بازی",
+    "status": "translated",
+    "note": "The reader beside the robots (T-2369); not yet reviewed by a translator."
+  },
+  "againstRobots.you": {
+    "source": "You right",
+    "text": "درستِ شما",
+    "status": "translated",
+    "note": "The reader beside the robots (T-2369); not yet reviewed by a translator."
+  },
+  "againstRobots.it": {
+    "source": "Robot right",
+    "text": "درستِ ربات",
+    "status": "translated",
+    "note": "The reader beside the robots (T-2369); not yet reviewed by a translator."
+  },
   "account.export.heading": {
     "source": "Download my data",
     "text": "دریافت داده‌های من",

@@ -5,9 +5,13 @@ import type * as Api from '@/lib/api';
 import { rankRobots } from '@/lib/robots-page';
 
 const read = vi.hoisted(() => vi.fn());
+const readAgainst = vi.hoisted(() => vi.fn());
+const cookie = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/session', () => ({ sessionCookieHeader: cookie }));
 vi.mock('@/lib/api', async (original) => ({
   ...(await original<typeof Api>()),
   fetchRobots: read,
+  fetchAgainstRobots: readAgainst,
 }));
 // One read a request is React's; a test asks anew each time.
 vi.mock('react', async (original) => ({
@@ -49,7 +53,9 @@ const row = (html: string, name: string) =>
     .replace(/<[^>]+>/g, ' ')
     .replace(/\s+/g, ' ');
 
-beforeEach(() => read.mockReset());
+beforeEach(() => {
+  for (const mock of [read, readAgainst, cookie]) mock.mockReset();
+});
 
 describe('while no robot is shown', () => {
   it('there is no page', async () => {
@@ -151,5 +157,49 @@ describe('the page', () => {
     expect(row(fa, 'form')).toContain('۳۰ نتیجه‌ی درست از ۶۰');
     expect(fa).toContain('<p lang="fa" dir="rtl" data-testid="robot-rule">قاعده‌ی form.</p>');
     expect(await page('de')).toContain('<p lang="en" dir="ltr" data-testid="robot-rule">The rule');
+  });
+});
+
+describe('the reader beside the robots (T-2369)', () => {
+  const words = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const beside = (robots: unknown[]) =>
+    readAgainst.mockResolvedValue({ ok: true, status: 200, data: { robots }, setCookie: null });
+  const pair = {
+    username: 'agent-form',
+    matches: 12,
+    you: { outcome_right: 7, score_right: 2 },
+    robot: { outcome_right: 5, score_right: 1 },
+  };
+
+  it('is not there for a guest, and nothing is asked', async () => {
+    answer(robot('form', 60, 24));
+    expect(await page()).not.toContain('against-robots');
+    expect(readAgainst).not.toHaveBeenCalled();
+    // Nor for a session that has run out.
+    cookie.mockResolvedValue('fmip=old');
+    readAgainst.mockResolvedValue({ ok: false, status: 401 });
+    expect(await page()).not.toContain('against-robots');
+  });
+
+  it('counts the matches both picked, in the reader’s own numerals, and names no winner', async () => {
+    answer(robot('form', 60, 24));
+    cookie.mockResolvedValue('fmip=mine');
+    beside([pair]);
+    const html = await page();
+    expect(readAgainst).toHaveBeenCalledWith('fmip=mine');
+    const own = words(html.slice(html.indexOf('data-testid="against-robots"')));
+    expect(own).toMatch(/Agent Form Robot 12 7 5/);
+    expect(own).toContain('No points and no place come of it');
+    expect(own).not.toMatch(/won|beat|winner|badge|prize|%/i);
+    expect(words(await page('fa'))).toMatch(/۱۲ ۷ ۵/);
+  });
+
+  it('says so when there is no such match yet, or when it could not be read', async () => {
+    answer(robot('form', 60, 24));
+    cookie.mockResolvedValue('fmip=mine');
+    beside([]);
+    expect(words(await page())).toContain('no finished match that both of you picked');
+    readAgainst.mockResolvedValue({ ok: false, status: 503 });
+    expect(words(await page())).toContain('could not be read just now');
   });
 });
