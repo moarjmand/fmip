@@ -41,7 +41,7 @@ export const BASELINE = 'coin';
  */
 export const ENOUGH_SETTLED = 30;
 
-/** Why a robot had no pick; the rules' own words, and the two of the job. */
+/** Why a robot had no pick; the rules' own words, and the three of the job. */
 export const ROBOT_REASONS: Record<string, Words> = {
   neutral_ground: { fa: 'زمین بی‌طرف بود', en: 'Neutral ground' },
   ground_not_known: {
@@ -63,6 +63,10 @@ export const ROBOT_REASONS: Record<string, Words> = {
     en: 'Expected goals were not measured often enough',
   },
   late: { fa: 'تا یک ساعت پیش از بازی نوبتش نشد', en: 'Not reached an hour before kick-off' },
+  sides_turned: {
+    fa: 'میزبان و مهمان بازی پس از آن اصلاح شد',
+    en: 'Home and away were corrected after it looked',
+  },
   locked: { fa: 'بازی دیگر پیش‌بینی نمی‌پذیرفت', en: 'The match took no more predictions' },
 };
 export const robotReason = (reason: string, t: ConsoleT): string =>

@@ -5,6 +5,7 @@ import { Coverage, Panel, When, zoneWords } from '@/components/competition-page'
 import { SectionTabs } from '@/components/ui/section-tabs';
 import { EntityImage } from '@/components/entity-image';
 import { Score } from '@/components/score';
+import { PhoneFigures, type PhoneFigure } from '@/components/phone-figures';
 import { Translated } from '@/components/translated';
 import { Button, buttonClasses, controlClasses, inlineTargetClasses } from '@/components/ui';
 import { cx } from '@/components/ui/cx';
@@ -687,8 +688,10 @@ function SeasonTile({
  * The record by season, club and competition (T-037, T-1500): one row group
  * per season with the season as its header cell, then starts, substitute
  * appearances, goals, assists and minutes (T-823); `full` is the Stats tab's,
- * with the cards too. The table keeps its width and scrolls inside its own
- * box on a phone (a focusable region named by the caption), so the page never
+ * with the cards too. On a phone (T-2285, D-573) a row is its club, its
+ * competition, its goals and its assists; the other figures stand under the
+ * competition, each behind its column's word. From 768px the table keeps its width and scrolls inside
+ * its own box (a focusable region named by the caption), so the page never
  * scrolls sideways.
  */
 export function RecordPanel({
@@ -697,16 +700,26 @@ export function RecordPanel({
   locale,
   full,
   testId,
+  phoneSeasons,
+  footer,
 }: {
   page: PlayerPage;
   rows: PlayerSeasonRecord[];
   locale: string;
   full: boolean;
   testId: string;
+  /** How many seasons a phone draws, the newest first; without it, all. */
+  phoneSeasons?: number;
+  /** Drawn on a phone under the seasons it left out: the way to all of them. */
+  footer?: ReactNode;
 }) {
+  const groups = seasonGroups(rows);
+  const drawn = phoneSeasons ?? groups.length;
   const captionId = `${testId}-caption`;
   const name = playerName(page.person);
-  const numeric = 'py-2.5 ps-3 text-end';
+  const numeric = 'py-2.5 ps-3 text-end max-md:hidden';
+  // Goals and assists, the two columns a phone keeps.
+  const kept = 'py-2.5 ps-2 text-end align-top md:ps-3 md:align-middle';
   return (
     <section
       aria-labelledby={`${testId}-heading`}
@@ -739,7 +752,7 @@ export function RecordPanel({
           tabIndex={0}
           data-testid="record-scroll"
         >
-          <table className="w-full min-w-[40rem] text-sm tabular-nums">
+          <table className="w-full text-sm tabular-nums md:min-w-[40rem]">
             <caption id={captionId} className="sr-only">
               {say(locale, 'playerPage.careerCaption', { name })}
             </caption>
@@ -748,23 +761,27 @@ export function RecordPanel({
                 <th scope="col" className="py-2.5 ps-4 pe-3 text-start font-semibold md:ps-5">
                   <Translated locale={locale} message="competitionPage.season" />
                 </th>
-                <th scope="col" className="py-2.5 pe-3 text-start font-semibold">
+                <th scope="col" className="py-2.5 pe-3 text-start font-semibold max-md:hidden">
                   <Translated locale={locale} message="playerPage.col.club" />
                 </th>
-                <th scope="col" className="py-2.5 pe-3 text-start font-semibold">
+                {/* On a phone it takes the width the figures leave (T-2285). */}
+                <th scope="col" className="py-2.5 pe-3 text-start font-semibold max-md:w-full">
                   <Translated locale={locale} message="competitionPage.title" />
                 </th>
                 <Head locale={locale} message="playerPage.col.starts" />
                 <Head locale={locale} message="playerPage.col.sub" />
-                <Head locale={locale} message="playerPage.col.goals" />
-                <Head locale={locale} message="playerPage.col.assists" />
+                <Head locale={locale} message="playerPage.col.goals" phone />
+                <Head locale={locale} message="playerPage.col.assists" phone="last" />
                 {full && <Head locale={locale} message="playerPage.col.yellow" />}
                 {full && <Head locale={locale} message="playerPage.col.red" />}
                 <Head locale={locale} message="playerPage.col.minutes" last />
               </tr>
             </thead>
-            {seasonGroups(rows).map((group) => (
-              <tbody key={group.season.id} className="border-t border-default">
+            {groups.map((group, g) => (
+              <tbody
+                key={group.season.id}
+                className={cx('border-t border-default', g >= drawn && 'max-md:hidden')}
+              >
                 {group.rows.map((row, i) => (
                   <tr
                     key={`${row.competition.id}-${row.team.id}`}
@@ -775,27 +792,19 @@ export function RecordPanel({
                       <th
                         scope="rowgroup"
                         rowSpan={group.rows.length}
-                        className="py-2.5 ps-4 pe-3 text-start align-top font-bold md:ps-5"
+                        className="py-2.5 ps-4 pe-3 text-start align-top font-bold max-md:whitespace-nowrap md:ps-5"
                       >
                         <bdi>{localDigits(locale, group.season.label)}</bdi>
                       </th>
                     )}
-                    <td className="py-2.5 pe-3">
-                      <Link
-                        href={`/${locale}/team/${row.team.id}`}
-                        className={inlineTargetClasses('gap-2 hover:underline')}
-                      >
-                        {/* The club's crest (T-1617). */}
-                        <EntityImage
-                          media={row.team.crest}
-                          kind="crest"
-                          name={row.team.name}
-                          size={20}
-                        />
-                        {row.team.name}
-                      </Link>
+                    <td className="py-2.5 pe-3 max-md:hidden">
+                      <RecordClub row={row} locale={locale} />
                     </td>
-                    <td className="py-2.5 pe-3 text-muted">
+                    <td className="py-2.5 pe-3 text-muted max-md:pe-0 max-md:wrap-anywhere">
+                      {/* On a phone the club stands over its competition. */}
+                      <span className="block text-fg md:hidden">
+                        <RecordClub row={row} locale={locale} />
+                      </span>
                       <Link
                         href={`/${locale}/competition/${row.competition.id}?season=${row.season.id}`}
                         className={inlineTargetClasses('hover:underline')}
@@ -813,13 +822,14 @@ export function RecordPanel({
                           }
                         </span>
                       )}
+                      <PhoneFigures locale={locale} figures={recordFigures(locale, row, full)} />
                     </td>
                     <td className={numeric}>{formatNumber(locale, row.starts)}</td>
                     <td className={numeric}>{formatNumber(locale, row.sub_appearances)}</td>
-                    <td className={cx(numeric, 'font-extrabold')}>
+                    <td className={cx(kept, 'font-extrabold')}>
                       {formatNumber(locale, row.goals)}
                     </td>
-                    <td className={numeric}>{formatNumber(locale, row.assists)}</td>
+                    <td className={cx(kept, 'max-md:pe-4')}>{formatNumber(locale, row.assists)}</td>
                     {full && <td className={numeric}>{formatNumber(locale, row.yellow_cards)}</td>}
                     {full && <td className={numeric}>{formatNumber(locale, row.red_cards)}</td>}
                     <MinutesCell locale={locale} row={row} />
@@ -828,6 +838,11 @@ export function RecordPanel({
               </tbody>
             ))}
           </table>
+        </div>
+      )}
+      {groups.length > drawn && footer !== undefined && (
+        <div className="border-t border-default px-4 md:hidden" data-testid="record-more">
+          {footer}
         </div>
       )}
       {rows.length > 0 && (
@@ -840,17 +855,61 @@ export function RecordPanel({
   );
 }
 
+/** The row's club: its crest (T-1617) and its name, the link to its page. */
+function RecordClub({ row, locale }: { row: PlayerSeasonRecord; locale: string }) {
+  return (
+    <Link
+      href={`/${locale}/team/${row.team.id}`}
+      className={inlineTargetClasses('gap-2 hover:underline [&>:first-child]:shrink-0')}
+    >
+      <EntityImage media={row.team.crest} kind="crest" name={row.team.name} size={20} />
+      {row.team.name}
+    </Link>
+  );
+}
+
+/** A record row's figures but its goals and assists, for a phone, in the table's order. */
+function recordFigures(locale: string, row: PlayerSeasonRecord, full: boolean): PhoneFigure[] {
+  const number = (value: number) => formatNumber(locale, value);
+  const minutes = minutesText(locale, row.minutes);
+  return [
+    { label: 'playerPage.col.starts', value: number(row.starts) },
+    { label: 'playerPage.col.sub', value: number(row.sub_appearances) },
+    ...(full
+      ? [
+          { label: 'playerPage.col.yellow' as const, value: number(row.yellow_cards) },
+          { label: 'playerPage.col.red' as const, value: number(row.red_cards) },
+        ]
+      : []),
+    {
+      label: 'playerPage.col.minutes',
+      value: minutes.note === null ? minutes.text : `${minutes.text} (${minutes.note})`,
+    },
+  ];
+}
+
 function Head({
   locale,
   message,
   last = false,
+  phone = false,
 }: {
   locale: string;
   message: MessageKey;
   last?: boolean;
+  /** A column a phone keeps (T-2285), or the last of them. */
+  phone?: boolean | 'last';
 }) {
   return (
-    <th scope="col" className={cx('py-2.5 ps-3 text-end font-semibold', last && 'pe-4 md:pe-5')}>
+    <th
+      scope="col"
+      className={cx(
+        'py-2.5 text-end font-semibold',
+        phone ? 'ps-2 max-md:whitespace-nowrap md:ps-3' : 'ps-3 max-md:hidden',
+        phone === 'last' && 'max-md:pe-4',
+        last && 'pe-4 md:pe-5',
+      )}
+    >
       <Translated locale={locale} message={message} />
     </th>
   );
@@ -862,7 +921,7 @@ function MinutesCell({ locale, row }: { locale: string; row: PlayerSeasonRecord 
   return (
     <td
       className={cx(
-        'py-2.5 ps-3 pe-4 text-end md:pe-5',
+        'py-2.5 ps-3 pe-4 text-end max-md:hidden md:pe-5',
         row.minutes.coverage === 'not_supplied' && 'text-xs text-muted italic',
       )}
       data-coverage={row.minutes.coverage}

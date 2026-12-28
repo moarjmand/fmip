@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3465), grouped by folder, with one line on
+Every file in the repository (3467), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -335,7 +335,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/sitemaps`](#appswebsrcappsitemaps) — 1
 - [`apps/web/src/app/social-card/[id]/card.png`](#appswebsrcappsocial-cardidcardpng) — 1
 - [`apps/web/src/app/social-videos/[id]/[file]`](#appswebsrcappsocial-videosidfile) — 1
-- [`apps/web/src/components`](#appswebsrccomponents) — 367
+- [`apps/web/src/components`](#appswebsrccomponents) — 368
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
@@ -365,7 +365,7 @@ machine, `docs/18-handover.md`.
 - [`packages/contracts/src`](#packagescontractssrc) — 96
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 261
+- [`packages/db/migrations`](#packagesdbmigrations) — 262
 - [`packages/db/scripts`](#packagesdbscripts) — 15
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 3
 - [`packages/db/seed`](#packagesdbseed) — 7
@@ -4175,6 +4175,7 @@ machine, `docs/18-handover.md`.
 | `panel-social.tsx` | Reacting to a panel post, and following a contributor (blueprint 10.2, T-252). **Both of these are shown to any signed-in member, and to nobody else.** Not because approval is being checked — it is deliberately not — bu… |
 | `panels-admin.spec.ts` | Featured matches on the web (T-613): open and close a discussion with a reason, over T-253's API. |
 | `panels-admin.tsx` | Featured matches (blueprint 10.2, T-613): which fixtures have a public discussion, who opened it and why, and opening or closing one with a reason. |
+| `phone-figures.tsx` | A wide table's lesser figures on a phone (T-2285, D-573): under the row's name, each behind its column's word, so the two columns the reader came for fit on the screen. |
 | `pick-control.spec.tsx` | The pick control's four states (T-1738, D-359): nothing chosen, chosen by a guest, saved for a member, locked after kick-off -- each as markup a server renders, with the chosen outcome exposed to assistive technology an… |
 | `pick-control.tsx` | The pick control (T-1738, D-359; the board's `PickControl`): one component for every place a pick starts -- the matches page's panel and sheet, and, wired by their own tasks, the match page, a team's next-match card and… |
 | `pick-form.spec.tsx` | A refused field's error is tied to its control (T-2032, des-2026-12-06-02): the controls are the server's markup, so the form marks them after each answer. |
@@ -5380,6 +5381,7 @@ machine, `docs/18-handover.md`.
 | `1765901993000_robots.sql` | The robots, their rules, and what each did with a match (T-2358, D-610). |
 | `1765902000000_competitors.sql` | The agents console's page of the site's competitors (T-2371, D-620): who they are, their pages and accounts, pictures of those that a person took, what was noted on a picture, and saved comparisons. |
 | `1765902001000_competitor-seed.sql` | The first competitors of the console's page, their pages and their accounts (T-2371, D-620), as the product strategist found and opened them on 2026-12-27; our own site is the first. |
+| `1765903000000_settlement-sides-turned.sql` | A pick set aside because its match was turned round (T-2392, D-645). |
 
 ## packages/db/scripts
 

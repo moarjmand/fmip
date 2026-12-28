@@ -14290,6 +14290,11 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "history.void.sidesTurned": {
+    "source": "home and away were corrected after the pick",
+    "text": "میزبان و مهمان پس از پیش‌بینی اصلاح شد",
+    "status": "translated"
+  },
   "history.earlier": {
     "source": {
       "one": "{count} earlier version",
@@ -19513,6 +19518,12 @@
   "matchCentre.coming.notSuppliedWhy": {
     "source": "We do not receive these for this competition, so they will not appear after kick-off either.",
     "text": "این‌ها را برای این رقابت دریافت نمی‌کنیم، پس پس از شروع بازی هم نمایش داده نمی‌شوند.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "matchCentre.absent.title": {
+    "source": "Not available for this match",
+    "text": "برای این بازی نداریم",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },

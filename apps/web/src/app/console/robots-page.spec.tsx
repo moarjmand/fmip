@@ -119,7 +119,9 @@ describe('the words of the robots (T-2363)', () => {
       .join('\n');
     const given = new Set([...rules.matchAll(/pass: '([a-z_]+)'/g)].map((found) => found[1]!));
     expect(given.size).toBeGreaterThan(5);
-    expect(Object.keys(ROBOT_REASONS).sort()).toEqual([...given, 'late', 'locked'].sort());
+    expect(Object.keys(ROBOT_REASONS).sort()).toEqual(
+      [...given, 'late', 'locked', 'sides_turned'].sort(),
+    );
   });
 });
 

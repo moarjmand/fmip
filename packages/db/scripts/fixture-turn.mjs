@@ -12,9 +12,13 @@
  * desk d-2026-12-13-02 and d-2026-12-14-03).
  *
  * In one transaction:
- * - Refused when a member's prediction, the founder's or the community's
+ * - Refused when a person's prediction, the founder's or the community's
  *   analysis, a match summary, a pending member pick or a panel post reads the sides: those are
  *   people's words about one orientation, not ours to set aside.
+ * - Every pick of the site's robots (T-2392, D-645) gets a void `settlement`
+ *   row with the reason `sides_turned` and a `prediction.voided` audit row.
+ *   The pick itself is never changed, and no later result judges it. Refused
+ *   when one is already settled: that is history too (rule 8).
  * - Refused when a forecast of the match is already evaluated: an evaluation
  *   is history (rule 8), and undoing one is its own decision.
  * - Every available forecast version not yet set aside gets a
@@ -44,7 +48,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** What reads a match's sides and is not ours to set aside. */
 export const PEOPLE_READING_SIDES = [
-  { table: 'user_prediction', label: 'member prediction(s)' },
+  // People's alone: a robot's pick is set aside below.
+  { table: 'person_prediction', label: 'member prediction(s)' },
   { table: 'founder_analysis', label: 'founder analysis' },
   { table: 'community_analysis', label: 'community analysis' },
   { table: 'match_summary', label: 'match summary' },
@@ -155,6 +160,66 @@ export async function turnFixture(client, options, say = console.log) {
     };
   }
 
+  // The lock settlement takes for a match, so that none is written between the look and the row.
+  await client.query(`SELECT pg_advisory_xact_lock(hashtext('settlement:' || $1::text))`, [
+    options.fixture,
+  ]);
+  const { rows: picks } = await client.query(
+    `SELECT p.id, u.username, v.id AS version_id, v.confidence,
+            v.home_goals IS NOT NULL AS score_predicted, last.status, last.void_reason
+       FROM user_prediction p
+       JOIN user_account u ON u.id = p.user_id AND u.kind = 'robot'
+       JOIN LATERAL (SELECT * FROM prediction_version
+                      WHERE prediction_id = p.id ORDER BY version_number DESC LIMIT 1) v ON true
+       LEFT JOIN LATERAL (SELECT status, void_reason FROM settlement
+                           WHERE prediction_id = p.id
+                           ORDER BY settled_at DESC, id DESC LIMIT 1) last ON true
+      WHERE p.fixture_id = $1
+      ORDER BY u.username`,
+    [options.fixture],
+  );
+  const settled = picks.filter((pick) => pick.status === 'settled').length;
+  if (settled > 0) {
+    return {
+      refused: `${settled} robot pick(s) of this match are already settled; undoing a settlement is its own decision.`,
+    };
+  }
+  // A match turned a second time: what was set aside the first time stays so.
+  const standing = picks.filter((pick) => pick.void_reason !== 'sides_turned');
+  if (standing.length > 0) {
+    const { rows: run } = await client.query(
+      `INSERT INTO settlement_run (fixture_id, voided) VALUES ($1, $2) RETURNING id`,
+      [options.fixture, standing.length],
+    );
+    for (const pick of standing) {
+      await client.query(
+        `INSERT INTO settlement (run_id, prediction_id, version_id, fixture_id, status, void_reason,
+                                 score_predicted, confidence)
+         VALUES ($1, $2, $3, $4, 'void', 'sides_turned', $5, $6)`,
+        [
+          run[0].id,
+          pick.id,
+          pick.version_id,
+          options.fixture,
+          pick.score_predicted,
+          pick.confidence,
+        ],
+      );
+      await client.query(
+        `INSERT INTO audit_log (actor_id, action, target_type, target_id, reason, previous, next)
+         VALUES ($1, 'prediction.voided', 'user_prediction', $2, $3, $4, $5)`,
+        [
+          actor,
+          pick.id,
+          options.reason,
+          JSON.stringify({ void_reason: pick.void_reason, home_team_id: home.team_id }),
+          JSON.stringify({ void_reason: 'sides_turned' }),
+        ],
+      );
+      say(`  pick ${pick.id} of ${pick.username} set aside`);
+    }
+  }
+
   const { rows: forecasts } = await client.query(
     `SELECT f.id, f.role, f.version_number, f.p_home, f.p_draw, f.p_away
        FROM forecast f
@@ -222,12 +287,18 @@ export async function turnFixture(client, options, say = console.log) {
         home: away.team_id,
         away: home.team_id,
         forecasts_excluded: forecasts.length,
+        picks_voided: standing.length,
         scores_turned: scores.length,
       }),
     ],
   );
   say(`  ${home.name} home -> away, ${away.name} away -> home`);
-  return { excluded: forecasts.length, home: away.name, away: home.name };
+  return {
+    excluded: forecasts.length,
+    voided: standing.length,
+    home: away.name,
+    away: home.name,
+  };
 }
 
 async function main() {
@@ -252,8 +323,8 @@ async function main() {
     await client.query(parsed.dryRun ? 'ROLLBACK' : 'COMMIT');
     console.log(
       parsed.dryRun
-        ? `Dry run: ${result.home} would be home, ${result.away} away, ${result.excluded} forecast version(s) set aside; nothing was written.`
-        : `${result.home} is now home, ${result.away} away; ${result.excluded} forecast version(s) set aside, each with an audit row.`,
+        ? `Dry run: ${result.home} would be home, ${result.away} away, ${result.excluded} forecast version(s) and ${result.voided} robot pick(s) set aside; nothing was written.`
+        : `${result.home} is now home, ${result.away} away; ${result.excluded} forecast version(s) and ${result.voided} robot pick(s) set aside, each with an audit row.`,
     );
     return 0;
   } catch (error) {

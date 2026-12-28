@@ -13,7 +13,8 @@ import type { FixtureFinal, NewSettlement, Settleable } from './settlement-store
  *
  * A prediction already carrying the settlement this state calls for is left
  * alone, which is what makes a re-run idempotent; a void one is superseded
- * once the match is finished for real.
+ * once the match is finished for real. Except one set aside because the match
+ * was turned round (T-2392): no later state of the match judges it.
  */
 export type Verdict =
   | { kind: 'settle'; actual: { home: number; away: number } }
@@ -43,6 +44,7 @@ export const outcomeOf = (home: number, away: number): 'home' | 'draw' | 'away' 
 export function settleOne(prediction: Settleable, verdict: Verdict): NewSettlement | null {
   if (verdict.kind === 'not_final') return null;
   const current = prediction.current;
+  if (current?.voidReason === 'sides_turned') return null;
 
   if (verdict.kind === 'void') {
     if (

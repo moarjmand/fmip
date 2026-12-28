@@ -148,7 +148,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('SSE gateway'
     expect(snap.total).toBe(1);
     expect(snap.groups[0]?.fixtures[0]?.scores.current).toEqual({ home: 0, away: 0 });
 
-    // A goal: score and minute change inside one burst.
+    // A goal: score and minute change inside one burst. They are two statements,
+    // so on a busy machine a snapshot may leave between them: what is waited for
+    // is the one that holds both.
     await pool.query(
       `UPDATE fixture_score SET home = 1 WHERE fixture_id = $1 AND kind = 'current'`,
       [FIXTURE],
@@ -157,11 +159,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('SSE gateway'
 
     events = await sse.collect(
       (list) =>
-        list.some(
-          (e) =>
-            e.name === 'snapshot' &&
-            (e.data as ScoresResponse).groups[0]?.fixtures[0]?.scores.current?.home === 1,
-        ) && list.some((e) => e.name === 'heartbeat'),
+        list.some((e) => {
+          if (e.name !== 'snapshot') return false;
+          const seen = (e.data as ScoresResponse).groups[0]?.fixtures[0];
+          return seen?.scores.current?.home === 1 && seen.minute === 23;
+        }) && list.some((e) => e.name === 'heartbeat'),
       6_000,
     );
     const updated = events.filter((e) => e.name === 'snapshot');

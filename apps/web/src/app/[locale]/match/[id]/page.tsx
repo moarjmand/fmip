@@ -25,6 +25,7 @@ import { crowdRevealed, pendingPickReadable } from '@/lib/prediction-form';
 import { FounderAnalysisPanel } from '@/components/founder-analysis';
 import { JsonLd } from '@/components/json-ld';
 import { KeyPlayersPanel } from '@/components/key-players';
+import { type PageAbsence, pageAbsences } from '@/components/match-centre-view';
 import { LiveMatch } from '@/components/live-match';
 import { DataCard } from '@/components/match-centre-cards';
 import { MatchAvailability } from '@/components/match-availability';
@@ -283,6 +284,19 @@ export default async function MatchPage({
     fixture !== null && fixture.status === 'finished'
       ? (fixture.scores.full_time ?? fixture.scores.current)
       : null;
+  const now = new Date().getTime();
+  // What these two reads came back without, once the match is over (T-2284,
+  // D-572): named in the page's one line instead of a card each. A read that
+  // failed is not an absence and keeps its card.
+  const keyPlayersData = await keyPlayers.then((r) => (r.ok ? r.data : null));
+  const absent = pageAbsences({
+    fixture,
+    keyPlayers: keyPlayersData,
+    summary: summary !== null && summary.ok ? summary.data : null,
+    editor,
+    now,
+  });
+  const isAbsent = (id: PageAbsence['id']) => absent.some((item) => item.id === id);
   // What the model is set against (T-2005, D-479): it forecasts the ninety
   // minutes, so a match decided in extra time or on penalties is set against
   // the score after ninety, or against none when that is not stored.
@@ -324,7 +338,6 @@ export default async function MatchPage({
       ? { home: xgRow.home, away: xgRow.away }
       : null;
   const words = matchWords(locale);
-  const now = new Date().getTime();
   // A match stopped, or held in play without an answer (T-2022, D-491).
   const inPlay = fixture === null ? null : inPlayHero(locale, fixture, timeZone, now);
   // "Everton v Coventry": the share sheet's title and the push offer's name.
@@ -391,6 +404,7 @@ export default async function MatchPage({
               words={words}
               // This server process (D-422): a live answer from another one means a deploy.
               instance={serverInstance()}
+              absent={absent}
               hero={{
                 // The zone in words, beside the full kick-off in the phone's
                 // details (T-1743): resolved here, off the client.
@@ -541,7 +555,7 @@ export default async function MatchPage({
                 // The machine-written summary exists only after full time; no
                 // empty card before it (rule 3).
                 summary:
-                  final !== null ? (
+                  final !== null && !isAbsent('summary') ? (
                     <DataCard>
                       <MatchSummaryPanel
                         locale={locale}
@@ -740,10 +754,10 @@ export default async function MatchPage({
                     />
                   </DataCard>
                 ),
-                players: (
+                players: isAbsent('key_players') ? null : (
                   <DataCard>
                     <KeyPlayersPanel
-                      players={await keyPlayers.then((r) => (r.ok ? r.data : null))}
+                      players={keyPlayersData}
                       home={result.data.fixture.home.name}
                       away={result.data.fixture.away.name}
                       locale={locale}

@@ -239,6 +239,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the robots a
     expect(rows).toHaveLength(1);
     expect(rows[0]!.facts).toMatchObject({
       fixture_id: id,
+      home_team_id: weak,
+      away_team_id: strong,
       at_home: true,
       kickoff_at: at(25).toISOString(),
       home: { rank: 2, seen: 12 },
@@ -258,6 +260,37 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the robots a
     expect(recent[0]).toEqual({ scored: 0, conceded: 1, xg: 0.4, xg_against: 1.9 });
     expect(recent[1]).toEqual({ scored: 0, conceded: 2, xg: null, xg_against: null });
     expect((await predictions.own(ids['form']!, id))?.latest.score).toEqual({ home: 1, away: 2 });
+  });
+
+  it('make no pick on facts of a match that was turned round since', async () => {
+    const day = 24 * 40;
+    const id = await match(at(day + 12), strong, weak);
+    // One robot answers, and the match is turned before the others do (T-2392).
+    const store = app.get(RobotsStore, { strict: false });
+    vi.mocked(store.acting).mockImplementationOnce(async () => [
+      { id: ids['homeside']!, name: 'homeside', version: 1 },
+    ]);
+    robots.setClock(() => at(day));
+    await robots.tick();
+    const answered = await calls(id);
+    expect(answered).toHaveLength(1);
+    await pool.query(`DELETE FROM fixture_participant WHERE fixture_id = $1`, [id]);
+    await pool.query(
+      `INSERT INTO fixture_participant (fixture_id, side, team_id)
+       VALUES ($1, 'home', $2), ($1, 'away', $3)`,
+      [id, weak, strong],
+    );
+    await work(at(day + 1));
+    expect(await calls(id)).toHaveLength(names.length);
+    expect(await callOf('homeside', id)).toEqual(answered[0]);
+    for (const name of names.filter((one) => one !== 'homeside')) {
+      expect(await callOf(name, id)).toMatchObject({
+        outcome: 'missed',
+        reason: 'sides_turned',
+        prediction_id: null,
+      });
+      expect(await predictions.own(ids[name]!, id)).toBeNull();
+    }
   });
 
   it('pass with the reason when there is too little to go on', async () => {

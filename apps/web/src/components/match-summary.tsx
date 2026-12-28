@@ -12,9 +12,10 @@ import { Notice } from '@/components/ui';
  * wrote from the record beside it, labelled as a machine's with the model,
  * the version and the time, and never mistaken for the founder's analysis,
  * the forecast or the community's view (rule 6). A finished match with no
- * summary shows the sentence that says why -- no model, not yet, or the last
- * attempt rejected -- and never an empty box; a match that is not over shows
- * nothing, because a summary is of the full record.
+ * summary names it in the page's one line of what the match has no data for
+ * (T-2284, D-572); an editor still gets this card, with the sentence that says
+ * why -- no model, not yet, or the last attempt rejected. A match that is not
+ * over shows nothing, because a summary is of the full record.
  */
 const REASON_KEY: Record<MatchSummaryReason, MessageKey> = {
   not_finished: 'summary.reason.notFinished',

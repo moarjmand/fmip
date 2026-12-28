@@ -11742,6 +11742,11 @@
     "text": "",
     "status": "untranslated"
   },
+  "history.void.sidesTurned": {
+    "source": "home and away were corrected after the pick",
+    "text": "",
+    "status": "untranslated"
+  },
   "history.earlier": {
     "source": {
       "one": "{count} earlier version",
@@ -16034,6 +16039,11 @@
   },
   "matchCentre.coming.notSuppliedWhy": {
     "source": "We do not receive these for this competition, so they will not appear after kick-off either.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.absent.title": {
+    "source": "Not available for this match",
     "text": "",
     "status": "untranslated"
   },
