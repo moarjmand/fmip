@@ -500,6 +500,23 @@ describe('experiments beside the posts (T-2333, D-602)', () => {
     expect(kinds([experiment(40, 30, done)])).not.toContain('conclude');
   });
 
+  it('does not ask for fewer posts beside an open experiment: that is a change too (D-602)', () => {
+    const lost = { approved: 20, published: 8, open: 2, withdrawn: 0, lost: { crowded: 4 } };
+    const outcomes = {
+      ...OUTCOMES,
+      outcomes: [
+        { network: 'x' as const, ...lost },
+        { network: 'instagram' as const, ...lost },
+      ],
+    };
+    const asked = (experiments: InsightsInput['experiments']) =>
+      view([], { outcomes, experiments }).suggestions.flatMap((s) =>
+        s.kind === 'choose_fewer' ? [s.network] : [],
+      );
+    expect(asked([])).toEqual(['x', 'instagram']);
+    expect(asked([experiment(3, -10)])).toEqual(['x']);
+  });
+
   it("a post carries what the console's people said of it", () => {
     const p = post(3);
     const mark = {
