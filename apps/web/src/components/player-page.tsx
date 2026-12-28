@@ -34,6 +34,7 @@ import {
   spellPeriod,
   spellsCoverage,
 } from '@/lib/player';
+import { yearOfMatch } from '@/lib/match-year';
 import { afterTimeNote } from '@/lib/team';
 
 /**
@@ -977,7 +978,8 @@ function MatchLink({ match, locale }: { match: PlayerMatch; locale: string }) {
  * the day, the two sides and the score, the competition and his role, and
  * his goals and assists in the brand's text colour (a dash when he had
  * none). A match of another year says which, under its day (T-2410): without
- * it a June and an August read as if out of order. The whole log, with cards and expected goals, is the Matches tab's.
+ * it a June and an August read as if out of order. The whole log, with cards
+ * and expected goals, is the Matches tab's.
  */
 export function LastMatchesPanel({
   page,
@@ -992,9 +994,6 @@ export function LastMatchesPanel({
   timeZone: string;
   footer?: ReactNode;
 }) {
-  // By the locale's own calendar: on /fa the Persian year.
-  const yearOf = (iso: string) => formatDate(locale, iso, timeZone, { year: 'numeric' });
-  const thisYear = yearOf(new Date().toISOString());
   return (
     <section
       aria-labelledby="recent-matches-heading"
@@ -1014,6 +1013,7 @@ export function LastMatchesPanel({
       ) : (
         <ul className="flex flex-col">
           {matches.map((m) => {
+            const year = yearOfMatch(locale, m.fixture.kickoff_at, timeZone);
             const contribution = [
               ...(m.goals > 0
                 ? [plural(pageLocale(locale), 'playerPage.goals', m.goals).text]
@@ -1037,9 +1037,9 @@ export function LastMatchesPanel({
                     day: 'numeric',
                     month: 'short',
                   })}
-                  {yearOf(m.fixture.kickoff_at) !== thisYear && (
-                    <span className="block" data-testid="player-match-year">
-                      {yearOf(m.fixture.kickoff_at)}
+                  {year !== null && (
+                    <span className="block" data-testid="match-year">
+                      {year}
                     </span>
                   )}
                 </time>
