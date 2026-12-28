@@ -1,6 +1,8 @@
 import type {
   SocialCounting,
+  SocialExperiment,
   SocialFigure,
+  SocialFollowerCount,
   SocialInsightAtWeek,
   SocialInsightComparison,
   SocialInsightFigure,
@@ -8,6 +10,7 @@ import type {
   SocialInsightPost,
   SocialInsightReading,
   SocialInsightsView,
+  SocialMark,
   SocialNetwork,
   SocialReadingState,
   SocialSuggestion,
@@ -28,6 +31,14 @@ import {
 } from '@fmip/contracts/console';
 import type { PostOutcomes, PublishedPost } from '../../social-publishing/social-ledger.service';
 import { type Comparable, compare, spread } from './compare';
+import {
+  type DatedPost,
+  baselineOf,
+  experimentResult,
+  networksInExperiment,
+} from './experiment-result';
+import { londonDay } from './learning-rules';
+import type { StoredExperiment } from './learning-store';
 
 /**
  * How our posts were received, put together for the console (T-2332, D-601):
@@ -54,11 +65,17 @@ export interface PostCheck {
 
 export interface InsightsInput {
   now: Date;
+  /** The posts shown and compared are those sent since. */
+  since: Date;
   reading: SocialInsightsView['reading'];
+  /** Newest first; the older ones are read for the experiments alone. */
   posts: readonly PublishedPost[];
   readings: ReadonlyMap<string, PostReadings>;
   checks: ReadonlyMap<string, PostCheck>;
   outcomes: PostOutcomes;
+  marks: ReadonlyMap<string, SocialMark[]>;
+  experiments: readonly StoredExperiment[];
+  followers: SocialFollowerCount[];
 }
 
 const DAY_MS = 86_400_000;
@@ -102,18 +119,11 @@ export function postAddress(network: SocialNetwork, url: string | null): string 
 /** Everything the console's page on the posts' reception shows. */
 export function insightsView(input: InsightsInput): SocialInsightsView {
   const { now, outcomes } = input;
-  const posts = input.posts.map((post) => postView(post, input));
-  const comparable = new Map<SocialNetwork, Comparable[]>(SOCIAL_NETWORKS.map((n) => [n, []]));
-  input.posts.forEach((post, i) => {
-    const at = posts[i]!.at_week;
-    if (at.state !== 'known' && at.state !== 'unsure') return;
-    comparable.get(post.network)!.push({
-      published_at: post.sent_at,
-      competition: post.competition_id,
-      groups: groupsOf(post),
-      value: at.state === 'known' ? at.value : 'unsure',
-    });
-  });
+  const shown = input.posts.filter((p) => p.sent_at >= input.since);
+  const posts = shown.map((post) => postView(post, input));
+  const comparable = comparables(shown, input);
+  // Each post's day is worked out once, however many experiments there are.
+  const dated = datedPosts(input);
   const comparisons = SOCIAL_NETWORKS.flatMap((network) =>
     SOCIAL_COMPARE_BY.flatMap((by) => compare(network, by, comparable.get(network)!) ?? []),
   );
@@ -136,8 +146,52 @@ export function insightsView(input: InsightsInput): SocialInsightsView {
     waiting: outcomes.waiting,
     posts,
     comparisons,
+    experiments: input.experiments.map((e): SocialExperiment => ({
+      ...e,
+      created_at: e.created_at.toISOString(),
+      ended_at: e.ended_at?.toISOString() ?? null,
+      baseline: baselineOf(e),
+      result: experimentResult(e, dated.get(e.network)!, now),
+    })),
+    followers: input.followers,
   };
-  return { ...view, suggestions: suggest(view) };
+  return { ...view, suggestions: suggest(view, networksInExperiment(input.experiments)) };
+}
+
+/** Each network's posts that can be compared: old enough, and counted at the right age. */
+function comparables(
+  posts: readonly PublishedPost[],
+  input: InsightsInput,
+): Map<SocialNetwork, Comparable[]> {
+  const out = new Map<SocialNetwork, Comparable[]>(SOCIAL_NETWORKS.map((n) => [n, []]));
+  for (const post of posts) {
+    const counted = comparableOf(post, input);
+    if (counted !== null) out.get(post.network)!.push(counted);
+  }
+  return out;
+}
+
+function comparableOf(post: PublishedPost, { readings, now }: InsightsInput): Comparable | null {
+  const at = atWeek(post, readings.get(post.id), now);
+  if (at.state !== 'known' && at.state !== 'unsure') return null;
+  return {
+    published_at: post.sent_at,
+    competition: post.competition_id,
+    groups: groupsOf(post),
+    value: at.state === 'known' ? at.value : 'unsure',
+  };
+}
+
+/** Every published post on its London day, for the experiments; none when there are none. */
+function datedPosts(input: InsightsInput): Map<SocialNetwork, DatedPost[]> {
+  const out = new Map<SocialNetwork, DatedPost[]>(SOCIAL_NETWORKS.map((n) => [n, []]));
+  if (input.experiments.length === 0) return out;
+  for (const post of input.posts) {
+    out
+      .get(post.network)!
+      .push({ day: londonDay(post.sent_at), counted: comparableOf(post, input) });
+  }
+  return out;
 }
 
 function postView(post: PublishedPost, input: InsightsInput): SocialInsightPost {
@@ -154,6 +208,7 @@ function postView(post: PublishedPost, input: InsightsInput): SocialInsightPost 
     body: post.body,
     url: postAddress(post.network, post.url),
     published_at: post.sent_at.toISOString(),
+    video_id: post.video_id,
     duration_ms: post.duration_ms,
     reading: readingView(post, readings, input),
     at_week: atWeek(post, readings, input.now),
@@ -165,6 +220,7 @@ function postView(post: PublishedPost, input: InsightsInput): SocialInsightPost 
         : // As `atWeek` has it: a 0 here is not told apart from a count that was left out.
           [{ day, as_of: at.as_of.toISOString(), value, ...(value === 0 && { unsure: true }) }];
     }),
+    marks: input.marks.get(post.id) ?? [],
   };
 }
 
@@ -286,8 +342,15 @@ function groupsOf(post: PublishedPost): Comparable['groups'] {
 export const LOST_FROM = 3;
 export const LOST_SHARE = 0.2;
 
-/** What to try next, the most pressing first, each with the numbers it rests on. */
-export function suggest(view: Omit<SocialInsightsView, 'suggestions'>): SocialSuggestion[] {
+/**
+ * What to try next, the most pressing first, each with the numbers it rests
+ * on. A network with an experiment that is not ended is offered no other
+ * change: two at once cannot be told apart.
+ */
+export function suggest(
+  view: Omit<SocialInsightsView, 'suggestions'>,
+  trying: ReadonlySet<SocialNetwork> = new Set(),
+): SocialSuggestion[] {
   const out: SocialSuggestion[] = [];
   const { reading } = view;
   const counted = view.posts.some((p) => p.reading.state === 'counted');
@@ -332,7 +395,15 @@ export function suggest(view: Omit<SocialInsightsView, 'suggestions'>): SocialSu
     }
   }
 
+  for (const { id, network, title, ended_at, result } of view.experiments) {
+    const readable = 'before' in result;
+    if (ended_at === null && readable) {
+      out.push({ kind: 'conclude', network, experiment: id, title });
+    }
+  }
+
   for (const c of view.comparisons) {
+    if (trying.has(c.network)) continue;
     const [a, b] = c.groups;
     const what = { network: c.network, by: c.by, group: a.key, over: b.key };
     if (c.strong && c.wins !== null) {

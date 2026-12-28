@@ -19,12 +19,13 @@ export class SocialInsightsController {
   @Get()
   @Header('cache-control', 'private, no-store')
   async view(@Req() request: FastifyRequest): Promise<SocialInsightsView> {
-    if ((await this.sessions.person(request)) === null) {
+    const me = await this.sessions.person(request);
+    if (me === null) {
       throw new UnauthorizedException({
         error: 'unauthenticated',
         message: 'Sign in to the console.',
       } satisfies ApiError);
     }
-    return this.insights.view();
+    return this.insights.view(me.id);
   }
 }

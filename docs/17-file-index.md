@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3338), grouped by folder, with one line on
+Every file in the repository (3345), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -148,8 +148,8 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/server-metrics`](#appsapisrcmodulesserver-metrics) — 3
 - [`apps/api/src/modules/server-metrics/internal`](#appsapisrcmodulesserver-metricsinternal) — 3
 - [`apps/api/src/modules/social`](#appsapisrcmodulessocial) — 5
-- [`apps/api/src/modules/social-insights`](#appsapisrcmodulessocial-insights) — 5
-- [`apps/api/src/modules/social-insights/internal`](#appsapisrcmodulessocial-insightsinternal) — 7
+- [`apps/api/src/modules/social-insights`](#appsapisrcmodulessocial-insights) — 6
+- [`apps/api/src/modules/social-insights/internal`](#appsapisrcmodulessocial-insightsinternal) — 12
 - [`apps/api/src/modules/social-publishing`](#appsapisrcmodulessocial-publishing) — 19
 - [`apps/api/src/modules/social-publishing/internal`](#appsapisrcmodulessocial-publishinginternal) — 27
 - [`apps/api/src/modules/social/internal`](#appsapisrcmodulessocialinternal) — 1
@@ -351,7 +351,7 @@ machine, `docs/18-handover.md`.
 - [`packages/contracts/src`](#packagescontractssrc) — 94
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 254
+- [`packages/db/migrations`](#packagesdbmigrations) — 255
 - [`packages/db/scripts`](#packagesdbscripts) — 14
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 2
 - [`packages/db/seed`](#packagesdbseed) — 7
@@ -2193,6 +2193,7 @@ machine, `docs/18-handover.md`.
 | `social-insights.http.spec.ts` | How our posts were received, against the real schema with a stubbed source (T-2331, D-600): no real request, no real figure. |
 | `social-insights.module.ts` | How the social posts were received (T-2331, D-600). |
 | `social-insights.service.ts` | What the console's page on the posts' reception shows (T-2332, D-601): what publishing recorded of the posts, read through `SocialLedger`, against the counts kept of them. |
+| `social-learning.controller.ts` | What the agents console's two people write down about the social posts (T-2333, D-602): a mark on a post, an experiment and its end, a network's followers, and whether the counts are read at all. |
 
 ## apps/api/src/modules/social-insights/internal
 
@@ -2200,8 +2201,13 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `compare.spec.ts` | Posts of one group, a day apart, each of a competition of its own. |
 | `compare.ts` | Comparing two groups of one network's posts by their headline count at seven days (T-2332, D-601). |
+| `experiment-result.spec.ts` | Ten days from Monday 1 May 2051, in London an hour ahead of UTC. |
+| `experiment-result.ts` | What an experiment's posts did against those of the days before it (T-2333, D-602), by the same rules two groups are compared with (D-601), what else differs between them included. |
 | `insights-view.spec.ts` | Readings of a post at some ages, the last the latest, as the store gives them. |
 | `insights-view.ts` | How our posts were received, put together for the console (T-2332, D-601): pure, from what publishing recorded and what was read of the counts. |
+| `learning-rules.spec.ts` | 00:30 in London on 11 June, still the 10th in UTC. |
+| `learning-rules.ts` | What a console person may write down about the posts (T-2333, D-602): each body is judged here, in the words of its own fields, before anything is read or written. |
+| `learning-store.ts` | The `rate_limit` row of what a person writes here in a clock hour, and the actions it counts. |
 | `read-due.spec.ts` | Tests for `read-due`. |
 | `read-due.ts` | When the counts are read again (T-2331, D-600). |
 | `reading-store.ts` | How long a reading is kept, and a run's record; pruned here only. |
@@ -5175,6 +5181,7 @@ machine, `docs/18-handover.md`.
 | `1765901970000_console-site-ceilings.sql` | What the agents console changes of the site's settings (T-2304, D-590). |
 | `1765901971000_signup-switch.sql` | Sign-ups closed from the agents console (T-2308, D-592). |
 | `1765901980000_social-insight.sql` | T-2331 (D-600): how our social posts were received, read once or twice a day from the service that sends them, and kept. |
+| `1765901981000_social-learning.sql` | T-2333 (D-602): what the team learns from its social posts, written down by the console's own people. |
 
 ## packages/db/scripts
 

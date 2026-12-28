@@ -1335,3 +1335,22 @@ Accepted · 2026-12-27 · T-2332 · Builds on D-600 · Asked of the growth analy
 **Rejected.** *An engagement rate*: a ratio of two small numbers, one of which may be a false 0. *A best-time chart and a ranking of competitions*: months away from enough posts. *Significance tests*: a p-value on eight posts chosen by hand says more than it knows. *Changing the order or the limits by what was learned*: the maintainer asked for suggestions a person accepts.
 
 **Consequences.** On the first day nearly every comparison says "too few posts" and how many are missing; what the page can say at once is how approved posts are lost. The thresholds are constants in the contract, so the page can state them.
+
+## D-602 — What we learn from our posts is written down by a person: marks, experiments and followers
+
+Accepted · 2026-12-27 · T-2333 · Builds on D-600 and D-601 · The maintainer asked for a page to "get feedback from and improve by"
+
+**Context.** Counts say how a post was received, never why, and with a few posts a day most comparisons stay "too few" for weeks. What the two people who approve the posts see at once (a caption that cannot be read on a phone, a match nobody follows) was kept nowhere, and a change was made with nothing written before it, so nobody could say later whether it helped. The followers are in no source we have.
+
+**Decision.**
+1. **A mark**: on a published post each console person may say *good* or *weak*, one thing that made it so from a closed list (the match, the angle, the caption, readability on a phone, a clip's pace, the timing, a wrong or old fact) and a note. One a person a post; changed or taken back by that person alone. Two people may disagree, and both marks are shown.
+2. **An experiment**: one change on one network, from a day to a day (one to eight weeks), with what is expected. It is written before its first day (tomorrow at the earliest, so no post already sent is of it), and what was written never changes, by a trigger in the database: an expectation adjusted afterwards proves nothing. One at a time a network, and until it is ended with a conclusion the page offers no other change there, since two at once cannot be told apart.
+3. **Its result** is worked out when the page is read, never stored: its posts against those of as many days before it (28 at most), at seven days of age and by D-601's own rules, so "too few posts" and "no clear difference" are results too. Posts that went out and have no count at that age are said to be that, not too few, and whatever else differs between the two sides (format, moment, time of day, competition) is named beside the result. It can be read nine days after its last day. The page says "after", never "because of": the matches changed as well.
+4. **Followers** are typed by a person from the network's own page, a number a network a day, up to a week back; typed again, it is corrected. Counts only, and nobody's name is ever asked for.
+5. **The switch and the deletion of D-600** are here: reading is turned on or off with a reason; one action deletes every reading and turns reading off in the same transaction, holding the switch so a run under way keeps nothing. The runs stay: they hold what we asked. An experiment loses its result with the readings it was made of. The nightly off-site backups keep what was deleted for as long as any backup is kept (90 days); after a restore the deletion is done again.
+6. Every one of these is one transaction with its row in `console_audit` (who, when, why, the value before), under names of its own (`social_learning.*`), so a day of marking old posts does not push approvals off the social tab's trail. Marks, experiments and followers share a ceiling of 60 writes a person an hour; the switch and the deletion have none, so stopping is never refused.
+7. **None of it changes what is posted.** No route here writes to publishing's tables or settings, and publishing reads none of these.
+
+**Rejected.** *Marks as a score that orders the queue*: two people's taste would become a rule nobody decided. *A result kept when the experiment ends*: a second copy of figures the agreement may ask us to delete. *Instagram's API for the followers*: D-600. *A split test*: both halves would need the same match and the same hour, and we post one of each.
+
+**Consequences.** Migration `1765901981000`. The ceiling is counted by `overCeiling` of `console-acting` (D-591), as the console's other writes are.

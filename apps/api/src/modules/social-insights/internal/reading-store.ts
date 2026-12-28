@@ -3,6 +3,7 @@ import type { SocialFigure, SocialInsightsView, SocialReadRefusal } from '@fmip/
 import { SOCIAL_FIGURES } from '@fmip/contracts/console';
 import type { Pool, PoolClient } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
+import { ConsoleAudit } from '../../agents-console/console-audit.service';
 import type { SentPost } from '../../social-publishing/social-ledger.service';
 import type { SocialReadings } from '../../social-publishing/social-insights-source.port';
 import { type Figures, type PostCheck, type PostReadings, READ_AT_AGES } from './insights-view';
@@ -38,7 +39,10 @@ const statusOf = (status: number | null): number | null =>
  */
 @Injectable()
 export class SocialReadingStore {
-  constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
+  constructor(
+    @Inject(PG_POOL) private readonly pool: Pool,
+    private readonly audit: ConsoleAudit,
+  ) {}
 
   async readingOn(): Promise<boolean> {
     const { rows } = await this.pool.query<{ reading_on: boolean }>(
@@ -293,6 +297,86 @@ export class SocialReadingStore {
       );
       return report;
     });
+  }
+
+  /** Turns reading on or off (T-2333), audited; false when it stands so already. */
+  async turn(by: { id: string; name: string }, on: boolean, reason: string): Promise<boolean> {
+    return this.tx(async (c) => {
+      const before = await this.switchForChange(c);
+      if (before.reading_on === on) return false;
+      await this.setSwitch(c, by, on, reason);
+      await this.audit.write(c, {
+        actorId: by.id,
+        actorName: by.name,
+        action: 'social_learning.reading',
+        targetType: 'social_insight_switch',
+        targetId: 'reading',
+        reason,
+        previous: before,
+        next: { reading_on: on },
+      });
+      return true;
+    });
+  }
+
+  /**
+   * Deletes every count that was read and turns reading off, together (T-2333,
+   * D-600): the switch is held from the first line on, so a run under way
+   * keeps nothing after this. The runs stay; they hold what was asked, not
+   * what was answered. Returns how many readings went.
+   */
+  async deleteAll(by: { id: string; name: string }, reason: string): Promise<number> {
+    return this.tx(async (c) => {
+      const before = await this.switchForChange(c);
+      if (before.reading_on) await this.setSwitch(c, by, false, reason);
+      const { rowCount: readings } = await c.query(`DELETE FROM social_post_reading`);
+      const { rowCount: checks } = await c.query(`DELETE FROM social_post_reading_check`);
+      await this.audit.write(c, {
+        actorId: by.id,
+        actorName: by.name,
+        action: 'social_learning.readings_deleted',
+        targetType: 'social_post_reading',
+        targetId: 'all',
+        reason,
+        previous: { ...before, readings: readings ?? 0, posts_checked: checks ?? 0 },
+        next: { reading_on: false, readings: 0, posts_checked: 0 },
+      });
+      return readings ?? 0;
+    });
+  }
+
+  /** The switch as it stands, held for a change: a run that keeps its answer ends first. */
+  private async switchForChange(c: PoolClient) {
+    const { rows } = await c.query<{
+      reading_on: boolean;
+      changed_at: Date | null;
+      changed_by_name: string | null;
+      reason: string | null;
+    }>(
+      `SELECT reading_on, changed_at, changed_by_name, reason
+         FROM social_insight_switch FOR UPDATE`,
+    );
+    const { reading_on, changed_at, changed_by_name, reason } = rows[0]!;
+    return {
+      reading_on,
+      changed_at: changed_at?.toISOString() ?? null,
+      changed_by: changed_by_name,
+      reason,
+    };
+  }
+
+  private async setSwitch(
+    c: PoolClient,
+    by: { id: string; name: string },
+    on: boolean,
+    reason: string,
+  ): Promise<void> {
+    await c.query(
+      `UPDATE social_insight_switch
+          SET reading_on = $1, changed_at = now(), changed_by = $2, changed_by_name = $3,
+              reason = $4`,
+      [on, by.id, by.name, reason],
+    );
   }
 
   /** Whether reading is on, held so until the transaction ends. */

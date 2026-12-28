@@ -312,7 +312,10 @@ shares, saves and the like) while a console person has reading turned on. They
 are totals of a post: no follower, commenter or address is asked for or
 stored. `social_post_reading` keeps them for 25 months, and one action on the
 console deletes them all, which Buffer's API terms ask for when the agreement
-ends. They are shown on the console alone.
+ends. The off-site backups keep a copy until each is 90 days old, and a restore
+brings the counts back, so the deletion is done again after one. They are shown
+on the console alone. A network's number of followers is typed there by hand
+(`social_follower_count`, D-602): a number, never who.
 
 **The web server's access log (finding `biz-2026-11-27-02`).** Caddy logs every
 request as JSON to its container's output (`deploy/Caddyfile`, `log`), with

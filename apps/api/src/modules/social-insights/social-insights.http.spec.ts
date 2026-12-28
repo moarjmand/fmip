@@ -74,6 +74,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
     let scheduler: SocialInsightsScheduler;
     const source = new ScriptedSource();
     const person = { id: randomUUID(), name: `Reader ${RUN}` };
+    const second = { id: randomUUID(), name: `Other ${RUN}` };
     const fixture = randomUUID();
     const recent = { id: randomUUID(), ref: `recent-${RUN}` };
     const older = { id: randomUUID(), ref: `older-${RUN}` };
@@ -120,6 +121,14 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       );
     const rows = async <T extends object>(sql: string, params: unknown[] = []): Promise<T[]> =>
       (await pool.query<T>(sql, params)).rows;
+    /** The headers of a console person's own session. */
+    const signedIn = async (id: string): Promise<{ cookie: string }> => {
+      const token = newToken();
+      await moduleRef
+        .get(PostgresConsoleStore)
+        .createSession(id, hashToken(consoleTokenText(token), CONSOLE_SECRET));
+      return { cookie: `fmip_console=${token}` };
+    };
     const counts = (asOf: Date, reach: number): SocialPostReading => ({
       state: 'read',
       asOf,
@@ -137,9 +146,13 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         .useValue({ secret: CONSOLE_SECRET, cookieSecure: false })
         .compile();
       scheduler = moduleRef.get(SocialInsightsScheduler);
+      app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
+      await app.init();
+      await app.getHttpAdapter().getInstance().ready();
       await pool.query(
-        `INSERT INTO console_user (id, username, display_name, password_hash) VALUES ($1, $2, $3, 'h')`,
-        [person.id, `si${RUN}`, person.name],
+        `INSERT INTO console_user (id, username, display_name, password_hash)
+         VALUES ($1, $2, $3, 'h'), ($4, $5, $6, 'h')`,
+        [person.id, `si${RUN}`, person.name, second.id, `so${RUN}`, second.name],
       );
       await pool.query(
         `INSERT INTO fixture (id, season_id, stage_id, round, kickoff_at, status)
@@ -164,7 +177,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
           [longPast.id, recent.id, hoursAgo((READ_BACK_DAYS + 1) * 24).toISOString(), longPast.ref],
         );
       });
-    });
+    }, 60_000);
 
     beforeEach(async () => {
       source.asked = [];
@@ -186,10 +199,21 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
            changed_by_name = NULL, reason = NULL`,
       );
       await withTriggersOff(pool, async (c) => {
+        const people = [[person.id, second.id]];
+        await c.query(`DELETE FROM social_post_mark WHERE person = ANY ($1::uuid[])`, people);
+        await c.query(`DELETE FROM social_experiment WHERE started_by = ANY ($1::uuid[])`, people);
+        await c.query(
+          `DELETE FROM social_follower_count WHERE typed_by = ANY ($1::uuid[])`,
+          people,
+        );
+        await c.query(`DELETE FROM console_audit WHERE actor_id = ANY ($1::uuid[])`, people);
+        await c.query(`DELETE FROM console_session WHERE user_id = ANY ($1::uuid[])`, people);
         await c.query(`DELETE FROM social_post WHERE fixture_id = $1`, [fixture]);
       });
       await pool.query(`DELETE FROM fixture WHERE id = $1`, [fixture]);
-      await pool.query(`DELETE FROM console_user WHERE id = $1`, [person.id]);
+      await pool.query(`DELETE FROM console_user WHERE id = ANY ($1::uuid[])`, [
+        [person.id, second.id],
+      ]);
       await pool.end();
     });
 
@@ -370,15 +394,19 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
             return source.found({ [recent.ref]: counts(hoursAgo(9), 41) });
           };
           const outcome = scheduler.collect(NOW);
-          await vi.waitFor(async () => {
-            expect(
-              await rows(
-                `SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock'
-                  AND datname = current_database()
-                  AND query LIKE '%social_insight_switch FOR SHARE%'`,
-              ),
-            ).toHaveLength(1);
-          });
+          await vi.waitFor(
+            async () => {
+              expect(
+                await rows(
+                  `SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock'
+                    AND datname = current_database()
+                    AND query LIKE '%social_insight_switch FOR SHARE%'`,
+                ),
+              ).toHaveLength(1);
+            },
+            // The default second is too short on a busy computer.
+            { timeout: 15_000 },
+          );
           await c.query('COMMIT');
           expect(await outcome).toEqual({ kind: 'off' });
         } finally {
@@ -433,7 +461,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       const third = randomUUID();
       const settledRefused = randomUUID();
       const out = { id: randomUUID(), ref: `out-${RUN}` };
-      const second = { id: randomUUID(), ref: `second-${RUN}` };
+      const otherOut = { id: randomUUID(), ref: `second-${RUN}` };
       const refusedPost = randomUUID();
       const payload = {
         kind: 'result',
@@ -493,11 +521,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         );
         // Sunday 11 June in London, an hour ahead of UTC: slots at 07:30, 11:00, 15:30, 18:00, 20:45.
         await sent(out.id, out.ref, 1, '2051-06-11T07:30:00Z');
-        await sent(second.id, second.ref, 2, '2051-06-11T11:00:00Z', { fixture_id: other });
+        await sent(otherOut.id, otherOut.ref, 2, '2051-06-11T11:00:00Z', { fixture_id: other });
         await pool.query(
           `INSERT INTO social_post_lookup (post_id, provider_url, looked_up_at)
            VALUES ($1, 'https://www.instagram.com/p/abc/', now()), ($2, 'https://example.test/p', now())`,
-          [out.id, second.id],
+          [out.id, otherOut.id],
         );
         const ended = (approved_at: string, expires_at: string, more = {}) =>
           insert({
@@ -645,11 +673,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
           changed_by_name: null,
           reason: null,
         });
-
-        app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
-        await app.init();
-        await app.getHttpAdapter().getInstance().ready();
-      }, 60_000);
+      });
 
       beforeEach(async () => {
         await pool.query(
@@ -663,7 +687,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         await pool.query(
           `INSERT INTO social_post_reading_check (post_id, source, checked_at, found)
            VALUES ($1, 'buffer', '2051-06-20T09:00:00Z', 'read'), ($2, 'buffer', '2051-06-20T09:00:00Z', 'none_yet')`,
-          [out.id, second.id],
+          [out.id, otherOut.id],
         );
         await pool.query(
           `INSERT INTO social_insight_run
@@ -673,7 +697,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
                   ('buffer', '2051-06-20T03:00:00Z', '2051-06-20T03:00:02Z', 'unreachable', 1, 2, 0, 0, 0),
                   ('buffer', '2051-06-20T06:00:00Z', NULL, NULL, 10, 2, 0, 0, 0)`,
         );
-        view = await moduleRef.get(SocialInsightsService).view(NOW);
+        view = await moduleRef.get(SocialInsightsService).view(person.id, NOW);
       });
 
       afterAll(async () => {
@@ -693,7 +717,6 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
           const matches = [[match, other, third]];
           await c.query(`DELETE FROM social_post WHERE fixture_id = ANY ($1::uuid[])`, matches);
           await c.query(`DELETE FROM fixture WHERE id = ANY ($1::uuid[])`, matches);
-          await c.query(`DELETE FROM console_session WHERE user_id = $1`, [person.id]);
         });
       });
 
@@ -702,19 +725,15 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         const guest = await app!.inject({ url });
         expect(guest.statusCode).toBe(401);
         expect(guest.json()).toMatchObject({ error: 'unauthenticated' });
-        const token = newToken();
-        await moduleRef
-          .get(PostgresConsoleStore)
-          .createSession(person.id, hashToken(consoleTokenText(token), CONSOLE_SECRET));
         const asked = source.asked.length;
-        const answer = await app!.inject({ url, headers: { cookie: `fmip_console=${token}` } });
+        const answer = await app!.inject({ url, headers: await signedIn(person.id) });
         expect(answer.statusCode, answer.body).toBe(200);
         expect(answer.headers['cache-control']).toBe('private, no-store');
         expect(answer.json<SocialInsightsView>().reading.on).toBe(true);
         // It shows what is kept, and asks the provider nothing.
         expect(source.asked).toHaveLength(asked);
         // Neither the provider's name nor its references leave with it.
-        for (const theirs of ['buffer', out.ref, second.ref]) {
+        for (const theirs of ['buffer', out.ref, otherOut.ref]) {
           expect(answer.body.toLowerCase()).not.toContain(theirs.toLowerCase());
         }
       });
@@ -742,7 +761,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         });
         expect(shown!.reading.figures).not.toHaveProperty('impressions');
         // An address of another site is not shown; no counts after two days says so.
-        expect(view.posts.find((p) => p.id === second.id)).toMatchObject({
+        expect(view.posts.find((p) => p.id === otherOut.id)).toMatchObject({
           url: null,
           reading: { state: 'none_given' },
           at_week: { state: 'not_counted' },
@@ -857,7 +876,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
           changed_by_name: person.name,
           reason: 'spec',
         });
-        const stopped = await moduleRef.get(SocialInsightsService).view(NOW);
+        const stopped = await moduleRef.get(SocialInsightsService).view(person.id, NOW);
         expect(stopped.stopped_since).toBe('2051-06-20T10:00:00.000Z');
         // Nothing is sent while the service does not answer: that lost a post as surely.
         vi.spyOn(moduleRef.get(PostgresSocialDayStore), 'networkStates').mockResolvedValueOnce(
@@ -872,7 +891,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
             ],
           ]),
         );
-        const unread = await moduleRef.get(SocialInsightsService).view(NOW);
+        const unread = await moduleRef.get(SocialInsightsService).view(person.id, NOW);
         expect(unread.networks[0]).toMatchObject({ network: 'x', ready: null });
         expect(unread.outcomes.find((o) => o.network === 'x')!.lost.not_connected).toBe(1);
       });
@@ -881,6 +900,279 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         expect(view.waiting).toEqual([
           { network: 'instagram', posts: 1, room: 1, first_ends_at: '2051-06-21T09:00:00.000Z' },
         ]);
+      });
+    });
+
+    describe('what a person writes down of it (T-2333)', () => {
+      let mine: { cookie: string };
+      let theirs: { cookie: string };
+      const base = '/console/social/insights';
+      const send = (method: 'POST' | 'PUT' | 'DELETE', path: string, payload?: object, as = mine) =>
+        app!.inject({ method, url: `${base}/${path}`, headers: as, ...(payload && { payload }) });
+      /** The newest audit row of an action by our two people. */
+      const audited = async (action: string) =>
+        (
+          await rows<Record<string, unknown>>(
+            `SELECT actor_id, actor_name, target_id, reason, previous, next FROM console_audit
+              WHERE action = $1 AND actor_id = ANY ($2::uuid[]) ORDER BY created_at DESC LIMIT 1`,
+            [action, [person.id, second.id]],
+          )
+        )[0];
+      const audits = async () =>
+        (
+          await rows<{ n: number }>(
+            `SELECT count(*)::int AS n FROM console_audit WHERE actor_id = ANY ($1::uuid[])`,
+            [[person.id, second.id]],
+          )
+        )[0]!.n;
+      const day = (days: number) =>
+        new Date(Date.now() + days * 24 * HOUR_MS).toLocaleDateString('en-CA', {
+          timeZone: 'Europe/London',
+        });
+      const plan = {
+        network: 'x',
+        title: `Clips ${RUN}`,
+        change: 'Every preview goes out as a clip.',
+        expected: 'More people see it.',
+        from: day(1),
+        until: day(14),
+      };
+
+      beforeAll(async () => {
+        [mine, theirs] = [await signedIn(person.id), await signedIn(second.id)];
+      });
+
+      beforeEach(async () => {
+        await withTriggersOff(pool, async (c) => {
+          const people = [[person.id, second.id]];
+          await c.query(`DELETE FROM console_audit WHERE actor_id = ANY ($1::uuid[])`, people);
+          await c.query(`DELETE FROM social_post_mark WHERE person = ANY ($1::uuid[])`, people);
+          await c.query(
+            `DELETE FROM social_experiment WHERE started_by = ANY ($1::uuid[])`,
+            people,
+          );
+        });
+      });
+
+      it('takes nothing from a guest, whatever is sent', async () => {
+        for (const [method, path] of [
+          ['PUT', `posts/${recent.id}/mark`],
+          ['DELETE', `posts/${recent.id}/mark`],
+          ['POST', 'experiments'],
+          ['POST', `experiments/${randomUUID()}/end`],
+          ['PUT', 'followers'],
+          ['POST', 'reading'],
+          ['POST', 'delete'],
+        ] as const) {
+          const answer = await app!.inject({ method, url: `${base}/${path}`, payload: {} });
+          expect(answer.statusCode, `${method} ${path}`).toBe(401);
+        }
+        expect(await audits()).toBe(0);
+      });
+
+      it('marks a published post, one mark a person, and keeps what a change replaced', async () => {
+        const path = `posts/${recent.id}/mark`;
+        expect((await send('PUT', path, { verdict: 'weak', about: 'caption' })).statusCode).toBe(
+          204,
+        );
+        expect(await audited('social_learning.mark')).toMatchObject({
+          actor_id: person.id,
+          actor_name: person.name,
+          target_id: recent.id,
+          previous: null,
+          next: { verdict: 'weak', about: 'caption', note: null },
+        });
+        const better = { verdict: 'good', about: 'angle', note: 'It says who was right.' };
+        await send('PUT', path, better);
+        expect(await audited('social_learning.mark')).toMatchObject({
+          previous: { verdict: 'weak', about: 'caption', note: null },
+          next: better,
+        });
+        const before = await audits();
+        // The same again changes nothing, so there is nothing to record.
+        expect((await send('PUT', path, better)).statusCode).toBe(204);
+        expect(await audits()).toBe(before);
+        await send('PUT', path, { verdict: 'weak', about: 'timing' }, theirs);
+
+        const shown = async (as: { cookie: string }) =>
+          (
+            await moduleRef
+              .get(SocialInsightsService)
+              .view(as === mine ? person.id : second.id, NOW)
+          ).posts.find((p) => p.id === recent.id)!.marks;
+        expect(await shown(mine)).toMatchObject([
+          { by: person.name, mine: true, verdict: 'good', note: 'It says who was right.' },
+          { by: second.name, mine: false, verdict: 'weak', about: 'timing', note: null },
+        ]);
+        expect((await shown(theirs)).map((m) => [m.by, m.mine])).toEqual([
+          [second.name, true],
+          [person.name, false],
+        ]);
+
+        // Each takes back their own, once, and nobody else's.
+        expect((await send('DELETE', path)).statusCode).toBe(204);
+        expect(await audited('social_learning.unmark')).toMatchObject({
+          previous: better,
+          next: null,
+        });
+        expect((await send('DELETE', path)).statusCode).toBe(404);
+        expect((await shown(mine)).map((m) => m.by)).toEqual([second.name]);
+      });
+
+      it('marks no post that is not out, and says which field is wrong', async () => {
+        const given = { verdict: 'good', about: 'angle' };
+        const waiting = randomUUID();
+        await withTriggersOff(pool, async (c) => {
+          await c.query(
+            `INSERT INTO social_post
+               (id, fixture_id, kind, network, state, template_version, body, payload, inputs,
+                gates, expires_at, forecast_id, model_version)
+             VALUES ($1, $2, 'model_verdict', 'x', 'pending_approval', 'model_verdict@1',
+                'The model said so', '{}', '{}', '{}', now() + interval '1 day',
+                gen_random_uuid(), 'spec')`,
+            [waiting, fixture],
+          );
+        });
+        for (const id of [randomUUID(), 'not-an-id', waiting]) {
+          expect((await send('PUT', `posts/${id}/mark`, given)).statusCode, id).toBe(404);
+        }
+        const bad = await send('PUT', `posts/${recent.id}/mark`, {
+          verdict: 'good',
+          about: 'luck',
+        });
+        expect(bad.statusCode).toBe(400);
+        expect(bad.json()).toMatchObject({
+          error: 'validation',
+          fields: { about: expect.any(String) },
+        });
+        expect(await audits()).toBe(0);
+      });
+
+      it('an experiment is written before it starts, one at a time a network, and ends once', async () => {
+        expect((await send('POST', 'experiments', plan)).statusCode).toBe(204);
+        const started = await audited('social_learning.experiment_start');
+        expect(started).toMatchObject({ previous: null, next: plan });
+        const id = String(started!['target_id']);
+        const again = await send('POST', 'experiments', { ...plan, title: 'Another' }, theirs);
+        expect(again.statusCode).toBe(409);
+        for (const from of [day(-1), day(0)]) {
+          expect((await send('POST', 'experiments', { ...plan, from })).statusCode).toBe(400);
+        }
+
+        // Its plan is fixed, by the database too.
+        await expect(
+          pool.query(`UPDATE social_experiment SET expected = 'less' WHERE id = $1`, [id]),
+        ).rejects.toThrow(/never changed/);
+        await expect(
+          pool.query(`DELETE FROM social_experiment WHERE id = $1`, [id]),
+        ).rejects.toThrow(/never delete/);
+
+        const end = `experiments/${id}/end`;
+        expect((await send('POST', end, { conclusion: '' })).statusCode).toBe(400);
+        expect((await send('POST', end, { conclusion: 'Called off.' }, theirs)).statusCode).toBe(
+          204,
+        );
+        expect(await audited('social_learning.experiment_end')).toMatchObject({
+          actor_id: second.id,
+          target_id: id,
+          next: { conclusion: 'Called off.' },
+        });
+        expect((await send('POST', end, { conclusion: 'Twice.' })).statusCode).toBe(409);
+        expect(
+          (await send('POST', `experiments/${randomUUID()}/end`, { conclusion: 'None.' }))
+            .statusCode,
+        ).toBe(404);
+        await expect(
+          pool.query(`UPDATE social_experiment SET conclusion = 'other' WHERE id = $1`, [id]),
+        ).rejects.toThrow(/has ended/);
+        // Ended, so the network is free for the next.
+        expect((await send('POST', 'experiments', plan)).statusCode).toBe(204);
+
+        const { experiments } = await moduleRef.get(SocialInsightsService).view(person.id);
+        expect(experiments.find((e) => e.id === id)).toMatchObject({
+          ...plan,
+          by: person.name,
+          ended_by: second.name,
+          conclusion: 'Called off.',
+          result: { state: 'not_run' },
+        });
+      });
+
+      it("counts a network's followers on a day, and a correction keeps the count before", async () => {
+        const count = { network: 'instagram', day: day(-1), followers: 120 };
+        expect((await send('PUT', 'followers', count)).statusCode).toBe(204);
+        expect(
+          (await send('PUT', 'followers', { ...count, followers: 102 }, theirs)).statusCode,
+        ).toBe(204);
+        expect(await audited('social_learning.followers')).toMatchObject({
+          target_id: `instagram ${count.day}`,
+          previous: { followers: 120, typed_by: person.name },
+          next: { followers: 102 },
+        });
+        expect((await send('PUT', 'followers', { ...count, day: day(1) })).statusCode).toBe(400);
+        const { followers } = await moduleRef.get(SocialInsightsService).view(person.id);
+        expect(followers).toContainEqual({ ...count, followers: 102, by: second.name });
+      });
+
+      it('turns reading off and on, each with who and why', async () => {
+        const off = await send('POST', 'reading', { on: false, reason: 'enough for now' });
+        expect(off.statusCode).toBe(204);
+        expect(await audited('social_learning.reading')).toMatchObject({
+          actor_id: person.id,
+          reason: 'enough for now',
+          previous: { reading_on: true, reason: 'test' },
+          next: { reading_on: false },
+        });
+        await scheduler.collect(NOW);
+        expect(source.asked).toHaveLength(0);
+        const twice = await send('POST', 'reading', { on: false, reason: 'enough for now' });
+        expect(twice.statusCode).toBe(409);
+        expect((await send('POST', 'reading', { on: true })).statusCode).toBe(400);
+        expect(
+          (await send('POST', 'reading', { on: true, reason: 'to learn' }, theirs)).statusCode,
+        ).toBe(204);
+        const { reading } = await moduleRef.get(SocialInsightsService).view(person.id, NOW);
+        expect(reading).toMatchObject({ on: true, changed_by: second.name, reason: 'to learn' });
+      });
+
+      it('deletes every count that was read and turns reading off, in one act', async () => {
+        source.next = source.found({ [recent.ref]: counts(hoursAgo(3), 40) });
+        await scheduler.collect(NOW);
+        expect(await rows(`SELECT 1 FROM social_post_reading`)).toHaveLength(1);
+        expect((await send('POST', 'delete', {})).statusCode).toBe(400);
+        const deleted = await send('POST', 'delete', { reason: 'the agreement ended' });
+        expect(deleted.statusCode).toBe(200);
+        expect(deleted.json()).toEqual({ readings: 1 });
+        expect(await rows(`SELECT 1 FROM social_post_reading`)).toHaveLength(0);
+        expect(await rows(`SELECT 1 FROM social_post_reading_check`)).toHaveLength(0);
+        // What was asked is still known, so the day's requests hold.
+        expect(await rows(`SELECT 1 FROM social_insight_run`)).toHaveLength(1);
+        expect(await audited('social_learning.readings_deleted')).toMatchObject({
+          reason: 'the agreement ended',
+          previous: { reading_on: true, readings: 1 },
+          next: { reading_on: false, readings: 0 },
+        });
+        expect((await moduleRef.get(SocialInsightsService).view(person.id, NOW)).reading.on).toBe(
+          false,
+        );
+      });
+
+      it('stops one person at their hour, and leaves the switch to everybody', async () => {
+        await pool.query(
+          `INSERT INTO console_audit (actor_id, actor_name, action, target_type, target_id, reason)
+           SELECT $1, $2, 'social_learning.mark', 'social_post', 'spec', 'spec' FROM generate_series(1, 60)`,
+          [person.id, person.name],
+        );
+        const path = `posts/${recent.id}/mark`;
+        const full = await send('PUT', path, { verdict: 'good', about: 'angle' });
+        expect(full.statusCode).toBe(429);
+        expect(Number(full.headers['retry-after'])).toBeGreaterThan(0);
+        expect(
+          (await send('PUT', path, { verdict: 'good', about: 'angle' }, theirs)).statusCode,
+        ).toBe(204);
+        expect((await send('POST', 'reading', { on: false, reason: 'stop it' })).statusCode).toBe(
+          204,
+        );
       });
     });
   },
