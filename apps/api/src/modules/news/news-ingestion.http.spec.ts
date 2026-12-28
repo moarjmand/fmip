@@ -456,7 +456,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('news ingesti
     );
     expect(await unplaced()).toHaveLength(3);
     const told = vi.spyOn(app.get(StoryTypeAlertsService), 'tell');
-    const typed = vi.spyOn(app.get(PostgresStoryLabelStore), 'refreshPublisher');
+    // It gains a type, which tells followers of a fresh report and not of a late one.
+    const typed = vi
+      .spyOn(app.get(PostgresStoryLabelStore), 'refreshPublisher')
+      .mockResolvedValue('labelled');
     transport.answers.set(url, { status: 200, body: feedOf([]) });
     await service.fetchAll();
     expect((await unplaced()).sort()).toEqual([guids[1], `hidden-${RUN}`].sort());
@@ -516,6 +519,31 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('news ingesti
     expect(await service.placeLeftOver()).toBe(0);
     list.mockRestore();
     place.mockRestore();
+  });
+
+  it('stops after five failures in a row and keeps what it had written (T-2396)', async () => {
+    const url = `https://scripted.test/away-${RUN}.xml`;
+    const items = Array.from({ length: 7 }, (_, i) => ({
+      headline: `Before the database went, ${i} ${RUN}`,
+      guid: `away-${i}-${RUN}`,
+    }));
+    transport.answers.set(url, { status: 200, body: feedOf(items) });
+    const id = await source('summary', url);
+    const src = (await pool.query(`SELECT * FROM news_source WHERE id = $1`, [id])).rows[0];
+    const clustering = app.get(NewsClusteringService);
+    const place = clustering.place.bind(clustering);
+    const spy = vi
+      .spyOn(clustering, 'place')
+      .mockRejectedValue(new Error('connection refused'))
+      .mockImplementationOnce(place);
+    const report = await service.fetchSource(src);
+    expect(spy).toHaveBeenCalledTimes(6);
+    spy.mockRestore();
+    expect(report).toMatchObject({ itemsSeen: 7, itemsWritten: 1 });
+    expect(report.partial).toContain('connection refused');
+    expect((await fetches(id)).rows).toMatchObject([
+      { status: 'partial', items_seen: 7, items_written: 1 },
+    ]);
   });
 
   it('fails the run when every item fails, as when the database is away (T-2396)', async () => {

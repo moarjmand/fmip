@@ -1529,4 +1529,4 @@ Accepted · 2026-12-28 · T-2396 · From the review of T-2298
 
 **Rejected.** *A command for the 41 alone*: the next cause would leave others. *Placing on the feed's next reading of the item*: most of the 41 have left their feeds.
 
-**Consequences.** A joined story's own address stops answering, as it does for any joined story; an editor's marks on it would go with it (none of the 41 has any). A publisher with one bad item shows as partial, not failed, on the news sources page, and its other stories appear. A follower who asked for transfer or injury news is not told of a story whose item failed after its words were written.
+**Consequences.** A joined story's own address stops answering, as it does for any joined story; an editor's marks on it would go with it (none of them is hidden, marked breaking, typed or under debate; counted 2026-12-28). A publisher with one bad item shows as partial, not failed, on the news sources page, and its other stories appear. A follower who asked for transfer or injury news is not told of a story whose item failed after its words were written.

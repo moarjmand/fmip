@@ -252,6 +252,27 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('gnews ingest
     expect((await filed(id)).rows.map((r) => r.headline)).toEqual([`Guarded 2 ${RUN}`]);
   });
 
+  it('stops after five failures in a row and keeps what it had written (T-2396)', async () => {
+    const id = await aggregator();
+    transport.answer(
+      Array.from({ length: 7 }, (_, n) => ({
+        title: `Away ${n} ${RUN}`,
+        url: `https://away-${RUN}.example/a/${n}`,
+        source: { name: `Away ${RUN}`, url: `https://away-${RUN}.example` },
+      })),
+    );
+    const gnews = service['gnews'];
+    const publisher = gnews.publisher.bind(gnews);
+    const spy = vi
+      .spyOn(gnews, 'publisher')
+      .mockRejectedValue(new Error('connection refused'))
+      .mockImplementationOnce(publisher);
+    const report = await service.run(ON, id);
+    expect(spy).toHaveBeenCalledTimes(6);
+    spy.mockRestore();
+    expect(report).toMatchObject({ itemsSeen: 7, itemsWritten: 1 });
+  });
+
   it('does not write a page another source already carries', async () => {
     const id = await aggregator();
     const feed = await pool.query<{ id: string }>(

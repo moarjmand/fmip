@@ -96,8 +96,10 @@ export class NewsIngestionService {
    */
   async placeLeftOver(): Promise<number> {
     let placed = 0;
+    let at: string | null = null;
     try {
       for (const articleId of await this.store.leftOver(LEFT_OVER_AFTER, LEFT_OVER_BATCH)) {
+        at = articleId;
         // An earlier one of this list may have joined its story and given it an original: then it
         // stays there, and only what it names is linked. Moved on, it would leave that one behind.
         const alone = await this.store.isLeftOver(articleId);
@@ -108,6 +110,7 @@ export class NewsIngestionService {
     } catch (error: unknown) {
       this.log.error('a news story left over could not be placed', {
         event: 'news.left_over_failed',
+        article: at,
         placed,
         error: error instanceof Error ? error.message : String(error),
       });
