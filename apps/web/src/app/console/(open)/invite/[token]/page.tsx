@@ -44,7 +44,9 @@ export default async function ConsoleInvitationPage({
           <>
             <h1 className="text-lg font-bold">
               {t(
-                <>ساخت حساب کنسول برای {invitation.data.display_name}</>,
+                <>
+                  ساخت حساب کنسول برای <Own>{invitation.data.display_name}</Own>
+                </>,
                 <>
                   Create a console account for <Own>{invitation.data.display_name}</Own>
                 </>,

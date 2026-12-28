@@ -991,7 +991,7 @@ function Next({
               <>
                 پرسش باز روی میز تصمیم:{' '}
                 <Link href="/decisions" className="text-accent underline">
-                  {d.title}
+                  <Own>{d.title}</Own>
                 </Link>
               </>,
               <>
