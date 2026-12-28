@@ -1502,6 +1502,23 @@ Accepted · 2026-12-27 · T-2370 to T-2378 · Follows D-340, D-357, D-454, D-575
 
 **Links only at the start:** the sites of FotMob, OneFootball, the BBC, ESPN and Flashscore, and every X account, whose terms also restrict copying by hand. The page's row says who read which terms and when, and changing it is audited.
 
+## D-640 — Matches put off from earlier rounds stand over the round a league's page opens on
+
+Accepted · 2026-12-28 · T-2393 · Amends D-497 (point 1, and what it calls a round played) · From the walk's finding qa-2026-12-28-01
+
+**Context.** D-497 opens a league's page on the round the season is in, and leaves the matches of a round it has moved past in that round. On 28 December 2026 the Persian Gulf Pro League's page therefore opened on Matchweek 18, on 12 January, while two matches of Matchweek 13 were a day away: they were on the scores page and the home page, and on the league's own page only behind the rounds' menu.
+
+**Decision.**
+1. The page still opens on D-497's round. Over it, on the Overview and on the Matches tab's Upcoming, a card lists the matches of the rounds moved past that are being played, or are to come before the first match to come of the rounds that are not. Each day and round is a heading; the row and the model's bar are the round's own (D-378).
+2. A match with no new date, one awaiting an update, and one to be played after the next match of the rounds not moved past are not in it: they are in their own round, as before.
+3. The round shown is never in the card, since it lists its own matches. Another round the reader picks stands alone. With no such match there is no card and no sentence.
+4. A later round moves the season past the ones before it only when it has at least half as many results as the stage's rounds commonly have matches (their median, so one unusually large round changes nothing). D-497 asked for one result with nothing left to come, so one match brought forward, its round stored with it alone or with the rest postponed, would have headed whole ordinary rounds "Rearranged matches".
+5. While a match of a round moved past and one of a round that is not are both being played, the page opens on the second, its header names that one, and the card holds the first. D-497 opened on the first of the two in the season's order, and the other was on neither list.
+
+**Rejected.** *Opening on the earliest match's round*: D-497 left that for its reasons, a page headed "Matchweek 11" in December. *A line saying "2 matches come sooner"*: it names the lack and sends the reader to a menu for the matches. *Mixing them into the round's list*: a match would stand under a round it is not of.
+
+**Consequences.** Up to one more request for forecasts on a page with such a card.
+
 ## D-641 — A headline cut inside a hyphenated word is told by its address
 
 Accepted · 2026-12-28 · T-2394 · Amends D-561 (point 4, and its last consequence but one) · From the walk's finding qa-2026-12-25-01
@@ -1513,7 +1530,7 @@ Accepted · 2026-12-28 · T-2394 · Amends D-561 (point 4, and its last conseque
 2. "Ex" or "non" as the last word is taken for a cut without the address's word, unless the address ends there as well.
 3. A pair that also stands in a plain sentence ("stand in", "sell out") is not listed: a cut headline that stays is a smaller fault than a whole one that goes.
 
-**Rejected.** *Every headline whose address goes on*: 742 of 7,937 do, most of them whole headlines with a site's own code or a longer address. *A list of hyphenated words from a dictionary*: most first halves are whole words.
+**Rejected.** *Every headline whose address goes on*: most such headlines are whole, with a site's own code or a longer address. *A list of hyphenated words from a dictionary*: most first halves are whole words.
 
 **Consequences.** Of the 7,937 English headlines of the 40 days to 28 December, fifteen more are left out, each read: fourteen are plainly cut, and one ("... sparks worries for ex") could be read as whole. A cut that neither a listed pair nor the address shows stays in the list.
 
@@ -1525,7 +1542,7 @@ Accepted · 2026-12-28 · T-2395 · Amends D-567 (point 5, and its consequence o
 **Context.** D-567 records whether a network can be posted to when the job is about to send an approved post. On 27 December 2026 at 16:25Z Buffer had no usable X channel, and the console said so. The channel was reconnected, but no post was approved after that, so nothing asked again: the console went on saying that X was not connected, and the maintainer reported it.
 
 **Decision.**
-1. While a network's record names a fault, the job asks again two hours after the last look, with or without a post to send, and while sending is stopped: reading the channels posts nothing. A look Buffer does not answer counts as one. A network with nothing against it is asked about as before, only before a post.
+1. While a network's record names a fault, the job asks again two hours after the last look, with or without a post to send, and while sending is stopped: reading the channels posts nothing. A look of this kind that Buffer does not answer counts as one; before a post it is still tried again every quarter of an hour, as before. A network with nothing against it is asked about as before, only before a post.
 2. The account's organizations are kept for a day, so reading the channels is one request, not two. The list of channels is kept for an hour, as before.
 3. The record's last look is the time the channels were read, not the time the kept list was looked at.
 4. The console's message says that it is looked at again about every two hours and goes by itself.
@@ -1534,7 +1551,7 @@ Accepted · 2026-12-28 · T-2395 · Amends D-567 (point 5, and its consequence o
 
 **Rejected.** *Every half hour*, this change's first version: in a simulated month with X at fault the 2,000 were gone on day 22, and Instagram stopped too (the review of 2026-12-28). *Asking when the page is opened*, as in D-567: a visit would spend the account's requests. *A button to look now*: a route, an audit row and a limit of its own; it can be added if two hours are too long.
 
-**Consequences.** A channel reconnected in Buffer is seen within about two hours, or within an hour when an approved post waits. A network that breaks while nothing is approved is still found only at the next post.
+**Consequences.** A channel reconnected in Buffer is seen within about two hours (140 minutes at most in the review's trials), or within an hour when an approved post waits; one connected under another Buffer organization, within a day. While Buffer has set a pause, or does not answer, the console's last look can be older than that. A network that breaks while nothing is approved is still found only at the next post.
 
 ## D-643 — One news item's error is its own, and a story left without its place is placed later
 
@@ -1551,3 +1568,18 @@ Accepted · 2026-12-28 · T-2396 · From the review of T-2298
 **Rejected.** *A command for the 41 alone*: the next cause would leave others. *Placing on the feed's next reading of the item*: most of the 41 have left their feeds.
 
 **Consequences.** A joined story's own address stops answering, as it does for any joined story; an editor's marks on it would go with it (none of them is hidden, marked breaking, typed or under debate; counted 2026-12-28). A publisher with one bad item shows as partial, not failed, on the news sources page, and its other stories appear. A follower who asked for transfer or injury news is not told of a story whose item failed after its words were written.
+
+## D-644 — A machine-written match summary is not shown until its sentences are checked
+
+Accepted · 2026-12-28 · T-2399 · Amends the gate of T-411 (D-070 stands); takes effect with the maintainer's yes to the deploy
+
+**Context.** Since October a language model has written a short report after each match, and a gate published it when every name and every number in it was in the record. The gate never asked what was said *with* them. On 28 December 2026 the twelve texts published in the last fourteen days were read against their records. Ten say something their record contradicts: Juventus v Monza, 1–2, is told as a 2–1 win for Juventus; corners of 8–2 are given to the wrong side; players who went off are said to have come on; a 1–1 is called restoring a two-goal lead. An eleventh praises the defence of a side that conceded in the second minute. The gate also turned down 238 of the 250 texts, many for a possessive ("Gent’s") or for two names side by side, so a match page almost never had one. A gate rewritten to read names properly passed 147 of the 238, and the six of those read had the same mistakes.
+
+**Decision.**
+1. No text of a prompt is shown until a person has read that prompt's texts against their records. The prompts that passed are listed in the code (`SHOWN_PROMPTS`); today the list is empty, so the 98 published texts are no longer served. Their rows stay as they are.
+2. The model is not asked by itself while the current prompt is not in the list. An editor may still ask for one match: the text is stored as held back, which is how a new prompt or model is tried.
+3. The reader sees the sentence already on most match pages, that there is no written summary; an editor sees that the draft was held back. A prompt's version stands for its model too: another model takes a new version.
+
+**Rejected.** *Correcting the gate for possessives alone*: it would have put about ten times as many wrong texts on the site. *Checking the result only*: the winner was wrong once in twelve, other statements in nine more. *Deleting the texts*: versions are immutable, and they are the evidence. *A reason of its own in the answer*: the web still serving while a release replaces it fails on a reason it does not know, so the page of every finished match would have broken for about a minute (the review of 2026-12-28).
+
+**Consequences.** No match page has a written report for now. The tokens of about eighteen texts a day are saved. What could replace it is a report put together by rule from the timeline, which cannot say what the record does not, or a stronger model tried as in point 2; neither is decided here. Before any trial the record must say which player came on and which end of the recent form is the newest: today it says neither, so no model could know.

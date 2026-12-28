@@ -17,6 +17,7 @@ import {
 import { t } from '../i18n/messages';
 import { demonstrationTitle, isDemonstrationData } from './demonstration';
 import { DESCRIPTION_LIMIT } from './match-meta';
+import { clubClaim } from './player';
 import { resultLine } from './scores';
 import { isSiteNoindex } from './site-noindex';
 import { CARD_SIZE, cardAlt } from './share-card';
@@ -391,10 +392,14 @@ export function competitionJsonLd(
 
 export function playerJsonLd(
   locale: string,
-  page: Pick<PlayerPage, 'person' | 'current_spell'>,
+  page: Pick<PlayerPage, 'person' | 'club' | 'current_spell'>,
   origin = siteUrl(),
 ): JsonLd {
   const p = page.person;
+  // A club known only from a line-up is no membership (T-2403): the header says
+  // what names it, and this record has no place to.
+  const claim = clubClaim(page);
+  const club = claim !== null && claim.basis !== 'lineup' ? claim.team : null;
   return {
     '@context': CONTEXT,
     '@type': 'Person',
@@ -408,9 +413,7 @@ export function playerJsonLd(
     ...(p.height_cm !== null
       ? { height: { '@type': 'QuantitativeValue', value: p.height_cm, unitCode: 'CMT' } }
       : {}),
-    ...(page.current_spell !== null
-      ? { memberOf: team(locale, page.current_spell.team, origin) }
-      : {}),
+    ...(club !== null ? { memberOf: team(locale, club, origin) } : {}),
   };
 }
 
@@ -469,6 +472,33 @@ export function competitionBreadcrumbJsonLd(
     ? `/competition/${c.id}`
     : `/competition/${c.id}?season=${page.season.id}`;
   return trail(locale, [{ name: c.name, path }], origin);
+}
+
+/** Home, the team (T-2403). It plays in several competitions, so none of them is said to hold it. */
+export function teamBreadcrumbJsonLd(
+  locale: string,
+  t: Pick<TeamPage['team'], 'id' | 'name' | 'localised_name'>,
+  origin = siteUrl(),
+): JsonLd {
+  return trail(locale, [{ name: t.localised_name ?? t.name, path: `/team/${t.id}` }], origin);
+}
+
+/** Home, the club the page's header leads to when it names one, the player (T-2403). */
+export function playerBreadcrumbJsonLd(
+  locale: string,
+  page: Pick<PlayerPage, 'person' | 'club' | 'current_spell'>,
+  origin = siteUrl(),
+): JsonLd {
+  const p = page.person;
+  const club = clubClaim(page)?.team ?? null;
+  return trail(
+    locale,
+    [
+      ...(club !== null ? [{ name: club.name, path: `/team/${club.id}` }] : []),
+      { name: p.localised_name ?? p.known_as ?? p.full_name, path: `/player/${p.id}` },
+    ],
+    origin,
+  );
 }
 
 /**

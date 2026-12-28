@@ -17,6 +17,7 @@ import { type SecretBox, SOCIAL_SECRET_BOX, secretBoxFromEnv } from './internal/
 import { PostgresSocialPostStore } from './internal/social-post-store';
 import { PostgresSocialVideoStore } from './internal/social-video-store';
 import { IntelligenceModule } from '../intelligence/intelligence.module';
+import { LocalisedNamesModule } from '../localised-names/localised-names.module';
 import { PostgresSocialGenerationStore } from './internal/social-generation-store';
 import { PostgresSocialDayStore } from './internal/social-day-store';
 import { PostgresSocialUsageStore } from './internal/social-usage-store';
@@ -145,6 +146,7 @@ export class SocialPublishingHealthController {
     FailureCountsModule,
     CatalogModule,
     IntelligenceModule,
+    LocalisedNamesModule,
   ],
   controllers: [SocialPublishingHealthController, SocialConsoleController, SocialVideoController],
   providers: [
