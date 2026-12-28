@@ -24,9 +24,12 @@ function first(value: unknown): string | undefined {
   return typeof v === 'string' && v.trim() !== '' ? v.trim() : undefined;
 }
 
-/** Collapses runs of whitespace; the store folds accents and case itself. */
+/**
+ * Collapses runs of whitespace; the store folds accents and case itself. A
+ * control character (a NUL is an error to Postgres) counts as whitespace.
+ */
 export function normaliseQuery(raw: string): string {
-  return raw.trim().replace(/\s+/g, ' ');
+  return raw.replace(/[\s\p{Cc}]+/gu, ' ').trim();
 }
 
 export function parseSearchQuery(raw: Record<string, unknown>): ParsedSearchQuery {
@@ -34,6 +37,8 @@ export function parseSearchQuery(raw: Record<string, unknown>): ParsedSearchQuer
   const q = normaliseQuery(first(raw.q) ?? '');
   if (q.length < QUERY_MIN_LENGTH) fields.q = `Type at least ${QUERY_MIN_LENGTH} characters.`;
   else if (q.length > QUERY_MAX_LENGTH) fields.q = `At most ${QUERY_MAX_LENGTH} characters.`;
+  // No name is made of signs alone, and "%%" is a prefix of nothing (T-2406).
+  else if (!/[\p{L}\p{N}]/u.test(q)) fields.q = 'Type a letter or a number.';
 
   let types: SearchType[] = [...SEARCH_TYPES];
   const rawTypes = first(raw.types);

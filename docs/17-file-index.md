@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3389), grouped by folder, with one line on
+Every file in the repository (3390), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -146,7 +146,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/robots`](#appsapisrcmodulesrobots) — 4
 - [`apps/api/src/modules/robots/internal`](#appsapisrcmodulesrobotsinternal) — 9
 - [`apps/api/src/modules/search`](#appsapisrcmodulessearch) — 8
-- [`apps/api/src/modules/search/internal`](#appsapisrcmodulessearchinternal) — 7
+- [`apps/api/src/modules/search/internal`](#appsapisrcmodulessearchinternal) — 8
 - [`apps/api/src/modules/server-metrics`](#appsapisrcmodulesserver-metrics) — 3
 - [`apps/api/src/modules/server-metrics/internal`](#appsapisrcmodulesserver-metricsinternal) — 3
 - [`apps/api/src/modules/social`](#appsapisrcmodulessocial) — 5
@@ -2183,6 +2183,7 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `community-search-store.ts` | Rows read past a search's limit, for the headlines D-413 and D-426 leave out (T-1818, T-1833). |
+| `prefix.ts` | What `LIKE` is given for "starts with this query" (T-2406): the query's own `%`, `_` and `\` mean themselves. |
 | `result-images.spec.ts` | Each search result's image (T-1617): the right kind per type, one read, none invented. |
 | `result-images.ts` | Each entity result's image (T-1617): a team's crest, a competition's logo, a person's photo, from our own origin (D-176) in one media read for the whole page of results; `not_supplied` where none is held (rule 3). |
 | `search-query.ts` | Parsing of `GET /search` parameters (T-038). |

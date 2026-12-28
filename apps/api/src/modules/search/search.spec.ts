@@ -22,6 +22,23 @@ describe('parseSearchQuery', () => {
     expect(parseSearchQuery({ q: 'a'.repeat(QUERY_MAX_LENGTH + 1) }).ok).toBe(false);
   });
 
+  it('refuses signs alone, in any script, and takes them beside a letter or a digit (T-2406)', () => {
+    for (const q of ['%%', '__', '\\\\', '٪٪', '％％', '--', '\u0000\u0000'])
+      expect(parseSearchQuery({ q }), q).toMatchObject({
+        ok: false,
+        fields: { q: expect.any(String) },
+      });
+    for (const q of ['100%', 'ali_r', 'گل!', '1.'])
+      expect(parseSearchQuery({ q }), q).toMatchObject({ ok: true, query: { q } });
+  });
+
+  it('takes a control character for a space', () => {
+    expect(parseSearchQuery({ q: '\u0000man\u0000\tutd\u0007' })).toMatchObject({
+      ok: true,
+      query: { q: 'man utd' },
+    });
+  });
+
   it('collapses whitespace but leaves case and accents to the database', () => {
     expect(normaliseQuery('  Real   Madrid ')).toBe('Real Madrid');
     expect(normaliseQuery('Testović')).toBe('Testović');
