@@ -323,7 +323,7 @@ describe('the two canvases (T-1872)', () => {
     // Claude's canvas keeps its seed's words and its foot.
     expect(html).toContain('پیش‌نویس زنده از وضعیت واقعی پروژه.');
     expect(html).toContain('این بوم مشاوره‌ی مالی یا حقوقی نیست.');
-    expect(html).toContain('Stadiomind · بوم مدل کسب‌وکار · بوم Claude');
+    expect(html).toContain('Stadiomind · بوم کسب‌وکار · بوم Claude');
     expect(html).not.toContain('data-testid="canvas-empty"');
   });
 
@@ -348,7 +348,7 @@ describe('the two canvases (T-1872)', () => {
     // Claude's foot and lede speak of Claude's cards only.
     expect(html).not.toContain('این بوم مشاوره‌ی مالی یا حقوقی نیست.');
     expect(html).not.toContain('پیش‌نویس زنده از وضعیت واقعی پروژه.');
-    expect(html).toContain('Stadiomind · بوم مدل کسب‌وکار · بوم هم‌تیمی');
+    expect(html).toContain('Stadiomind · بوم کسب‌وکار · بوم هم‌تیمی');
     // Every link on the tab keeps it: the filters and the language.
     expect(html).toContain('href="/canvas?canvas=teammate&amp;tag=risk"');
     expect(html).toMatch(/href="\/canvas\?canvas=teammate&amp;lang=en" lang="en" dir="ltr"/);

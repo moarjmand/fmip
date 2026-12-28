@@ -31,10 +31,10 @@ type Labels = Readonly<Record<string, Message>>;
  * News, Highlights (`HEADER_NAV`), then More (`MORE_NAV`: the leaderboard,
  * the founder's analysis and Watch). In the bar from 1024px, where More is a disclosure that drops below it; on a phone or a tablet it
  * is the list inside the header's Menu, where globals.css makes More no box
- * at all, so its links are listed with the rest. The current entry is
- * ink on the raised surface, as the Design System's header draws it
- * (`nav-entry` in globals.css); More is marked too when the page is one of
- * its own.
+ * at all, so its links are listed with the rest. The current entry is ink
+ * with the ball under it in the bar (`primary-nav` in brand.css, D-630) and
+ * on the raised surface in the Menu (`nav-entry` in globals.css); More is
+ * marked too when the page is one of its own.
  *
  * Both disclosures close when the reader chooses a link: the layout is not
  * rendered again on a client-side navigation, so an open Menu or More would
