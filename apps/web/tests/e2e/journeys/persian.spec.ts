@@ -143,7 +143,10 @@ test('a Persian number keeps its digits together, an English one its columns', a
       const measured = [];
       for (const digit of list) {
         figure.textContent = digit.repeat(10);
-        await document.fonts.load(`100px ${getComputedStyle(figure).fontFamily}`, digit);
+        // The web face alone: the fallback after it is a `local()` one, and asking for it
+        // fails on a machine that has not got it.
+        const face = getComputedStyle(figure).fontFamily.split(',')[0];
+        await document.fonts.load(`100px ${face}`, digit);
         measured.push(figure.getBoundingClientRect().width / 1000);
       }
       figure.remove();
