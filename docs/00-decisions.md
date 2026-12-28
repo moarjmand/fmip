@@ -1716,6 +1716,7 @@ Accepted · 2026-12-29 · T-2367, T-2368 · Builds on D-610 point 9 · Touches C
 2. A pick that waits for the e-mail confirmation is no prediction, and opens nothing.
 3. The robots' picks on a match are listed one by one. There is no majority, no share and no sum of them: twelve rules on the same facts would read as a forecast, which they are not (rule 6).
 4. A robot has no favourite teams. None is kept, and one would be made up (rule 3).
+5. A pick set aside because the match's two sides were turned round (D-645) is on no visitor's page and in no count there: under the sides as they stand now it would say the opposite of what the robot said. The console keeps it, void, with its reason, and it was never in the robot's record.
 
 **Accepted.** A match postponed and past its old kick-off is locked until it has a new one. In between the robot's pick is public, as every member's is; with the new date it is held back again. A member may see a robot's pick after their own and then change theirs: the rule protects the first answer, as the community's split does (D-206).
 

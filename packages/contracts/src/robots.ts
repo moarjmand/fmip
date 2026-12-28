@@ -109,7 +109,8 @@ export interface RobotResponse {
 export interface MatchRobotsResponse {
   generated_at: string;
   /**
-   * `none`: no robot that is shown has picked it. `held`: some have, and this
+   * `none`: no robot that is shown has picked it, or no robot is shown at all;
+   * then nobody looks whether there is such a match. `held`: some have, and this
    * reader sees them after their own pick, or at the lock (D-610 point 9).
    */
   state: 'none' | 'held' | 'shown';
