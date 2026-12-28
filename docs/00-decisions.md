@@ -1272,14 +1272,13 @@ Accepted · 2026-12-27 · T-2330, T-2331 · Amends D-427 point 10 (one file knew
 **Decision.**
 1. Buffer is the source. No new account, key, cost or dependency. If the stored key turns out to lack the `insightsRead` scope, the page says so, and a new key is a person's to make.
 2. Reading is a port of its own, `SocialInsightsSource`, beside `SocialPublisher`. What the two share is `internal/buffer-client.ts`: the key, one request at a time, and the pause a 429 names, which is the account's. A reading refused for its key or its permission is never held against publishing. Only `internal/buffer-*.ts` knows Buffer.
-3. It reads the posts we sent, by the reference publishing recorded, and leaves out any other. The names we keep are a closed list; an unknown one, or a value that cannot be, is left out and counted. A 0 is kept as Buffer's 0; when it may be shown as none is D-601's.
+3. It reads the posts we sent, by the reference publishing recorded, and leaves out any other. A reading under way when a person turns reading off ends within its ten requests and keeps nothing. The names we keep are a closed list; an unknown one, or a value that cannot be, is left out and counted. A 0 is kept as Buffer's 0; when it may be shown as none is D-601's.
 4. Each reading is a new row with the time Buffer took it (rule 5's way, for the same reason: what a post had on its seventh day must stay readable). Reading happens on a job of its own, at most every eleven hours and 40 requests a day, and never while the page is opened.
 5. Reading is off until a person turns it on in the console, with a reason, audited; turning it off is as easy, and one action deletes everything read. Buffer's API terms (read 2026-12-27) keep performance data out of public pages and other services, and ask for every copy to be deleted when the agreement ends. The figures are therefore shown on the console alone, never in a finding, a public page or this repository.
 
 **Rejected.** *Instagram's own API*: more metrics and the followers, for a new app, a review and a token to keep; it can be added behind the same port. *X's API*: paid. *Reading when the page is opened*: a person's visit would spend the account's requests and could pause publishing. *A row overwritten each day*: posts could only be compared at whatever age they happen to be.
 
 **Consequences.** Migration `1765901980000`. X may supply little: Buffer says X does not report impressions through its API, and the page says "not supplied" there. The followers are not in it (T-2333).
-
 
 ## D-592 — Sign-ups are closed from the console, and opened with the console password
 
@@ -1326,3 +1325,61 @@ Accepted · 2026-12-27 · T-2400 · Supersedes D-262's wordmark and mark in the 
 **Rejected.** *The logo as a picture file for each theme*: a request more, and a flash when the theme changes. *The seats as markup*: 20 KB in every page; they are masks a page asks for only where they are drawn. The logo is markup all the same, 3 kB of it in the header, because it follows the theme; the footer points at the header's paths instead of repeating them. *A second header for the home page's phone*: every link twice for a keyboard and a screen reader.
 
 **Consequences.** The favicon, the app icons, the share cards, the social pictures and the clips still wear D-262's mark (T-2401). The origin of the drawing and the likeness to other marks are open questions on the decision desk (d-2026-12-27-03 to -05, -07, -08): a changed letter or ball changes `brand-logo.tsx` alone.
+
+## D-601 — How our posts' counts are read against each other: few claims, each with its posts
+
+Accepted · 2026-12-27 · T-2332 · Builds on D-600 · Asked of the growth analyst, the social editor and the business adviser on the same day
+
+**Context.** We publish a handful of posts a day and have published a few dozen. At that size a mean is one lucky post, a "best hour" is noise, and a page of such figures teaches the wrong lesson. Two groups of our posts also tend to differ in several ways at once: so far every clip was a preview and every card a result. And the counts come with a trap (D-600): a 0 may mean "not reported".
+
+**Decision.**
+1. **One count a network, never pooled.** Instagram's posts are compared by the people they reached, X's by times shown. Every other count is shown beside it and ranks nothing.
+2. **At one age.** A post is compared by its count as first read on its seventh or eighth day. Younger, it is "still counting" with the date it will be ready; first read later, it is "late" and shown but never compared.
+3. **Medians, and how often one beats the other.** Five posts before a middle is given. Eight a side before a direction, said in words, by a ratio or by which stands first, and then only when the middle is at least 1.3 times the other's, seven of ten pairs agree, and both hold without each side's best post. Twelve a side, three of four pairs and no other difference before it becomes a suggestion.
+4. **What else differs is named.** Two groups whose mix of format, moment, time of day, day, match or period is more than about a third apart, or of which one is mostly one competition, are "different in more than one way": the page then asks for the missing mix instead of naming a winner.
+5. **A 0 is shown as none** only for an action (a like, a save), on a post somebody is known to have seen, when the network gave that count for another post of ours like it in the last 30 days, and the post never had more. Otherwise it is "0, or not reported", and a group with more than a quarter of those has no middle.
+6. **A missing count says why**: the network does not offer it, it has not been counted yet, it should have been and was not (two days), the service does not list the post, or we never asked. Never 0, never an estimate.
+7. **The way to publication is counted in stories** (one match and one thing said of it) by the week of the first draft, and an approved post that ended unpublished gets one cause from what was recorded: approved when no publishing time was left, every time after it taken by others, the day's limit as it was that day, the network not connected, publishing stopped by a person, the forecast changed, a check, the network's refusal. Nothing that happened after the post's end is a cause, and an age is counted to the moment we read, not to today. When a time was free and none of these is on record, it says so.
+8. **A suggestion is only shown.** Each says what it rests on and how many posts, a person decides, and nothing in the publisher reads this module.
+
+**Rejected.** *An engagement rate*: a ratio of two small numbers, one of which may be a false 0. *A best-time chart and a ranking of competitions*: months away from enough posts. *Significance tests*: a p-value on eight posts chosen by hand says more than it knows. *Changing the order or the limits by what was learned*: the maintainer asked for suggestions a person accepts.
+
+**Consequences.** On the first day nearly every comparison says "too few posts" and how many are missing; what the page can say at once is how approved posts are lost. The thresholds are constants in the contract, so the page can state them.
+
+## D-602 — What we learn from our posts is written down by a person: marks, experiments and followers
+
+Accepted · 2026-12-27 · T-2333 · Builds on D-600 and D-601 · The maintainer asked for a page to "get feedback from and improve by"
+
+**Context.** Counts say how a post was received, never why, and with a few posts a day most comparisons stay "too few" for weeks. What the two people who approve the posts see at once (a caption that cannot be read on a phone, a match nobody follows) was kept nowhere, and a change was made with nothing written before it, so nobody could say later whether it helped. The followers are in no source we have.
+
+**Decision.**
+1. **A mark**: on a published post each console person may say *good* or *weak*, one thing that made it so from a closed list (the match, the angle, the caption, readability on a phone, a clip's pace, the timing, a wrong or old fact) and a note. One a person a post; changed or taken back by that person alone. Two people may disagree, and both marks are shown.
+2. **An experiment**: one change on one network, from a day to a day (one to eight weeks), with what is expected. It is written before its first day (tomorrow at the earliest, so no post already sent is of it), and what was written never changes, by a trigger in the database: an expectation adjusted afterwards proves nothing. One at a time a network, and until it is ended with a conclusion the page offers no other change there, since two at once cannot be told apart.
+3. **Its result** is worked out when the page is read, never stored: its posts against those of as many days before it (28 at most), at seven days of age and by D-601's own rules, so "too few posts" and "no clear difference" are results too. Posts that went out and have no count at that age are said to be that, not too few, and whatever else differs between the two sides (format, moment, time of day, competition) is named beside the result. It can be read nine days after its last day. The page says "after", never "because of": the matches changed as well.
+4. **Followers** are typed by a person from the network's own page, a number a network a day, up to a week back; typed again, it is corrected. Counts only, and nobody's name is ever asked for.
+5. **The switch and the deletion of D-600** are here: reading is turned on or off with a reason; one action deletes every reading and turns reading off in the same transaction, holding the switch so a run under way keeps nothing. The runs stay: they hold what we asked. An experiment loses its result with the readings it was made of. The nightly off-site backups keep what was deleted for as long as any backup is kept (90 days); after a restore the deletion is done again.
+6. Every one of these is one transaction with its row in `console_audit` (who, when, why, the value before), under names of its own (`social_learning.*`), so a day of marking old posts does not push approvals off the social tab's trail. Marks, experiments and followers share a ceiling of 60 writes a person an hour; the switch and the deletion have none, so stopping is never refused.
+7. **None of it changes what is posted.** No route here writes to publishing's tables or settings, and publishing reads none of these.
+
+**Rejected.** *Marks as a score that orders the queue*: two people's taste would become a rule nobody decided. *A result kept when the experiment ends*: a second copy of figures the agreement may ask us to delete. *Instagram's API for the followers*: D-600. *A split test*: both halves would need the same match and the same hour, and we post one of each.
+
+**Consequences.** Migration `1765901981000`. The ceiling is counted by `overCeiling` of `console-acting` (D-591), as the console's other writes are.
+
+## D-603 — The page on how the posts were received: first what to do, then the evidence, then each post
+
+Accepted · 2026-12-27 · T-2334 · Builds on D-600 to D-602 and D-584 · Asked of the designer, the growth analyst and the social editor on the same day
+
+**Context.** Two people approve the posts, mostly on a phone, a few minutes at a time. An analytics page usually opens on totals and lines, and leaves "so what?" to its reader. With a few dozen posts the totals say little, and the largest loss we can see today is before a post is ever published.
+
+**Decision.**
+1. **`/social/analytics`, a page of its own** beside the approval queue and linked from its tabs, not a tab: it is read weekly, the queue daily, and it has its own read of the API. Opening it never asks Buffer, and there is no refresh button: the page says that Buffer is read once or twice a day, and when it last was.
+2. **In the order a person asks.** Can I trust the numbers (on, off, refused, older than two days, each in words)? Then **what to try next**, so that a phone's first screen says what to do, with links to the posts and the forms beside it. Four numbers of our own work follow: published, approved and never published, the wait for an approval, waiting now; then **why approved posts did not go out** and the same work week by week. Only then how each post was seen, what is seen more and the list of posts. What a person writes comes after the evidence, and the switch of reading, touched once or twice a year, last.
+3. **Every post is drawn, no average line.** One plot a network with its own scale: a circle for a card, a diamond for a clip, hollow while it has no seventh-day count, a dashed middle only from five comparable posts. The shape and the fill carry it, never a colour alone; the list under it is the same data as a table. Teal stays the model's and amber a warning's.
+4. **A comparison is a question with its posts under it**: both groups on one scale, then one sentence saying what they allow. One with too few posts is a line with how many it has, not a chart.
+5. **A post has an address** (`?post=`): its sheet opens under its own line without a script, with every count the network gives, those it does not named as "not supplied", a 0 that may mean "not reported" said so, its count at days 1, 3 and 7, whether it is still counted, and a link to it on the network.
+6. **Nothing invented to fill a space.** The first day's page says what is off and what is not there yet; an API that does not answer gives one sentence and no zeros; weeks from before any approval show a dash.
+7. **Both languages from the start** (D-584), with the page's words in tables of its own (`social-insights-words.ts`). Time runs left to right on the plots in both.
+
+**Rejected.** *A best-hour heat map and a ranking of competitions*: with our number of posts most cells hold none or one (D-601). *One score a post*: it would hide which count is missing. *Both networks on one axis*: people reached and times shown are different things.
+
+**Consequences.** The page shows figures that Buffer's terms keep off public pages: it is behind the console's session, marked `no-store`, and no screenshot of it goes in this repository. T-2335 adds the forms to the same page.
