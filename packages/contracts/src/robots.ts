@@ -95,7 +95,7 @@ export interface RobotResponse {
   /**
    * Its picks on matches still open that this reader has not picked themself:
    * a robot's pick is shown to a member after their own, and to everyone at
-   * the lock (D-610 point 9), so that it never leads one.
+   * the lock (D-610 point 9), so that it leads nobody's first pick.
    */
   withheld: number;
   page: number;

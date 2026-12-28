@@ -39,9 +39,9 @@ export function rankRobots(robots: readonly RobotView[]): {
   };
 }
 
-/** How a robot's pick stands, in the words a member's own has. */
+/** How a robot's pick stands: the words a member's own has, but a robot never changes one. */
 export function robotStanding(result: RobotCall['result'], open: boolean): MessageKey {
-  if (result === null) return open ? 'history.settlement.open' : 'history.settlement.awaiting';
+  if (result === null) return open ? 'robotProfile.ahead' : 'history.settlement.awaiting';
   if (result.kind === 'void') return 'history.settlement.void';
   if (result.score_right) return 'history.settlement.exact';
   return result.outcome_right ? 'history.settlement.correct' : 'history.settlement.wrong';

@@ -156,7 +156,7 @@ describe('a robot’s page', () => {
     const ahead = pick({ result: null }, 'scheduled');
     ahead.match.kickoff_at = '2999-01-01T00:00:00.000Z';
     answer({ picks: [ahead] });
-    expect(words(await page())).toContain('Open until kick-off');
+    expect(words(await page())).toContain('Not started yet');
     answer({ picks: [pick({ result: null }, 'live')] });
     expect(words(await page())).toContain('Awaiting result');
     answer({ picks: [pick({ result: { kind: 'void' } }, 'cancelled')] });
@@ -180,7 +180,8 @@ describe('a robot’s page', () => {
     expect(said).toContain('12 of 30 finished picks');
     expect(said).not.toContain('75%');
     expect(said).toContain('not predicting at the moment');
-    expect(said).toMatch(/1 earlier version of its rule Old rule\./);
+    expect(said).toContain('With fewer than 30 finished picks');
+    expect(said).toMatch(/1 earlier version of its rule Old rule\. From 29 December 2026/);
   });
 
   it('has a page for each twenty picks', async () => {

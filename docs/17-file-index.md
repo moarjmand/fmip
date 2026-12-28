@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3478), grouped by folder, with one line on
+Every file in the repository (3480), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -336,7 +336,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/sitemaps`](#appswebsrcappsitemaps) — 1
 - [`apps/web/src/app/social-card/[id]/card.png`](#appswebsrcappsocial-cardidcardpng) — 1
 - [`apps/web/src/app/social-videos/[id]/[file]`](#appswebsrcappsocial-videosidfile) — 1
-- [`apps/web/src/components`](#appswebsrccomponents) — 370
+- [`apps/web/src/components`](#appswebsrccomponents) — 372
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
@@ -3233,7 +3233,7 @@ machine, `docs/18-handover.md`.
 | `match-pick.spec.tsx` | The pick on the match page (T-1739, D-360): which state the card shows for a guest and a member, before and after kick-off; what `?pick=` marks; the guest's words; and when the phone's bar is rendered and what it says. |
 | `match-pick.tsx` | The reader's pick on the match page (T-1739, D-360; boards P1-3a and P1-3b), two server components and no script of their own. |
 | `opengraph-image.tsx` | The card a chat app shows for a match link (T-520; A10 "Matchday poster", T-1723): the crests and teams, the score or the kick-off, and the statistical model's forecast from before kick-off. |
-| `page.tsx` | The match centre page (blueprint 4.2, T-034). |
+| `page.tsx` | The match, asked once per request: the metadata and the page share the answer (T-1536). |
 
 ## apps/web/src/app/[locale]/messages
 
@@ -4121,6 +4121,8 @@ machine, `docs/18-handover.md`.
 | `match-panel.spec.ts` | The public match discussion on the page (T-251). |
 | `match-panel.tsx` | The public match discussion (blueprint 10.2, T-251). **Reading is open, and the reading half renders for everybody including a signed-out visitor.** There is no branch in this file that hides the posts from anybody — th… |
 | `match-record.tsx` | The parts of the match centre that do not move during a match (T-1384, D-202): recent form, head-to-head and the season's coverage. |
+| `match-robots.spec.tsx` | The robots' picks on a match (T-2368, D-610, D-649): a fourth thing, each for itself. |
+| `match-robots.tsx` | How many stand in the open; the others are one press away. |
 | `match-row.spec.tsx` | The match row (the Design System's `MatchRow`, T-1508): status, the sides stacked home first, and the score or the model's three percentages with the receipt under the row, or a badge when there is no forecast. |
 | `match-row.tsx` | One match in a list (the Design System's `MatchRow`, T-1508, D-263): the status column, both teams stacked with home first, and at the end the score -- or, before kick-off, the model's three whole percentages over the o… |
 | `match-score-bar.spec.tsx` | The compact score bar and the sticky tab row (T-1742, D-363; boards P2-1a and P2-1b): what the bar says in each state, in English and Persian; that it is drawn from the band's own answer in the band's own render; and th… |

@@ -30,6 +30,14 @@ export function RobotSentence({
   );
 }
 
+export function RobotDay({ locale, iso }: { locale: Locale; iso: string }) {
+  return (
+    <time dateTime={iso}>
+      {formatDate(locale, iso, 'UTC', { day: 'numeric', month: 'long', year: 'numeric' })}
+    </time>
+  );
+}
+
 /** The rule in full, and since when it has read so. */
 export function RobotRuleText({ locale, rule }: { locale: Locale; rule: RobotRule }) {
   return (
@@ -39,15 +47,7 @@ export function RobotRuleText({ locale, rule }: { locale: Locale; rule: RobotRul
         {richMessage(
           message(locale, rule.version === 1 ? 'robotsPage.since' : 'robotsPage.sinceVersion'),
           {
-            date: (
-              <time dateTime={rule.since}>
-                {formatDate(locale, rule.since, 'UTC', {
-                  day: 'numeric',
-                  month: 'long',
-                  year: 'numeric',
-                })}
-              </time>
-            ),
+            date: <RobotDay locale={locale} iso={rule.since} />,
           },
         )}
       </p>

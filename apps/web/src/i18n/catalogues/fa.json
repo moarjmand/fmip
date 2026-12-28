@@ -2276,6 +2276,24 @@
     "status": "translated",
     "note": "A robot’s own page (T-2367); not yet reviewed by a translator."
   },
+  "robotProfile.ahead": {
+    "source": "Not started yet",
+    "text": "هنوز شروع نشده",
+    "status": "translated",
+    "note": "A robot’s own page (T-2367); not yet reviewed by a translator."
+  },
+  "robotProfile.from": {
+    "source": "From {date}",
+    "text": "از {date}",
+    "status": "translated",
+    "note": "A robot’s own page (T-2367); not yet reviewed by a translator."
+  },
+  "robotProfile.followed": {
+    "source": "The robots you follow come first on a match’s page.",
+    "text": "ربات‌هایی که دنبال می‌کنید در صفحه‌ی هر بازی جلوتر از بقیه می‌آیند.",
+    "status": "translated",
+    "note": "A robot’s own page (T-2368); not yet reviewed by a translator."
+  },
   "robotProfile.none": {
     "source": "It has made no pick yet.",
     "text": "هنوز پیش‌بینی‌ای نکرده است.",
