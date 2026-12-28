@@ -16,6 +16,7 @@ import { teamIds, withTeamContexts } from './internal/team-context';
 
 // The module's public surface. Other modules import from this file only.
 export {
+  hasSomethingToFind,
   DEFAULT_LIMIT,
   MAX_LIMIT,
   QUERY_MAX_LENGTH,
