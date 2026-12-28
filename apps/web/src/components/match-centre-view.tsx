@@ -1,4 +1,11 @@
-import type { CoverageModule, MatchCentre, MatchIncident } from '@fmip/contracts';
+import type {
+  CoverageModule,
+  Covered,
+  KeyPlayers,
+  MatchCentre,
+  MatchIncident,
+  MatchSummaryResponse,
+} from '@fmip/contracts';
 import { formatNumber } from '@/i18n/format';
 import Link from '@/components/ui/link';
 import { shootoutStart } from '@/lib/match';
@@ -10,7 +17,7 @@ import { NAME_WRAP, NARROW_STEPS, nameFit } from '@/lib/word-fit';
 import { formatDate, formatDateTime, localDigits } from '@/i18n/format';
 import { EntityImage } from '@/components/entity-image';
 import { FilledMessage } from '@/components/filled-message';
-import { ComingCard, type ComingItem } from '@/components/match-centre-cards';
+import { AbsentCard, ComingCard, type ComingItem } from '@/components/match-centre-cards';
 import { LiveBadge } from '@/components/ui/live-badge';
 import { FreshnessLine } from '@/components/match-freshness-line';
 import { BLEED, type BandState, ScoreBar, bandState } from '@/components/match-score-bar';
@@ -283,6 +290,7 @@ export function MatchCentreView({
   now,
   slots = {},
   hero = {},
+  absent = [],
   words,
 }: {
   centre: MatchCentre;
@@ -294,6 +302,8 @@ export function MatchCentreView({
   slots?: MatchSlots;
   /** What the page adds to the score band. */
   hero?: MatchHero;
+  /** What the page's own reads came back without, for the one line after the match. */
+  absent?: readonly PageAbsence[];
   /** The reader's words, resolved by the page on the server (T-1303). */
   words: MatchWords;
 }) {
@@ -315,47 +325,78 @@ export function MatchCentreView({
   // Before kick-off the in-play modules with nothing yet are one card
   // (T-1745, D-366), not an empty card each: `coming` is what it names.
   const coming = comingModules(centre);
-  const isComing = (id: ComingItem['id']) => coming.some((item) => item.id === id);
-  const statsComing = coming.filter((item) => item.tab === 'stats');
-  const lineupsComing = isComing('lineups');
+  // Once it is over, what has no data is one line (T-2284, D-572). One of the
+  // two lists is always empty; `named` is whichever the match is in.
+  const gone = absentModules(centre, absent);
+  const named = [...coming, ...gone];
+  const isNamed = (id: ComingItem['id']) => named.some((item) => item.id === id);
+  const statsNamed = named.filter((item) => item.tab === 'stats');
+  const lineupsNamed = isNamed('lineups');
   // A tab whose every module is in that card holds, on a phone, a copy of the
   // card for its own modules and nothing else. From 768px the copy is not
   // drawn, so the tab's section is lifted to stand directly above the
   // Summary's card: its jump link then lands on the card that names it.
-  const statsLifted = statsComing.length === 3;
-  const playersComing = isComing('player_statistics') && isComing('expected_goals');
+  const statsLifted = statsNamed.length === 3;
+  const playersNamed = isNamed('player_statistics') && isNamed('expected_goals');
+  // The sides' statistics alone missing: the players' tables are the Stats
+  // section, so its link never lands on an empty place.
+  const sidesGone = gone.length > 0 && isNamed('statistics') && !statsLifted;
+  // The phone's Stats tab: the line stands after the figures there are.
+  const statsGone = gone.length > 0 && statsNamed.length > 0 && (
+    <AbsentCard items={statsNamed} words={words} phone />
+  );
 
   const statsRegion = (
     <Region id="stats" tab="stats">
-      {statsComing.length > 0 && <ComingCard items={statsComing} words={words} phone />}
+      {coming.length > 0 && statsNamed.length > 0 && (
+        <ComingCard items={statsNamed} words={words} phone />
+      )}
       {/* The server's Stats cards in every state (T-1813, D-409); they leave
-          out what the coming card names. */}
-      {slots.matchStats}
+          out what the coming card or the absent line names. */}
+      {!isNamed('statistics') && slots.matchStats}
+      {playersNamed && statsGone}
+    </Region>
+  );
+  const playerStatsRegion = (
+    <Region id="player-stats" tab="stats">
+      {slots.playerStats}
+      {statsGone}
     </Region>
   );
   const lineupsRegion = (
-    <Region id="lineups" tab={lineupsComing ? 'lineups' : undefined}>
-      {lineupsComing ? (
-        <ComingCard items={coming.filter((item) => item.tab === 'lineups')} words={words} phone />
+    <Region id="lineups" tab={lineupsNamed ? 'lineups' : undefined}>
+      {lineupsNamed ? (
+        coming.length > 0 ? (
+          <ComingCard items={coming.filter((item) => item.tab === 'lineups')} words={words} phone />
+        ) : (
+          <AbsentCard items={gone.filter((item) => item.tab === 'lineups')} words={words} phone />
+        )
       ) : (
-        // The server's line-ups in every state (T-1814, D-409).
-        slots.matchLineups
+        // The server's line-ups in every state (T-1814, D-409); on a phone,
+        // then the tab's own line when the key players are missing (T-2284).
+        <>
+          {slots.matchLineups}
+          {gone.length > 0 && (
+            <AbsentCard items={gone.filter((item) => item.tab === 'lineups')} words={words} phone />
+          )}
+        </>
       )}
     </Region>
   );
   const matchFirst = opensWith(centre) === 'match';
   // The match as it went: before kick-off, the one card of what will come.
-  const played = (
-    <Panel tab="summary" id={matchFirst ? 'summary' : undefined} first={matchFirst}>
-      <Region id="timeline">
-        {coming.length > 0 && <ComingCard items={coming} words={words} />}
-        {/* The key events, from the server in every state (T-1812, D-409):
+  const played =
+    gone.some((item) => item.id === 'timeline') && !has('summary') ? null : (
+      <Panel tab="summary" id={matchFirst ? 'summary' : undefined} first={matchFirst}>
+        <Region id="timeline">
+          {coming.length > 0 && <ComingCard items={coming} words={words} />}
+          {/* The key events, from the server in every state (T-1812, D-409):
             before kick-off the coming card names them instead. */}
-        {!isComing('timeline') && slots.keyEvents}
-      </Region>
-      {slots.summary}
-    </Panel>
-  );
+          {!isNamed('timeline') && slots.keyEvents}
+        </Region>
+        {slots.summary}
+      </Panel>
+    );
 
   const panels: Record<MatchTab, React.ReactNode> = {
     summary: (
@@ -381,12 +422,12 @@ export function MatchCentreView({
             <Region id="community">{slots.community}</Region>
           </Region>
         )}
-        {matchFirst ? null : statsLifted || lineupsComing ? (
+        {matchFirst ? null : coming.length > 0 && (statsLifted || lineupsNamed) ? (
           // No box on a phone, where the tabs choose; from 768px one block
           // with no gap, the lifted sections empty above the card.
           <div className="contents md:flex md:flex-col" data-coming-anchors="">
             {statsLifted && statsRegion}
-            {lineupsComing && lineupsRegion}
+            {lineupsNamed && lineupsRegion}
             {played}
           </div>
         ) : (
@@ -394,11 +435,11 @@ export function MatchCentreView({
         )}
       </>
     ),
-    stats: statsLifted ? null : statsRegion,
+    stats: statsLifted || sidesGone ? null : statsRegion,
     lineups:
-      !lineupsComing || has('players') ? (
+      !lineupsNamed || has('players') ? (
         <Panel tab="lineups">
-          {!lineupsComing && lineupsRegion}
+          {!lineupsNamed && lineupsRegion}
           <Region id="players">{slots.players}</Region>
         </Panel>
       ) : null,
@@ -500,12 +541,27 @@ export function MatchCentreView({
           {!matchFirst && panels.stats}
           {/* The players' long tables last, so the model's card is never
               pages below the match's own (T-2281). */}
-          {!playersComing && (
-            <Region id="player-stats" tab="stats">
-              {slots.playerStats}
-            </Region>
-          )}
+          {!playersNamed &&
+            (sidesGone ? (
+              <Region id="stats" tab="stats">
+                {playerStatsRegion}
+              </Region>
+            ) : (
+              playerStatsRegion
+            ))}
           {panels.lineups}
+          {/* What this match has no data for, in one line after what it has
+              (T-2284, D-572). From 768px the Stats and Line-ups links land
+              on it when it holds all of theirs, as on the coming card. */}
+          {gone.length > 0 && (
+            <div className="contents md:flex md:flex-col" data-absent-anchors="">
+              {statsLifted && statsRegion}
+              {lineupsNamed && lineupsRegion}
+              <Panel tab="summary">
+                <AbsentCard items={gone} words={words} />
+              </Panel>
+            </div>
+          )}
           {panels.predictions}
           {panels.watch}
           {panels.discussion}
@@ -525,7 +581,7 @@ export function MatchCentreView({
             {/* The best rated, from the server (T-1814, D-409). */}
             {!matchFirst && slots.topRated}
             {/* Who will miss the match, from the server (T-1810, D-409). */}
-            {slots.availability}
+            {!isNamed('availability') && slots.availability}
             {slots.headToHead}
             <Region id="context">{slots.context}</Region>
             {slots.venue}
@@ -1084,6 +1140,108 @@ export function comingModules(centre: MatchCentre): ComingItem[] {
       return { id, title, tab, state: coverage === 'available' ? 'coming' : coverage };
     },
   );
+}
+
+/** What the page reads for itself, beside the match's payload, and found empty. */
+export interface PageAbsence {
+  id: 'key_players' | 'summary';
+  /** `delayed` where it may still come, `not_supplied` where it will not. */
+  state: 'delayed' | 'not_supplied';
+}
+
+/** How long after kick-off a summary not yet written is still tried (the API's `CATCH_UP_DAYS`). */
+const SUMMARY_DUE_MS = 3 * 24 * 60 * 60 * 1000;
+
+/**
+ * Which of the page's own reads have nothing for a match that is over
+ * (T-2284): no player figures for either side, no written summary. An editor
+ * keeps the summary's card, which says why there is none and asks for one.
+ * One the writer has not come to yet is only late, for as long as it still
+ * tries. A read that failed (`null`) is not an absence. Pure.
+ */
+export function pageAbsences({
+  fixture,
+  keyPlayers,
+  summary,
+  editor,
+  now,
+}: {
+  fixture: Pick<MatchCentre['fixture'], 'status' | 'kickoff_at'> | null;
+  keyPlayers: KeyPlayers | null;
+  summary: MatchSummaryResponse | null;
+  editor: boolean;
+  /** The server's clock, ms since epoch. */
+  now: number;
+}): PageAbsence[] {
+  const none: PageAbsence[] = [];
+  if (fixture === null || (fixture.status !== 'finished' && fixture.status !== 'abandoned'))
+    return none;
+  if (keyPlayers !== null && keyPlayers.home.data === null && keyPlayers.away.data === null)
+    none.push({ id: 'key_players', state: 'not_supplied' });
+  if (
+    fixture.status === 'finished' &&
+    summary !== null &&
+    summary.summary.data === null &&
+    !editor
+  ) {
+    const due =
+      summary.reason === 'not_generated' && now - Date.parse(fixture.kickoff_at) < SUMMARY_DUE_MS;
+    none.push({ id: 'summary', state: due ? 'delayed' : 'not_supplied' });
+  }
+  return none;
+}
+
+const PAGE_ABSENCE = {
+  key_players: { title: 'matchCentre.keyPlayers.title', tab: 'lineups' },
+  summary: { title: 'summary.title', tab: 'summary' },
+} as const satisfies Record<PageAbsence['id'], Pick<ComingItem, 'title' | 'tab'>>;
+
+/** The modules the line may name after the match, with the state each one says of itself. */
+const AFTER_PLAY = [
+  ['timeline', 'matchCentre.timeline', 'summary', (c) => c.timeline],
+  ['statistics', 'matchCentre.statistics', 'stats', (c) => c.statistics],
+  ['player_statistics', 'matchCentre.playerStatistics', 'stats', (c) => c.player_statistics],
+  ['expected_goals', 'matchCentre.expectedGoals', 'stats', (c) => c.player_expected_goals],
+  ['lineups', 'matchCentre.lineups', 'lineups', (c) => c.lineups],
+  ['availability', 'player.availability.title', 'summary', (c) => c.availability],
+] as const satisfies readonly (readonly [
+  ComingItem['id'],
+  Key,
+  ComingItem['tab'],
+  (centre: MatchCentre) => Covered<unknown>,
+])[];
+
+/**
+ * What the "Not available for this match" line names (T-2284, D-572): once
+ * the match is finished or abandoned, every module with no data, `delayed`
+ * where its own state says it may still come and `not_supplied` otherwise,
+ * then what the page's own reads came back without. Empty before that, and
+ * in play, where a module says "Not in yet" on its own card because the feed
+ * may still send it. Pure.
+ */
+export function absentModules(
+  centre: MatchCentre,
+  page: readonly PageAbsence[] = [],
+): ComingItem[] {
+  const { status } = centre.fixture;
+  if (status !== 'finished' && status !== 'abandoned') return [];
+  return [
+    ...AFTER_PLAY.flatMap(([id, title, tab, read]): ComingItem[] => {
+      const { data, coverage } = read(centre);
+      if (data !== null || coverage === 'available') return [];
+      return [{ id, title, tab, state: coverage === 'delayed' ? 'delayed' : 'not_supplied' }];
+    }),
+    ...page.map(({ id, state }): ComingItem => ({ id, ...PAGE_ABSENCE[id], state })),
+  ];
+}
+
+/**
+ * The modules one card names in place of their own: what is to come before
+ * kick-off, what is missing once it is over. The server's cards ask it too,
+ * so none is drawn twice.
+ */
+export function namedModules(centre: MatchCentre): ComingItem[] {
+  return [...comingModules(centre), ...absentModules(centre)];
 }
 
 /**
