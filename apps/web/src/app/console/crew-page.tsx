@@ -31,14 +31,15 @@ import {
   CREW_OUTCOMES,
   CREW_PATH,
   CREW_STOPPED_WORDS,
-  LANGUAGE_NAMES,
   TROUBLE_KINDS,
   contactOffer,
   crewName,
   crewOffer,
   crewSection,
+  languageWords,
   troubleWords,
 } from './crew-words';
+import { RemovalOffered, RemovalUnderWay } from './crew-removal-page';
 import { LINK } from './form-styles';
 import { Own } from './own';
 import { Figure, ReadOnly, SHOWN, STOPPED, WORKS, minutesBetween } from './robots-page';
@@ -82,6 +83,7 @@ export function CrewOverview({ data }: { data: ConsoleCrewResponse }) {
     <SiteForms send={changeCrew}>
       <SiteStale at={data.generated_at} />
       <ReadOnly acting={data.acting} />
+      {data.removal?.state === 'running' && <RemovalUnderWay removal={data.removal} />}
       <Verdict data={data} />
       <dl
         className="grid grid-cols-2 gap-2 lg:grid-cols-4 lg:gap-3"
@@ -136,6 +138,7 @@ export function CrewOverview({ data }: { data: ConsoleCrewResponse }) {
           {t('دیدن و تغییر فهرست', 'See and change the list')}
         </Link>
       </Card>
+      <RemovalOffered />
       <SiteReadAt
         words={t(
           `خوانده‌شده در ${t.when(data.generated_at)}.`,
@@ -246,9 +249,11 @@ function Verdict({ data }: { data: ConsoleCrewResponse }) {
             {members.some((one) => one.acting) && (
               <SiteChange offer={crewOffer('crew-stop', about, t)} />
             )}
-            {members.some((one) => !one.acting && one.username !== null) && (
-              <SiteChange offer={crewOffer('crew-start', about, t)} />
-            )}
+            {/* Nobody starts while what they did is being taken away. */}
+            {data.removal?.state !== 'running' &&
+              members.some((one) => !one.acting && one.username !== null) && (
+                <SiteChange offer={crewOffer('crew-start', about, t)} />
+              )}
           </div>
         )}
       </div>
@@ -459,7 +464,7 @@ function Twenty({ members }: { members: readonly ConsoleCrewMember[] }) {
                   </Link>
                 </th>
                 <td className={`${cell} hidden text-muted md:table-cell`}>
-                  {t(LANGUAGE_NAMES[one.language])}
+                  {languageWords(one.language, t)}
                 </td>
                 <td className={`${cell} hidden text-muted sm:table-cell`}>
                   {t.or(CREW_MISSIONS[one.mission], one.mission || '—')}
@@ -595,7 +600,7 @@ function Persona({
     );
   const facts = [
     [t('مأموریت', 'Mission'), t.or(CREW_MISSIONS[member.mission], member.mission)],
-    [t('زبان', 'Language'), t(LANGUAGE_NAMES[member.language])],
+    [t('زبان', 'Language'), languageWords(member.language, t)],
     [t('گرایش', 'Leans to'), t.or(CREW_LEANS[persona.lean], persona.lean)],
   ] as const;
   const named = [

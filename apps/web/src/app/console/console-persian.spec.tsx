@@ -1482,6 +1482,10 @@ describe('the Persian-only scan', () => {
       async () => render((await import('./(app)/robots/crew/contacts/page')).default()),
     ],
     [
+      'taking away what the crew did',
+      async () => render((await import('./(app)/robots/crew/removal/page')).default()),
+    ],
+    [
       'the site’s members',
       async () =>
         render((await import('./(app)/members/page')).default({ searchParams: params({}) })),
@@ -1819,6 +1823,7 @@ describe('the Persian-only scan', () => {
       './(app)/robots/crew/[name]/page',
       './(app)/robots/crew/journal/page',
       './(app)/robots/crew/contacts/page',
+      './(app)/robots/crew/removal/page',
       './(app)/server/page',
       './(app)/settings/page',
       './(app)/settings/order/page',

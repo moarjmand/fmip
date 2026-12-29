@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3586), grouped by folder, with one line on
+Every file in the repository (3592), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -295,7 +295,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/api/search/suggest`](#appswebsrcappapisearchsuggest) — 2
 - [`apps/web/src/app/brand`](#appswebsrcappbrand) — 9
 - [`apps/web/src/app/brand-card.png`](#appswebsrcappbrand-cardpng) — 1
-- [`apps/web/src/app/console`](#appswebsrcappconsole) — 156
+- [`apps/web/src/app/console`](#appswebsrcappconsole) — 160
 - [`apps/web/src/app/console/(app)`](#appswebsrcappconsoleapp) — 4
 - [`apps/web/src/app/console/(app)/[...path]`](#appswebsrcappconsoleapppath) — 1
 - [`apps/web/src/app/console/(app)/agents/[name]`](#appswebsrcappconsoleappagentsname) — 1
@@ -326,6 +326,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/console/(app)/robots/crew/[name]`](#appswebsrcappconsoleapprobotscrewname) — 1
 - [`apps/web/src/app/console/(app)/robots/crew/contacts`](#appswebsrcappconsoleapprobotscrewcontacts) — 1
 - [`apps/web/src/app/console/(app)/robots/crew/journal`](#appswebsrcappconsoleapprobotscrewjournal) — 1
+- [`apps/web/src/app/console/(app)/robots/crew/removal`](#appswebsrcappconsoleapprobotscrewremoval) — 1
 - [`apps/web/src/app/console/(app)/server`](#appswebsrcappconsoleappserver) — 1
 - [`apps/web/src/app/console/(app)/settings`](#appswebsrcappconsoleappsettings) — 1
 - [`apps/web/src/app/console/(app)/settings/order`](#appswebsrcappconsoleappsettingsorder) — 1
@@ -350,7 +351,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
-- [`apps/web/src/lib`](#appswebsrclib) — 296
+- [`apps/web/src/lib`](#appswebsrclib) — 297
 - [`apps/web/tests/e2e`](#appswebtestse2e) — 33
 - [`apps/web/tests/e2e/budgets`](#appswebtestse2ebudgets) — 1
 - [`apps/web/tests/e2e/fixtures/match-band`](#appswebtestse2efixturesmatch-band) — 14
@@ -3639,6 +3640,10 @@ machine, `docs/18-handover.md`.
 | `crew-journal.tsx` | The crew's journal on the console (T-2465, D-658): what each act was about, what came of it, and the robot's own words. |
 | `crew-page.spec.tsx` | The page of the robot crew (T-2465, D-658): whether all is well, what they did, what went wrong, and the list of members they speak with. |
 | `crew-page.tsx` | The robot crew on the console (T-2465, D-658): whether all is well, what they did today, what the site refused or broke, what the language model has left, who the twenty are, and whom they may speak with. |
+| `crew-removal-form.tsx` | Taking away what the crew did (T-2466): what goes, the preview, and the number typed back. |
+| `crew-removal-page.tsx` | Taking away what the crew did (T-2466, D-658 point 9): the one that runs, or the last and a new one. |
+| `crew-removal-words.ts` | The words of taking away what the crew did (T-2466, D-658 point 9): what goes, what of members' goes with it, and what is kept. |
+| `crew-removal.spec.tsx` | Taking away what the crew did, on the console (T-2466, D-658 point 9): the preview names every count and every group, nothing begins without its number typed back, and one that runs is shown and can only be given up. |
 | `crew-words.ts` | The words of the console's page of the robot crew (T-2465, D-658), in both of its languages. |
 | `crew.fixture.ts` | The crew as the command on the server makes it, its names and voices word for word, with made-up acts, members and matches (T-2465): for the specs only. |
 | `decision-form.tsx` | One option as the form draws it: a radio card with its label, what it does, and the asker's mark. |
@@ -3925,6 +3930,12 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `page.tsx` | What all of the crew did (T-2465), the newest first. |
+
+## apps/web/src/app/console/(app)/robots/crew/removal
+
+| File | What it is |
+|---|---|
+| `page.tsx` | Taking away what the crew did (T-2466, D-658 point 9). |
 
 ## apps/web/src/app/console/(app)/server
 
@@ -4568,6 +4579,7 @@ machine, `docs/18-handover.md`.
 | `console-competitors.ts` | What the page of competitors reads (T-2376, D-620). |
 | `console-cookie.spec.ts` | The console's cookie in the browser: one only the console's own host can set (T-2418). |
 | `console-crew-actions.ts` | Stopping and starting the crew, and the list of those it may speak with (T-2465, D-658), as a server action. |
+| `console-crew-removal-actions.ts` | Taking away what the crew did, from the console (T-2466, D-658 point 9): the preview, the start with its number typed back, and giving up what is left. |
 | `console-headers.ts` | The response headers of every agents-console route (T-1881, D-340, D-341): never framed, never cached, never indexed, no referrer, and an enforced content policy that names only what the console loads. |
 | `console-host.ts` | The agents console's host (D-340): `CONSOLE_HOST`, e.g. |
 | `console-lang-action.ts` | The console's language for this browser (T-2299, D-584): a choice of display, so it needs no session and no audit. |

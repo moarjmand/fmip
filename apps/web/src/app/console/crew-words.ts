@@ -33,10 +33,14 @@ export const crewName = (
   t: ConsoleT,
 ): string => (t.lang === 'fa' ? one.display_name_fa : one.display_name);
 
-export const LANGUAGE_NAMES: Record<ConsoleCrewMember['language'], Words> = {
+const LANGUAGE_NAMES: Record<NonNullable<ConsoleCrewMember['language']>, Words> = {
   fa: { fa: 'فارسی', en: 'Persian' },
   en: { fa: 'انگلیسی', en: 'English' },
 };
+
+/** A dash where its persona does not say. */
+export const languageWords = (language: ConsoleCrewMember['language'], t: ConsoleT): string =>
+  language === null ? '—' : t(LANGUAGE_NAMES[language]);
 
 export const CREW_OUTCOMES: Record<ConsoleCrewOutcome, Words> = {
   done: { fa: 'انجام شد', en: 'Done' },

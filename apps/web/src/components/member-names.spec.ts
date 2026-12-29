@@ -306,6 +306,7 @@ describe('the web never renders a stored name or a tombstone handle directly', (
     'app/console/(app)/robots/[name]/page.tsx': ROBOTS,
     'app/console/(app)/robots/crew/[name]/page.tsx': ROBOTS,
     'app/console/crew-journal.tsx': CONSOLE_MEMBERS,
+    'app/console/crew-removal-form.tsx': CONSOLE_MEMBERS,
     'app/console/crew-page.tsx': CONSOLE_MEMBERS,
     'app/[locale]/settings/page.tsx': 'the signed-in member themself',
     'app/[locale]/register/page.tsx': 'the inviter, from a live invite link',

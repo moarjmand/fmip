@@ -47,6 +47,8 @@ export type RobotSection = `robot-${string}`;
 export type CrewSwitch = 'crew-stop' | 'crew-start';
 /** With whom they may speak. */
 export type CrewAct = CrewSwitch | 'crew-contact-add' | 'crew-contact-remove';
+/** Taking away what they did (T-2466), and leaving off what is left of it. */
+export type CrewRemovalAct = 'crew-removal-start' | 'crew-removal-give-up';
 /** One of the crew, all of them, or the list. */
 export type CrewSection = `crew-${string}`;
 
@@ -57,8 +59,8 @@ export interface SiteOffer {
   section: SiteSection | RobotSection | CrewSection;
   /** What it is about, said with the button to a screen reader; the data's own name keeps its direction. */
   about: string;
-  /** A word of the page's own action: `SiteAct` here, `RobotAct` and `CrewAct` on the robots' (T-2363, T-2465). */
-  act: SiteAct | RobotAct | CrewAct;
+  /** A word of the page's own action: `SiteAct` here, the rest on the robots' (T-2363, T-2465, T-2466). */
+  act: SiteAct | RobotAct | CrewAct | CrewRemovalAct;
   target: string;
   /** For a change that takes one back: which one, by its instant. */
   seen?: string;

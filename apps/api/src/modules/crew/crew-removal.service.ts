@@ -44,10 +44,8 @@ export type RemovalCheck =
   | { status: 'too_much' };
 
 export type RemovalStart =
-  /** `stopped`: those that acted until now, or had a session open. */
-  | { status: 'started'; id: string; stopped: string[] }
-  | { status: 'running' }
-  | { status: 'nobody' };
+  /** `acted`: those that acted until now. */
+  { status: 'started'; id: string; acted: string[] } | { status: 'running' } | { status: 'nobody' };
 
 export interface RemovalTurn {
   id: string;
@@ -222,20 +220,18 @@ export class CrewRemovalService {
     const id = rows[0]?.id;
     if (id === undefined) return { status: 'nobody' };
     // As a stop of each, with its own line on the record: what they were before is said there.
-    const stopped: string[] = [];
-    for (const name of preview.names) {
-      const made = await this.desk.stopWithin(client, name, {
-        actorId: asked.by,
-        reason: asked.reason,
-      });
-      if (made.kind === 'done') stopped.push(...made.changed);
-    }
+    const { rows: acting } = await client.query<{ name: string }>(
+      'SELECT name FROM crew_member WHERE name = ANY ($1) AND acting ORDER BY name FOR UPDATE',
+      [preview.names],
+    );
+    for (const name of preview.names)
+      await this.desk.stopWithin(client, name, { actorId: asked.by, reason: asked.reason });
     await audit(client, 'crew.removal_started', id, asked, {
       scope: preview.scope,
       names: preview.names,
       total: preview.total,
     });
-    return { status: 'started', id, stopped };
+    return { status: 'started', id, acted: acting.map((one) => one.name) };
   }
 
   /**

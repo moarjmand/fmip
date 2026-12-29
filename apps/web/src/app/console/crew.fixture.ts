@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type {
+  ConsoleCrewRemoval,
+  ConsoleCrewRemovalPreview,
   ConsoleCrewAct,
   ConsoleCrewActsResponse,
   ConsoleCrewContactsResponse,
@@ -248,5 +250,35 @@ export const crewContactsAnswer = (
       added: { at: before(60 * 48), by: 'sample_admin', reason: 'روز اول' },
     },
   ],
+  ...over,
+});
+
+export const crewRemoval = (over: Partial<ConsoleCrewRemoval> = {}): ConsoleCrewRemoval => ({
+  id: 'r1',
+  scope: 'activity',
+  names: CREW.map((one) => one.name),
+  asked: { at: before(12), by: 'sample_admin', reason: 'پایان دوره‌ی آزمایش' },
+  state: 'running',
+  held: null,
+  total: 640,
+  gone: { posts: 120, predictions: 200 },
+  finished_at: null,
+  ...over,
+});
+
+/** Everything a preview can hold, and a count this page has no word for. */
+export const crewRemovalPreview = (
+  over: Partial<ConsoleCrewRemovalPreview> = {},
+): ConsoleCrewRemovalPreview => ({
+  scope: 'activity',
+  names: CREW.map((one) => one.name),
+  gone: { predictions: 412, posts: 96, a_new_count: 2, messages: 130, polls: 0 },
+  total: 640,
+  people: { reactions: 7, votes: 3, followers: 0 },
+  groups: [
+    { id: 'g1', name: 'گروه نمونه', goes: 'person', to: 'sample_member' },
+    { id: 'g2', name: 'گروه خالی', goes: 'deleted', to: null },
+  ],
+  waits: { groups: 0, accounts: 0 },
   ...over,
 });

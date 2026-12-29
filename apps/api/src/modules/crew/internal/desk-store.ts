@@ -68,6 +68,8 @@ const DAY_OF = (where: string): string => `(
            'skipped', count(*) FILTER (WHERE a.status = 'skipped'))
     FROM crew_action a WHERE a.day = ${TODAY}${where})`;
 
+const LANGUAGES = ['en', 'fa'] as const;
+
 function wholePersona(name: string, stored: Record<string, unknown>): Persona | null {
   try {
     return readPersona(name, stored);
@@ -143,7 +145,7 @@ export class CrewDeskStore {
         display_name: text('display_name', row.name),
         display_name_fa: text('display_name_fa', row.name),
         whole: persona !== null,
-        language: persona?.language ?? 'en',
+        language: LANGUAGES.find((one) => one === row.persona['language']) ?? null,
         mission: text('mission', ''),
         acting: row.acting,
         shown: row.shown,
