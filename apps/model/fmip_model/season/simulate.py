@@ -152,6 +152,7 @@ class _Table:
         )
         self.pair_points = np.zeros((size, n, n), dtype=np.int64) if pairs else None
         self.pair_goals = np.zeros((size, n, n), dtype=np.int64) if pairs else None
+        self.pair_away = np.zeros((size, n, n), dtype=np.int64) if pairs else None
 
     def add(self, home: str, away: str, home_goals: Ints | int, away_goals: Ints | int) -> None:
         i, j = self.index[home], self.index[away]
@@ -165,13 +166,21 @@ class _Table:
             if self.pair_points is not None and self.pair_goals is not None:
                 self.pair_points[:, club, other] += taken
                 self.pair_goals[:, club, other] += own
+        if self.pair_away is not None:
+            self.pair_away[:, j, i] += a
 
     def tallies(self, rules: SeasonRules) -> Tallies:
         points = self.points.copy()
         for team, off in rules.deductions.items():
             points[:, self.index[team]] -= off
         return Tallies(
-            points, self.wins, self.scored, self.conceded, self.pair_points, self.pair_goals
+            points,
+            self.wins,
+            self.scored,
+            self.conceded,
+            self.pair_points,
+            self.pair_goals,
+            self.pair_away,
         )
 
 
@@ -227,6 +236,20 @@ def scores(lam: Floats, mu: Floats, rho: float, rng: np.random.Generator) -> tup
         home[todo[kept]], away[todo[kept]] = x[kept], y[kept]
         todo = todo[~kept]
     return home, away
+
+
+def table_on(season: Season, rules: SeasonRules) -> tuple[Ints, Ints]:
+    """Each club's points and place on the day itself, in the order of ``season.teams``.
+
+    Clubs level on every rule stand in the order of their names.
+    """
+    teams = season.teams
+    table = _Table(teams, {t: i for i, t in enumerate(teams)}, 1, rules.mutual)
+    for m in season.played:
+        table.add(m.home, m.away, m.home_goals, m.away_goals)
+    tallies = table.tallies(rules)
+    by_name = np.arange(len(teams), 0, -1, dtype=np.float64)[None, :]
+    return tallies.points[0], rank(tallies, rules, by_name)[0]
 
 
 def places_within_reach(season: Season, rules: SeasonRules) -> dict[str, tuple[int, int]]:

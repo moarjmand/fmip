@@ -1,0 +1,506 @@
+{
+  "drift": {
+    "chosen": 0.06,
+    "seasons": [
+      "AE1 2021/22",
+      "AE1 2022/23",
+      "BR1 2021/22",
+      "BR1 2022/23",
+      "D1 2021/22",
+      "D1 2022/23",
+      "E0 2021/22",
+      "E0 2022/23",
+      "E1 2021/22",
+      "E1 2022/23",
+      "F1 2021/22",
+      "F1 2022/23",
+      "HR1 2021/22",
+      "HR1 2022/23",
+      "I1 2021/22",
+      "I1 2022/23",
+      "IR1 2022/23",
+      "N1 2021/22",
+      "N1 2022/23",
+      "P1 2021/22",
+      "P1 2022/23",
+      "SA1 2021/22",
+      "SA1 2022/23",
+      "SP1 2021/22",
+      "SP1 2022/23",
+      "T1 2021/22"
+    ],
+    "log_score": {
+      "0.0": 1.97919,
+      "0.01": 1.97374,
+      "0.02": 1.96521,
+      "0.03": 1.96114,
+      "0.04": 1.9465,
+      "0.05": 1.94258,
+      "0.06": 1.93985,
+      "0.08": 1.94702,
+      "0.1": 1.95829
+    }
+  },
+  "judged": [
+    "AE1 2023/24",
+    "AE1 2024/25",
+    "AE1 2025/26",
+    "BR1 2023/24",
+    "BR1 2024/25",
+    "BR1 2025/26",
+    "D1 2011/12",
+    "D1 2012/13",
+    "D1 2013/14",
+    "D1 2014/15",
+    "D1 2015/16",
+    "D1 2016/17",
+    "D1 2017/18",
+    "D1 2018/19",
+    "D1 2019/20",
+    "D1 2023/24",
+    "D1 2024/25",
+    "D1 2025/26",
+    "E0 2011/12",
+    "E0 2012/13",
+    "E0 2013/14",
+    "E0 2014/15",
+    "E0 2015/16",
+    "E0 2016/17",
+    "E0 2017/18",
+    "E0 2018/19",
+    "E0 2019/20",
+    "E0 2023/24",
+    "E0 2024/25",
+    "E0 2025/26",
+    "E1 2023/24",
+    "E1 2024/25",
+    "E1 2025/26",
+    "F1 2011/12",
+    "F1 2012/13",
+    "F1 2013/14",
+    "F1 2014/15",
+    "F1 2015/16",
+    "F1 2016/17",
+    "F1 2017/18",
+    "F1 2018/19",
+    "F1 2023/24",
+    "F1 2024/25",
+    "F1 2025/26",
+    "G1 2011/12",
+    "G1 2012/13",
+    "G1 2013/14",
+    "G1 2015/16",
+    "G1 2016/17",
+    "G1 2017/18",
+    "HR1 2023/24",
+    "HR1 2024/25",
+    "HR1 2025/26",
+    "I1 2011/12",
+    "I1 2012/13",
+    "I1 2013/14",
+    "I1 2014/15",
+    "I1 2015/16",
+    "I1 2016/17",
+    "I1 2017/18",
+    "I1 2018/19",
+    "I1 2019/20",
+    "I1 2023/24",
+    "I1 2024/25",
+    "I1 2025/26",
+    "IR1 2023/24",
+    "IR1 2024/25",
+    "N1 2011/12",
+    "N1 2012/13",
+    "N1 2013/14",
+    "N1 2014/15",
+    "N1 2015/16",
+    "N1 2016/17",
+    "N1 2017/18",
+    "N1 2018/19",
+    "N1 2023/24",
+    "N1 2024/25",
+    "N1 2025/26",
+    "P1 2011/12",
+    "P1 2012/13",
+    "P1 2013/14",
+    "P1 2014/15",
+    "P1 2015/16",
+    "P1 2016/17",
+    "P1 2017/18",
+    "P1 2018/19",
+    "P1 2019/20",
+    "P1 2023/24",
+    "P1 2024/25",
+    "P1 2025/26",
+    "SA1 2023/24",
+    "SA1 2024/25",
+    "SA1 2025/26",
+    "SP1 2011/12",
+    "SP1 2012/13",
+    "SP1 2013/14",
+    "SP1 2014/15",
+    "SP1 2015/16",
+    "SP1 2016/17",
+    "SP1 2017/18",
+    "SP1 2018/19",
+    "SP1 2019/20",
+    "SP1 2023/24",
+    "SP1 2024/25",
+    "SP1 2025/26",
+    "T1 2011/12",
+    "T1 2012/13",
+    "T1 2013/14",
+    "T1 2014/15",
+    "T1 2015/16",
+    "T1 2016/17",
+    "T1 2017/18",
+    "T1 2018/19",
+    "T1 2019/20",
+    "T1 2023/24",
+    "T1 2024/25",
+    "T1 2025/26"
+  ],
+  "distance": {
+    "matches": 21164,
+    "difference": -0.07339,
+    "interval": [
+      -0.078603,
+      -0.068578
+    ],
+    "passed": true
+  },
+  "title": {
+    "league_seasons": 117,
+    "log_loss": {
+      "model": 0.65648,
+      "table": 0.75535,
+      "past": 0.84187
+    },
+    "against_past": [
+      -0.1854,
+      -0.28495,
+      -0.08638
+    ],
+    "against_table": -0.09888,
+    "slope": [
+      1.173,
+      1.002,
+      1.433
+    ],
+    "given_95_or_more": [
+      66,
+      65
+    ],
+    "given_5_or_less": [
+      5643,
+      3
+    ],
+    "leagues": {
+      "D1": [
+        12,
+        -0.27215
+      ],
+      "E0": [
+        12,
+        -0.11372
+      ],
+      "F1": [
+        11,
+        -0.13373
+      ],
+      "G1": [
+        6,
+        -0.14508
+      ],
+      "I1": [
+        12,
+        -0.22853
+      ],
+      "N1": [
+        11,
+        -0.31824
+      ],
+      "P1": [
+        12,
+        -0.33085
+      ],
+      "SP1": [
+        12,
+        -0.11823
+      ],
+      "T1": [
+        12,
+        0.03601
+      ]
+    },
+    "better": true,
+    "honest": false,
+    "broad": true,
+    "passed": false,
+    "not_judged": [],
+    "before_the_tuning": {
+      "league_seasons": 76,
+      "against_past": [
+        -0.21469,
+        -0.3495,
+        -0.08596
+      ],
+      "against_table": -0.1682
+    }
+  },
+  "relegation": {
+    "league_seasons": 112,
+    "log_loss": {
+      "model": 0.1938,
+      "table": 0.2173,
+      "past": 0.20508
+    },
+    "against_past": [
+      -0.01128,
+      -0.01885,
+      -0.00337
+    ],
+    "against_table": -0.0235,
+    "slope": [
+      0.896,
+      0.793,
+      1.031
+    ],
+    "given_95_or_more": [
+      117,
+      111
+    ],
+    "given_5_or_less": [
+      3991,
+      30
+    ],
+    "leagues": {
+      "D1": [
+        12,
+        -0.01712
+      ],
+      "E0": [
+        12,
+        -0.02741
+      ],
+      "F1": [
+        11,
+        -0.02793
+      ],
+      "I1": [
+        12,
+        -0.00291
+      ],
+      "N1": [
+        11,
+        -0.00018
+      ],
+      "P1": [
+        12,
+        0.00721
+      ],
+      "SP1": [
+        12,
+        -0.01186
+      ],
+      "T1": [
+        11,
+        0.00606
+      ]
+    },
+    "better": true,
+    "honest": true,
+    "broad": true,
+    "passed": true,
+    "not_judged": [
+      "G1 2011/12",
+      "G1 2012/13",
+      "G1 2013/14",
+      "G1 2016/17",
+      "T1 2019/20"
+    ],
+    "before_the_tuning": {
+      "league_seasons": 71,
+      "against_past": [
+        -0.00855,
+        -0.01792,
+        0.00116
+      ],
+      "against_table": -0.02253
+    }
+  },
+  "model_version": "dixon-coles-elo@0.7.0",
+  "computed_on": "2026-12-29",
+  "left_out": {
+    "F1 2019/20": "ended early, in the spring of 2020",
+    "G1 2014/15": "two clubs withdrew during the season and their matches were awarded",
+    "G1 2018/19": "one match was given up and is not in our results",
+    "N1 2019/20": "ended early, in the spring of 2020",
+    "T1 2022/23": "two clubs withdrew after the earthquake of February 2023 and their matches were awarded"
+  },
+  "awarded": {
+    "AE1 2021/22": [
+      "35bd1767-f0e4-4be2-9913-6364abb9d3db",
+      "d95df3f2-b3ef-49e9-856d-2e5eaa8fc6ee"
+    ],
+    "AE1 2022/23": [
+      "c8c5085e-890c-47cc-af3c-4d9b1b4c1433",
+      "fc0a25ab-d8d4-4041-872b-28f8aa02eedf"
+    ],
+    "AE1 2023/24": [
+      "0fe6ea18-9559-4346-877e-632fda3450c8",
+      "dadb0c41-5258-421e-82ea-5914c7967a82"
+    ],
+    "BR1 2025/26": [
+      "Bahia",
+      "Fortaleza"
+    ],
+    "F1 2013/14": [
+      "Bastia",
+      "Nantes"
+    ],
+    "F1 2016/17": [
+      "Bastia",
+      "Lyon"
+    ],
+    "IR1 2022/23": [
+      "59a641e4-3a08-48a8-b291-4f6c65627a91",
+      "df4d8d84-bcbf-4ca7-855d-f61af5a09cd0"
+    ],
+    "IR1 2023/24": [
+      "215a8ef5-465c-4831-8802-c29f1e4a7321",
+      "3eeec93b-743c-4648-afa0-54cd944bd386"
+    ],
+    "P1 2019/20": [
+      "Gil Vicente",
+      "Pacos Ferreira"
+    ],
+    "SA1 2024/25": [
+      "64c3eb90-74be-4d18-8150-a84320957484",
+      "ced86260-b31c-4ca3-a829-a0579cc6a63b"
+    ],
+    "T1 2011/12": [
+      "Gaziantepspor",
+      "Trabzonspor"
+    ],
+    "T1 2016/17": [
+      "Adanaspor",
+      "Kasimpasa"
+    ],
+    "T1 2018/19": [
+      "Akhisar Belediyespor",
+      "Besiktas"
+    ]
+  },
+  "matches_sha256": "55b1bdd5905f466cee937a7e52c057ef2edd8f84ff156d0dc69890045607d67d",
+  "files_sha256": {
+    "D1-0809.csv": "7480cb2117cf16142b07daa88a5592ef4c1da0c957114903226e1fed76d1f61b",
+    "D1-0910.csv": "a9ba192848c4bd27fa0bdd216d2feb3ded3ae0e1bc8ee6d743efc30c32995a09",
+    "D1-1011.csv": "c7bce1d15ac317919bf2dda199159f1851594d9ba60eb5a9ad67c81ecf784545",
+    "D1-1112.csv": "0db0353831457728f0131bab24e7844a5492c5fec13bda30fbcaca701ac13f62",
+    "D1-1213.csv": "4b721cb2f866132c05699c737066d3fef975075d331c42a3e84ab7c3f3b428cc",
+    "D1-1314.csv": "3563a6ce007a17f6a27545c9b6ec32664ef176c5ef98e0cc7076658fd539b133",
+    "D1-1415.csv": "b1804b37586c92d3148084c9eb9759b2d834a210917819d3c8999f2e6a2ad723",
+    "D1-1516.csv": "a9d8689660cf7fe0290ab3de3e00d6fc5ec5fcf90683ee5b84fc229c0923d168",
+    "D1-1617.csv": "15b7a41eacde5fcd130d1cd0954c8fe8371fbbfc815c1ce2dd329cf3b27c2d5c",
+    "D1-1718.csv": "033227408247769568111af49de2a50f6951c87e6d43f9e1a01e73d647bced3e",
+    "D1-1819.csv": "f03ee41b741aca9c43cbafb800bbc6f01ca9d7ed19c1a9dd4c309389280cfe11",
+    "D1-1920.csv": "0a032b1adc75f7fa018dcfeff7fcdcc0a89014e3fe69f44534f538b6f931aef5",
+    "E0-0809.csv": "b78dcd1c522feafb44bcce1c459eb09911618460787cfe9ab478b2957c7ae294",
+    "E0-0910.csv": "e8349af783aa262dddb1dbb84de088c15bf43e4fae85f6da4ec30a5c4d62c324",
+    "E0-1011.csv": "8f5d37651aca8498d8041088835e3a734b79e2fcc34f66ca8516c650970810ce",
+    "E0-1112.csv": "6cdb9963c311ca2e7d07eb429df721a2593cbd9c9fec55b9af82bca1a457b987",
+    "E0-1213.csv": "1df561d34a9b79ff8cb1fccd4fd279d183e74cd871063a307ecf18f01e0d622f",
+    "E0-1314.csv": "3cf16078fde2e0e6c6cb07ebdb20ca98d1a755c9508a18bbeb4ad6837fad2b42",
+    "E0-1415.csv": "76b7858051ff6b17f46f49f26fdc70c1f29537270492606f5cc63d67fad5d149",
+    "E0-1516.csv": "bd3502a18c38a1597fd9af62e2366b4015006d3528dd4d18b311bd6237bbc085",
+    "E0-1617.csv": "9625a7652b5f98fbd3e2e4d378c851fc246693f3343e34a72428d5b6e864d3e0",
+    "E0-1718.csv": "4f3389365ef3f7ac966764ed8ba67cf3b79f5aebed18dd224099c4b2c98bc67b",
+    "E0-1819.csv": "7c096b3c2ecd54c6993d22eeea73450c2bde11e3457238b226b8f43c62dfc35e",
+    "E0-1920.csv": "100037618b94f94057400bb02bf6bac4ef74ddaa58cde4b38370839c39caee61",
+    "F1-0809.csv": "29ae1dd85e689c007d9aecdd7649702ced921ac5db3c52eb455bde5cecb9f41f",
+    "F1-0910.csv": "7021d41c5e3baff0232dd634ee2b40a572a6e07f5ecdd5a9fa8e79591976842c",
+    "F1-1011.csv": "6204aeea389e0328f1322b547d35ba5fba71f8e75ddb72859f4462a4dafd85da",
+    "F1-1112.csv": "44694ed0ab21a382536575723a9254a260259b23b78bb41a2d0e22e9c4d5b93e",
+    "F1-1213.csv": "ad0b860861f6f6c98fad129b1ec2d8a6cd342a107180030fdf863ec3c250ceaf",
+    "F1-1314.csv": "5463359066969333dcf00a415325f65190ca79a52076d6bf297f303014ee9ace",
+    "F1-1415.csv": "af3e0896d952066bd52567824993bc05b8b1faa2021b5de06265f76e6ef2e17b",
+    "F1-1516.csv": "a5470505e6691d94b044eeed59eb3f6447aa41c51dcafb4d0abd92ad1fa6be80",
+    "F1-1617.csv": "3039aecaf3de6e6ef95450b3349bf0337a118b6ed47fc234509953aaee23b4c5",
+    "F1-1718.csv": "95997fd3c3e13be3101b216fe9b26a9ce6715ac6b76b115e44926c12b90977e6",
+    "F1-1819.csv": "31559a4d8b52eff6f78e13a9b33d7b844e4f41d823dd1cf5c1aaa61c51eaaf9c",
+    "F1-1920.csv": "bda566f6aea24bc2f08cceac8f7d6c81d7f9c64cfda9fdae7eb9be2b84dddd2a",
+    "G1-0809.csv": "e732c0e3cb8ff72977c4c17a8074aca3b975b44950d82330fbdf6a845dba1c2f",
+    "G1-0910.csv": "163e77bc0bd67c9430905626eb148eab051240b321918289dac96e9f9b7fbda0",
+    "G1-1011.csv": "9c9551880aa8e7eda78764d4b2e9a39ef7a7eeecfe5c06c363f800dee0738032",
+    "G1-1112.csv": "bcf81b59c5fe31a8de54a83f57e4f10d92a8378e30d05a8dad9786f9a807e27c",
+    "G1-1213.csv": "3a154037443527bd8edd21e20830f8d23b8dcabc5cb94a7bb50a2e360672bcb9",
+    "G1-1314.csv": "c1aa57fc46462d91b793251b4f83febad9111c171582dcdfe9f4f3e1b88499c2",
+    "G1-1415.csv": "4aa695ae93d9b426a572a3f164dff87b846a2087aab03c5fd76dd9817ed45bf7",
+    "G1-1516.csv": "b99ae254fea5a6ad2e802dd3f03650fa37f8eb5b662d6da5aba2f9bc23759801",
+    "G1-1617.csv": "5b073bebd5c25b9523004c42da205e771ec5b36e782a03c9dafea2684674af97",
+    "G1-1718.csv": "f14a718411dd27e11677d4a00539b4e629586e85bc20cd3dbfab6d0a4b5be1bf",
+    "G1-1819.csv": "94b0b965e03c5fc44fa6cba862f9cdd5c883a8e2b96f19d6ded79a6665a434ff",
+    "G1-1920.csv": "39d3cc8d12f3036e41dc57b23d61ad21475b0225ab561cfeae4f3fd404c5d6c8",
+    "I1-0809.csv": "008dc2a31931bcf9f8dc5215a4b5be1b7a26bedf5af5c2faeb180af0f03a5edf",
+    "I1-0910.csv": "c6f33499663003ee2e25393b4d976b7a22c976c996b89ebd97cf32423732b7f3",
+    "I1-1011.csv": "1a43e865b9a6aa205bbece872ab7c2badb760ccddedacd27a628f14f07c8ab69",
+    "I1-1112.csv": "ed14582a9bb622c0e41720a5e6032693a26580d7d57f66111500183d113e2b75",
+    "I1-1213.csv": "83eb3f73f43f58aa0b6c23619198912a16bbbc37ebee10adf2e6ba7d8f903365",
+    "I1-1314.csv": "ef27733c3875aaf7f6627d571c99e1751e180d678469325ca54028597bc2d450",
+    "I1-1415.csv": "6fc7f4f4f9da99f15d60487ca64ebddcda98e4b86edd1a1f134cf89b48720f06",
+    "I1-1516.csv": "438649d651be61b4acfbe8feee90256cc5493df431e219ce411086dfad554a81",
+    "I1-1617.csv": "39eb2bc1812897e01c280b711b3b8f5c15d3dee111aa09fbdf2e4abd7404bca3",
+    "I1-1718.csv": "664a8874d3a33923036120c4162e72f13887e0897b51effe27f89969c79c335d",
+    "I1-1819.csv": "2baea8a1fb31096960b5f5797d31dbb6b454eb41b00845e6b0b79feb82a0e3d0",
+    "I1-1920.csv": "f33233e0c428ebe4f7cb854c4a504e0b59c4e009ee8b679269486e26afdc575b",
+    "N1-0809.csv": "3ef4f91133bc2db2d913a70a980e1c9d44fddf273d43b72510f0d82c36105be1",
+    "N1-0910.csv": "224ff5f4c07abdbabce3324fe3df8ad0befadaba5c61626a0be8d8855651a6ff",
+    "N1-1011.csv": "2257c9a3eebbf1083e8cf6f8e6a4b3df0d23ec238dc92056690f0fab1990b1d5",
+    "N1-1112.csv": "9c1da8f053e67433801af5473e6e2ce12bae339863de6853138f7b49b89cb189",
+    "N1-1213.csv": "677a4d24d1233682e4e16dda2dc77335519e0eae67ea277bcb729653b445f780",
+    "N1-1314.csv": "1a3b9df5753285183a55e720e53a7d3a3b05ade034d188b9dfa20f359357c57c",
+    "N1-1415.csv": "0c029d1df82666b92f70e091916620212d32589e880285f188381d23cd152053",
+    "N1-1516.csv": "65080d88937ffdb37b8c8e8feaf0dc79de5b4e2d89eca81ae59d0530b3283012",
+    "N1-1617.csv": "2f1dcafe2be29a0119f9d509bd928eee09e8c3a049e86a176fcf85dc3554d04b",
+    "N1-1718.csv": "2cb6dd2f12b3c4493fbeb73ca8c14a3be0c528e1e9d3fb774fd109ff1624613b",
+    "N1-1819.csv": "d47418082165dd89849d51dddf3a14e2c302f6de7a9322cf1bd9e678245f6482",
+    "N1-1920.csv": "84998d67f390ee86d2f2552fed19a0d5ebaba32000ff7c759b3bd00dfdd9f988",
+    "P1-0809.csv": "d315878aec0fa5e5072771d6ccd360576bd2989881acb1a5ab74871b21d508bb",
+    "P1-0910.csv": "fa9077ac0a7ac70260219e013c8b49c651b01d7d7aa5c7dbfb372872bc6db083",
+    "P1-1011.csv": "b57d528914e43bad6e528c656f3ae3d618d6cc9e24423cf171241fe0f8689975",
+    "P1-1112.csv": "015d97da30d79450675b52e637c64c6878bfb9949852cb184f2e8dcee95df1f3",
+    "P1-1213.csv": "1ee670400774df41f264c1341ca92944d76fa1125ac5132100f9d8d97169ce95",
+    "P1-1314.csv": "e06d1a74f901a603f1b357646dc7ce14425a49b59614d2c57b29d6fc6c837522",
+    "P1-1415.csv": "6ba8e1f73a3cc0682d5eed995f38235e7ce56aba25cb80c5575a229aaa23b6a4",
+    "P1-1516.csv": "e443b7a427edd2b49bef324e544ef7b0cf6661883e36420aba022a8ab72f1c8f",
+    "P1-1617.csv": "4baca33d99b5f0a93f7a014961b837b1e4e26b075908eb5b1a7747929361f967",
+    "P1-1718.csv": "c485bfd69cd837e6b62769917d2ba22c410160da6fe0e087c8708dd7b8c6db73",
+    "P1-1819.csv": "e9caf283aa870e4e866b5716660fb86aa5c598cca2f2750ef3642e429a961db5",
+    "P1-1920.csv": "b65f3fa55dd1362af093ad5f823f6b0ec1925e796048688bcbdebc19fab8b240",
+    "SP1-0809.csv": "e463e61cc73a05cb129fe64de18bc5a2174c851d116615be08469bc111bc8c93",
+    "SP1-0910.csv": "a7893cdd88d66afea2cfa22f1b14b43cd6da0723159070324828fded3d444f17",
+    "SP1-1011.csv": "5b62bf130a0a851502b424a79a77900bc3ef3977ca4b9a1e261ca25b79d92454",
+    "SP1-1112.csv": "283709eca574d8d22a7f4ed915dbe0b4c7566b698e6c45562c6c2dc0a3ef01fe",
+    "SP1-1213.csv": "d06f76e576cde8d6f4dfa51fc70a1fb6bf01e700e5bb2808838cf685a644d1d7",
+    "SP1-1314.csv": "d7a71640628bced0fef0d38c4ccf20cb96f6b9cc433df01a1b613b644ca9dc19",
+    "SP1-1415.csv": "28c64013605cde831af022c4192616464550afd0ed9ca96cc59afe67ca5a9009",
+    "SP1-1516.csv": "f8e59217c158bd1bac302bcfc8555b88661dfe065571809bf51c1df69753d977",
+    "SP1-1617.csv": "6f5794a69decfb863ecb6a0b865ffd3241eb5028035d9f19c48a299c5baa8f9a",
+    "SP1-1718.csv": "5786719e06d1a5387cb90fac71597c890f496df19e8e1aa868bbc852f7e730fd",
+    "SP1-1819.csv": "9b8cece2c85e90e382b30dc4fc5046534f12c6d2b0efa74cd7d1d52e90a0c201",
+    "SP1-1920.csv": "a05d5d60eee0b1414c56d6d6817f860cdc620e206234069a1886c98a8cb318da",
+    "T1-0809.csv": "a5c6d397698b90dff2a234eab9981b75994d9515d0b7318c53ce791447f57893",
+    "T1-0910.csv": "5488be7f5bcbe20d38c40b2e9e89a8104ad17a46c57c10f90728bb7e53596f85",
+    "T1-1011.csv": "6e1ddcafc46099936561565a61d78d1c3a0986a15da2b34d42805bf3d19f04b6",
+    "T1-1112.csv": "071463053b6fb5fb95a4aa9be71b805a1cbf9ed99da7caf7fd6b2e65dc7159de",
+    "T1-1213.csv": "bd772ba351e8aa14dd71391784e75818166f970e4c2eaf54a82e13232e8d6596",
+    "T1-1314.csv": "2f940dee65bc026046e214217bc0111f6d6625607a36ddd51645fa738ebb7aaa",
+    "T1-1415.csv": "ac82b5350685e245d0b7df2eb4538ea983c7b6f3432227575030f5c0e102a842",
+    "T1-1516.csv": "52f306e1c3c083384458f0e5989179ac020cd1f3d7d1ab5737e5e72f267c0d16",
+    "T1-1617.csv": "8baa5615b24b8ead7e19af09187924864d3b35f5162641580e4693783f6467cd",
+    "T1-1718.csv": "46bd389c3d1f7359e5cf614c409f5aa716cb095ce708f7631f6720cbae1d27a8",
+    "T1-1819.csv": "515ad5a5602dcc63ddb9062d49d30e1af6974f566676d360741f38e79f912ec2",
+    "T1-1920.csv": "2ae46dbc0c80a9a10c2ea6737c7bcbcf5849c394ba3912615c39466e5db7bf7a"
+  }
+}

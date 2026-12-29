@@ -57,6 +57,7 @@ export function ForecastPanel({
   forecasts,
   evaluations,
   about,
+  pastNinety = false,
   home,
   away,
   timeZone,
@@ -66,6 +67,8 @@ export function ForecastPanel({
   evaluations: FixtureEvaluationsResponse | null;
   /** The version the summary's card is about; the latest when left out. */
   about?: ForecastVersion | null;
+  /** The match went to extra time or penalties: the result scored is the ninety minutes' (D-479). */
+  pastNinety?: boolean;
   home: string;
   away: string;
   timeZone: string;
@@ -197,6 +200,7 @@ export function ForecastPanel({
         <Evaluation
           evaluations={evaluations}
           versions={forecasts.versions}
+          pastNinety={pastNinety}
           home={home}
           away={away}
           stamp={stamp}
@@ -230,6 +234,7 @@ const UNIFORM = { logLoss: Math.log(3), brier: 2 / 3 } as const;
 function Evaluation({
   evaluations,
   versions,
+  pastNinety,
   home,
   away,
   stamp,
@@ -237,6 +242,7 @@ function Evaluation({
 }: {
   evaluations: FixtureEvaluationsResponse | null;
   versions: readonly ForecastVersion[];
+  pastNinety: boolean;
   home: string;
   away: string;
   stamp: (iso: string) => React.ReactNode;
@@ -271,7 +277,10 @@ function Evaluation({
       </h3>
       <p>
         <FilledMessage
-          message={message(locale, 'forecast.evaluation.result')}
+          message={message(
+            locale,
+            pastNinety ? 'forecast.evaluation.resultNinety' : 'forecast.evaluation.result',
+          )}
           params={{
             score: <Score home={last.actual.home} away={last.actual.away} locale={locale} />,
             outcome,

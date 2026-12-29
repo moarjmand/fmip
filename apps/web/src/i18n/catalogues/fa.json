@@ -12010,6 +12010,12 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "forecast.evaluation.resultNinety": {
+    "source": "Result after 90 minutes, {score}: {outcome}.",
+    "text": "نتیجه پس از ۹۰ دقیقه، {score}: {outcome}.",
+    "status": "translated",
+    "note": "Written by the agent for a match that went past ninety minutes (T-2415, D-647); not yet reviewed by a translator."
+  },
   "forecast.evaluation.correct": {
     "source": "Version {version} ({kind}) gave that outcome {probability}, its most probable outcome.",
     "text": "نسخه‌ی {version} ({kind}) به این نتیجه {probability} احتمال داده بود؛ محتمل‌ترین نتیجه از نظر آن.",
@@ -20037,6 +20043,24 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "analysis.founder.verdict.rightNinety": {
+    "source": "After 90 minutes it was {score}, and that matched the pick.",
+    "text": "نتیجه پس از ۹۰ دقیقه {score} بود و با این انتخاب یکی بود.",
+    "status": "translated",
+    "note": "Written by the agent for a match that went past ninety minutes (T-2415, D-647); not yet reviewed by a translator."
+  },
+  "analysis.founder.verdict.wrongNinety": {
+    "source": "After 90 minutes it was {score}, and that did not match the pick.",
+    "text": "نتیجه پس از ۹۰ دقیقه {score} بود و با این انتخاب یکی نبود.",
+    "status": "translated",
+    "note": "Written by the agent for a match that went past ninety minutes (T-2415, D-647); not yet reviewed by a translator."
+  },
+  "analysis.founder.verdict.noNinety": {
+    "source": "This match went past 90 minutes and its score after 90 minutes is not supplied, so the pick is not set against a result here.",
+    "text": "این بازی از ۹۰ دقیقه گذشت و نتیجه‌ی ۹۰ دقیقه در دسترس نیست. برای همین این انتخاب اینجا با نتیجه‌ای سنجیده نمی‌شود.",
+    "status": "translated",
+    "note": "Written by the agent for a match that went past ninety minutes (T-2415, D-647); not yet reviewed by a translator."
+  },
   "matchCentre.community.verdict.draw": {
     "source": "{share} picked a draw",
     "text": "{share} مساوی را انتخاب کردند",
@@ -20048,6 +20072,18 @@
     "text": "{share} برد {team} را انتخاب کردند",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "matchCentre.community.ninety": {
+    "source": "After 90 minutes it was {score}: the picks are read against that result.",
+    "text": "نتیجه پس از ۹۰ دقیقه {score} بود و پیش‌بینی‌ها اینجا با همین نتیجه سنجیده می‌شوند.",
+    "status": "translated",
+    "note": "Written by the agent for a match that went past ninety minutes (T-2415, D-647); not yet reviewed by a translator."
+  },
+  "matchCentre.community.noNinety": {
+    "source": "This match went past 90 minutes and its score after 90 minutes is not supplied, so the picks are not set against a result here.",
+    "text": "این بازی از ۹۰ دقیقه گذشت و نتیجه‌ی ۹۰ دقیقه در دسترس نیست. برای همین پیش‌بینی‌ها اینجا با نتیجه‌ای سنجیده نمی‌شوند.",
+    "status": "translated",
+    "note": "Written by the agent for a match that went past ninety minutes (T-2415, D-647); not yet reviewed by a translator."
   },
   "matchCentre.noEventsYet": {
     "source": "No events recorded yet.",

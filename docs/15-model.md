@@ -459,6 +459,22 @@ for: an experiment reads it as unknown, never as a full squad. Matching a row
 to `training.match` is as for the line-ups above: the team and the date,
 within a day.
 
+### The end of a season (T-2428, T-2429, D-655)
+
+Not a product: a question put to the model once, in the lab. The rest of a
+league season is played ten thousand times from one day's fit
+(`fmip_model/season/`), each club's strength walking 0.06 a week, and the
+chances of the title and of relegation are judged on past seasons against a
+mark D-655 fixed beforehand. The one run is `apps/model/reports/season-outlook/`:
+relegation passed, the title did not (its chances are too cautious). A second
+look at the title needs seasons that run has not seen; do not tune anything on
+these and run it again.
+
+```bash
+# From apps/model, DATABASE_URL at the lab store; DIR holds football-data.co.uk's E0-1112.csv and so on
+python -m fmip_model.backtest.season --older DIR --check
+```
+
 ## 5. Where things are
 
 | What | Where |
@@ -468,5 +484,6 @@ within a day.
 | The comparison behind the one command | `apps/model/fmip_model/backtest/compare.py`, `scripts/model-backtest.sh` |
 | Other backtests | `apps/model/fmip_model/backtest/` (`__main__`, `tune`, `elo_prior`, `inputs`, `cross_league`, `lineups`) |
 | Reports | `apps/model/reports/<version>/` |
+| The end of a season | `apps/model/fmip_model/season/`, `backtest/season.py`, `backtest/season_tables.json`; `apps/model/reports/season-outlook/` |
 | Team statistics and line-ups for the lab | `apps/model/fmip_model/training/fixture_detail.py`; tables `training.fixture_stat`, `training.fixture_lineup` |
 | The rules | `docs/00-decisions.md`: D-016, D-031, D-082, D-085, D-139, D-140, D-150, D-162, D-186, D-190, D-191, D-195 |
