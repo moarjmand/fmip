@@ -6,7 +6,7 @@ import type {
   ConsoleCrewChangedResponse,
   ConsoleCrewContactChangedResponse,
 } from '@fmip/contracts';
-import { CONSOLE_CREW_ALL } from '@fmip/contracts/console';
+import { CONSOLE_CREW_ALL, CONSOLE_CREW_REMOVING } from '@fmip/contracts/console';
 import { crewDone } from '@/app/console/crew-words';
 import type { CrewAct, SiteChangeState } from '@/app/console/site-offers';
 import { storedReason } from '@/app/console/site-words';
@@ -40,8 +40,8 @@ export async function changeCrew(_: SiteChangeState, form: FormData): Promise<Si
   const t = await consoleT();
   const act = field(form, 'do') as CrewAct;
   const section = field(form, 'section');
-  // A username is typed as it is read, with its sign.
-  const target = field(form, 'target').trim().replace(/^@/, '');
+  // A username is typed as it is read, with its sign; the site keeps them all in small letters.
+  const target = field(form, 'target').trim().replace(/^@/, '').toLowerCase();
   const refused = (error: string, conflict = false): SiteChangeState => ({
     error,
     done: null,
@@ -79,6 +79,13 @@ export async function changeCrew(_: SiteChangeState, form: FormData): Promise<Si
     );
   if (adding && result.status === 409)
     return refused(t('این عضو از پیش در فهرست است.', 'That member is on the list already.'));
+  if (!result.ok && result.error?.message === CONSOLE_CREW_REMOVING)
+    return refused(
+      t(
+        'کارهایش دارد برچیده می‌شود؛ پس از پایان آن می‌توان روشنش کرد.',
+        'What it did is being removed; it can be started once that is over.',
+      ),
+    );
   if (!result.ok && result.status !== 409) return refused(refusal(result.status, result.error, t));
   revalidatePath('/console', 'layout');
   if (!result.ok) return refused(t(CONFLICT_WORDS), true);

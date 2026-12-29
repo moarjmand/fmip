@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ConsoleCrewMember } from '@fmip/contracts';
+import { CONSOLE_CREW_REMOVING } from '@fmip/contracts/console';
 import type * as ReactModule from 'react';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -145,6 +146,31 @@ describe('the words of the crew (T-2465)', () => {
   });
 });
 
+describe('a crew that is on and does nothing (T-2465 review)', () => {
+  const now = Date.parse(crewAnswer().generated_at);
+  const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
+  const all = (over: object) =>
+    crewAnswer().members.map((one) => ({ ...one, acting: true, ...over }));
+
+  it('is never called well: its acts are past their hour', () => {
+    const late = { next: { act: 'predict', at: ago(9 * 60) }, last_act_at: ago(30 * 60) };
+    expect(verdict({ members: all(late) })).toContain('هیچ کاری انجام نمی‌شود');
+    // A turn that is a little behind is no standstill.
+    const behind = { next: { act: 'predict', at: ago(25) }, last_act_at: ago(30) };
+    expect(verdict({ members: all(behind) })).toContain('روبه‌راه است');
+  });
+
+  it('nor when nothing is planned and nothing was done for longer than a night', () => {
+    const none = { next: null, last_act_at: ago(30 * 60), switched_at: ago(48 * 60) };
+    expect(verdict({ members: all(none) })).toContain('هیچ کاری انجام نمی‌شود');
+    expect(verdict({ members: all({ ...none, last_act_at: ago(9 * 60) }) })).toContain(
+      'روبه‌راه است',
+    );
+    // Just switched on: its first plan has not come yet.
+    expect(verdict({ members: all({ ...none, switched_at: ago(5) }) })).toContain('روبه‌راه است');
+  });
+});
+
 describe('the crew at a glance (T-2465)', () => {
   it('says before it is made that there is nobody, and offers nothing', () => {
     const html = overview({ members: [], made_at: null });
@@ -159,6 +185,13 @@ describe('the crew at a glance (T-2465)', () => {
     const failing = { today: { done: 1, refused: 0, failed: 2, skipped: 0, waiting: 0 } };
     expect(verdict({ ...failing, members: all({ acting: false }) })).toContain('همه متوقف‌اند');
     expect(verdict(failing)).toContain('چیزی خراب شده است امروز ۲ کار خطا داد.');
+    // One a restart cut off is in no list of troubles: the page points at nothing further down.
+    const cut = verdict({ ...failing, troubles: [] });
+    expect(cut).toContain('کاری نیمه‌تمام ماند امروز ۲ کار');
+    expect(cut).not.toContain('پایین‌تر');
+    expect(verdict({ members: all({ whole: false }) })).toContain(
+      'برنامه‌ی بعضی‌ها خوانده نمی‌شود',
+    );
     const words = { ...crewAnswer().words, stopped: 'no_calls_left' as const };
     expect(verdict({ words })).toContain('امروز دیگر چیزی نمی‌نویسند');
     expect(verdict({})).toContain('۱۹ ربات از ۲۰ روشن‌اند و امروز خطایی نبود.');
@@ -358,6 +391,21 @@ describe('a change of the crew (T-2465)', () => {
     });
     expect(world.asked[0]!.body).toMatchObject({ seen });
     expect(world.read).toBe(1);
+  });
+
+  it('says of one whose acts are being removed that it waits for that', async () => {
+    world.answers['crew/members/rabona/start'] = {
+      ok: false,
+      status: 409,
+      error: { message: CONSOLE_CREW_REMOVING },
+    };
+    const said = await send({
+      do: 'crew-start',
+      target: 'rabona',
+      seen: '2026-12-29T10:00:00.000Z',
+    });
+    expect(said.error).toContain('دارد برچیده می‌شود');
+    expect(said.conflict).toBe(false);
   });
 
   it('takes a username as it is read, and says why one is not put on the list', async () => {

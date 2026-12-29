@@ -120,12 +120,12 @@ export function CrewOverview({ data }: { data: ConsoleCrewResponse }) {
         </Figure>
       </dl>
       {/* What broke today is what this page was opened for: it comes first then. */}
-      {today.failed > 0 && <Troubles troubles={data.troubles} />}
+      {today.failed > 0 && data.troubles.length > 0 && <Troubles troubles={data.troubles} />}
       <div className="grid gap-3 lg:grid-cols-2">
         <Today today={today} />
         <Model words={data.words} />
       </div>
-      {today.failed === 0 && <Troubles troubles={data.troubles} />}
+      {(today.failed === 0 || data.troubles.length === 0) && <Troubles troubles={data.troubles} />}
       <Twenty members={members} />
       <Card title={t(CREW_CONTACTS_TITLE)}>
         <p className="max-w-measure text-sm text-fg">
@@ -173,12 +173,29 @@ export function CrewBack() {
   );
 }
 
+/** An act this long past its hour was not begun: a turn comes every ten minutes, and has eight. */
+const BEHIND_MINUTES = 60;
+/** Longer than their longest night: with nothing done and nothing planned for so long, nothing runs. */
+const SILENT_MINUTES = 12 * 60;
+
+/** Whether nothing of theirs is being done, by what is late and what was done last. */
+function atStandstill(members: ConsoleCrewMember[], now: string): boolean {
+  const acting = members.filter((one) => one.acting);
+  const oldest = acting
+    .flatMap((one) => (one.next === null ? [] : [one.next.at]))
+    .reduce<string | null>((first, at) => (first === null || at < first ? at : first), null);
+  if (oldest !== null) return minutesBetween(oldest, now) > BEHIND_MINUTES;
+  const sign = newestOf(acting.flatMap((one) => [one.last_act_at, one.switched_at]));
+  return sign !== null && minutesBetween(sign, now) > SILENT_MINUTES;
+}
+
 /** One sentence on how they stand; the first that is true. */
 function verdictOf(
-  { members, today, words }: ConsoleCrewResponse,
+  { members, today, words, troubles, generated_at: now }: ConsoleCrewResponse,
   t: ConsoleT,
 ): { tone: string; title: string; body: string } {
   const acting = members.filter((one) => one.acting).length;
+  const unread = members.filter((one) => one.acting && !one.whole).length;
   if (members.every((one) => one.username === null))
     return {
       tone: 'border-default',
@@ -197,13 +214,41 @@ function verdictOf(
         'None does anything new. What they wrote stays on the site.',
       ),
     };
-  if (today.failed > 0)
+  if (atStandstill(members, now))
+    return {
+      tone: 'border-danger',
+      title: t('هیچ کاری انجام نمی‌شود', 'Nothing is being done'),
+      body: t(
+        'روشن‌اند، ولی کارهایشان از وقت خود گذشته یا مدت‌هاست هیچ کاری نکرده‌اند. زمان‌بند ربات‌ها روی سرور کار نمی‌کند.',
+        'They are on, but their acts are past their hour, or nothing was done for a long time. Their schedule on the server is not running.',
+      ),
+    };
+  // An act a restart cut off is counted as failed, and is no fault to look for further down.
+  if (today.failed > 0 && troubles.some((one) => one.kind === 'failed'))
     return {
       tone: 'border-danger',
       title: t('چیزی خراب شده است', 'Something is broken'),
       body: t(
         `امروز ${t.n(today.failed)} کار خطا داد. پایین‌تر آمده است که کجا و چند بار.`,
         `${plural(today.failed, 'act')} failed today. Where, and how often, is further down.`,
+      ),
+    };
+  if (unread > 0)
+    return {
+      tone: 'border-warning',
+      title: t('برنامه‌ی بعضی‌ها خوانده نمی‌شود', 'The plan of some cannot be read'),
+      body: t(
+        `${t.n(unread)} ربات روشن است ولی شخصیتش روی سرور خوانده نمی‌شود، پس کاری برایش چیده نمی‌شود.`,
+        `${plural(unread, 'robot')} on, whose persona cannot be read on the server, so nothing is planned.`,
+      ),
+    };
+  if (today.failed > 0)
+    return {
+      tone: 'border-warning',
+      title: t('کاری نیمه‌تمام ماند', 'An act was cut off'),
+      body: t(
+        `امروز ${t.n(today.failed)} کار با از نو راه افتادن سرور نیمه‌تمام ماند. خطای سایت نبود و بقیه ادامه دارد.`,
+        `${plural(today.failed, 'act')} cut off today as the server restarted. It was no fault of the site, and the rest goes on.`,
       ),
     };
   if (words.stopped !== null)
