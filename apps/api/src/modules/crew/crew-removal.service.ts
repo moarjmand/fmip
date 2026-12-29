@@ -85,6 +85,14 @@ export class RemovalBusyError extends Error {
 }
 
 /**
+ * The accounts an earlier removal could only retire, for a line that still named
+ * them: a removal of accounts, `$1`, takes what is left of those with it. What
+ * one of them said to another, and nobody else, would else be left for ever.
+ */
+const TRACES = `(SELECT coalesce(array_agg(a.id ORDER BY a.id), '{}') FROM user_account a
+   WHERE $1 = 'accounts' AND a.kind = 'crew' AND a.status = 'deleted')`;
+
+/**
  * Taking away what the crew did (T-2463, D-658 point 9): a preview, a start
  * that needs its number typed back, and a run in steps that a restart does not
  * lose. The preview is the removal itself, done and undone in one transaction,
@@ -128,18 +136,20 @@ export class CrewRemovalService {
       await client.query('BEGIN');
       await client.query(PREVIEW_LIMITS);
       await client.query("SELECT pg_advisory_xact_lock(hashtext('crew-removal-preview'))");
-      const { rows } = await client.query<{ id: string }>(
+      const { rows } = await client.query<{ id: string; members: string[] }>(
         `INSERT INTO crew_removal (scope, members, names, reason, preview)
-         SELECT $1, $2, $3, 'preview', '{}'
-          WHERE NOT EXISTS (SELECT 1 FROM crew_removal WHERE state = 'running') RETURNING id`,
+         SELECT $1, $2::uuid[] || ${TRACES}, $3, 'preview', '{}'
+          WHERE NOT EXISTS (SELECT 1 FROM crew_removal WHERE state = 'running')
+         RETURNING id, members`,
         [scope, whose.map((one) => one.id), whose.map((one) => one.name)],
       );
       if (rows[0] === undefined) return null;
       await worksFor(client, rows[0].id);
-      const members = whose.map((one) => one.id);
+      const { members } = rows[0];
       const people = await share(client, members, scope);
       const work: RemovalWork = {
         client,
+        scope,
         members,
         gone: {},
         groups: [],
@@ -202,8 +212,8 @@ export class CrewRemovalService {
     if (runs !== 0) return { status: 'running' };
     const { rows } = await client.query<{ id: string }>(
       `INSERT INTO crew_removal (scope, members, names, reason, asked_by, preview)
-       SELECT $1, array_agg(m.user_id ORDER BY m.name), array_agg(m.name ORDER BY m.name),
-              $3, $4, $5
+       SELECT $1, array_agg(m.user_id ORDER BY m.name) || ${TRACES},
+              array_agg(m.name ORDER BY m.name), $3, $4, $5
          FROM crew_member m WHERE m.name = ANY ($2) AND m.user_id IS NOT NULL
        HAVING count(*) > 0
        RETURNING id`,
@@ -335,7 +345,7 @@ export class CrewRemovalService {
 
   /** One step, whole or not at all; null when the removal was ended meanwhile. */
   private async step(
-    { id, members, reason, by }: Running,
+    { id, scope, members, reason, by }: Running,
     step: (work: RemovalWork) => Promise<void>,
   ): Promise<RemovalWork['waits'] | null> {
     for (let attempt = 1; ; attempt += 1) {
@@ -354,6 +364,7 @@ export class CrewRemovalService {
         await worksFor(client, id);
         const work: RemovalWork = {
           client,
+          scope,
           members,
           gone: {},
           groups: [],

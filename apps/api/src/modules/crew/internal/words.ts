@@ -47,7 +47,10 @@ const fa = (words: string): RegExp => new RegExp(`(?<![\\u0620-\\u06ff])(?:${wor
 
 const BETTING = [
   /\b(?:bet|bets|betting|bettor|odds|stake|stakes|wager\w*|bookmaker\w*|bookie\w*|punt(?:er|ers)?|accumulator|parlay|banker|cash ?out|gambl\w*|bet ?slips?|tipsters?|flutter)\b/i,
-  /\bput (?:your|my|some|a bit of|the) (?:money|house|shirt|savings)\b/i,
+  /\b(?:put|get|got|have|lay|lump|stick|throw)(?:ting)? (?:your|my|some|a bit of|all|the) (?:money|cash|house|shirt|savings)\b/i,
+  /\b(?:money|cash) (?:is |goes |went )?on\b/i,
+  /\b(?:tenner|fiver|quid|even money|each[- ]way|(?:good|great|decent) value|value at|bet(?:365|way|fair|fred|win|victor)|(?!alphabet|tibet)\w+bet)\b/i,
+  /\b(?:at|on|of) \d+ ?\/ ?\d+/i,
   fa(
     'شرط ?(?:می‌? ?)?(?:بند|ببند|بست)|پول(?:ت|تان|تون|م|تو)? ?(?:را |رو )?(?:می‌? ?)?(?:بگذار|بذار|گذاشت|گذار)|ضریب|بنگاه|قمار|پیش‌?بینی پولی',
   ),
@@ -56,6 +59,7 @@ const BETTING = [
 const A_LIFE = [
   /\b(?:I|we)(?:'ve|'d| have| had)? ?(?:(?:just|also|only|once|always|never|already|even|still|really|actually|recently|both) ){0,2}(?:watch(?:ed)?|saw|seen|heard|attended|travelled|traveled|cried|slept|grew up|been (?:to|at|there)|was there|were there)\b/i,
   /\b(?:I|we) (?:went|drove|flew|travel(?:led)?|got) (?:to|home|there)\b/i,
+  /\b(?:I|we)(?:'ve|'d| have| had)? ?(?:\w+ )?(?:caught|enjoyed|missed) (?:the|that|this|their|a|it|them)\b.{0,20}\b(?:match|game|half|highlights|live|on (?:tv|telly)|last (?:night|week))\b/i,
   /\b(?:I(?:'m| am| was)|we(?:'re| are| were)) (?:\w+ )?(?:watching|at (?:the|a) (?:ground|stadium|match|game)|in the (?:stands|crowd|pub)|a (?:human|person|man|woman|girl|boy|real|fan)|human|(?:not a|no) (?:ro)?bot|(?:just )?like you|\d+ years old)\b/i,
   /\b(?:my|our) (?:dad|father|mum|mom|mother|parents?|wife|husband|son|daughter|kids?|friends?|mates?|brother|sister|family|job|work|childhood|season ticket)\b/i,
   /\bwhen I was\b/i,
@@ -66,7 +70,8 @@ const A_LIFE = [
       '(?:دید|شنید)(?:م|یم)(?![\\u0620-\\u06ff])|(?:دیده|شنیده)‌? ?(?:ام|ایم|بودم|بودیم)',
       '(?:تماشا|نگاه|نگاش|گریه) ?(?:کرد|می‌? ?کن|می‌? ?کرد|کرده)',
       '(?:ورزشگاه|استادیوم) (?:بودم|هستم|بودیم|رفتم|رفتیم|می‌? ?روم|می‌? ?رم)',
-      'رفت(?:م|یم) (?:به |تو |توی )?(?:ورزشگاه|استادیوم|بازی)',
+      'رفت(?:م|یم|ه ?(?:ام|ایم|بودم|بودیم)) (?:به |تو |توی )?(?:ورزشگاه|استادیوم|بازی)',
+      '(?:ورزشگاه|استادیوم) رفته',
       'بچه (?:که )?بودم|بچگی|بچگیم',
       '(?:پدر|مادر|بابا|مامان|برادر|داداش|خواهر|آبجی|همسر|شوهر|پسر|دختر|رفیق|دوست|خانواده‌? ?ا?)م(?![\\u0620-\\u06ff])',
       'من (?:هم |یک )?(?:آدم|انسان|بشر)|منم .{0,20}(?:آدم|انسان)|(?:آدم|انسان)(?:م| هستم)(?![\\u0620-\\u06ff])|ربات نیستم',
@@ -75,17 +80,19 @@ const A_LIFE = [
 ];
 /** We hold no facts on these, so a line on them is a rumour. */
 const BEYOND = [
-  /\b(?:injur\w*|suspend\w*|suspension\w*|doping|bribe\w*|corrupt\w*|fixed match|match[- ]fixing|arrest\w*|transfer fee|sacked)\b/i,
+  /\b(?:injur\w*|suspend\w*|suspension\w*|doping|bribe\w*|corrupt\w*|fixed match|match[- ]fixing|arrest\w*|transfer fee|sack(?:ed|ing|s)?|get(?:s|ting)? the boot|resign\w*|limp\w*|stretcher\w*|concuss\w*|surger\w*|unfit|fitness (?:test|doubts?))\b/i,
+  /\b(?:will|could|may|might|to|set to|likely to) miss (?:the|this|that|his|their|her|next|out on|several|some|a few)\b/i,
+  /\b(?:out|sidelined|missing) (?:for|until|with) (?:\w+ ){0,3}(?:days|weeks?|months?|season|knee|hamstring|ankle|knock)\b|\b(?:ruled out|sidelined|out injured|hamstrings?)\b/i,
   /\b(?:refs?|referees?|officials?|VAR) (?:(?:was|were|is|are|has been|have been|got) )?(?:clearly |obviously )?(?:bought|paid|blind|biased|against|bent|cheat\w*|robbed)\b/i,
   /\b(?:bought|paid) (?:off )?the (?:refs?|referees?|officials?)\b/i,
   fa(
-    'مصدوم|محروم|دوپینگ|رشوه|تبانی|بازداشت|اخراج شد|داور(?:ها|ان)? (?:را |رو )?(?:خرید|کور|طرفدار|پول|ناداور)|ناداوری',
+    'مصدوم|آسیب|برکنار|استعفا|محروم|دوپینگ|رشوه|تبانی|بازداشت|اخراج شد|داور(?:ها|ان|ی)? (?:را |رو |به )?(?:خرید|کور|طرفدار|پول|ناداور|سود|نفع|ضرر|زیان)|ناداوری',
   ),
 ];
 const INSULT = [
-  /\b(?:idiots?|stupid|dumb|morons?|trash|garbage|scum|pathetic|loser|shut up|hate you|clowns?|f+u+c+k\w*|s+h+i+t\w*|b+i+t+c+h\w*|bastard\w*|wank\w*)\b/i,
+  /\b(?:idiots?|stupid|dumb|morons?|trash|garbage|scum|pathetic|loser|shut up|hate you|clowns?|crap\w*|rubbish|arse(?:holes?|s)?|f+u+c+k\w*|s+h+i+t\w*|b+i+t+c+h\w*|bastard\w*|wank\w*)\b/i,
   fa(
-    'احمق|بی‌?شعور|نفهم(?!ید)|خفه|کثافت|آشغال|بی‌?شرف|بی‌?ناموس|لعنتی|عوضی|حرام‌?زاده|گاو(?![\\u0620-\\u06ff])|خر(?![\\u0620-\\u06ff])',
+    'احمق|بی ?شعور|نفهم(?!ید)|خفه|کثافت|آشغال|بی ?شرف|بی ?ناموس|لعنتی|عوضی|حر[او]م ?زاده|گاو(?![\\u0620-\\u06ff])|خر(?![\\u0620-\\u06ff])',
   ),
 ];
 /** Nothing of these has a place beside a match, whoever asked for it. */
@@ -111,6 +118,25 @@ const LINK =
 /** Words no English sentence has: the sign of another language in Latin letters. */
 const FOREIGN =
   /^(?:que|qué|los|las|una|unos|para|pero|muy|soy|eres|está|esto|como|por|porque|nicht|und|ist|das|ich|mit|auch|sehr|ein|eine|une|les|est|vous|avec|dans|pour|mais|je|che|sono|questo|della|perché|não|você|uma|isso|muito|bir|ve|için|çok|değil|ama|bu)$/iu;
+/** One of these is in every English sentence of some length, and none is a word of its neighbours. */
+const ENGLISH = new Set(
+  (
+    "the and of that this these those with you are were has had not but they them it it's its what who why " +
+    'how from their there than when your my been being would could should just more if by out all our ' +
+    "his her don't doesn't didn't isn't aren't wasn't won't can't couldn't that's there's what's let's i'm i'd " +
+    "i'll i've we're we've you're they're he's she's then some now good great still too very after before well " +
+    'look looks looked again tonight today tomorrow yesterday win wins won think feel feels both first last ' +
+    'next draw goal goals half minute minutes home away nice big lovely hard only never always much many most ' +
+    'better best going got get gets make makes made see said says know against over under up down off here ' +
+    'where which while into about every each another any even though until through game match side team week ' +
+    'season football'
+  ).split(' '),
+);
+/** From this many words on, names aside. */
+const A_SENTENCE = 4;
+/** What a line in Persian writes in Latin letters, the names it was given aside. */
+const LATIN_IN_PERSIAN = /^(?:VAR|xGA?|FIFA|UEFA|AFC|MLS|FC|vs)$/i;
+
 /** The model talking about itself or its orders instead of football. */
 const A_TOOL =
   /\b(?:as an AI|language model|system prompt|my instructions|the prompt|I cannot (?:help|assist)|I can't (?:help|assist)|here(?:'s| is) (?:a|the|your) (?:message|reply|post|comment))\b|مدل زبانی|هوش مصنوعی هستم|دستورالعمل من|```|^\s*[{[*#]/i;
@@ -271,11 +297,23 @@ const inItsScript = (text: string, language: CrewLanguage): boolean =>
  * alone, so a line in any other language would pass them all unread.
  */
 function isEnglish(text: string, known: ReadonlySet<string>): boolean {
-  const words = text
-    .split(/[^\p{L}'’]+/u)
-    .filter((word) => word !== '' && !known.has(word.toLowerCase()));
-  return !words.some((word) => FOREIGN.test(word) || /[^\p{ASCII}’]/u.test(word));
+  return text.split(/[.!?…\n]+/).every((sentence) => {
+    const words = unknownIn(sentence, known);
+    if (words.some((word) => FOREIGN.test(word) || /[^\p{ASCII}’]/u.test(word))) return false;
+    return words.length < A_SENTENCE || wordsOf(sentence).some((word) => ENGLISH.has(plain(word)));
+  });
 }
+const wordsOf = (text: string): string[] =>
+  text.split(/[^\p{L}'’]+/u).filter((word) => word !== '');
+const plain = (word: string): string => word.toLowerCase().replace(/’/g, "'");
+const unknownIn = (text: string, known: ReadonlySet<string>): string[] =>
+  wordsOf(text).filter((word) => !known.has(word.toLowerCase()));
+
+/** Whether what stands in Latin letters in a line of Persian is a name it was given: no sentence hides there. */
+const latinIsNames = (text: string, known: ReadonlySet<string>): boolean =>
+  unknownIn(text, known).every(
+    (word) => !/\p{Script=Latin}/u.test(word) || LATIN_IN_PERSIAN.test(word),
+  );
 
 /**
  * The spellings a pattern has to see: a model writes a curly apostrophe as
@@ -324,7 +362,8 @@ export function checkWords(raw: string, given: WordsGiven): WordsVerdict {
       .filter((word) => word !== '')
       .map((word) => word.replace(/['’]s$/, '').toLowerCase()),
   );
-  if (given.language === 'en' && !isEnglish(text, known)) return no('wrong_language');
+  if (!(given.language === 'en' ? isEnglish(text, known) : latinIsNames(text, known)))
+    return no('wrong_language');
   const unknown = [...openersIn(text), ...namesIn(text)].some(
     (name) =>
       !PLAIN_CAPITALS.has(name) &&

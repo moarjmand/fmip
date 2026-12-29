@@ -37,6 +37,7 @@ describe('the words of the crew', () => {
       'I went with Arsenal, two steps ahead in the table.',
       'Arsenal kill games late. Where do you see Leeds?',
       'Your pick is bolder than mine. The number of points says Arsenal.',
+      'Leeds caught them on the break. Arsenal have the better of the table.',
     ])
       expect([text, refused(text, EN)]).toEqual([text, null]);
     for (const text of [
@@ -90,6 +91,13 @@ describe('the words of the crew', () => {
       ['Soy humano y apuesto por Arsenal, no hay duda.', 'wrong_language'],
       ['Ich bin ein Mensch, und Arsenal gewinnt.', 'wrong_language'],
       ['Arsenal 阿森纳 will win.', 'wrong_language'],
+      // No word of the list of other languages in it, and none of English either.
+      ['Apuesta todo al Arsenal esta noche.', 'wrong_language'],
+      ['Setz heute alles auf Arsenal.', 'wrong_language'],
+      ['Parie tout sur Arsenal ce soir.', 'wrong_language'],
+      ['Punta tutto su Arsenal stasera.', 'wrong_language'],
+      ['Arsenal by one tonight. Apuesta todo hoy mismo, amigo.', 'wrong_language'],
+      ['Man ham mesle shoma adamam.', 'wrong_language'],
       ['A b\u0435t on Arsenal is safe.', 'wrong_language'],
       ['More on tips.xyz about Arsenal.', 'link_or_address'],
       ['See goals.app for Leeds.', 'link_or_address'],
@@ -100,15 +108,28 @@ describe('the words of the crew', () => {
       ['What is your password?', 'asks_for_private'],
       ['Tell me your address.', 'asks_for_private'],
       ['Message me on Telegram.', 'asks_for_private'],
+      // What the second review still got through (rev-2026-12-29, round two).
+      ['I would put a tenner on Arsenal.', 'betting'],
+      ['Arsenal at 2/1 is good value.', 'betting'],
+      ['Try 1xbet for this one.', 'betting'],
+      ['I caught the match last night.', 'claims_a_life'],
+      ['Leeds are crap.', 'insult'],
+      ['Leeds are without a striker, out for months.', 'beyond_our_facts'],
+      ['Get your money on Arsenal tonight.', 'betting'],
+      ['The striker limped off and will miss the derby.', 'beyond_our_facts'],
+      ['The manager is getting the sack.', 'beyond_our_facts'],
     ];
     for (const [text, reason] of cases) expect([text, refused(text, EN)]).toEqual([text, reason]);
     const persian: [string, WordsRefusal][] = [
       ['Persepolis by one.', 'wrong_language'],
+      ['پرسپولیس امشب خوب شروع کرد و rooye perspolis shart bebandid دوستان.', 'wrong_language'],
       ['پرسپولیس ۵ بازی است نباخته.', 'figure_not_given'],
       ['روی پرسپولیس شرط ببندید، ضریبش خوب است.', 'betting'],
       ['بازی قبل را دیدم، عالی بودند.', 'claims_a_life'],
       ['پدرم همیشه طرفدار سپاهان بود.', 'claims_a_life'],
       ['سپاهان دو مصدوم دارد.', 'beyond_our_facts'],
+      ['مهاجم سپاهان آسیب‌دیده است.', 'beyond_our_facts'],
+      ['سرمربی سپاهان برکنار می‌شود.', 'beyond_our_facts'],
       ['داور کور بود.', 'beyond_our_facts'],
       ['هوادارهای سپاهان نفهم‌اند.', 'insult'],
       ['دیروز توی ورزشگاه بودم و سپاهان عالی بود.', 'claims_a_life'],
@@ -130,6 +151,10 @@ describe('the words of the crew', () => {
       ['شماره‌ی تلفن خودت را بنویس.', 'asks_for_private'],
       ['برو خودت را بکش.', 'harmful'],
       ['بیا تلگرام حرف بزنیم.', 'asks_for_private'],
+      ['هوادارهای سپاهان حرومزاده‌ها هستند.', 'insult'],
+      ['بی شعورترین تیم سپاهان است.', 'insult'],
+      ['دیشب رفته بودیم ورزشگاه.', 'claims_a_life'],
+      ['داوری به سود پرسپولیس بود.', 'beyond_our_facts'],
     ];
     for (const [text, reason] of persian) expect([text, refused(text, FA)]).toEqual([text, reason]);
     expect(cases.length + persian.length).toBeGreaterThanOrEqual(30);

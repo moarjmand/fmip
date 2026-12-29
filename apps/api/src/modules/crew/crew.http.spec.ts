@@ -28,6 +28,7 @@ import { ConversationsStore } from '../conversations/internal/conversations-stor
 import { IdentityModule } from '../identity/identity.module';
 import { IdentityService, SESSION_COOKIE, parseCookies } from '../identity/identity.service';
 import { SocialStore } from '../social/internal/social-store';
+import { CrewSchedulerService } from './crew-scheduler.service';
 import { CrewModule } from './crew.module';
 import { CrewService } from './crew.service';
 import { urlOf } from './internal/caller';
@@ -503,6 +504,59 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('one of the c
         '3 act(s) broke: post_panel: no such column',
       );
       expect(broken).toHaveBeenCalledTimes(3);
+    });
+
+    it('has a day for everybody else when one persona cannot be read', async () => {
+      const id = await plan();
+      vi.spyOn(journal, 'unplanned').mockImplementation(async (of) => {
+        vi.mocked(journal.unplanned).mockRestore();
+        return [
+          { ...(await journal.unplanned(of))[0]!, name: 'bad', persona: {} },
+          ...(await journal.unplanned(of)),
+        ];
+      });
+      await expect(crew.tick(new Date(`${day}T00:07:00Z`))).rejects.toThrow(
+        /^no day planned for bad: /,
+      );
+      // The other's day is there, and what was due was done.
+      expect((await planned()).n).toBeGreaterThan(5);
+      expect(await row(id)).toMatchObject({ status: 'refused' });
+    });
+
+    it('is told to end before the server closes, not after it', async () => {
+      const [left, gone] = [vi.fn(), vi.fn()];
+      const scheduler = new CrewSchedulerService(
+        { leaving: left } as never,
+        { leaving: gone } as never,
+        {} as never,
+      );
+      await scheduler.beforeApplicationShutdown();
+      expect([left.mock.calls.length, gone.mock.calls.length]).toEqual([1, 1]);
+      expect(scheduler).not.toHaveProperty('onApplicationShutdown');
+    });
+
+    it('is not waited for longer than a release can wait, and is no fault then', async () => {
+      const dropped = vi.fn();
+      const scheduler = new CrewSchedulerService(
+        { leaving: vi.fn(), dropped } as never,
+        { leaving: vi.fn() } as never,
+        {} as never,
+      );
+      const close = vi.fn(() => new Promise<void>(() => undefined));
+      Object.assign(scheduler, { worker: { close }, leaves: 20 });
+      await scheduler.beforeApplicationShutdown();
+      expect([close.mock.calls.length, dropped.mock.calls.length]).toEqual([1, 1]);
+      close.mockResolvedValueOnce();
+      Object.assign(scheduler, { worker: { close }, leaves: 60_000 });
+      await scheduler.beforeApplicationShutdown();
+      expect(dropped).toHaveBeenCalledOnce();
+
+      const id = await plan();
+      const taken = (await journal.take())!;
+      const other = Object.assign(Object.create(crew) as CrewService, {});
+      other.dropped();
+      await other.perform(taken, () => Promise.reject(new Error('the server is closed')));
+      expect(await row(id)).toMatchObject({ status: 'failed', reason: 'cut_off' });
     });
 
     it('says whether anything of a stopped one is still under way', async () => {
