@@ -173,9 +173,25 @@ def test_a_match_awarded_afterwards_is_allowed_and_named() -> None:
 
 
 def test_two_clubs_near_each_other_keep_the_places_given_by_hand() -> None:
-    # Sanat Naft and Mes Kerman of 2022/23: a draw between them, awarded to one.
-    records = {"safe": (7, 9, 14, 21, 32), "down": (6, 10, 14, 23, 33)}
-    assert sum(abs(a - b) for a, b in zip(*records.values(), strict=True)) <= 8
+    # The records of Sanat Naft (safe) and Mes Kerman (down) in 2022/23. Were their own
+    # match a draw awarded to one of them, the nearest pairing would swap the two.
+    matches = results(2023, 1)
+    table = official("E0", 2023, matches)
+    clubs = {name: club for club, name in recognise(table, matches).name.items()}
+    (sixth, a), (seventh, b) = table.table[5], table.table[6]
+    # What the table would say with a draw between the two turned into a win, either way.
+    for up, down, first, second in ((sixth, seventh, a, b), (seventh, sixth, b, a)):
+        won = (first[0] + 1, first[1] - 1, first[2], first[3] + 3, first[4])
+        lost = (second[0], second[1] - 1, second[2] + 1, second[3], second[4] + 3)
+        rows = [(n, won if n == up else lost if n == down else r) for n, r in table.table]
+        awarded = replace(table, table=tuple(rows))
+        with pytest.raises(UnrecognisedSeasonError):
+            recognise(awarded, matches)
+        found = recognise(
+            replace(awarded, paired_by_hand={clubs[up]: up, clubs[down]: down}), matches
+        )
+        assert found.name[clubs[up]] == up and found.name[clubs[down]] == down
+        assert found.place[clubs[sixth]] == 6 and found.place[clubs[seventh]] == 7
 
 
 def test_a_pair_that_is_not_there_is_refused() -> None:
