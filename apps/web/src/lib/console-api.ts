@@ -218,8 +218,7 @@ export const consoleCrewMember = (name: string) =>
   consoleCall<ConsoleCrewMemberResponse>(`crew/members/${encodeURIComponent(name)}`);
 export const consoleCrewActs = (query: string) =>
   consoleCall<ConsoleCrewActsResponse>(`crew/acts${query === '' ? '' : `?${query}`}`);
-export const consoleCrewContacts = () =>
-  consoleCall<ConsoleCrewContactsResponse>('crew/contacts');
+export const consoleCrewContacts = () => consoleCall<ConsoleCrewContactsResponse>('crew/contacts');
 /** The site's members (T-2288): a page of the list, and one of them. */
 export const consoleMembers = (query: string) =>
   consoleCall<ConsoleMembersResponse>(`members${query}`);

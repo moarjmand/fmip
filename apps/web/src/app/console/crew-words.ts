@@ -24,6 +24,7 @@ export const CREW_CONTACTS_TITLE: Words = {
   fa: 'با چه کسانی حرف می‌زنند',
   en: 'Whom they speak with',
 };
+export const CREW_JOURNAL_TITLE: Words = { fa: 'دفتر کارهای گروه', en: 'The crew’s journal' };
 export const PREDICTORS_TITLE: Words = { fa: 'پیش‌بینی‌کننده‌ها', en: 'Predictors' };
 
 /** Both of its names are its own; its page is in one of them. */

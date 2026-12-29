@@ -46,7 +46,8 @@ import { Badge, Card, Stat } from './ui';
  * member's (rule 6), and a small one is counted, never made a percentage.
  */
 
-export const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
+export const FOCUS =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 export const WORKS = 'border-success text-success';
 export const STOPPED = 'border-danger text-danger';
 export const SHOWN = 'border-warning text-warning';

@@ -214,6 +214,14 @@ function Act({ act, who }: { act: ConsoleCrewAct; who: string | null }) {
           </>
         )}
       </p>
+      {act.withheld && (
+        <p className="text-xs text-muted">
+          {t(
+            'میان این ربات و یک عضو، یا در گروهی خصوصی بود: متن و نام‌ها را فقط حسابی می‌بیند که به مدیر سایت وصل است.',
+            'It was between this robot and one member, or in a private group: only an account linked to a site administrator sees the words and names.',
+          )}
+        </p>
+      )}
       {act.said !== null && (
         <blockquote
           dir="auto"

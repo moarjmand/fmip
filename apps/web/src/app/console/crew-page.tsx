@@ -92,10 +92,7 @@ export function CrewOverview({ data }: { data: ConsoleCrewResponse }) {
         >
           {t(`از ${t.n(members.length)} ربات`, `of ${plural(members.length, 'robot')}`)}
           {made !== null &&
-            t(
-              `؛ از ${t.when(made, false)} روی سایت`,
-              `; on the site since ${t.when(made, false)}`,
-            )}
+            t(`؛ از ${t.when(made, false)} روی سایت`, `; on the site since ${t.when(made, false)}`)}
         </Figure>
         <Figure label={t('کار امروز', 'Done today')} value={t.n(today.done)}>
           {t(`${t.n(today.waiting)} کار در نوبت است`, `${plural(today.waiting, 'act')} waiting`)}
@@ -142,6 +139,30 @@ export function CrewOverview({ data }: { data: ConsoleCrewResponse }) {
         )}
       />
     </SiteForms>
+  );
+}
+
+/** Said where the API did not answer: not known is not "all is well". */
+export function CrewUnread() {
+  const t = useT();
+  return (
+    <Card>
+      <p role="alert" className="text-sm text-danger">
+        {t(
+          'گروه ربات‌ها اکنون خوانده نمی‌شوند؛ کمی بعد صفحه را دوباره باز کنید. کارشان با این خطا عوض نشده است.',
+          'The crew cannot be read now; open the page again shortly. This error has not changed what they do.',
+        )}
+      </p>
+    </Card>
+  );
+}
+
+export function CrewBack() {
+  const t = useT();
+  return (
+    <Link href={CREW_PATH} className={`${LINK} self-start`}>
+      {t('بازگشت به گروه ربات‌ها', 'Back to the crew')}
+    </Link>
   );
 }
 
@@ -600,9 +621,7 @@ export function CrewContacts({ data }: { data: ConsoleCrewContactsResponse }) {
     <SiteForms send={changeCrew}>
       <SiteStale at={data.generated_at} />
       <ReadOnly acting={data.acting} />
-      <Card
-        title={t(`${t.n(data.contacts.length)} عضو`, plural(data.contacts.length, 'member'))}
-      >
+      <Card title={t(`${t.n(data.contacts.length)} عضو`, plural(data.contacts.length, 'member'))}>
         <SiteSaid section={crewSection('contacts')} />
         {may && <CrewContactAdd />}
         {data.contacts.length === 0 ? (
