@@ -80,7 +80,11 @@ export function CrewJournal({
   ];
   return (
     <section aria-labelledby="crew-journal" className="flex flex-col gap-3">
-      <h2 id="crew-journal" className="text-base font-bold text-fg">
+      {/* The journal's own page is named so already. */}
+      <h2
+        id="crew-journal"
+        className={names === undefined ? 'text-base font-bold text-fg' : 'sr-only'}
+      >
         {t('دفتر کارها', 'Journal')}
       </h2>
       <nav aria-label={t('کدام کارها', 'Which acts')}>
@@ -200,6 +204,12 @@ function Act({ act, who }: { act: ConsoleCrewAct; who: string | null }) {
             <bdi>{act.match.home}</bdi> – <bdi>{act.match.away}</bdi>
           </>
         )}
+        {act.about !== null && (
+          <>
+            {t.comma}
+            <Own>{act.about}</Own>
+          </>
+        )}
         {act.group !== null && (
           <>
             {t.comma}
@@ -232,7 +242,10 @@ function Act({ act, who }: { act: ConsoleCrewAct; who: string | null }) {
       )}
       {act.said_gone_at !== null && (
         <p className="text-xs text-muted">
-          {t('متنش پس از یک برچیدن پاک شده است.', 'Its words went some time after a removal.')}
+          {t(
+            'آن‌چه نوشت و درباره‌ی چه بود، پس از یک برچیدن پاک شده است.',
+            'What it wrote and was about went some time after a removal.',
+          )}
         </p>
       )}
       {act.why !== null && (

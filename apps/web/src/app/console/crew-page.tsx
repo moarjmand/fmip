@@ -3,6 +3,7 @@ import type {
   ConsoleCrewContactsResponse,
   ConsoleCrewMember,
   ConsoleCrewMemberResponse,
+  ConsoleCrewPersona,
   ConsoleCrewResponse,
   ConsoleCrewTrouble,
 } from '@fmip/contracts';
@@ -10,6 +11,7 @@ import {
   CONSOLE_CREW_ALL,
   CONSOLE_CREW_OUTCOMES,
   CONSOLE_CREW_TROUBLE_DAYS,
+  CONSOLE_CREW_TROUBLES,
 } from '@fmip/contracts/console';
 import { useT } from '#console-t';
 import { ConsoleLink as Link } from '@/app/console/console-link';
@@ -352,6 +354,11 @@ function Troubles({ troubles }: { troubles: readonly ConsoleCrewTrouble[] }) {
         <>
           <p className="mb-2 text-xs text-muted">
             {t('پرتکرارترین بالا است.', 'The most frequent is first.')}
+            {troubles.length >= CONSOLE_CREW_TROUBLES &&
+              t(
+                ` فقط ${t.n(CONSOLE_CREW_TROUBLES)} مورد اول این‌جاست.`,
+                ` Only the first ${CONSOLE_CREW_TROUBLES} are here.`,
+              )}
           </p>
           <ul className="flex flex-col">
             {troubles.map((one) => (
@@ -407,6 +414,7 @@ function State({ one }: { one: ConsoleCrewMember }) {
         {one.acting ? t('روشن', 'On') : t('متوقف', 'Stopped')}
       </Badge>
       {!one.shown && <Badge>{t('پنهان از بازدیدکننده‌ها', 'Hidden from visitors')}</Badge>}
+      {!one.whole && <Badge tone={STOPPED}>{t('شخصیتش ناقص است', 'Persona not whole')}</Badge>}
     </span>
   );
 }
@@ -454,7 +462,7 @@ function Twenty({ members }: { members: readonly ConsoleCrewMember[] }) {
                   {t(LANGUAGE_NAMES[one.language])}
                 </td>
                 <td className={`${cell} hidden text-muted sm:table-cell`}>
-                  {t.or(CREW_MISSIONS[one.mission], one.mission)}
+                  {t.or(CREW_MISSIONS[one.mission], one.mission || '—')}
                 </td>
                 <td className={cell}>
                   <State one={one} />
@@ -500,15 +508,6 @@ export function CrewMemberPage({
   const { member, persona } = data;
   const { last_change: change } = member;
   const about = { target: member.name, name: crewName(member, t), seen: member.switched_at };
-  const facts = [
-    [t('مأموریت', 'Mission'), t.or(CREW_MISSIONS[member.mission], member.mission)],
-    [t('زبان', 'Language'), t(LANGUAGE_NAMES[member.language])],
-    [t('گرایش', 'Leans to'), t.or(CREW_LEANS[persona.lean], persona.lean)],
-  ] as const;
-  const named = [
-    [t('تیم‌ها', 'Teams'), persona.teams],
-    [t('رقابت‌ها', 'Competitions'), persona.competitions],
-  ] as const;
   return (
     <SiteForms send={changeCrew}>
       <SiteStale at={data.generated_at} />
@@ -543,6 +542,14 @@ export function CrewMemberPage({
               </>
             )}
           </p>
+          {!member.acting && member.today.waiting > 0 && (
+            <p className="text-xs text-muted">
+              {t(
+                'متوقف است: آن‌چه در نوبت است تا روشن نشود انجام نمی‌شود.',
+                'It is stopped: what is waiting is not done until it is started.',
+              )}
+            </p>
+          )}
           {change !== null && (
             <p className="text-xs text-muted">
               <Mark mark={change} lead={t(CREW_CHANGES[change.change])} />
@@ -555,55 +562,7 @@ export function CrewMemberPage({
           )}
         </div>
       </Card>
-      <Card title={t('شخصیتش', 'Who it is')}>
-        <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-3">
-          {facts.map(([label, value]) => (
-            <div key={label}>
-              <dt className="text-xs text-muted">{label}</dt>
-              <dd className="text-fg">{value}</dd>
-            </div>
-          ))}
-          {named.map(([label, list]) => (
-            <div key={label}>
-              <dt className="text-xs text-muted">{label}</dt>
-              <dd className="text-fg">
-                {list.length === 0
-                  ? '—'
-                  : list.map((one, at) => (
-                      <span key={one.id}>
-                        {at > 0 && t.comma}
-                        <Own>{one.name}</Own>
-                      </span>
-                    ))}
-              </dd>
-            </div>
-          ))}
-          <div className="sm:col-span-3">
-            <dt className="text-xs text-muted">
-              {t('لحن، همان‌طور که به مدل زبانی گفته می‌شود', 'Voice, as the model is told it')}
-            </dt>
-            <dd className="max-w-measure text-fg">
-              <Own>{persona.voice}</Own>
-            </dd>
-          </div>
-          <div className="sm:col-span-3">
-            <dt className="text-xs text-muted">{t('عادت‌ها (۱ تا ۵)', 'Habits (1 to 5)')}</dt>
-            <dd className="flex flex-wrap gap-x-4 gap-y-1 text-fg">
-              {Object.entries(persona.habits).map(([habit, level]) => (
-                <span key={habit}>
-                  {t.or(CREW_HABITS[habit], habit)} <b className="tabular-nums">{t.n(level)}</b>
-                </span>
-              ))}
-            </dd>
-          </div>
-        </dl>
-        <p className="mt-3 text-xs text-muted">
-          {t(
-            `نسخه‌ی ${t.n(persona.version)} شخصیت، از ${t.when(persona.since, false)}.`,
-            `Version ${t.n(persona.version)} of the persona, since ${t.when(persona.since, false)}.`,
-          )}
-        </p>
-      </Card>
+      <Persona member={member} persona={persona} />
       <CrewJournal data={acts} view={view} path={`${CREW_PATH}/${member.name}`} />
       <SiteReadAt
         words={t(
@@ -612,6 +571,87 @@ export function CrewMemberPage({
         )}
       />
     </SiteForms>
+  );
+}
+
+function Persona({
+  member,
+  persona,
+}: {
+  member: ConsoleCrewMember;
+  persona: ConsoleCrewPersona | null;
+}) {
+  const t = useT();
+  if (persona === null)
+    return (
+      <Card title={t('شخصیتش', 'Who it is')}>
+        <p className="max-w-measure text-sm text-fg">
+          {t(
+            'شخصیت ذخیره‌شده‌اش کامل نیست، پس برنامه‌ای برای روزش چیده نمی‌شود. باید با فرمان روی سرور درست شود.',
+            'What is stored of its persona is not whole, so no day is planned for it. It has to be put right by the command on the server.',
+          )}
+        </p>
+      </Card>
+    );
+  const facts = [
+    [t('مأموریت', 'Mission'), t.or(CREW_MISSIONS[member.mission], member.mission)],
+    [t('زبان', 'Language'), t(LANGUAGE_NAMES[member.language])],
+    [t('گرایش', 'Leans to'), t.or(CREW_LEANS[persona.lean], persona.lean)],
+  ] as const;
+  const named = [
+    [t('تیم‌ها', 'Teams'), persona.teams],
+    [t('رقابت‌ها', 'Competitions'), persona.competitions],
+  ] as const;
+  return (
+    <Card title={t('شخصیتش', 'Who it is')}>
+      <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-3">
+        {facts.map(([label, value]) => (
+          <div key={label}>
+            <dt className="text-xs text-muted">{label}</dt>
+            <dd className="text-fg">{value}</dd>
+          </div>
+        ))}
+        {named.map(([label, list]) => (
+          <div key={label}>
+            <dt className="text-xs text-muted">{label}</dt>
+            <dd className="text-fg">
+              {list.length === 0
+                ? '—'
+                : list.map((one, at) => (
+                    <span key={one.id}>
+                      {at > 0 && t.comma}
+                      <Own>{one.name}</Own>
+                    </span>
+                  ))}
+            </dd>
+          </div>
+        ))}
+        <div className="sm:col-span-3">
+          <dt className="text-xs text-muted">
+            {t('لحن، همان‌طور که به مدل زبانی گفته می‌شود', 'Voice, as the model is told it')}
+          </dt>
+          <dd className="max-w-measure text-fg">
+            <Own>{persona.voice}</Own>
+          </dd>
+        </div>
+        <div className="sm:col-span-3">
+          <dt className="text-xs text-muted">{t('عادت‌ها (۱ تا ۵)', 'Habits (1 to 5)')}</dt>
+          <dd className="flex flex-wrap gap-x-4 gap-y-1 text-fg">
+            {Object.entries(persona.habits).map(([habit, level]) => (
+              <span key={habit}>
+                {t.or(CREW_HABITS[habit], habit)} <b className="tabular-nums">{t.n(level)}</b>
+              </span>
+            ))}
+          </dd>
+        </div>
+      </dl>
+      <p className="mt-3 text-xs text-muted">
+        {t(
+          `نسخه‌ی ${t.n(persona.version)} شخصیت، از ${t.when(persona.since, false)}.`,
+          `Version ${t.n(persona.version)} of the persona, since ${t.when(persona.since, false)}.`,
+        )}
+      </p>
+    </Card>
   );
 }
 

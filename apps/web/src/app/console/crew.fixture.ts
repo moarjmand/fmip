@@ -47,6 +47,7 @@ export const CREW: ConsoleCrewMember[] = CREW_DATA.map((one, index) => ({
   username: `agent-crew-${one.name}`,
   display_name: one.display_name,
   display_name_fa: one.display_name_fa,
+  whole: true,
   language: one.language,
   mission: one.mission,
   acting: index > 0,
@@ -146,6 +147,7 @@ const act = (id: number, over: Partial<ConsoleCrewAct>): ConsoleCrewAct => ({
   http_status: null,
   took_ms: null,
   match: null,
+  about: null,
   group: null,
   member: null,
   said: null,
@@ -175,6 +177,7 @@ export const CREW_ACTS_DONE: ConsoleCrewAct[] = [
   act(3, { act: 'group_message', withheld: true }),
   act(4, {
     act: 'follow',
+    about: 'مهاباد',
     outcome: 'refused',
     why: 'robot_not_open',
     expected: false,

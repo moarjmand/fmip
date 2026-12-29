@@ -314,7 +314,8 @@ export const contactOffer = (username: string, t: ConsoleT): SiteOffer => ({
 /** What is said once a switch was made; the acts still under way after a stop are named. */
 export function crewDone(
   act: CrewSwitch,
-  made: { changed: number; underWay: number; all: boolean },
+  /** `underWay` null: they are stopped, and what is still under way could not be read. */
+  made: { changed: number; underWay: number | null; all: boolean },
   t: ConsoleT,
 ): string {
   const { changed, underWay, all } = made;
@@ -328,6 +329,11 @@ export function crewDone(
   const stopped = all
     ? t(`${t.n(changed)} ربات متوقف شد.`, `${plural(changed, 'robot')} stopped.`)
     : t('متوقف شد.', 'Stopped.');
+  if (underWay === null)
+    return t(
+      `${stopped} این‌که کاری هنوز در راه است خوانده نشد؛ اگر باشد خودش تمام می‌شود.`,
+      `${stopped} Whether anything is still under way could not be read; if so, it ends by itself.`,
+    );
   return underWay === 0
     ? t(`${stopped} هیچ کاری در راه نیست.`, `${stopped} Nothing is under way.`)
     : t(

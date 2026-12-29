@@ -10,6 +10,7 @@ import {
   CREW,
   CREW_ACTS_DONE,
   CREW_DATA,
+  CREW_TROUBLES,
   crewActsAnswer,
   crewAnswer,
   crewContactsAnswer,
@@ -196,6 +197,9 @@ describe('the crew at a glance (T-2465)', () => {
       expect(text(html), words).toContain(words);
     expect(html).toContain('/robots/crew/journal?act=reply_panel&amp;outcome=failed');
     expect(text(overview({ troubles: [] }))).toContain('هیچ چیز: نه خطایی');
+    expect(text(html)).not.toContain('مورد اول');
+    const many = Array.from({ length: 50 }, (_, at) => ({ ...CREW_TROUBLES[0]!, why: `w${at}` }));
+    expect(text(overview({ troubles: many }))).toContain('فقط ۵۰ مورد اول این‌جاست.');
     // It comes first on a day something failed.
     const order = (html: string) => html.indexOf('چه چیزی خراب شد') < html.indexOf('کارهای امروز');
     expect(order(html)).toBe(false);
@@ -222,7 +226,8 @@ describe('the journal (T-2465)', () => {
       'متن و نام‌ها را فقط حسابی می‌بیند که به مدیر سایت وصل است.',
       'برای ربات باز نیست؛ انتظارش را نداشت',
       'بازی مناسبی نبود',
-      'متنش پس از یک برچیدن پاک شده است.',
+      'آن‌چه نوشت و درباره‌ی چه بود، پس از یک برچیدن پاک شده است.',
+      /ساعت [۰-۹:]+ ?، مهاباد/.exec(text(html))?.[0] ?? 'what it followed',
       'در نگاه دوم آن‌جا نبود',
       /برای [۰-۹]+ دی/.exec(text(html))?.[0] ?? 'no planned hour',
     ])
@@ -269,7 +274,20 @@ describe('its pages (T-2465)', () => {
     const other = draw(await member(stopped!.name));
     expect(text(other)).toContain('پنهان از بازدیدکننده‌ها');
     expect(buttons(other)).toEqual([`روشن کن… ${stopped!.display_name_fa}`]);
+    expect(text(other)).not.toContain('تا روشن نشود');
     await expect(member('nobody')).rejects.toThrow('NOT FOUND');
+
+    // One whose persona is not whole is there all the same, with its stop.
+    const whole = crewMemberAnswer(working!.name);
+    const left = { ...whole.member, whole: false, mission: '' };
+    world.answers[`crew/members/${working!.name}`] = ok({ ...whole, member: left, persona: null });
+    const broken = draw(await member(working!.name));
+    expect(text(broken)).toContain('شخصیت ذخیره‌شده‌اش کامل نیست');
+    expect(buttons(broken)).toHaveLength(1);
+    // Stopped with a day planned: the number alone would say it is about to act.
+    const halted = { ...whole.member, acting: false };
+    world.answers[`crew/members/${working!.name}`] = ok({ ...whole, member: halted });
+    expect(text(draw(await member(working!.name)))).toContain('تا روشن نشود انجام نمی‌شود');
   });
 
   it('shows the list of members, who left the site, and how to change it', () => {
@@ -327,6 +345,8 @@ describe('a change of the crew (T-2465)', () => {
       { path: 'crew/members/all/stop', body: { reason: expect.any(String) as string } },
     ]);
     expect(world.read).toBe(1);
+    world.answers['crew/members/all/stop'] = ok({ changed: ['rabona'], under_way: null });
+    expect((await send({ do: 'crew-stop', target: 'all' })).done).toContain('خوانده نشد');
   });
 
   it('starts what the page showed, and says when it changed meanwhile', async () => {
