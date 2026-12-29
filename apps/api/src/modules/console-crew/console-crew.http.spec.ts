@@ -411,13 +411,14 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
 
     it('keeps the list of members they may speak with: people alone, active to be put on', async () => {
       const { ada, bo } = site.people;
-      const before = (await page()).contacts;
+      // Only who is listed: the specs beside this one make members of their own in the same database.
+      const before = (await page()).contacts.listed;
       expect((await post(`contacts/${ada.username}/add`)).json()).toEqual({
         username: ada.username,
         listed: true,
       });
       expect((await post(`contacts/${ada.username}/add`)).statusCode).toBe(409);
-      expect((await page()).contacts).toEqual({ ...before, listed: before.listed + 1 });
+      expect((await page()).contacts.listed).toBe(before + 1);
       const listed = async () =>
         (await get('/contacts')).json<ConsoleCrewContactsResponse>().contacts;
       expect((await listed()).find((one) => one.username === ada.username)).toMatchObject({

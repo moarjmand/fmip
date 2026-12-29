@@ -238,7 +238,7 @@ export async function crewSite(
         ? { ok: false, reason: 'no_model' }
         : {
             ok: true,
-            words: { said, model: 'spec', prompt_version: 'crew@1', tokens_in: 1, tokens_out: 1 },
+            words: { said, model: 'spec', prompt_version: 'crew@2', tokens_in: 1, tokens_out: 1 },
           },
     );
   };

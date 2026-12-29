@@ -182,7 +182,10 @@ const SILENT_MINUTES = 12 * 60;
 function atStandstill(members: ConsoleCrewMember[], now: string): boolean {
   const acting = members.filter((one) => one.acting);
   const oldest = acting
-    .flatMap((one) => (one.next === null ? [] : [one.next.at]))
+    // Late counts from when it was switched on: what it left undone while it was stopped is no sign.
+    .flatMap(({ next, switched_at: on }) =>
+      next === null ? [] : [minutesBetween(next.at, on) > 0 ? on : next.at],
+    )
     .reduce<string | null>((first, at) => (first === null || at < first ? at : first), null);
   if (oldest !== null) return minutesBetween(oldest, now) > BEHIND_MINUTES;
   const sign = newestOf(acting.flatMap((one) => [one.last_act_at, one.switched_at]));

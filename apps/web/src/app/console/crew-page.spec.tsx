@@ -158,6 +158,11 @@ describe('a crew that is on and does nothing (T-2465 review)', () => {
     // A turn that is a little behind is no standstill.
     const behind = { next: { act: 'predict', at: ago(25) }, last_act_at: ago(30) };
     expect(verdict({ members: all(behind) })).toContain('روبه‌راه است');
+    // Switched on again after a night: what it left undone meanwhile is not late yet.
+    expect(verdict({ members: all({ ...late, switched_at: ago(5) }) })).toContain('روبه‌راه است');
+    expect(verdict({ members: all({ ...late, switched_at: ago(4 * 60) }) })).toContain(
+      'هیچ کاری انجام نمی‌شود',
+    );
   });
 
   it('nor when nothing is planned and nothing was done for longer than a night', () => {

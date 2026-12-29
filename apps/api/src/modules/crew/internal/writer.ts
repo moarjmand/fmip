@@ -64,6 +64,7 @@ export class CrewWriter {
     if (this.intelligence.describe().absent) return { ok: false, reason: 'no_model' };
     const { crew, contact } = await this.store.heard();
     const talk = mayBeHeard(what.talk ?? [], crew, contact).map((line) => ({
+      who: line.author_id,
       name: line.name,
       robot: crew.has(line.author_id),
       text: line.text,
