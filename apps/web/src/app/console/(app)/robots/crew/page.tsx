@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { consoleCrew, consoleSnapshot } from '@/lib/console-api';
 import { consoleT } from '@/lib/console-t-server';
 import { CrewOverview, CrewUnread } from '../../../crew-page';
+import { CrewVoice } from '../../../crew-voice';
 import { CREW_TITLE } from '../../../crew-words';
 import { ROBOTS_TITLE } from '../../../robot-words';
 import { RobotsTabs } from '../../../robots-tabs';
@@ -29,7 +30,11 @@ export default async function ConsoleCrewPage() {
       {result.ok ? (
         <CrewOverview data={result.data} snapshot={snapshot.ok ? snapshot.data.snapshot : null} />
       ) : (
-        <CrewUnread />
+        <>
+          <CrewUnread />
+          {/* What they said last is another file: it can be read when their list cannot. */}
+          <CrewVoice snapshot={snapshot.ok ? snapshot.data.snapshot : null} />
+        </>
       )}
     </>
   );

@@ -13,7 +13,11 @@ import type {
   ConsoleCrewStartRequest,
   ConsoleMe,
 } from '@fmip/contracts';
-import { CONSOLE_CREW_ALL, CONSOLE_CREW_REMOVAL_CONFLICTS } from '@fmip/contracts/console';
+import {
+  CONSOLE_CREW_ALL,
+  CONSOLE_CREW_REMOVAL_CONFLICTS,
+  CONSOLE_CREW_REMOVING,
+} from '@fmip/contracts/console';
 import type { PoolClient } from 'pg';
 import { ceilingOf } from '../console-acting/ceilings';
 import {
@@ -35,7 +39,6 @@ class Missing extends Error {}
 
 const ALREADY = { stopped: 'It is stopped already.', started: 'It acts already.' };
 const CHANGED_SINCE = 'It was changed since this page was read.';
-const REMOVING = 'What it did is being removed now.';
 /** A queue whose server is away does not refuse, it waits: a page does not. */
 const tooLong = (): Promise<never> =>
   new Promise((_, reject) => {
@@ -263,7 +266,7 @@ function switched(
     case 'stale':
       return conflict(CHANGED_SINCE);
     case 'removing':
-      return conflict(REMOVING);
+      return conflict(CONSOLE_CREW_REMOVING);
     case 'done': {
       const { changed } = made;
       const acting = change === 'started';

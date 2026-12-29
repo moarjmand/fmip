@@ -12,6 +12,9 @@
 \pset fieldsep ' | '
 SET TIME ZONE 'UTC';
 
+\echo == taken
+SELECT to_char(now(), 'YYYY-MM-DD"T"HH24:MI:SS"Z"');
+
 \echo == crew (robots | with an account | acting | on the contact list | last act ended | a removal runs)
 SELECT count(*), count(user_id), count(*) FILTER (WHERE acting),
        (SELECT count(*) FROM crew_contact),

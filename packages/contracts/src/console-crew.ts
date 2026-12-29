@@ -27,6 +27,8 @@ export const CONSOLE_CREW_REMOVAL_CONFLICTS = {
   busy: 'It cannot be counted at this moment; ask again.',
   too_much: 'It is too much to count at once; ask for fewer of them.',
 } as const;
+/** The 409 of a start of one whose acts are being removed: nothing changed, and it waits. */
+export const CONSOLE_CREW_REMOVING = 'What it did is being removed now.';
 export type ConsoleCrewRemovalConflict = keyof typeof CONSOLE_CREW_REMOVAL_CONFLICTS;
 
 /** How an act stands: to be done or under way, done, refused by the site, failed, or not done for a reason. */
