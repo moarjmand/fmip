@@ -1742,6 +1742,21 @@ Accepted · 2026-12-29 · T-2390 · Builds on D-610 points 2, 8 and 10 · Leaves
 
 ---
 
+## D-651 — A league's home, away and last-five tables are switches on the Table tab, and mark no places
+
+Accepted · 2026-12-29 · T-2420, T-2421 · The third wave of the design review of 2026-12-26 · Beside D-171, D-319 and D-377
+
+**Context.** A reader before a match asks how the one side does at home and the other away. The team page has its own figures for that; the league's page had only the whole table. We hold every finished league match, so the three tables need no new data.
+
+**Decision.**
+1. The Table tab of a league with one table has four links over it: all matches, home, away, last five. Each is an address (`?tab=table&table=home`), so it works without a script and can be shared.
+2. The part tables are counted by the same code and the same ranking as the whole one, from fewer matches. A home match is the listed home side's, wherever it was played.
+3. They mark no qualification or relegation places, and say that they do not decide the league's places. (Not that the whole table does: a points deduction or a split of the league can.) On a phone they show played, goal difference, points and form, so the points are in sight without a swipe in Persian too; the whole table keeps every column (D-377).
+4. A part table that cannot be read says so. The whole table is never shown under its name (rule 3).
+5. A league of conferences or groups, and a cup's league phase, keep the page they have.
+
+**Rejected.** *Home and away columns in the one table*: ten columns already slide on a phone. *Counting in the browser*: the page holds only the results it shows.
+
 ## D-653 — A member puts the leagues they follow in their own order, and the matches page keeps it
 
 Accepted · 2026-12-29 · T-2423, T-2424 · The third wave of the design review of 2026-12-26 · Beside D-207
@@ -1797,18 +1812,3 @@ Accepted · 2026-12-29 · T-2423, T-2424 · The third wave of the design review 
 **Consequences.** `apps/model/fmip_model/season/`, `apps/model/fmip_model/backtest/season.py`, a report under `apps/model/reports/`, `docs/15-model.md`. The run writes to `fmip_lab` and the operator's report folder, never to `fmip`.
 
 ---
-
-## D-651 — A league's home, away and last-five tables are switches on the Table tab, and mark no places
-
-Accepted · 2026-12-29 · T-2420, T-2421 · The third wave of the design review of 2026-12-26 · Beside D-171, D-319 and D-377
-
-**Context.** A reader before a match asks how the one side does at home and the other away. The team page has its own figures for that; the league's page had only the whole table. We hold every finished league match, so the three tables need no new data.
-
-**Decision.**
-1. The Table tab of a league with one table has four links over it: all matches, home, away, last five. Each is an address (`?tab=table&table=home`), so it works without a script and can be shared.
-2. The part tables are counted by the same code and the same ranking as the whole one, from fewer matches. A home match is the listed home side's, wherever it was played.
-3. They mark no qualification or relegation places, and say that they do not decide the league's places. (Not that the whole table does: a points deduction or a split of the league can.) On a phone they show played, goal difference, points and form, so the points are in sight without a swipe in Persian too; the whole table keeps every column (D-377).
-4. A part table that cannot be read says so. The whole table is never shown under its name (rule 3).
-5. A league of conferences or groups, and a cup's league phase, keep the page they have.
-
-**Rejected.** *Home and away columns in the one table*: ten columns already slide on a phone. *Counting in the browser*: the page holds only the results it shows.
