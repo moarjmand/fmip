@@ -8,7 +8,7 @@ import type { Completion, CompletionRequest } from '../../intelligence/intellige
 import { IntelligenceService } from '../../intelligence/intelligence.service';
 import { readPersona } from './persona';
 import { CALLS_A_DAY, TOKENS_A_DAY } from './rules';
-import { CrewWriter, type ToSay } from './writer';
+import { CrewWriter, NotYetError, type ToSay } from './writer';
 import { CrewWordsStore } from './words-store';
 
 /**
@@ -16,6 +16,8 @@ import { CrewWordsStore } from './words-store';
  * often it is asked, and what of its answers is let out.
  */
 const DATABASE_URL = process.env['DATABASE_URL'];
+/** No other spec's: the calls of those that run beside this one are not counted here. */
+const PROVIDER = 'writer-spec';
 
 describe('the crew’s module', () => {
   it('has one way to the model, and one to a prompt', () => {
@@ -38,14 +40,15 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the writer',
   let asked: CompletionRequest[] = [];
   /** What the model answers next, in turn; an error is thrown. */
   let answers: (string | Partial<Completion> | Error)[] = [];
-  let paused: number[] = [];
   let robot = '';
 
   const model = {
-    provider: 'spec',
+    provider: PROVIDER,
+    onAsked: undefined as (() => unknown) | undefined,
     model: 'spec-1',
     complete: async (request: CompletionRequest): Promise<Completion> => {
       asked.push(request);
+      await model.onAsked?.();
       const next = answers.shift() ?? 'Second place suits Arsenal.';
       if (next instanceof Error) throw next;
       return {
@@ -70,7 +73,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the writer',
   beforeEach(async () => {
     asked = [];
     answers = [];
-    paused = [];
+    model.onAsked = undefined;
     for (const out of [process.stdout, process.stderr])
       vi.spyOn(out, 'write').mockReturnValue(true);
     await client.query('BEGIN');
@@ -81,11 +84,17 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the writer',
       `INSERT INTO crew_persona (name, version, persona) VALUES ('writer', 1, '{}')`,
     );
     const pool = onePool(client);
-    writer = new CrewWriter(new IntelligenceService({ model }, pool), new CrewWordsStore(pool));
-    writer.pause = (seconds) => {
-      paused.push(seconds);
-      return Promise.resolve();
+    const store = new CrewWordsStore(pool);
+    const use = store.modelUse.bind(store);
+    store.modelUse = async () => {
+      const { rows } = await client.query<{ minute: number }>(
+        `SELECT count(*)::int AS minute FROM llm_call
+          WHERE provider = $1 AND at > clock_timestamp() - interval '1 minute'`,
+        [PROVIDER],
+      );
+      return { ...(await use()), minute: rows[0]!.minute };
     };
+    writer = new CrewWriter(new IntelligenceService({ model }, pool), store);
   });
   afterEach(async () => {
     vi.restoreAllMocks();
@@ -127,13 +136,23 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the writer',
   const calls = (count: number, of: { tokens?: number; outcome?: string; ago?: string } = {}) =>
     client.query(
       `INSERT INTO llm_call (purpose, provider, model, outcome, input_tokens, duration_ms, at)
-       SELECT 'crew', 'spec', 'spec-1', $2, $3, 1, now() - $4::interval FROM generate_series(1, $1)`,
-      [count, of.outcome ?? 'completed', of.tokens ?? 1, of.ago ?? '1 minute'],
+       SELECT 'crew', $5, 'spec-1', $2, $3, 1, clock_timestamp() - $4::interval FROM generate_series(1, $1)`,
+      [count, of.outcome ?? 'completed', of.tokens ?? 1, of.ago ?? '1 minute', PROVIDER],
     );
+
+  /** So that the next text has its turn. */
+  const aMinuteLater = () =>
+    client.query(`UPDATE llm_call SET at = at - interval '1 minute' WHERE provider = $1`, [
+      PROVIDER,
+    ]);
+  const write = async (say: ToSay) => {
+    await aMinuteLater();
+    return writer.write(say);
+  };
 
   it('gives the text with the model, the prompt’s version and what it cost', async () => {
     answers = ['"Second place suits Arsenal."'];
-    expect(await writer.write(what())).toEqual({
+    expect(await write(what())).toEqual({
       ok: true,
       words: {
         said: 'Second place suits Arsenal.',
@@ -157,7 +176,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the writer',
     for (const id of [listed, gone])
       await client.query(`INSERT INTO crew_contact (member_id, reason) VALUES ($1, 'spec')`, [id]);
     const line = (author_id: string, text: string) => ({ author_id, name: `of ${text}`, text });
-    await writer.write(
+    await write(
       what({
         place: 'reply',
         talk: [
@@ -176,53 +195,55 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the writer',
 
     // Taken off the list, the next line is not read either.
     await client.query('DELETE FROM crew_contact WHERE member_id = $1', [listed]);
-    await writer.write(what({ place: 'reply', talk: [line(listed, 'LISTED')] }));
+    await write(what({ place: 'reply', talk: [line(listed, 'LISTED')] }));
     expect(asked[1]!.prompt).not.toContain('LISTED');
   });
 
   it('asks once more with the reason, and then lets nothing out', async () => {
     answers = ['The odds are with Arsenal.', 'Second place suits Arsenal.'];
-    expect(await writer.write(what())).toMatchObject({
+    expect(await write(what())).toMatchObject({
       ok: true,
       words: { tokens_in: 600, tokens_out: 40 },
     });
     expect(asked[1]!.prompt).toContain('it spoke of betting');
     expect(asked[1]!.prompt).not.toContain('odds are with');
-    // The second call waits for its turn; the first may, for a call of another spec's.
-    expect(paused.at(-1)).toBeGreaterThan(59);
 
     asked = [];
     answers = ['Saka will decide it.', 'I watched them last week.', 'Second place suits Arsenal.'];
-    expect(await writer.write(what())).toEqual({ ok: false, reason: 'words_claims_a_life' });
+    expect(await write(what())).toEqual({ ok: false, reason: 'words_claims_a_life' });
     expect(asked).toHaveLength(2);
   });
 
-  it('leaves the plan’s other call of the minute to whoever else asked', async () => {
+  it('begins no text in a minute the model was asked in, whoever asked', async () => {
     await client.query(
       `INSERT INTO llm_call (purpose, provider, model, outcome, duration_ms, at)
-       VALUES ('ask', 'spec', 'spec-1', 'completed', 1, clock_timestamp() - interval '20 seconds')`,
+       VALUES ('ask', '${PROVIDER}', 'spec-1', 'failed', 1, clock_timestamp() - interval '50 seconds')`,
     );
-    answers = ['Second place suits Arsenal.'];
-    expect(await writer.write(what())).toMatchObject({ ok: true });
-    expect(paused).toHaveLength(1);
-    expect(paused[0]).toBeGreaterThan(30);
+    expect(await writer.itsTurn()).toBe(false);
+    await expect(writer.write(what())).rejects.toThrow(NotYetError);
+    expect(asked).toHaveLength(0);
+    // The store itself counts everybody's, those of the specs beside this one too.
+    expect((await new CrewWordsStore(onePool(client)).modelUse()).minute).toBeGreaterThan(0);
+
+    await aMinuteLater();
+    expect(await writer.itsTurn()).toBe(true);
+    // Its second try has the plan's other call, and where somebody took that, none.
+    answers = ['The odds are with Arsenal.'];
+    model.onAsked = () => calls(1, { ago: '0 seconds' });
+    expect(await writer.write(what())).toEqual({ ok: false, reason: 'too_soon' });
+    expect(asked).toHaveLength(1);
   });
 
-  it('does not send on the words of a member who left the list while it waited', async () => {
-    const member = await person('writer_leaves');
-    await client.query(`INSERT INTO crew_contact (member_id, reason) VALUES ($1, 'spec')`, [
-      member,
-    ]);
-    await calls(1, { ago: '1 second' });
-    writer.pause = async () => {
-      await client.query('DELETE FROM crew_contact WHERE member_id = $1', [member]);
+  it('says nothing of a match it read about half a minute ago', async () => {
+    model.onAsked = () => {
+      vi.setSystemTime(Date.now() + 31_000);
     };
-    const talk = [{ author_id: member, name: 'x', text: 'LISTED' }];
-    expect(await writer.write(what({ place: 'reply', talk }))).toEqual({
-      ok: false,
-      reason: 'not_on_the_list',
-    });
-    expect(asked).toHaveLength(0);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      expect(await writer.write(what())).toEqual({ ok: false, reason: 'model_failed' });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('repeats neither itself nor another of the crew', async () => {
@@ -233,7 +254,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the writer',
                'Second place suits Arsenal.')`,
     );
     answers = ['Second place suits Arsenal!', 'Second place suits Arsenal'];
-    expect(await writer.write(what({ name: 'another' }))).toEqual({
+    expect(await write(what({ name: 'another' }))).toEqual({
       ok: false,
       reason: 'words_repeats_itself',
     });
@@ -241,13 +262,13 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the writer',
 
   it('does not make the 121st call, nor one past the day’s tokens', async () => {
     await calls(CALLS_A_DAY - 1);
-    expect(await writer.write(what())).toMatchObject({ ok: true });
-    expect(await writer.write(what())).toEqual({ ok: false, reason: 'no_calls_left' });
+    expect(await write(what())).toMatchObject({ ok: true });
+    expect(await write(what())).toEqual({ ok: false, reason: 'no_calls_left' });
     expect(asked).toHaveLength(1);
 
     await client.query(`DELETE FROM llm_call WHERE purpose = 'crew'`);
     await calls(1, { tokens: TOKENS_A_DAY });
-    expect(await writer.write(what())).toEqual({ ok: false, reason: 'no_tokens_left' });
+    expect(await write(what())).toEqual({ ok: false, reason: 'no_tokens_left' });
     expect(asked).toHaveLength(1);
 
     // Yesterday's are not today's, and another purpose's are not the crew's.
@@ -257,15 +278,15 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the writer',
       `INSERT INTO llm_call (purpose, provider, model, outcome, duration_ms)
        SELECT 'ask', 'spec', 'spec-1', 'failed', 1 FROM generate_series(1, 200)`,
     );
-    expect(await writer.write(what())).toMatchObject({ ok: true });
+    expect(await write(what())).toMatchObject({ ok: true });
   });
 
   it('ends the day’s words after five failures in a row, and says so when there is no model', async () => {
     answers = [new Error('429'), new Error('429')];
-    expect(await writer.write(what())).toEqual({ ok: false, reason: 'model_failed' });
+    expect(await write(what())).toEqual({ ok: false, reason: 'model_failed' });
     await calls(3, { outcome: 'failed' });
-    expect(await writer.write(what())).toEqual({ ok: false, reason: 'model_failed' });
-    expect(await writer.write(what())).toEqual({ ok: false, reason: 'model_failing' });
+    expect(await write(what())).toEqual({ ok: false, reason: 'model_failed' });
+    expect(await write(what())).toEqual({ ok: false, reason: 'model_failing' });
     expect(asked).toHaveLength(2);
 
     const pool = onePool(client);

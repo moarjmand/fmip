@@ -18,12 +18,14 @@ import {
 import { type CrewAct, CrewSawError, type Doer, type Moment } from './internal/moment';
 import { readPersona } from './internal/persona';
 import { type ActName, dice, planDay } from './internal/plan';
-import { CrewWriter } from './internal/writer';
+import { CrewWriter, NotYetError } from './internal/writer';
 
 /** What the choices of every day are drawn from: another word, and all of them fall otherwise. */
 const SALT = 'crew';
 /** A tick takes no new act after this long, so that the next one finds it done. */
 const TICK_MS = 8 * 60_000;
+/** How long one with something to say waits for its turn with the model. */
+const TURN_MS = 4 * 60_000;
 /** So many faults of its own end a tick: the next act would meet the same. */
 const FAULTS = 3;
 
@@ -49,6 +51,9 @@ export class CrewService {
     private readonly caller: CrewCaller,
     private readonly writer: CrewWriter,
   ) {}
+
+  /** How often one that waits its turn looks up, in milliseconds; a spec makes it short. */
+  looksUp = 5_000;
 
   private left = false;
   private cut = false;
@@ -129,7 +134,7 @@ export class CrewService {
     // A plan of an older version may name an act that is gone.
     if (doer === undefined) return this.end(taken, { status: 'skipped', reason: 'no_such_act' });
     try {
-      const end = await this.caller.as(taken, (ask) => this.do(taken, doer, ask));
+      const end = await this.inTurn(taken, doer);
       // It looked with a session that a stop had just ended: that says nothing of the site.
       const blind =
         end.status === 'done' && end.seen === false && !(await this.journal.acts(taken.name));
@@ -169,6 +174,28 @@ export class CrewService {
   private async end(taken: TakenAct, end: ActEnd): Promise<ActEnd> {
     await this.journal.finish(taken.id, end);
     return end;
+  }
+
+  /**
+   * Does it, and where it has something to say in a minute the model was asked in
+   * already, waits and begins again (T-2484): what it reads after the wait is
+   * what it speaks about, and nothing was written before. A stop or the end of
+   * this process ends the wait.
+   */
+  private async inTurn(taken: TakenAct, doer: Doer): Promise<ActEnd> {
+    const until = Date.now() + TURN_MS;
+    for (;;) {
+      try {
+        return await this.caller.as(taken, (ask) => this.do(taken, doer, ask));
+      } catch (error) {
+        if (!(error instanceof NotYetError)) throw error;
+      }
+      do {
+        if (this.left || Date.now() >= until) return { status: 'skipped', reason: 'too_soon' };
+        await wait(this.looksUp);
+        if (!(await this.journal.acts(taken.name))) throw new CrewStoppedError(taken.name);
+      } while (!(await this.writer.itsTurn()));
+    }
   }
 
   private async do(taken: TakenAct, doer: Doer, ask: Ask): Promise<ActEnd> {

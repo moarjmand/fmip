@@ -18,7 +18,7 @@ export class CrewWordsStore {
       calls: number;
       tokens: number;
       failures: number;
-      since: number | null;
+      minute: number;
     }>(
       `WITH today AS (
          SELECT id, at, outcome, input_tokens + output_tokens AS tokens FROM llm_call
@@ -27,8 +27,8 @@ export class CrewWordsStore {
               count(*) FILTER (
                 WHERE id > coalesce((SELECT max(id) FROM today WHERE outcome = 'completed'), 0)
               )::int AS failures,
-              (SELECT extract(epoch FROM clock_timestamp() - max(at))::float8 FROM llm_call
-                WHERE at > clock_timestamp() - interval '1 hour') AS since
+              (SELECT count(*)::int FROM llm_call
+                WHERE at > clock_timestamp() - interval '1 minute') AS minute
          FROM today`,
     );
     return rows[0]!;

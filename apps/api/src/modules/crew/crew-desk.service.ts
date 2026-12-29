@@ -57,8 +57,8 @@ export class CrewDeskService {
         this.store.removal(),
         this.words.modelUse(),
       ]);
-    // Between two calls it waits some seconds: that is no end of the day's words.
-    const stopped = mayAskModel({ ...use, since: null });
+    // Between two texts it waits its turn: that is no end of the day's words.
+    const stopped = mayAskModel({ ...use, minute: 0 });
     return {
       made_at,
       members,

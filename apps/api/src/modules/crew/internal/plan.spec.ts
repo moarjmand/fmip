@@ -178,12 +178,15 @@ describe('the ceilings', () => {
   });
 
   it('stops asking the model at its calls, its tokens, its failures, and too soon', () => {
-    const use = { calls: 0, tokens: 0, failures: 0, since: null };
+    const use = { calls: 0, tokens: 0, failures: 0, minute: 0 };
     expect(mayAskModel(use)).toBeNull();
-    expect(mayAskModel({ ...use, calls: CALLS_A_DAY - 1, since: 60 })).toBeNull();
+    expect(mayAskModel({ ...use, calls: CALLS_A_DAY - 1 })).toBeNull();
     expect(mayAskModel({ ...use, calls: CALLS_A_DAY })).toBe('no_calls_left');
     expect(mayAskModel({ ...use, tokens: TOKENS_A_DAY })).toBe('no_tokens_left');
     expect(mayAskModel({ ...use, failures: 5 })).toBe('model_failing');
-    expect(mayAskModel({ ...use, calls: 1, since: 59 })).toBe('too_soon');
+    // A text begins in an empty minute; its second try takes the plan's other call.
+    expect(mayAskModel({ ...use, minute: 1 })).toBe('too_soon');
+    expect(mayAskModel({ ...use, minute: 1 }, 1)).toBeNull();
+    expect(mayAskModel({ ...use, minute: 2 }, 1)).toBe('too_soon');
   });
 });

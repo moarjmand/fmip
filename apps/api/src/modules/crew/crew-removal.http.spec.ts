@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';
-import { afterAll, beforeAll, beforeEach, afterEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { type CrewSite, crewSite } from '../../testing/crew-site';
 import { CrewRemovalService, RemovalBusyError } from './crew-removal.service';
 
@@ -585,15 +585,20 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew’s
   it('goes on from where it was cut off', async () => {
     const preview = (await removal.preview('accounts', both))!;
     const which = await begin('accounts');
-    await q(`CREATE FUNCTION spec_stop() RETURNS trigger LANGUAGE plpgsql AS
-             $$ BEGIN RAISE EXCEPTION 'the server went away'; END $$`);
-    await q(`CREATE TRIGGER spec_stop BEFORE DELETE ON user_prediction
-               FOR EACH ROW EXECUTE FUNCTION spec_stop()`);
+    // Not by a trigger: the table is every other spec's too, and would be shut to them.
+    const query = site.client.query.bind(site.client) as (...of: unknown[]) => unknown;
+    const cut = vi
+      .spyOn(site.client, 'query')
+      .mockImplementation((...of: unknown[]) =>
+        String(of[0]).includes('DELETE FROM user_prediction')
+          ? Promise.reject(new Error('the server went away'))
+          : (query(...of) as never),
+      );
     await expect(removal.run(1)).rejects.toThrow('the server went away');
+    cut.mockRestore();
     const half = await record(which);
     expect(half).toMatchObject({ state: 'running', gone: { posts: 2, analyses: 2 } });
     expect(half.gone).not.toHaveProperty('predictions');
-    await q('DROP TRIGGER spec_stop ON user_prediction');
     expect(await removal.run(1)).toEqual({ id: which, held: null });
     expect(await record(which)).toMatchObject({ state: 'done', gone: preview.gone });
   });

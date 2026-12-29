@@ -41,8 +41,10 @@ export interface CrewSaying {
 export interface CrewPrompt {
   readonly system: string;
   readonly prompt: string;
-  /** What the gate holds the answer to: our facts, and its own name. */
+  /** What the gate holds the answer to: our facts alone. */
   readonly source: string;
+  /** The one name beside those: it may say who it is. */
+  readonly itself: string;
   readonly maxTokens: number;
 }
 
@@ -164,8 +166,8 @@ export function crewPrompt(saying: CrewSaying): CrewPrompt {
   return {
     system: standing(saying.voice, saying.max),
     prompt,
-    // It may say who it is.
-    source: `${facts}\n${persian ? saying.voice.display_name_fa : saying.voice.display_name}`,
+    source: facts,
+    itself: persian ? saying.voice.display_name_fa : saying.voice.display_name,
     // Persian takes about a token a letter or two; the gate counts the characters.
     maxTokens: Math.min(1_200, Math.ceil(saying.max * (persian ? 1.2 : 0.5)) + 60),
   };

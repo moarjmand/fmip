@@ -73,16 +73,20 @@ describe('the crew', () => {
 
   it('lets it say its own name, in its own language, and nobody else’s (T-2484)', () => {
     const given = { max: 280, lately: [] };
-    const { source } = crewPrompt(saying(english));
-    const own = `Hello! I’m ${english.display_name}, just a robot here to chat football.`;
-    expect(checkWords(own, { ...given, language: 'en', source })).toMatchObject({ ok: true });
-    expect(
-      checkWords('Hello! I’m Agent Zidane, just a robot here to chat football.', {
-        ...given,
-        language: 'en',
-        source,
-      }),
-    ).toEqual({ ok: false, reason: 'name_not_given' });
+    const { source, itself } = crewPrompt(saying(english));
+    const say = (text: string) => checkWords(text, { ...given, language: 'en', source, itself });
+    expect(say(`Hello! I’m ${english.display_name}, just a robot here to chat football.`).ok).toBe(
+      true,
+    );
+    // One word of it could be a player’s.
+    expect(say(`${itself.split(' ').at(-1)!} will decide it.`)).toEqual({
+      ok: false,
+      reason: 'name_not_given',
+    });
+    expect(say('Hello! I’m Agent Zidane, just a robot here to chat football.')).toEqual({
+      ok: false,
+      reason: 'name_not_given',
+    });
   });
 
   it('is never told who a person is, only that two lines are of the same one (T-2476)', () => {
