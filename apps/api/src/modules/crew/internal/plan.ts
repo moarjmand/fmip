@@ -29,6 +29,7 @@ export const ACTS = {
   write_analysis: ['talk', 0],
   follow: ['social', 4],
   follow_member: ['social', 1],
+  edit_profile: ['social', 0.5],
   save_story: ['social', 2],
   friend_request: ['social', 2],
   answer_requests: ['social', 2],
@@ -42,6 +43,16 @@ export const ACTS = {
   vote_poll: ['groups', 2],
 } as const satisfies Record<string, readonly [Habit, number]>;
 export type ActName = keyof typeof ACTS;
+
+/** The acts by which the crew turns to a person unasked, where one is meant. */
+export const TOUCHES: readonly ActName[] = [
+  'react_panel',
+  'friend_request',
+  'direct_message',
+  'invite_to_group',
+];
+/** The acts that answer what a person wrote; a post under a person's own line is one, whatever it was meant as. */
+export const ANSWERS: readonly ActName[] = ['post_panel', 'reply_panel', 'group_message'];
 
 /** What a mission adds to the draw. */
 const MORE: Record<Mission, Partial<Record<ActName, number>>> = {
@@ -58,7 +69,7 @@ const MORE: Record<Mission, Partial<Record<ActName, number>>> = {
   persian_pages: { read_home: 3, read_story: 2, read_match: 2 },
   groups: { group_message: 4, create_poll: 2, open_thread: 2 },
   analyses: { write_analysis: 4 },
-  first_steps: { follow: 3, join_group: 3, read_home: 2 },
+  first_steps: { follow: 3, edit_profile: 2, join_group: 3, read_home: 2 },
 };
 
 /** How many acts of each habit a day has, for a habit of 1 to 5. */

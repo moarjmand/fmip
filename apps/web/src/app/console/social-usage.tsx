@@ -346,6 +346,7 @@ export const LLM_PURPOSE_WORDS: Record<string, Words> = {
   moderation: { fa: 'کمک به نظارت', en: 'Moderation help' },
   summary: { fa: 'خلاصه‌ها', en: 'Summaries' },
   social_script: { fa: 'متن کلیپ‌ها', en: 'Clip texts' },
+  crew: { fa: 'نوشته‌های ربات‌های کاربر', en: 'Texts of the robot members' },
   other: { fa: 'دیگر', en: 'Other' },
 };
 

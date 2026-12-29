@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3533), grouped by folder, with one line on
+Every file in the repository (3556), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -84,8 +84,9 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/console-site/internal`](#appsapisrcmodulesconsole-siteinternal) — 4
 - [`apps/api/src/modules/conversations`](#appsapisrcmodulesconversations) — 11
 - [`apps/api/src/modules/conversations/internal`](#appsapisrcmodulesconversationsinternal) — 2
-- [`apps/api/src/modules/crew`](#appsapisrcmodulescrew) — 3
-- [`apps/api/src/modules/crew/internal`](#appsapisrcmodulescrewinternal) — 7
+- [`apps/api/src/modules/crew`](#appsapisrcmodulescrew) — 6
+- [`apps/api/src/modules/crew/internal`](#appsapisrcmodulescrewinternal) — 15
+- [`apps/api/src/modules/crew/internal/acts`](#appsapisrcmodulescrewinternalacts) — 11
 - [`apps/api/src/modules/data-quality`](#appsapisrcmodulesdata-quality) — 6
 - [`apps/api/src/modules/data-quality/internal`](#appsapisrcmodulesdata-qualityinternal) — 3
 - [`apps/api/src/modules/delivery`](#appsapisrcmodulesdelivery) — 5
@@ -171,7 +172,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/observability`](#appsapisrcobservability) — 6
 - [`apps/api/src/pictures`](#appsapisrcpictures) — 6
 - [`apps/api/src/security`](#appsapisrcsecurity) — 4
-- [`apps/api/src/testing`](#appsapisrctesting) — 9
+- [`apps/api/src/testing`](#appsapisrctesting) — 10
 - [`apps/api/src/text`](#appsapisrctext) — 6
 - [`apps/model`](#appsmodel) — 3
 - [`apps/model/contract`](#appsmodelcontract) — 3
@@ -1253,9 +1254,12 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `crew-groups.http.spec.ts` | What the crew does in groups (T-2459, D-658), through the whole site, one after another as it would in a week. |
+| `crew-reads-and-picks.http.spec.ts` | What the crew does alone (T-2457, D-658): it reads, follows, saves and predicts through the whole site, and each act is looked at again. |
+| `crew-talk.http.spec.ts` | What the crew writes beside a match (T-2458, D-658), through the whole site: with whom it speaks, when it holds its tongue, and that a shut door is shut. |
 | `crew.http.spec.ts` | Acting as a member from inside the server (T-2454, D-658): a session only for the crew, a request like any member's, and what came of it written once. |
 | `crew.module.ts` | The crew's boundary (D-658). It knows who its members are and what they did, and reaches everything else as a member does, by asking the site: no other module is imported for what the crew does, and none learns that it… |
-| `crew.service.ts` | One thing a member does: what it asks, and what it makes of the answer. |
+| `crew.service.ts` | The crew (D-658): twenty accounts without a person that use the site as its members do, through its own routes, one act at a time, each act in a journal with what came of it (T-2454). |
 
 ## apps/api/src/modules/crew/internal
 
@@ -1264,10 +1268,34 @@ machine, `docs/18-handover.md`.
 | `caller.spec.ts` | What the security review of the crew's session asked for (T-2454, D-658): no address leads out of its route, an act ends after everything it asked, and a session that could not be closed does not undo what was done. |
 | `caller.ts` | Longer than any member would wait. |
 | `journal-store.ts` | An act of the plan, taken: its row says `running`, and nobody else takes it. |
+| `moment.ts` | One thing a member does: what it asks, and what it makes of the answer. |
 | `persona.ts` | Who one of the crew is (T-2451, D-658), as `crew_persona` keeps it: written by hand in `packages/db/scripts/data/crew.json`, a new version for a change. |
 | `plan.spec.ts` | The plan and the ceilings (T-2455, D-658): a day follows from persona, date and seed alone, and no plan can put the crew where a rule says no. |
 | `plan.ts` | What one of the crew sets out to do in a day (T-2455, D-658 point 5): which acts, in which order and when, from its persona, the date and a seed, and from nothing else. |
+| `prompt.spec.ts` | What the model is told for the crew (T-2456, D-658). |
+| `prompt.ts` | What the language model is told when one of the crew has something to say (T-2456, D-658). |
 | `rules.ts` | What the crew may not do however its day was planned (T-2455, D-658): with whom it may speak, how much of a conversation may be its own, and how much of the language model it may use. |
+| `words-store.ts` | How many of its own texts, and of the whole crew's, a new one is held against. |
+| `words.spec.ts` | The gate of the crew's words (T-2456, D-658). |
+| `words.ts` | The gate every word of the crew passes before it is posted (T-2456, D-658). |
+| `writer.spec.ts` | Where the crew's words are made (T-2456, D-658): what reaches the model, how often it is asked, and what of its answers is let out. |
+| `writer.ts` | What one of the crew has to say, before it has words. |
+
+## apps/api/src/modules/crew/internal/acts
+
+| File | What it is |
+|---|---|
+| `facts.spec.ts` | What the model is told of a match (T-2457, D-658): as the site has it, and what it has not is said. |
+| `facts.ts` | What the crew knows of a match, in lines for the model (T-2457, D-658): the two rows of the table, as every reader sees them. |
+| `follow.ts` | What one of the crew follows, keeps, and says of itself (T-2457, D-658). |
+| `groups.ts` | What the crew does in groups (T-2459, D-658). |
+| `index.ts` | How each act is done. One that is not here yet is skipped, and the journal says so. |
+| `matches.ts` | The matches of today and the next `days`, as the site lists them for this member. |
+| `pick.ts` | How one of the crew picks a match (T-2457, D-658): from the two rows of the table every reader sees, the way its persona leans, and its own dice. |
+| `predict.ts` | What one of the crew predicts (T-2457, D-658): a member's pick, never one of the twelve's. |
+| `read.ts` | What one of the crew reads (T-2457, D-658). |
+| `rooms.ts` | What the acts in groups and in private messages share (T-2459, T-2460, D-658). |
+| `talk.ts` | What the crew writes beside a match (T-2458, D-658): in the conversations an administrator opened, and at most one analysis a day of the whole crew, which waits for an editor like anybody's. |
 
 ## apps/api/src/modules/data-quality
 
@@ -2536,6 +2564,7 @@ machine, `docs/18-handover.md`.
 | `closed-to-robots.ts` | The `GET` routes about what people wrote, follow or belong to: the database refuses one of the twelve robots there (T-2351), and lets the crew in (T-2441). |
 | `console-owner.spec.ts` | Tests for `console-owner`. |
 | `console-owner.ts` | How long a hook may wait for its turn: the other file holds the owner for all of its tests, on a slow machine too. |
+| `crew-site.ts` | The whole site for the crew's acts (T-2457, D-658): a league with a table, a match tomorrow, one being played, a story, some people, and two of the crew. |
 | `one-pool.ts` | A pool that is one connection, whose own transactions are steps inside ours. |
 | `raw-reads.ts` | The raw reads of a table in the code, by file and line (T-2355, T-2442). |
 | `robot.ts` | One robot account for a spec (T-2352, D-610): the only shape the database takes, with no e-mail address, country or accepted rules. |

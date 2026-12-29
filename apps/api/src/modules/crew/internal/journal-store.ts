@@ -1,6 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Pool } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
+import type { Known } from './moment';
+import { type ActName, ANSWERS, TOUCHES } from './plan';
+import type { Person } from './rules';
 
 /** An act of the plan, taken: its row says `running`, and nobody else takes it. */
 export interface TakenAct {
@@ -56,14 +59,26 @@ export type ActEnd = { words?: CrewWords } & (
     }
 );
 
+/** How long an act may be under way before it is taken for one that a restart cut off. */
+const CUT_OFF = '15 minutes';
+/** How late an act may be and still be done: past it, a day's plan has moved on. */
+const TOO_LATE = '2 hours';
+
+/**
+ * An act that counts: done, or perhaps done. The site may have finished what it
+ * did not answer in time, or what a restart cut off, so a ceiling counts both.
+ */
+const COUNTS = `(status = 'done' OR reason IN ('no_answer', 'cut_off'))`;
+
 /**
  * What the journal says an act was about, or made: ids, and short words of the
  * code's own. Anything else is refused, so no member's words can come to stand
- * in it (D-658 point 6).
+ * in it (D-658 point 6). `q` alone is words: what it searched for, which are the
+ * code's or the names it likes.
  */
 export function ids(of: Readonly<Record<string, string>>): string {
   for (const [key, value] of Object.entries(of))
-    if (typeof value !== 'string' || !/^[\w-]{1,64}$/.test(value))
+    if (typeof value !== 'string' || (key !== 'q' && !/^[\w-]{1,64}$/.test(value)))
       throw new Error(`the crew's journal keeps no words: ${key}`);
   return JSON.stringify(of);
 }
@@ -72,6 +87,20 @@ export function ids(of: Readonly<Record<string, string>>): string {
 @Injectable()
 export class CrewJournalStore {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
+
+  /** Ends what will not be done any more: cut off by a restart, or planned too long ago. */
+  async close(): Promise<number> {
+    const { rowCount } = await this.pool.query(
+      `UPDATE crew_action
+          SET status = CASE status WHEN 'running' THEN 'failed' ELSE 'skipped' END,
+              reason = CASE status WHEN 'running' THEN 'cut_off' ELSE 'too_late' END,
+              finished_at = now()
+        WHERE (status = 'running' AND started_at < now() - $1::interval)
+           OR (status = 'planned' AND planned_for < now() - $2::interval)`,
+      [CUT_OFF, TOO_LATE],
+    );
+    return rowCount ?? 0;
+  }
 
   /** The oldest act due of one that acts, taken; null when there is none. */
   async take(): Promise<TakenAct | null> {
@@ -101,6 +130,97 @@ export class CrewJournalStore {
       [name],
     );
     return rows[0]?.acting === true;
+  }
+
+  /** The usernames of the others that act, in no order that means anything. */
+  async others(name: string): Promise<string[]> {
+    const { rows } = await this.pool.query<{ username: string }>(
+      `SELECT a.username FROM crew_member m JOIN user_account a ON a.id = m.user_id
+        WHERE m.acting AND m.name <> $1 AND a.status = 'active' ORDER BY a.username`,
+      [name],
+    );
+    return rows.map((row) => row.username);
+  }
+
+  /**
+   * Who these usernames are. A person is counted by what the whole crew did to
+   * them since midnight UTC: `target.person` is written before an act is done.
+   */
+  async know(usernames: readonly string[]): Promise<Map<string, Known>> {
+    const { rows } = await this.pool.query<
+      { username: string; id: string; crew: boolean } & Person
+    >(
+      `SELECT a.username, a.id, a.kind = 'crew' AS crew,
+              a.status = 'active' AND EXISTS (SELECT 1 FROM crew_contact c WHERE c.member_id = a.id) AS listed,
+              today.touched, today.answered
+         FROM user_account a
+         LEFT JOIN LATERAL (
+           SELECT count(*) FILTER (WHERE act = ANY ($2::text[]))::int AS touched,
+                  count(*) FILTER (WHERE act = ANY ($3::text[]))::int AS answered
+             FROM crew_action
+            WHERE target ->> 'person' = a.id::text AND ${COUNTS}
+              AND finished_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'
+         ) today ON true
+        WHERE a.username = ANY ($1::text[]) AND a.kind <> 'robot'`,
+      [usernames, TOUCHES, ANSWERS],
+    );
+    return new Map(
+      rows.map(({ username, id, crew, ...person }) => [
+        username,
+        crew ? { id, crew } : { id, crew, ...person },
+      ]),
+    );
+  }
+
+  /** How often the whole crew has done an act, or done it about the same; today begins at midnight UTC. */
+  async done(
+    act: ActName,
+    when: 'today' | 'ever',
+    about: Record<string, string> = {},
+  ): Promise<number> {
+    const { rows } = await this.pool.query<{ done: number }>(
+      `SELECT count(*)::int AS done FROM crew_action
+        WHERE act = $1 AND ${COUNTS} AND target @> $3::jsonb
+          AND ($2 OR finished_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')`,
+      [act, when === 'ever', JSON.stringify(about)],
+    );
+    return rows[0]!.done;
+  }
+
+  /** Whether the crew has ever done an act about the same. */
+  async before(act: ActName, about: Record<string, string>): Promise<boolean> {
+    const { rows } = await this.pool.query<{ was: boolean }>(
+      `SELECT EXISTS (SELECT 1 FROM crew_action
+                       WHERE act = $1 AND ${COUNTS} AND target @> $2::jsonb) AS was`,
+      [act, JSON.stringify(about)],
+    );
+    return rows[0]!.was;
+  }
+
+  /** The usernames of the active members on the list. */
+  async listed(): Promise<string[]> {
+    const { rows } = await this.pool.query<{ username: string }>(
+      `SELECT p.username FROM crew_contact c
+         JOIN person_account p ON p.id = c.member_id AND p.status = 'active' ORDER BY p.username`,
+    );
+    return rows.map((row) => row.username);
+  }
+
+  /** How many people in a group are not on the list. */
+  async strangersIn(groupId: string): Promise<number> {
+    const { rows } = await this.pool.query<{ strangers: number }>(
+      `SELECT count(*)::int AS strangers
+         FROM group_member g JOIN person_account p ON p.id = g.user_id
+        WHERE g.group_id = $1
+          AND NOT EXISTS (SELECT 1 FROM crew_contact c WHERE c.member_id = g.user_id)`,
+      [groupId],
+    );
+    return rows[0]!.strangers;
+  }
+
+  /** What it turned out to be about: written once, before it is done. */
+  async aim(id: string, target: Record<string, string>): Promise<void> {
+    await this.pool.query('UPDATE crew_action SET target = $2 WHERE id = $1', [id, ids(target)]);
   }
 
   async finish(id: string, end: ActEnd): Promise<void> {

@@ -4,6 +4,14 @@
  */
 export type CrewLanguage = 'en' | 'fa';
 
+/** The language a line is written in, by its letters; null when it has none. */
+export function languageOf(text: string): CrewLanguage | null {
+  const persian = text.match(/[\u0620-\u06ff]/gu)?.length ?? 0;
+  const latin = text.match(/[A-Za-z]/g)?.length ?? 0;
+  if (persian === latin) return null;
+  return persian > latin ? 'fa' : 'en';
+}
+
 export const HABITS = ['read', 'predict', 'talk', 'social', 'groups'] as const;
 export type Habit = (typeof HABITS)[number];
 

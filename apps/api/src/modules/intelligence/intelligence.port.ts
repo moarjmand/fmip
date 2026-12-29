@@ -25,9 +25,10 @@ export interface Completion {
 
 /**
  * What a call is for (T-2150): the usage tab sums tokens by it. `social_script`
- * is the clips' director (T-1939).
+ * is the clips' director (T-1939), `crew` the site's robots that write (T-2456).
  */
-export type LlmPurpose = 'ask' | 'briefing' | 'moderation' | 'summary' | 'social_script' | 'other';
+export type LlmPurpose =
+  'ask' | 'briefing' | 'moderation' | 'summary' | 'social_script' | 'crew' | 'other';
 
 export interface CompletionRequest {
   /** What the call is for, recorded with its tokens (T-2150); `other` when not said. */
