@@ -362,12 +362,12 @@ test.describe('blueprint journeys', () => {
     await guest.close();
 
     // The team fixture list carries the same line, for the same member, in the
-    // same words: not supplied, never not available. The list is the club
+    // same words: none listed, never not available. The list is the club
     // page's Fixtures tab since T-1386; the Overview's card names the next one.
     await page.goto(`/en/team/${LIVERPOOL}?tab=fixtures`);
     const line = page.getByTestId('fixtures').getByTestId('viewing-line').first();
-    await expect(line).toHaveAttribute('data-state', 'not_supplied');
-    await expect(line).toContainText('United Kingdom');
+    await expect(line).toHaveAttribute('data-state', 'none');
+    await expect(line).toContainText('No broadcaster is listed');
   });
 
   test('T-145 related news on the match centre says what it knows, and never shows an empty box', async () => {

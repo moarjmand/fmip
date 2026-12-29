@@ -7,6 +7,7 @@
 --
 -- Its own table, not a column beside the teams' time: an answer can carry one
 -- list without the other, and each time moves only with its own.
+SET LOCAL lock_timeout = '5s';
 CREATE TABLE fixture_player_stat_check (
   fixture_id uuid PRIMARY KEY REFERENCES fixture (id) ON DELETE CASCADE,
   checked_at timestamptz NOT NULL DEFAULT now()
