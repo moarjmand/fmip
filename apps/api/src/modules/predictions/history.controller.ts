@@ -99,8 +99,12 @@ export class HistoryController {
       if (access.kind === 'visible') shown.push(call);
     }
     // A robot's call is held back as on its own page (D-610 point 9): until the
-    // match is locked, or this viewer has called it too.
-    const open = found.locked || found.calls.some((call) => call.username === viewer.username);
+    // match is locked, or this viewer has called it too, in the group or not. Robots
+    // have no setting for who sees their calls, so none is asked.
+    const open =
+      found.locked ||
+      found.robots.length === 0 ||
+      (await this.predictions.own(viewer.id, fixtureId)) !== null;
 
     return {
       comparison: {

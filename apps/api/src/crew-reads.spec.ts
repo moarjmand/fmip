@@ -96,7 +96,7 @@ const READS: Listed[] = [
   {
     file: `${MODULES}/console-members/internal/members-store.ts`,
     reads: { session: 2, followed_entity: 1, friendship: 1, group_member: 1, report: 1 },
-    why: 'starts from person_account; a member’s friends are counted with people alone',
+    why: 'starts from person_account; a member’s friends and open reports are counted with people alone',
   },
   {
     file: `${MODULES}/conversations/internal/conversations-store.ts`,
@@ -105,13 +105,13 @@ const READS: Listed[] = [
       conversation: 5,
       conversation_participant: 4,
       conversation_pin: 2,
-      message: 12,
+      message: 13,
       message_reaction: 1,
       message_mention: 1,
       user_group: 2,
       group_member: 4,
     },
-    why: 'the rooms the reader is in, by their id or the reader’s; an author’s name carries its label',
+    why: 'the rooms the reader is in, by their id or the reader’s, those people wrote in last first; an author’s name carries its label',
   },
   {
     file: `${MODULES}/crew/internal/journal-store.ts`,

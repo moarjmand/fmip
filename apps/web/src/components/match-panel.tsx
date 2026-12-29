@@ -1,6 +1,7 @@
 import { MemberWords } from '@/components/member-words';
 import {
   isDeletedMember,
+  isRobotMember,
   type MatchPanelPage,
   type PanelLinkedPrediction,
   type PanelPermission,
@@ -99,10 +100,28 @@ function Standing({
       </span>
     );
   }
-  return (
-    <span className="flex flex-wrap items-center gap-2 text-xs text-muted">
+  const named = (
+    <>
       <bdi className="font-medium text-fg">{author.display_name}</bdi>
       <bdi dir="ltr">@{author.username}</bdi>
+    </>
+  );
+  if (isRobotMember(author.username)) {
+    // Its name says what it is. It is never rated and was never approved, so
+    // neither "not rated yet" nor "formerly approved" is true of it (T-2473).
+    return (
+      <span
+        className="flex flex-wrap items-center gap-2 text-xs text-muted"
+        data-testid="panel-author-robot"
+      >
+        {named}
+        {follow}
+      </span>
+    );
+  }
+  return (
+    <span className="flex flex-wrap items-center gap-2 text-xs text-muted">
+      {named}
       {author.rating === null || author.tier === null ? (
         // Said, not left blank. "Not rated yet" and "rated badly" are different
         // facts and a missing number reads as neither.

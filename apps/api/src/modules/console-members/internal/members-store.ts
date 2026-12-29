@@ -41,9 +41,10 @@ const MEMBERS = `
     LEFT JOIN (SELECT p.user_id, count(DISTINCT p.id)::int AS n, max(v.submitted_at) AS last_at
                  FROM person_prediction p JOIN prediction_version v ON v.prediction_id = p.id
                 GROUP BY p.user_id) pick ON pick.user_id = u.id
-    LEFT JOIN (SELECT subject_id, count(*)::int AS n FROM report
-                WHERE decision_id IS NULL AND subject_type = 'member'
-                GROUP BY subject_id) report ON report.subject_id = u.id::text
+    LEFT JOIN (SELECT r.subject_id, count(*)::int AS n
+                 FROM report r JOIN person_account reporter ON reporter.id = r.reporter_id
+                WHERE r.decision_id IS NULL AND r.subject_type = 'member'
+                GROUP BY r.subject_id) report ON report.subject_id = u.id::text
     LEFT JOIN (SELECT n.author_id, count(*)::int AS n
                  FROM appeal_note n LEFT JOIN appeal_answer a ON a.appeal_id = n.id
                  LEFT JOIN sanction s ON s.id = n.sanction_id

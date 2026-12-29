@@ -176,6 +176,22 @@ describe("the homepage's panels", () => {
     expect(html).toContain('5 posts in all');
   });
 
+  it('gives a robot no standing: it is never rated and was never approved (T-2473)', () => {
+    const robot = {
+      username: 'agent-crew-rabona',
+      display_name: 'Agent Rabona',
+      rating: null,
+      tier: null,
+      approved: false,
+    };
+    const posts = [{ ...panel.posts[0]!, author: robot }];
+    const html = renderToStaticMarkup(
+      <PanelsSection locale="en" panels={[{ ...panel, posts }]} cards={cards} />,
+    );
+    expect(html).toContain('Agent Rabona');
+    expect(html).not.toMatch(/approved|not rated/i);
+  });
+
   it('says once that nothing was posted, and differently when it could not be loaded', () => {
     const empty = renderToStaticMarkup(<PanelsSection locale="en" panels={[]} cards={cards} />);
     expect(empty.match(/home-panels-empty/g)).toHaveLength(1);

@@ -1,5 +1,9 @@
 import { MemberWords } from '@/components/member-words';
-import type { CommunityAnalysesResponse, CommunityAnalysis } from '@fmip/contracts';
+import {
+  isRobotMember,
+  type CommunityAnalysesResponse,
+  type CommunityAnalysis,
+} from '@fmip/contracts';
 import { useId } from 'react';
 import { CARD } from '@/components/match-centre-cards';
 import { MemberHandle, MemberName } from '@/components/member-name';
@@ -56,35 +60,44 @@ function Analysis({ locale, analysis }: { locale: Locale; analysis: CommunityAna
       <span className="flex flex-wrap items-baseline gap-2 text-sm">
         <MemberName locale={locale} member={analysis.author} className="font-medium" />
         <MemberHandle username={analysis.author.username} className="text-xs text-muted" />
-        {analysis.author.rating === null ? (
-          // Said, not left blank: "not rated yet" and "rated badly" are
-          // different facts and a missing number reads as neither (rule 3).
-          <span className="text-xs text-muted" data-testid="community-analysis-unrated">
-            <Translated locale={locale} message="analysis.community.unrated" />
-          </span>
-        ) : (
-          <span className="text-xs text-muted" data-testid="community-analysis-rating">
-            {interpolate(t(locale, 'analysis.community.rating'), {
-              rating: plainNumber(locale, analysis.author.rating),
-            })}
-          </span>
-        )}
-        <span
-          className="rounded border border-default px-1 text-xs"
-          data-testid={
-            analysis.author.approved ? 'community-analysis-approved' : 'community-analysis-former'
-          }
-        >
-          {/* An analyst whose approval has since ended keeps what they published
+        {/* A robot is never rated and was never approved: its name says what it is (T-2473). */}
+        {!isRobotMember(analysis.author.username) && (
+          <>
+            {analysis.author.rating === null ? (
+              // Said, not left blank: "not rated yet" and "rated badly" are
+              // different facts and a missing number reads as neither (rule 3).
+              <span className="text-xs text-muted" data-testid="community-analysis-unrated">
+                <Translated locale={locale} message="analysis.community.unrated" />
+              </span>
+            ) : (
+              <span className="text-xs text-muted" data-testid="community-analysis-rating">
+                {interpolate(t(locale, 'analysis.community.rating'), {
+                  rating: plainNumber(locale, analysis.author.rating),
+                })}
+              </span>
+            )}
+            <span
+              className="rounded border border-default px-1 text-xs"
+              data-testid={
+                analysis.author.approved
+                  ? 'community-analysis-approved'
+                  : 'community-analysis-former'
+              }
+            >
+              {/* An analyst whose approval has since ended keeps what they published
               and is shown as former. Taking it down would rewrite the record;
               still calling them approved would be false. */}
-          <Translated
-            locale={locale}
-            message={
-              analysis.author.approved ? 'analysis.community.approved' : 'analysis.community.former'
-            }
-          />
-        </span>
+              <Translated
+                locale={locale}
+                message={
+                  analysis.author.approved
+                    ? 'analysis.community.approved'
+                    : 'analysis.community.former'
+                }
+              />
+            </span>
+          </>
+        )}
       </span>
 
       <p className="text-sm">

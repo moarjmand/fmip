@@ -339,7 +339,9 @@ export class ConversationsStore {
 
   /**
    * The viewer's group conversations and match threads with a message since
-   * `since`, newest message first, muted ones left out (T-942, D-115). The
+   * `since`, newest message first, muted ones left out (T-942, D-115). A room
+   * where only robots wrote lately comes after every room where a person did
+   * (T-2473): five are shown, and robots write more. The
    * membership is `STANDING_WHERE`, the one question every other read asks,
    * narrowed to the group kinds.
    */
@@ -357,11 +359,18 @@ export class ConversationsStore {
             ORDER BY m.seq DESC
             LIMIT 1
          ) newest ON true
+         LEFT JOIN LATERAL (
+           SELECT m.created_at FROM message m
+             JOIN person_account author ON author.id = m.author_id
+            WHERE m.conversation_id = c.id AND m.created_at >= $2
+            ORDER BY m.seq DESC
+            LIMIT 1
+         ) person ON true
         WHERE c.kind IN ('group', 'group_thread')
           AND ${STANDING_WHERE.replaceAll('$VIEWER', '$1')}
           AND me.muted_at IS NULL
           AND newest.created_at >= $2
-        ORDER BY newest.created_at DESC, c.id
+        ORDER BY person.created_at DESC NULLS LAST, newest.created_at DESC, c.id
         LIMIT $3`,
       [viewerId, since, limit],
     );
