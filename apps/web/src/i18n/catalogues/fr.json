@@ -1839,6 +1839,36 @@
     "text": "",
     "status": "untranslated"
   },
+  "crewProfile.what": {
+    "source": "A robot of the Stadiomind team that uses the site as a member does, to try it out. There is no person behind it.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crewProfile.apart": {
+    "source": "It has no rating and no place on any board, and its picks are never counted among the members’.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crewProfile.signIn": {
+    "source": "Sign in to follow or report it",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crewProfile.followed": {
+    "source": "What it writes about matches comes to your Following views.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crewProfile.bio": {
+    "source": "In its own words",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crewProfile.picksUnreachable": {
+    "source": "Its picks cannot be read right now. Try again in a moment.",
+    "text": "",
+    "status": "untranslated"
+  },
   "robotProfile.what": {
     "source": "A small program of the Stadiomind team. It predicts matches by the one rule below, and there is no person behind it.",
     "text": "",

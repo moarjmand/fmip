@@ -2222,6 +2222,42 @@
     "status": "translated",
     "note": "The robots’ page (T-2366); not yet reviewed by a translator."
   },
+  "crewProfile.what": {
+    "source": "A robot of the Stadiomind team that uses the site as a member does, to try it out. There is no person behind it.",
+    "text": "رباتی از تیم Stadiomind که برای آزمایش، مثل یک عضو از سایت استفاده می‌کند. پشت آن هیچ آدمی نیست.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "crewProfile.apart": {
+    "source": "It has no rating and no place on any board, and its picks are never counted among the members’.",
+    "text": "امتیاز ندارد، در هیچ جدول برترهایی نمی‌آید و پیش‌بینی‌هایش هرگز با پیش‌بینی اعضا شمرده نمی‌شود.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "crewProfile.signIn": {
+    "source": "Sign in to follow or report it",
+    "text": "برای دنبال کردن یا گزارش دادنش وارد شوید",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "crewProfile.followed": {
+    "source": "What it writes about matches comes to your Following views.",
+    "text": "آنچه درباره‌ی بازی‌ها می‌نویسد به بخش دنبال‌شده‌های شما می‌آید.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "crewProfile.bio": {
+    "source": "In its own words",
+    "text": "از زبان خودش",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "crewProfile.picksUnreachable": {
+    "source": "Its picks cannot be read right now. Try again in a moment.",
+    "text": "پیش‌بینی‌هایش الان خوانده نمی‌شود. کمی بعد دوباره امتحان کنید.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "robotProfile.what": {
     "source": "A small program of the Stadiomind team. It predicts matches by the one rule below, and there is no person behind it.",
     "text": "برنامه‌ای کوچک از تیم Stadiomind. بازی‌ها را فقط با قاعده‌ی زیر پیش‌بینی می‌کند و آدمی پشت آن نیست.",
