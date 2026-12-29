@@ -57,6 +57,17 @@ export type ActEnd = { words?: CrewWords } & (
 );
 
 /** SQL for the crew's journal (T-2454, D-658). The rows are final once ended, by the database. */
+/**
+ * What the journal says an act was about, or made: ids, and short words of the
+ * code's own. Anything else is refused, so no member's words can come to stand
+ * in it (D-658 point 6).
+ */
+export function ids(of: Readonly<Record<string, string>>): string {
+  for (const [key, value] of Object.entries(of))
+    if (!/^[\w-]{1,64}$/.test(value)) throw new Error(`the crew's journal keeps no words: ${key}`);
+  return JSON.stringify(of);
+}
+
 @Injectable()
 export class CrewJournalStore {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
@@ -108,7 +119,7 @@ export class CrewJournalStore {
         asked?.took_ms ?? null,
         end.status === 'refused' || end.status === 'failed' ? end.refusal : null,
         end.status === 'refused' ? end.expected : null,
-        end.status === 'done' && end.made !== null ? JSON.stringify(end.made) : null,
+        end.status === 'done' && end.made !== null ? ids(end.made) : null,
         end.status === 'done' ? end.seen : null,
         end.words?.said ?? null,
         end.words?.model ?? null,

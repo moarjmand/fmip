@@ -50,6 +50,7 @@ SELECT json_build_object(
                           WHERE r.user_id = u.id), '[]'::json))
       FROM user_account u JOIN country c ON c.id = u.country_id
      WHERE u.id = $1),
+  'robots_may_talk_since', (SELECT cc.added_at FROM crew_contact cc WHERE cc.member_id = $1),
   'profile', (SELECT json_build_object('bio', p.bio, 'avatar_url', p.avatar_url)
                 FROM profile p WHERE p.user_id = $1),
   'privacy', (SELECT json_build_object('profile_visibility', s.profile_visibility,

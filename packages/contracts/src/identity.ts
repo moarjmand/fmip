@@ -286,6 +286,8 @@ export interface DataExport {
     created_at: string;
     roles: string[];
   };
+  /** Since when the site's robots may talk with the member (D-658), or null: they may not. */
+  robots_may_talk_since: string | null;
   profile: { bio: string | null; avatar_url: string | null } | null;
   privacy: { profile_visibility: string; prediction_history_visibility: string } | null;
   notification_settings: {

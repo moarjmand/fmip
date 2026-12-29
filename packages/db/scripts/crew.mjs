@@ -15,7 +15,10 @@
  * from nothing else. It is born stopped, and its account hidden (`suspended`).
  *
  * `--start` shows its account and lets it act; `--stop` ends both what it does
- * and the sessions it does it with, and its account stays to be seen.
+ * and the sessions it does it with, and its account stays to be seen. Whom to
+ * stop is read from the database, never from the list: `--stop all` stops every
+ * one there is, one no longer in the list too, and is not refused because some
+ * have not been made yet.
  *
  * `--persona` writes the list's newer version of a persona beside the older
  * ones: an act names the version that did it, so a persona is never changed.
@@ -77,16 +80,19 @@ export function parseArgs(argv) {
     };
   const [command] = asked;
   const which = flags.get(command).trim();
-  if (OF_THE_CREW.includes(command) && which !== 'all' && !NAMES.includes(which)) {
+  // Whom to stop is the database's to say: one may have left the list and act still.
+  const known = command === 'stop' ? which !== '' : which === 'all' || NAMES.includes(which);
+  if (OF_THE_CREW.includes(command) && !known) {
     return {
       error: `There is no "${which}" in the crew: it is one of ${NAMES.join(', ')}, or all.`,
     };
   }
-  if (which === '') return { error: `--${command} needs a username, or everybody.` };
   const by = (flags.get('by') ?? '').trim();
   if (by === '') return { error: '--by is required: the administrator making the change.' };
   const reason = (flags.get('reason') ?? '').trim();
   if (reason === '') return { error: '--reason is required, and is recorded against the change.' };
+  if (which === '') return { error: `--${command} needs a username, or everybody.` };
+  if (command === 'stop') return { command, names: which, by, reason };
   return OF_MEMBERS.includes(command)
     ? { command, member: which, by, reason }
     : { command, names: which === 'all' ? NAMES : [which], by, reason };
@@ -233,15 +239,17 @@ async function start(client, one, who) {
   return 'acts from its next turn on.';
 }
 
-async function stop(client, one, who) {
-  const found = await made(client, one);
+/** One of them, by the name it has in the database; what was done, in words. */
+async function stop(client, name, who) {
+  const found = await standing(client, name);
+  if (found === null || found.id === null) return 'has no account, so it does nothing.';
   // Of one that is stopped already too: no session of it is left open.
   const { rowCount: ended } = await client.query(
     'UPDATE session SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL',
     [found.id],
   );
   if (!found.acting) return 'is stopped already. Nothing written.';
-  await client.query('UPDATE crew_member SET acting = false WHERE name = $1', [one.name]);
+  await client.query('UPDATE crew_member SET acting = false WHERE name = $1', [name]);
   await audit(client, who, 'crew.stopped', 'crew', found.id, { acting: true }, { acting: false });
   return `does nothing more. Session(s) ended: ${ended}.`;
 }
@@ -262,8 +270,24 @@ async function persona(client, one, who) {
   return `is version ${one.version} of its persona from now on.`;
 }
 
-/** What each command does to one of the crew; what was done, in words. */
-const DO = { create, start, stop, persona };
+/** Every one that has been made, or the one of this name; what was done, in words. */
+async function stops(client, names, who, crew) {
+  const { rows } = await client.query(
+    `SELECT name FROM crew_member WHERE $1 = 'all' OR name = $1 ORDER BY name`,
+    [names],
+  );
+  if (rows.length === 0) {
+    if (names !== 'all' && !crew.some(({ name }) => name === names))
+      throw new Refused(`There is no "${names}" in the crew. Nothing written.`);
+    return ['Nobody to stop: none has been made on this deployment.'];
+  }
+  const lines = [];
+  for (const { name } of rows) lines.push(`@${usernameOf(name)} ${await stop(client, name, who)}`);
+  return lines;
+}
+
+/** What each other command does to one of the crew; what was done, in words. */
+const DO = { create, start, persona };
 
 /** The list of members the crew may speak with; what was done, in words, without addresses. */
 async function contacts(client, { command, member }, who) {
@@ -277,7 +301,8 @@ async function contacts(client, { command, member }, who) {
       ORDER BY u.username`,
     [member],
   );
-  if (members.length === 0) throw new Refused(`There is no member "${member}". Nothing written.`);
+  // Not repeated: somebody may have typed an address.
+  if (members.length === 0) throw new Refused('There is no member of that name. Nothing written.');
   const lines = [];
   for (const one of members) {
     if (one.kind !== 'person')
@@ -343,6 +368,7 @@ export async function change(
     // The console's lock too: two people who change all of them take turns.
     await client.query(`SELECT pg_advisory_xact_lock(hashtext('crew'))`);
     if (options.member !== undefined) lines = await contacts(client, options, who);
+    else if (options.command === 'stop') lines = await stops(client, options.names, who, crew);
     else
       for (const one of crew.filter(({ name }) => options.names.includes(name)))
         lines.push(`${titled(one)} ${await DO[options.command](client, one, who)}`);

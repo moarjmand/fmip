@@ -322,6 +322,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('A copy of my
       expect(file.account.username).toBe(members.me.username);
       expect(file.account.email).toBe(`${members.me.username}@example.test`);
       expect(file.profile).toEqual({ bio: 'My own bio', avatar_url: null });
+      expect(file.robots_may_talk_since).toBeNull();
       expect(file.follows.entities).toEqual([
         expect.objectContaining({ entity_type: 'team', entity_id: teams[0] }),
       ]);
