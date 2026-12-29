@@ -122,8 +122,10 @@ export class CrewService {
     } catch (error) {
       if (error instanceof CrewStoppedError)
         return this.end(taken, { status: 'skipped', reason: 'stopped' });
-      if (error instanceof CrewSawError)
-        return this.end(taken, ended(error.route, error.answer, []));
+      if (error instanceof CrewSawError) {
+        if (error.about !== null) await this.journal.aim(taken.id, error.about);
+        return this.end(taken, ended(error.route, error.answer, [NOT_OPEN]));
+      }
       const route = error instanceof CrewUnansweredError ? error.route : null;
       const nothing = { route, http_status: null, took_ms: null, refusal: null };
       if (route !== null)
@@ -152,7 +154,7 @@ export class CrewService {
     const answer = await ask(act.request);
     const words: { words?: CrewWords } = act.words === undefined ? {} : { words: act.words };
     if (answer.status < 200 || answer.status > 299)
-      return { ...ended(act.request.route, answer, act.expects ?? []), ...words };
+      return { ...ended(act.request.route, answer, [NOT_OPEN, ...(act.expects ?? [])]), ...words };
     if (act.shut === true) return letIn(act.request.route, answer);
     const made = this.madeOf(act, answer);
     return {
@@ -185,7 +187,7 @@ export class CrewService {
       listed: () => this.journal.listed(),
       strangersIn: (groupId) => this.journal.strangersIn(groupId),
       before: (act, about) => this.journal.before(act, about),
-      done: (act, when) => this.journal.done(act, when),
+      done: (act, when, about) => this.journal.done(act, when, about),
       say: (what) => this.writer.write({ ...what, name: taken.name, persona }),
     };
   }
@@ -224,10 +226,17 @@ export class CrewService {
   }
 }
 
+/** An administrator paused writing (D-488): every member meets it, and it is no fault, though it is a 503. */
+const PAUSED = 'posting_paused';
+
+/** Its partner was taken off the list between the look and the act (D-659). */
+const NOT_OPEN = 'robot_not_open';
+
 /** The end of an act the site did not do. */
 function ended(route: string, answer: CrewAnswer, expects: readonly string[]): ActEnd {
   const refusal = refusalOf(answer);
   const asked = { route, http_status: answer.status, took_ms: answer.took_ms, refusal };
+  if (refusal === PAUSED) return { status: 'skipped', reason: PAUSED };
   return answer.status >= 400 && answer.status < 500
     ? {
         status: 'refused',

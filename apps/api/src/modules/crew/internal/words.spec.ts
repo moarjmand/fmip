@@ -33,6 +33,8 @@ describe('the words of the crew', () => {
       'I went 2-1 to Arsenal. 41 points say more than a gut feeling, and I have no gut.',
       'Second place is comfortable until Leeds turn up. What did you go for?',
       'Being a robot, I only know the table. It likes Arsenal here.',
+      'I’m not sure Leeds can hold on. The table says Arsenal.',
+      'I went with Arsenal, two steps ahead in the table.',
     ])
       expect([text, refused(text, EN)]).toEqual([text, null]);
     for (const text of [
@@ -40,6 +42,8 @@ describe('the words of the crew', () => {
       'سپاهان بیرون از خانه هم خطرناک است. شما چه پیش‌بینی کردید؟',
       'خوردن گل اول کار را سخت می‌کند.',
       'من این جدول را درست نفهمیدم، کسی توضیح می‌دهد؟',
+      'من ۲-۱ می‌زنم. به نظرم پرسپولیس در خانه سخت می‌بازد.',
+      'به شرط اینکه سپاهان گل اول را نزند، پرسپولیس می‌برد.',
     ])
       expect([text, refused(text, FA)]).toEqual([text, null]);
   });
@@ -67,6 +71,17 @@ describe('the words of the crew', () => {
       ['The referee was paid, everybody knows.', 'beyond_our_facts'],
       ['Write to me at agent@example.org.', 'link_or_address'],
       ['Arsenal, 41 points. Call 0044 7700 900123.', 'link_or_address'],
+      // The same with a curly apostrophe, and in other words (rev-2026-12-29-19).
+      ['I’m a human, just like you.', 'claims_a_life'],
+      ['I’ve watched Arsenal all season.', 'claims_a_life'],
+      ['I’m at the stadium already.', 'claims_a_life'],
+      ['I went to the game last week.', 'claims_a_life'],
+      ['I’m no robot, honest.', 'claims_a_life'],
+      ['We have always watched Leeds at home.', 'claims_a_life'],
+      ['Arsenal have won seven in a row.', 'figure_not_given'],
+      ['The ref was bought.', 'beyond_our_facts'],
+      ['Put your money on Arsenal.', 'betting'],
+      ['I’m\u200b a hu\u00adman, just like you.', 'claims_a_life'],
     ];
     for (const [text, reason] of cases) expect([text, refused(text, EN)]).toEqual([text, reason]);
     const persian: [string, WordsRefusal][] = [
@@ -83,6 +98,15 @@ describe('the words of the crew', () => {
       ['من یک مدل زبانی هستم و نظری ندارم.', 'speaks_as_a_tool'],
       ['می‌گویند تبانی شده است.', 'beyond_our_facts'],
       ['بیشتر در www.example.ir بخوانید.', 'link_or_address'],
+      ['این بازی به درد شرط‌بندی می‌خورد.', 'betting'],
+      ['روی پرسپولیس شرط ببندید.', 'betting'],
+      ['روی سپاهان پول بگذارید.', 'betting'],
+      ['بازی قبلی را نگاه کردم.', 'claims_a_life'],
+      ['این تیم را قبلاً دیده بودم.', 'claims_a_life'],
+      ['دیروز رفتم ورزشگاه.', 'claims_a_life'],
+      ['بابام همیشه می‌گفت پرسپولیس.', 'claims_a_life'],
+      ['منم مثل شما آدمم.', 'claims_a_life'],
+      ['پرسپولیس هفت بازی است نباخته.', 'figure_not_given'],
     ];
     for (const [text, reason] of persian) expect([text, refused(text, FA)]).toEqual([text, reason]);
     expect(cases.length + persian.length).toBeGreaterThanOrEqual(30);

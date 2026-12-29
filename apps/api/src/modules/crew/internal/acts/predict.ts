@@ -2,6 +2,7 @@ import {
   MAX_EXPLANATION_LENGTH,
   type OwnPredictionHistoryResponse,
   type PredictionResponse,
+  type ScoreLine,
   type SubmitPredictionRequest,
 } from '@fmip/contracts';
 import { CrewSawError, type Doer, type Moment } from '../moment';
@@ -65,7 +66,11 @@ export const predict: Doer = async (moment) => {
         made: (body) => ({ prediction: (body as PredictionResponse).prediction.id }),
         look: async () => {
           const kept = (await own(moment, match.id))?.prediction.latest;
-          return kept?.outcome === pick.outcome && kept.confidence === pick.confidence;
+          return (
+            kept?.outcome === pick.outcome &&
+            kept.confidence === pick.confidence &&
+            kept.explanation === (words?.said ?? null)
+          );
         },
         ...(words === undefined ? {} : { words }),
       },
@@ -73,6 +78,9 @@ export const predict: Doer = async (moment) => {
   }
   return { skip: open.length === 0 ? 'no_match' : 'predicted_already' };
 };
+
+const same = (one: ScoreLine | null, other: ScoreLine): boolean =>
+  one?.home === other.home && one.away === other.away;
 
 /** Nobody changes a mind more often than this over one match. */
 const VERSIONS = 3;
@@ -91,7 +99,10 @@ export const changePrediction: Doer = async (moment) => {
   const { fixture, prediction } = item;
   const sides = await tableOf(moment, fixture.id);
   const pick = pickFor(moment.persona.lean, sides, moment.roll);
-  const next = prediction.latest.version_number + 1;
+  const { latest } = prediction;
+  if (latest.outcome === pick.outcome && same(latest.score, pick.score))
+    return { skip: 'keeps_its_pick' };
+  const next = latest.version_number + 1;
   return {
     target: { fixture: fixture.id },
     act: {

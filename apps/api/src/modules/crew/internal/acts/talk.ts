@@ -25,7 +25,7 @@ import type { ToSay } from '../writer';
 import { matchFacts, pickFact, tableOf } from './facts';
 import { inItsOrder, matchesFrom } from './matches';
 import { pickFor } from './pick';
-import { me } from './rooms';
+import { me, otherTongue } from './rooms';
 
 /**
  * What the crew writes beside a match (T-2458, D-658): in the conversations an
@@ -44,6 +44,8 @@ interface Room {
   match: ScoreCard;
   /** Newest first, none that was taken down. */
   posts: PanelPost[];
+  /** Who wrote, newest first, with what was taken down: a removed post gives nobody another turn. */
+  voices: string[];
 }
 
 /** The matches near today whose conversation is open, in the order this one would look at them. */
@@ -63,15 +65,19 @@ async function rooms(moment: Moment): Promise<ScoreCard[]> {
 async function openRoom(moment: Moment, match: ScoreCard): Promise<Room | null> {
   const page = await panelOf(moment, match.id);
   if (page.state !== 'open') return null;
-  const posts = page.posts.filter((post) => post.removed === null && post.body !== null);
-  return { match, posts: posts.sort((a, b) => b.created_at.localeCompare(a.created_at)) };
+  const all = [...page.posts].sort((a, b) => b.created_at.localeCompare(a.created_at));
+  return {
+    match,
+    posts: all.filter((post) => post.removed === null && post.body !== null),
+    voices: all.map((post) => post.author.username),
+  };
 }
 
 /** Whether it may write here now, by who wrote last. */
-const turn = (moment: Moment, { posts }: Room): 'its_turn_is_over' | null =>
-  posts[0]?.author.username === me(moment)
+const turn = (moment: Moment, { voices }: Room): 'its_turn_is_over' | null =>
+  voices[0] === me(moment)
     ? 'its_turn_is_over'
-    : mayPostAfter(posts.map(({ author }) => (isCrewMember(author.username) ? 'crew' : 'person')));
+    : mayPostAfter(voices.map((author) => (isCrewMember(author) ? 'crew' : 'person')));
 
 async function facts(moment: Moment, match: ScoreCard): Promise<string[]> {
   return matchFacts(moment.persona.language, match, await tableOf(moment, match.id));
@@ -140,6 +146,13 @@ export const postPanel: Doer = async (moment) => {
       continue;
     }
     const known = await moment.know([...new Set(room.posts.map((post) => post.author.username))]);
+    // Right under a line of somebody on the list it is an answer to them, and counted as one.
+    const last = known.get(room.posts[0]?.author.username ?? '');
+    const to = last === undefined || last.crew || !last.listed ? null : last;
+    if (to !== null && mayAnswer(to) !== null) {
+      skip = 'enough_for_today';
+      continue;
+    }
     const said = await moment.say({
       place: 'match_talk',
       max: POST,
@@ -148,7 +161,7 @@ export const postPanel: Doer = async (moment) => {
     });
     if (!said.ok) return { skip: said.reason };
     return {
-      target: { fixture: match.id },
+      target: { fixture: match.id, ...(to === null ? {} : { person: to.id }) },
       act: { ...written(moment, match, said.words.said), words: said.words },
     };
   }
@@ -169,7 +182,7 @@ export const replyPanel: Doer = async (moment) => {
     const known = await moment.know([...new Set(room.posts.map((post) => post.author.username))]);
     const author = known.get(last.author.username);
     if (author === undefined) continue;
-    const no = author.crew ? null : mayAnswer(author);
+    const no = author.crew ? null : (mayAnswer(author) ?? otherTongue(moment, last.body));
     if (no !== null) {
       skip = no;
       continue;

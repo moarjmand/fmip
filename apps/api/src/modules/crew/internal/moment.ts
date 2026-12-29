@@ -47,8 +47,8 @@ export interface Moment {
   strangersIn: (groupId: string) => Promise<number>;
   /** Whether the crew has ever done this about the same: nobody is asked the same twice. */
   before: (act: ActName, about: Record<string, string>) => Promise<boolean>;
-  /** How often the whole crew has done this. */
-  done: (act: ActName, when: 'today' | 'ever') => Promise<number>;
+  /** How often the whole crew has done this, or done it about the same. */
+  done: (act: ActName, when: 'today' | 'ever', about?: Record<string, string>) => Promise<number>;
   /** Its words on this, checked; or why it has none. */
   say: (what: Omit<ToSay, 'name' | 'persona'>) => Promise<Written>;
 }
@@ -61,6 +61,8 @@ export class CrewSawError extends Error {
   constructor(
     readonly route: string,
     readonly answer: CrewAnswer,
+    /** Whom or what it was about, where that is known before the act itself. */
+    readonly about: Record<string, string> | null = null,
   ) {
     super(`${route} answered ${String(answer.status)}`);
   }

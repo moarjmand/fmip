@@ -3,8 +3,9 @@ import { type ApiError, ROBOT_NOT_OPEN_MESSAGE } from '@fmip/contracts';
 import type { Pool } from 'pg';
 
 /**
- * With whom the site's crew of robots talks in private (T-2460, D-658 point 6):
- * only the members on `crew_contact`, until the privacy notice says more. Asked
+ * With whom the site's crew of robots talks in private, and is asked into a
+ * group by (T-2460, D-658 point 6, D-659): only the members on `crew_contact`,
+ * until the privacy notice says more. Asked
  * by the routes themselves, in both directions, so that it holds whatever the
  * crew planned, and for a member taken off the list a minute ago.
  */

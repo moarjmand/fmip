@@ -54,6 +54,18 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew in 
       error: 'robot_not_open',
       message: ROBOT_NOT_OPEN_MESSAGE,
     });
+    // Nor into a group of theirs, and there the same sentence (D-659).
+    const [group] = await site.ids(
+      `INSERT INTO user_group (slug, name, visibility, created_by) VALUES ('spec-eves', 'Eves', 'public', $1)
+       RETURNING id`,
+      [eve.id],
+    );
+    await site.client.query(
+      `INSERT INTO group_member (group_id, user_id, role) VALUES ($1, $2, 'owner')`,
+      [group, eve.id],
+    );
+    const invited = await site.as(eve, 'POST', `/groups/spec-eves/invites/${one.username}`);
+    expect([invited.statusCode, invited.json<ApiError>().error]).toEqual([403, 'robot_not_open']);
     // Nothing stands of it, and a person is asked as before.
     expect(await status(eve, one)).toBe('robot_not_open');
     const { fay } = site.people;
