@@ -46,3 +46,6 @@ packages/ingestion/src/news/_recorded/
 # hand (apps/model/reports/README.md); a collaborator's report must pass the
 # format check as the command wrote it (T-1368, D-186).
 apps/model/reports/
+
+# One season a line (T-2429): a table a line reads, a number a line does not.
+apps/model/fmip_model/backtest/season_tables.json

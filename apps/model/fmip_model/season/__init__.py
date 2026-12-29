@@ -12,6 +12,7 @@ from .simulate import (
     SeasonOutlook,
     places_within_reach,
     simulate,
+    table_on,
 )
 
 __all__ = [
@@ -24,4 +25,5 @@ __all__ = [
     "SeasonRules",
     "places_within_reach",
     "simulate",
+    "table_on",
 ]

@@ -17,9 +17,12 @@ Score = tuple[int, int, int, int]  # home, away, home goals, away goals
 def tallies(runs: Sequence[Sequence[Score]], clubs: int) -> Tallies:
     size = len(runs)
     points, wins, scored, conceded = (np.zeros((size, clubs), dtype=np.int64) for _ in range(4))
-    pair_points, pair_goals = (np.zeros((size, clubs, clubs), dtype=np.int64) for _ in range(2))
+    pair_points, pair_goals, pair_away = (
+        np.zeros((size, clubs, clubs), dtype=np.int64) for _ in range(3)
+    )
     for r, matches in enumerate(runs):
         for home, away, h, a in matches:
+            pair_away[r, away, home] += a
             for club, other, own, against in ((home, away, h, a), (away, home, a, h)):
                 taken = 3 if own > against else int(own == against)
                 points[r, club] += taken
@@ -28,7 +31,7 @@ def tallies(runs: Sequence[Sequence[Score]], clubs: int) -> Tallies:
                 conceded[r, club] += against
                 pair_points[r, club, other] += taken
                 pair_goals[r, club, other] += own
-    return Tallies(points, wins, scored, conceded, pair_points, pair_goals)
+    return Tallies(points, wins, scored, conceded, pair_points, pair_goals, pair_away)
 
 
 def places(matches: Sequence[Score], clubs: int, *tie_breaks: str) -> list[int]:
@@ -58,6 +61,9 @@ def test_the_mutual_table_is_of_all_the_clubs_that_were_level_when_it_began() ->
     # Level on mutual points too; the second mutual criterion still reads all three.
     assert places(ring, 3, "mutual_points", "mutual_goal_difference") == [3, 2, 1]
     assert places(ring, 3, "mutual_points", "mutual_goals_for") == [3, 2, 1]
+    # Each scored at home alone but 2, who did it away.
+    away = [(0, 1, 1, 0), (1, 2, 1, 0), (0, 2, 0, 1)]
+    assert places(away, 3, "mutual_points", "mutual_away_goals")[2] == 1
     assert places(ring, 3, "wins") == [1, 2, 3], "nothing splits them: the lot does"
 
 
