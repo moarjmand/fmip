@@ -64,7 +64,6 @@ const CUT_OFF = '15 minutes';
 /** How late an act may be and still be done: past it, a day's plan has moved on. */
 const TOO_LATE = '2 hours';
 
-/** SQL for the crew's journal (T-2454, D-658). The rows are final once ended, by the database. */
 /**
  * What the journal says an act was about, or made: ids, and short words of the
  * code's own. Anything else is refused, so no member's words can come to stand
@@ -73,11 +72,12 @@ const TOO_LATE = '2 hours';
  */
 export function ids(of: Readonly<Record<string, string>>): string {
   for (const [key, value] of Object.entries(of))
-    if (key !== 'q' && !/^[\w-]{1,64}$/.test(value))
+    if (typeof value !== 'string' || (key !== 'q' && !/^[\w-]{1,64}$/.test(value)))
       throw new Error(`the crew's journal keeps no words: ${key}`);
   return JSON.stringify(of);
 }
 
+/** SQL for the crew's journal (T-2454, D-658). The rows are final once ended, by the database. */
 @Injectable()
 export class CrewJournalStore {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
