@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { type CrewMemberOfSpec, type CrewSite, crewSite } from '../../testing/crew-site';
 import { IncidentSwitchesService, postingPaused } from '../incident/incident.service';
+import { CrewWordsStore } from './internal/words-store';
 
 /**
  * What the crew writes beside a match (T-2458, D-658), through the whole site:
@@ -113,6 +114,53 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       await site.client.query('DELETE FROM crew_contact');
       await post(ada, 'Are you there?');
       expect(await act(other, 'reply_panel')).toMatchObject({ reason: 'not_on_the_list' });
+    });
+
+    it('neither answers nor hears a member it is blocked with (T-2480)', async () => {
+      const { ada } = site.people;
+      await open();
+      await list(ada);
+      await post(ada, 'Madrid look tired to me.');
+      await site.client.query('INSERT INTO user_block (blocker_id, blocked_id) VALUES ($1, $2)', [
+        ada.id,
+        one.id,
+      ]);
+      expect(await act(one, 'reply_panel')).toMatchObject({ reason: 'not_on_the_list' });
+      expect(site.model.prompts).toEqual([]);
+      // Its own line in the open conversation is no answer to them.
+      site.model.answers = ['The table leaves them time.'];
+      const own = await act(one, 'post_panel');
+      expect(own).toMatchObject({ status: 'done' });
+      expect(own.target).not.toHaveProperty('person');
+      // What they write goes to the model for the others only.
+      const words = site.app.get(CrewWordsStore);
+      expect((await words.heard(one.name)).contact.has(ada.id)).toBe(false);
+      expect((await words.heard(other.name)).contact.has(ada.id)).toBe(true);
+      expect((await words.heard(one.name)).crew.has(one.id)).toBe(true);
+    });
+
+    it('reads a long conversation to its end (T-2480)', async () => {
+      const { ada } = site.people;
+      await open();
+      await list(ada);
+      // More than one page, the last two of the crew: it is not the crew's turn.
+      await byHand(() =>
+        site.client.query(
+          `INSERT INTO panel_post (fixture_id, author_id, body, created_at)
+           SELECT $1, CASE WHEN n > 148 THEN $3::uuid ELSE $2::uuid END, 'Line ' || n,
+                  now() - (200 - n) * interval '1 minute' FROM generate_series(1, 150) AS n`,
+          [site.match.live, ada.id, other.id],
+        ),
+      );
+      expect(await act(one, 'post_panel')).toMatchObject({ reason: 'its_turn_is_over' });
+      const newest = await post(ada, 'Who takes this one?');
+      site.model.answers = ['The table leans one way.'];
+      expect(await act(one, 'reply_panel')).toMatchObject({
+        status: 'done',
+        seen: true,
+        target: { post: newest, person: ada.id },
+      });
+      expect(site.model.prompts.at(-1)).toContain('Line 150');
     });
 
     it('is silent after two of the crew in a row, until a person writes again', async () => {

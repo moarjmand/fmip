@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Pool } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
+import { blocked } from './blocked';
 import type { Known } from './moment';
 import { type ActName, ANSWERS, type PlannedAct, TOUCHES } from './plan';
 import type { Person } from './rules';
@@ -199,14 +200,16 @@ export class CrewJournalStore {
   /**
    * Who these usernames are. A person is counted by what the whole crew did to
    * them since midnight UTC: `target.person` is written before an act is done, and
-   * `target.reply` where a private message answers theirs.
+   * `target.reply` where a private message answers theirs. To `me`, one of the
+   * crew, a member it is blocked with is not on the list, wherever they write.
    */
-  async know(usernames: readonly string[]): Promise<Map<string, Known>> {
+  async know(usernames: readonly string[], me: string): Promise<Map<string, Known>> {
     const { rows } = await this.pool.query<
       { username: string; id: string; crew: boolean } & Person
     >(
       `SELECT a.username, a.id, a.kind = 'crew' AS crew,
-              a.status = 'active' AND EXISTS (SELECT 1 FROM crew_contact c WHERE c.member_id = a.id) AS listed,
+              a.status = 'active' AND EXISTS (SELECT 1 FROM crew_contact c WHERE c.member_id = a.id)
+                AND NOT ${blocked('a.id', '$4')} AS listed,
               today.touched, today.answered
          FROM user_account a
          LEFT JOIN LATERAL (
@@ -217,7 +220,7 @@ export class CrewJournalStore {
               AND finished_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'
          ) today ON true
         WHERE a.username = ANY ($1::text[]) AND a.kind <> 'robot'`,
-      [usernames, TOUCHES, ANSWERS],
+      [usernames, TOUCHES, ANSWERS, me],
     );
     return new Map(
       rows.map(({ username, id, crew, ...person }) => [
@@ -261,14 +264,15 @@ export class CrewJournalStore {
     return rows.map((row) => row.username);
   }
 
-  /** How many people in a group are not on the list. */
-  async strangersIn(groupId: string): Promise<number> {
+  /** How many people in a group are not on the list, or blocked with `me`. */
+  async strangersIn(groupId: string, me: string): Promise<number> {
     const { rows } = await this.pool.query<{ strangers: number }>(
       `SELECT count(*)::int AS strangers
          FROM group_member g JOIN person_account p ON p.id = g.user_id
         WHERE g.group_id = $1
-          AND NOT EXISTS (SELECT 1 FROM crew_contact c WHERE c.member_id = g.user_id)`,
-      [groupId],
+          AND (NOT EXISTS (SELECT 1 FROM crew_contact c WHERE c.member_id = g.user_id)
+               OR ${blocked('g.user_id', '$2')})`,
+      [groupId, me],
     );
     return rows[0]!.strangers;
   }
