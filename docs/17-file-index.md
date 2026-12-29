@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3507), grouped by folder, with one line on
+Every file in the repository (3508), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -161,7 +161,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/standings`](#appsapisrcmodulesstandings) — 8
 - [`apps/api/src/modules/standings/internal`](#appsapisrcmodulesstandingsinternal) — 4
 - [`apps/api/src/modules/summaries`](#appsapisrcmodulessummaries) — 5
-- [`apps/api/src/modules/summaries/internal`](#appsapisrcmodulessummariesinternal) — 4
+- [`apps/api/src/modules/summaries/internal`](#appsapisrcmodulessummariesinternal) — 5
 - [`apps/api/src/modules/viewing`](#appsapisrcmodulesviewing) — 19
 - [`apps/api/src/modules/viewing/internal`](#appsapisrcmodulesviewinginternal) — 10
 - [`apps/api/src/modules/watchdog`](#appsapisrcmoduleswatchdog) — 14
@@ -2397,6 +2397,7 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `grounding.spec.ts` | The grounding gate (T-411) against summaries written to pass and to fail: a name the record lacks, a number the record lacks, a minute with added time, a season's year, a sentence-initial word that is not a name. |
 | `grounding.ts` | The grounding gate (T-411): mechanical, in code, before anybody sees a summary. |
+| `match-facts.spec.ts` | What the writer is told of an event's people and of the form (T-2437): each person under what he did, each result under its day, newest first. |
 | `match-facts.ts` | The facts a summary is written from (T-410): the match record as the match centre already serves it, each part under its coverage state, and nothing else. |
 | `match-summary-store.ts` | Match summary versions (T-411): written once, read many. |
 

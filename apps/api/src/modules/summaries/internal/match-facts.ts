@@ -19,13 +19,35 @@ import type {
  * forecast and the consensus are numbers with their labels, never asked to
  * be reconciled (rule 6).
  */
-export const FACTS_VERSION = 'facts@1';
+/**
+ * `@2` (T-2437): a substitution names who came on and who went off, a goal its
+ * assist, and the form its days and its order. `@1` called both players of an
+ * event `player` and `related_player` and dated no form entry, so a writer had
+ * to guess: the texts turned substitutions round and read the form backwards.
+ */
+export const FACTS_VERSION = 'facts@2';
 /**
  * The standing instruction's version, stored on every summary. `@3` (T-2049)
  * asks for plain prose with no markdown; versions written under `@2` are kept
  * as they are (immutable).
  */
 export const PROMPT_VERSION = 'match-summary@3';
+
+/** The people of one event, each under what he did (T-2437); a part the record lacks is null. */
+type IncidentPeople =
+  | { player_on: string | null; player_off: string | null }
+  | { player: string | null; assist: string | null }
+  | { player: string | null; other_player: string | null };
+
+export interface FormFact {
+  /** The day it was played, UTC. */
+  date: string;
+  opponent: string;
+  home: boolean;
+  goals_for: number;
+  goals_against: number;
+  result: string;
+}
 
 export interface MatchFacts {
   facts_version: typeof FACTS_VERSION;
@@ -48,17 +70,15 @@ export interface MatchFacts {
   score: MatchCentre['fixture']['scores'];
   timeline: {
     coverage: CoverageState;
-    incidents: {
+    incidents: ({
       minute: number;
       added_time: number | null;
       kind: string;
       side: 'home' | 'away' | null;
-      player: string | null;
-      related_player: string | null;
       detail: string | null;
       /** A kick of a penalty shoot-out, never a goal of the match (T-1673). */
       in_shootout: boolean;
-    }[];
+    } & IncidentPeople)[];
   };
   statistics: {
     coverage: CoverageState;
@@ -71,20 +91,9 @@ export interface MatchFacts {
   };
   form: {
     coverage: CoverageState;
-    home: {
-      opponent: string;
-      home: boolean;
-      goals_for: number;
-      goals_against: number;
-      result: string;
-    }[];
-    away: {
-      opponent: string;
-      home: boolean;
-      goals_for: number;
-      goals_against: number;
-      result: string;
-    }[];
+    order: 'newest first';
+    home: FormFact[];
+    away: FormFact[];
   };
   head_to_head: {
     coverage: CoverageState;
@@ -128,14 +137,18 @@ export function assembleFacts(
     list: { name: string; role: string; position: string | null; is_captain: boolean }[],
   ) =>
     list.map((p) => ({ name: p.name, role: p.role, position: p.position, captain: p.is_captain }));
-  const form = (list: MatchCentre['form']['home']) =>
-    (list.data ?? []).map((e) => ({
-      opponent: e.opponent.name,
-      home: e.home,
-      goals_for: e.goals_for,
-      goals_against: e.goals_against,
-      result: e.result,
-    }));
+  const form = (list: MatchCentre['form']['home']): FormFact[] =>
+    // Sorted here, so that `order` is a fact and not a hope.
+    [...(list.data ?? [])]
+      .sort((a, b) => Date.parse(b.kickoff_at) - Date.parse(a.kickoff_at))
+      .map((e) => ({
+        date: e.kickoff_at.slice(0, 10),
+        opponent: e.opponent.name,
+        home: e.home,
+        goals_for: e.goals_for,
+        goals_against: e.goals_against,
+        result: e.result,
+      }));
   const latest = forecast?.latest ?? null;
   const percent = (p: { home: number; draw: number; away: number } | null) =>
     p === null
@@ -168,8 +181,7 @@ export function assembleFacts(
         added_time: i.added_time,
         kind: i.kind,
         side: i.side,
-        player: i.player?.name ?? null,
-        related_player: i.related_player?.name ?? null,
+        ...people(i.kind, i.player?.name ?? null, i.related_player?.name ?? null),
         detail: i.detail,
         in_shootout: i.in_shootout === true,
       })),
@@ -189,6 +201,7 @@ export function assembleFacts(
     },
     form: {
       coverage: worst(centre.form.home.coverage, centre.form.away.coverage),
+      order: 'newest first',
       home: form(centre.form.home),
       away: form(centre.form.away),
     },
@@ -214,6 +227,19 @@ export function assembleFacts(
       crowd: percent(crowd),
     },
   };
+}
+
+/**
+ * Who did what in an event. The record's second person is the one who assisted
+ * a goal and the one who came on in a substitution, whose first is the one who
+ * went off (`MatchIncident.related_player`).
+ */
+function people(kind: string, first: string | null, second: string | null): IncidentPeople {
+  if (kind === 'substitution') return { player_on: second, player_off: first };
+  if (kind === 'goal' || kind === 'penalty_goal') {
+    return { player: first, assist: second };
+  }
+  return { player: first, other_player: second };
 }
 
 function round1(n: number): number {
