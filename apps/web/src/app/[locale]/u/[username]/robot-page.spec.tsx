@@ -24,6 +24,7 @@ vi.mock('@/lib/reader-time-zone-server', () => ({
   pageTimeZone: async () => ({ timeZone: 'UTC' }),
 }));
 vi.mock('@/lib/panel-social-actions', () => ({ setRobotFollowAction: async () => undefined }));
+vi.mock('@/lib/report-actions', () => ({ reportMemberAction: async () => null }));
 vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('NOT_FOUND');
@@ -208,6 +209,18 @@ describe('following it', () => {
     const blocked = await page();
     expect(blocked).not.toContain('data-testid="robot-follow"');
     expect(blocked).not.toContain('data-testid="robot-sign-in"');
+  });
+});
+
+describe('reporting it (D-650)', () => {
+  it('is anybody’s who is signed in, one who blocked it too, and no guest’s', async () => {
+    expect(await page()).not.toContain('data-testid="report-member"');
+    api.fetchMe.mockResolvedValue({ username: 'reader', timezone: 'UTC' });
+    const html = await page();
+    expect(html).toContain('data-testid="report-member"');
+    expect(html).not.toContain('data-testid="friend-block"');
+    follow('blocked');
+    expect(await page()).toContain('data-testid="report-member"');
   });
 });
 

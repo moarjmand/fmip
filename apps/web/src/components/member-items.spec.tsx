@@ -1,12 +1,14 @@
-import type { MemberItem, QueuedReport } from '@fmip/contracts';
+import type { MemberItem, MemberModerationHistory, QueuedReport } from '@fmip/contracts';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/moderation-actions', () => ({
   removeItemAction: async () => null,
+  liftSanctionAction: async () => null,
 }));
 
 const { MemberItems } = await import('./member-items');
+const { MemberModerationHistoryView } = await import('./member-moderation-history');
 
 /**
  * A member's shown items in the moderators' history, each with its own
@@ -90,5 +92,49 @@ describe("the member's shown items", () => {
     const html = render([], [answered]);
     expect(html).not.toContain('data-testid="moderation-remove-by-id"');
     expect(html).toContain('data-testid="moderation-remove-no-report"');
+  });
+});
+
+describe('a robot of the site in the same history (D-650)', () => {
+  const history = (username: string): MemberModerationHistory => ({
+    username,
+    reports_about_them: [REPORT],
+    decisions: [
+      {
+        id: '00000000-0000-4000-8000-00000000d1d1',
+        subject_type: 'member',
+        subject_id: REPORT.subject_id,
+        moderator: 'mod',
+        outcome: 'content_removed',
+        reason: 'It names a player.',
+        created_at: '2026-12-29T00:00:00.000Z',
+        item: null,
+      },
+    ],
+    sanctions: [],
+    appeals: [],
+    recent_items: [],
+  });
+  const draw = (username: string) =>
+    renderToStaticMarkup(
+      <>
+        <MemberModerationHistoryView locale="en" history={history(username)} />
+        <MemberItems locale="en" username={username} items={[]} reports={[REPORT]} />
+      </>,
+    );
+
+  it('is named as one, with nothing to take down and no raw outcome', () => {
+    const html = draw('agent-form');
+    expect(html).toContain('data-testid="moderation-history-robot"');
+    expect(html).toContain('this robot should be hidden');
+    expect(html).not.toContain('content_removed');
+    expect(html).not.toContain('data-testid="moderation-history-items"');
+  });
+
+  it('leaves a member as they were', () => {
+    const html = draw('agentform');
+    expect(html).not.toContain('data-testid="moderation-history-robot"');
+    expect(html).toContain('content_removed');
+    expect(html).toContain('data-testid="moderation-history-items"');
   });
 });

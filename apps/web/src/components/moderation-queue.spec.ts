@@ -1,6 +1,16 @@
 import { readFileSync } from 'node:fs';
+import { MODERATION_OUTCOMES } from '@fmip/contracts';
+import { type ComponentProps, createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('@/lib/moderation-actions', () => ({
+  decideModerationAction: async () => null,
+  suggestModerationAction: async () => null,
+}));
+
+const { ModerationQueue } = await import('./moderation-queue');
 
 /**
  * The moderation queue on the web (T-610).
@@ -36,15 +46,50 @@ describe('the moderation queue page', () => {
   });
 
   it('offers every outcome and scope the contract has, with words for each', () => {
-    expect(QUEUE).toContain('MODERATION_OUTCOMES.map');
+    expect(QUEUE).toContain(': MODERATION_OUTCOMES.map');
     expect(QUEUE).toContain('SANCTION_SCOPES.map');
     // Keyed by the contract's unions, so a value added without words does not compile.
     expect(QUEUE).toContain('Record<ModerationOutcome, string>');
     expect(QUEUE).toContain('Record<(typeof SANCTION_SCOPES)[number], string>');
   });
 
+  it('names a robot as one, and offers it no warning and no restriction (D-650)', () => {
+    const drawn = (username: string) =>
+      renderToStaticMarkup(
+        createElement(ModerationQueue, {
+          locale: 'en',
+          subjects: [
+            {
+              subject_type: 'member',
+              subject_id: 's1',
+              username,
+              display_name: 'Form',
+              reports: [],
+              waiting_since: '2026-12-29T00:00:00.000Z',
+              active_sanctions: 0,
+            },
+          ],
+          assistant: { state: 'absent' },
+          openTotal: 1,
+          reachable: true,
+        } as ComponentProps<typeof ModerationQueue>),
+      );
+    const outcomes = (html: string) =>
+      [...html.matchAll(/<input [^>]*name="outcome"[^>]*>/g)].map(
+        ([input]) => /value="(\w+)"/.exec(input)![1],
+      );
+    const robot = drawn('agent-form');
+    expect(robot).toContain('Robot of the site, not a member');
+    expect(outcomes(robot)).toEqual(['no_action', 'content_removed']);
+    expect(robot).not.toContain('the member reads this');
+    const member = drawn('agentform');
+    expect(member).not.toContain('Robot of the site');
+    expect(outcomes(member)).toEqual([...MODERATION_OUTCOMES]);
+    expect(member).toContain('the member reads this');
+  });
+
   it('asks for a reason, says the member reads it, and warns against naming the reporter (T-1973)', () => {
-    expect(QUEUE).toContain('label="Why (the member reads this)"');
+    expect(QUEUE).toContain("'Why (the member reads this)'");
     expect(QUEUE).toContain('Do not name or hint at who reported them.');
     const history = readFileSync(join(HERE, 'member-moderation-history.tsx'), 'utf8');
     expect(history).toContain('label="Why it is being lifted (the member reads this)"');

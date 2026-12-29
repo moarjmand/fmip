@@ -6,6 +6,7 @@ import {
 } from '@fmip/contracts';
 import { FollowSubmit } from '@/components/follow-submit';
 import { MemberHandle, MemberName } from '@/components/member-name';
+import { ReportMember } from '@/components/report-member';
 import { RobotDay, RobotRecordLine, RobotRuleText, RobotSentence } from '@/components/robot-parts';
 import { ScorePair } from '@/components/score';
 import { Translated } from '@/components/translated';
@@ -27,11 +28,16 @@ import { formatPercent } from '@/lib/words';
  * favourite teams, no country, no comparison and no card to share. Its pick on
  * a match still open is not in the answer unless the reader has picked that
  * match (D-610 point 9), and the page says how many it holds back.
+ *
+ * A signed-in reader can report it (D-650): a person reads what is said of its
+ * words. There is no block to press, since a robot reaches nobody: no message,
+ * no request, no reply. Not following it is all a block would do.
  */
 export function RobotProfile({
   locale,
   view,
   following,
+  reportable,
   timeZone,
   now,
 }: {
@@ -39,6 +45,8 @@ export function RobotProfile({
   view: RobotResponse;
   /** Whether the reader follows it; null when they cannot, or when that could not be read. */
   following: boolean | 'guest' | null;
+  /** Whether the reader is signed in, and so can report it. */
+  reportable: boolean;
   timeZone: string;
   now: Date;
 }) {
@@ -166,6 +174,8 @@ export function RobotProfile({
         )}
         <Pages locale={locale} total={total} page={page} href={href} />
       </section>
+
+      {reportable && <ReportMember locale={locale} username={username} />}
     </main>
   );
 }

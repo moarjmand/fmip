@@ -151,8 +151,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('naming a rob
       reason: 'the named robot spec',
       sanction: { scope: 'contact', days: 7 },
     });
-    expect(decided.statusCode).toBe(409);
-    expect(decided.json()).toMatchObject(ONLY_PREDICTS);
+    // Refused by the rule of what can be decided of a robot (D-650), before the
+    // table's own refusal is reached (`robot-guards.spec.ts`).
+    expect(decided.statusCode).toBe(400);
+    expect(decided.json().fields.outcome).toContain('A robot of the site');
     const { rows } = await pool.query(
       `SELECT 1 FROM moderation_decision WHERE subject_type = 'member' AND subject_id = $1`,
       [robotId],
