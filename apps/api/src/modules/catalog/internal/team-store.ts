@@ -405,9 +405,12 @@ export class PostgresTeamStore {
     };
   }
 
+  /** How many people follow the club: a robot's follow is not one (D-658). */
   async followers(teamId: string): Promise<number> {
     const { rows } = await this.pool.query<{ n: string }>(
-      `SELECT count(*)::text AS n FROM followed_entity WHERE entity_type = 'team' AND entity_id = $1`,
+      `SELECT count(*)::text AS n
+         FROM followed_entity fe JOIN person_account u ON u.id = fe.user_id
+        WHERE fe.entity_type = 'team' AND fe.entity_id = $1`,
       [teamId],
     );
     return Number(rows[0]?.n ?? 0);

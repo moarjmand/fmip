@@ -206,13 +206,14 @@ export class FounderStore {
    */
   /**
    * Who follows this match -- either team or its competition -- other than
-   * the author (T-833). A deleted account follows nothing.
+   * the author (T-833). A deleted account follows nothing, and a robot that
+   * follows is told nothing (D-658).
    */
   async followers(fixtureId: string, authorId: string): Promise<string[]> {
     const { rows } = await this.pool.query<{ user_id: string }>(
       `SELECT DISTINCT fe.user_id
          FROM followed_entity fe
-         JOIN user_account u ON u.id = fe.user_id AND u.status <> 'deleted'
+         JOIN person_account u ON u.id = fe.user_id AND u.status <> 'deleted'
         WHERE fe.user_id <> $2
           AND ((fe.entity_type = 'team'
                 AND fe.entity_id IN (SELECT team_id FROM fixture_participant WHERE fixture_id = $1))

@@ -86,13 +86,11 @@ const READS: Listed[] = [
     file: `${MODULES}/catalog/catalog.service.ts`,
     reads: { followed_entity: 1 },
     why: 'people: how many follow a club orders the suggestions',
-    waits: 'T-2444',
   },
   {
     file: `${MODULES}/catalog/internal/team-store.ts`,
     reads: { followed_entity: 1 },
     why: 'people: the followers a club’s page shows',
-    waits: 'T-2444',
   },
   {
     file: `${MODULES}/console-members/internal/members-store.ts`,
@@ -119,13 +117,11 @@ const READS: Listed[] = [
     file: `${MODULES}/following-feed/internal/following-feed-store.ts`,
     reads: { member_follow: 1, panel_post: 3, panel_reaction: 1 },
     why: 'whom the reader follows and what they posted, with the label; the most discussed match counts people',
-    waits: 'T-2443',
   },
   {
     file: `${MODULES}/founder/internal/founder-store.ts`,
     reads: { followed_entity: 1 },
     why: 'people: a follower is told',
-    waits: 'T-2445',
   },
   {
     file: `${MODULES}/groups/internal/groups-store.ts`,
@@ -195,7 +191,6 @@ const READS: Listed[] = [
     file: `${MODULES}/match-alerts/internal/match-alerts-store.ts`,
     reads: { followed_entity: 1, notification: 1 },
     why: 'people: a follower is told of a goal',
-    waits: 'T-2445',
   },
   {
     file: `${MODULES}/moderation/internal/group-moderation-store.ts`,
@@ -225,13 +220,11 @@ const READS: Listed[] = [
     file: `${MODULES}/news/internal/breaking-admin-store.ts`,
     reads: { followed_entity: 1 },
     why: 'people: a follower is told',
-    waits: 'T-2445',
   },
   {
     file: `${MODULES}/news/internal/news-read-store.ts`,
     reads: { saved_article: 2, panel_post: 4, panel_reaction: 2 },
     why: 'people: what is discussed and saved makes a story trend',
-    waits: 'T-2443',
   },
   {
     file: `${MODULES}/news/internal/news-store.ts`,
@@ -247,7 +240,6 @@ const READS: Listed[] = [
     file: `${MODULES}/news/internal/story-label-store.ts`,
     reads: { followed_entity: 1 },
     why: 'people: a follower is told',
-    waits: 'T-2445',
   },
   {
     file: `${MODULES}/notifications/internal/notifications-store.ts`,
@@ -264,7 +256,6 @@ const READS: Listed[] = [
     file: `${MODULES}/panel/internal/panel-social-store.ts`,
     reads: { member_follow: 2, panel_post: 2, panel_reaction: 2 },
     why: 'reactions in two numbers (T-2447); the followers of a member count people; whom the reader follows, with the label',
-    waits: 'T-2444',
   },
   {
     file: `${MODULES}/panel/internal/panel-store.ts`,
@@ -276,7 +267,6 @@ const READS: Listed[] = [
     file: `${MODULES}/predictions/internal/prediction-store.ts`,
     reads: { followed_entity: 1 },
     why: 'people: a friend is told of a pick',
-    waits: 'T-2445',
   },
   {
     file: `${MODULES}/predictions/internal/share-store.ts`,

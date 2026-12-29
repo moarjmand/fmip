@@ -300,13 +300,14 @@ export class MatchAlertsStore {
   /**
    * Who follows this match: either team, its competition, or the match itself
    * while its follow is open (blueprint 12.1, D-116). One row per member,
-   * however many of those they follow. A deleted account follows nothing.
+   * however many of those they follow. A deleted account follows nothing, and a
+   * robot that follows is told nothing (D-658).
    */
   async followers(fixtureId: string): Promise<string[]> {
     const { rows } = await this.pool.query<{ user_id: string }>(
       `SELECT DISTINCT fe.user_id
          FROM followed_entity fe
-         JOIN user_account u ON u.id = fe.user_id AND u.status <> 'deleted'
+         JOIN person_account u ON u.id = fe.user_id AND u.status <> 'deleted'
         WHERE (fe.entity_type = 'team'
                AND fe.entity_id IN (SELECT team_id FROM fixture_participant WHERE fixture_id = $1))
            OR (fe.entity_type = 'competition'

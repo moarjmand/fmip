@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { Type } from '@nestjs/common';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
 import { type AuthUser, type ConsoleMe, isCrewMember } from '@fmip/contracts';
@@ -9,6 +10,12 @@ import { PG_JOBS_POOL, PG_POOL, PG_REQUEST_POOL } from './database/database.modu
 import { HTTP_APP_OPTIONS } from './http-options';
 import { ConsoleSessions } from './modules/agents-console/console-sessions.service';
 import { IdentityService } from './modules/identity/identity.service';
+import { MatchAlertsStore } from './modules/match-alerts/internal/match-alerts-store';
+import { PostgresBreakingAdminStore } from './modules/news/internal/breaking-admin-store';
+import { PostgresStoryLabelStore } from './modules/news/internal/story-label-store';
+import { PostgresPanelSocialStore } from './modules/panel/internal/panel-social-store';
+import { PostgresPredictionStore } from './modules/predictions/internal/prediction-store';
+import { FounderStore } from './modules/founder/internal/founder-store';
 import { hashToken } from './modules/groups/group-invite-links.service';
 import { CLOSED_TO_ROBOTS } from './testing/closed-to-robots';
 import { onePool } from './testing/one-pool';
@@ -88,15 +95,14 @@ const persons = (list: unknown, name = 'username'): unknown[] =>
   (list as Answer[]).map((one) => pick(one, name)).filter((one) => !isCrewMember(String(one)));
 
 const ASKED: Record<string, Asked> = {
-  'GET /follow-suggestions': { url: () => '/follow-suggestions', people: [''], waits: 'T-2444' },
-  'GET /teams/:id': { url: () => `/teams/${TWO}`, people: ['followers'], waits: 'T-2444' },
+  'GET /follow-suggestions': { url: () => '/follow-suggestions', people: [''] },
+  'GET /teams/:id': { url: () => `/teams/${TWO}`, people: ['followers'] },
   'GET /members/:username/follow': {
     url: () => `/members/${ADA}/follow`,
     people: ['followers'],
-    waits: 'T-2444',
   },
-  'GET /news': { url: () => `/news?section=trending`, people: [''], waits: 'T-2443' },
-  'GET /me/feed': { url: () => '/me/feed', people: ['items'], waits: 'T-2443' },
+  'GET /news': { url: () => `/news?section=trending`, people: [''] },
+  'GET /me/feed': { url: () => '/me/feed', people: ['items'] },
   'GET /groups': {
     url: () => `/groups?q=cw-${RUN}`,
     people: ['groups.*.slug', 'groups.*.member_count'],
@@ -490,6 +496,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew’s
     await real?.end();
   }, 120_000);
 
+  const crew: string[] = [];
   let before: Map<string, unknown>;
 
   it('answers for every route that is closed to the twelve', () => {
@@ -511,7 +518,6 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew’s
   }, 300_000);
 
   it('says the same of people when the crew has done everything', async () => {
-    const crew: string[] = [];
     for (let n = 1; n <= 3; n += 1) crew.push(await insertCrew(client, `w${RUN}${String(n)}`));
     const [ada, bo, , dan] = people as [string, string, string, string];
     await client.query(`SET LOCAL session_replication_role = DEFAULT`);
@@ -569,4 +575,44 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew’s
         .sort(),
     );
   }, 300_000);
+
+  it('tells people what it has to tell, and no one of the crew', async () => {
+    const [ada, , , dan] = people as [string, string, string, string];
+    const app = open.at(-1)!;
+    const store = <T>(type: Type<T>): T => app.get(type, { strict: false });
+    await client.query(
+      `INSERT INTO article_entity (article_id, entity_type, entity_id)
+       SELECT id, 'team', $2 FROM article WHERE story_id = $1`,
+      [stories[1], TWO],
+    );
+    // One person and three of the crew follow the club the story and the match are about.
+    const { rows } = await client.query<{ user_id: string }>(
+      `SELECT user_id FROM followed_entity WHERE entity_type = 'team' AND entity_id = $1`,
+      [TWO],
+    );
+    expect(rows.map((row) => row.user_id)).toEqual(expect.arrayContaining([dan, ...crew]));
+
+    const told = {
+      founder: await new FounderStore(onePool(client)).followers(world.other, ada),
+      alerts: await store(MatchAlertsStore).followers(world.other),
+      breaking: await store(PostgresBreakingAdminStore).audience(stories[1]!, true),
+      label: await store(PostgresStoryLabelStore).audience(stories[1]!, 'transfer_news', true),
+      friends: await store(PostgresPredictionStore).interested(world.other, [dan, ...crew]),
+    };
+    for (const [what, who] of Object.entries(told)) {
+      expect(who, what).toContain(dan);
+      expect(
+        who.filter((id) => crew.includes(id)),
+        what,
+      ).toEqual([]);
+    }
+  });
+
+  it('shows one of the crew its own follow, which is not in the number', async () => {
+    const { followers, following } = await open
+      .at(-1)!
+      .get(PostgresPanelSocialStore, { strict: false })
+      .followState(people[0]!, crew[0]!);
+    expect({ followers, following }).toEqual({ followers: 2, following: true });
+  });
 });

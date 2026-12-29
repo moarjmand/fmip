@@ -129,12 +129,13 @@ export class PostgresPredictionStore {
   /**
    * Of `userIds`, the live accounts that follow either team or the
    * competition of this match, or have predicted it themselves (T-832).
+   * People: a robot who is a friend is told nothing (D-658).
    */
   async interested(fixtureId: string, userIds: string[]): Promise<string[]> {
     if (userIds.length === 0) return [];
     const { rows } = await this.pool.query<{ id: string }>(
       `SELECT u.id
-         FROM user_account u
+         FROM person_account u
         WHERE u.id = ANY($2::uuid[])
           AND u.status <> 'deleted'
           AND (EXISTS (SELECT 1 FROM user_prediction p

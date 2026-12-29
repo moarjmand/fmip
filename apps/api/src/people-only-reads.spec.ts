@@ -154,8 +154,8 @@ const READS: [file: string, table: Table, count: number, why: string][] = [
   [
     `${MODULES}/predictions/internal/prediction-store.ts`,
     'user_account',
-    2,
-    'those of the ids given whom the match concerns: the caller’s members; and whether one account is a robot',
+    1,
+    'whether one account is a robot',
   ],
   [
     `${MODULES}/predictions/internal/prediction-store.ts`,

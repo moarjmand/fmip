@@ -348,7 +348,8 @@ export class PostgresNewsReadStore {
    * who saved the story. A save moved onto a story by a cluster merge is one
    * row per member (`saved_article`'s key), so it counts once, at the time it
    * was first saved. Views and shares are not measured and are not pretended
-   * (rule 3, N-3).
+   * (rule 3, N-3). Members are people here: what the robots save or write moves
+   * no story (D-658).
    */
   async trending(
     filters: NewsFilters,
@@ -363,18 +364,21 @@ export class PostgresNewsReadStore {
     const saveWeight = q.param(TRENDING_WEIGHTS.saves);
     // T-1450: only a story saved, or about a match discussed, inside the window can rank.
     q.pick(`s0.id IN (
-      SELECT sa.story_id FROM saved_article sa WHERE sa.saved_at >= now() - ${window}::interval
+      SELECT sa.story_id FROM saved_article sa JOIN person_account pa ON pa.id = sa.user_id
+       WHERE sa.saved_at >= now() - ${window}::interval
       UNION
       SELECT m.story_id
         FROM article m
         JOIN article_entity e ON e.article_id = m.id AND e.entity_type = 'fixture'
         JOIN (
-          SELECT p.fixture_id, p.created_at FROM panel_post p WHERE p.removed_at IS NULL
+          SELECT p.fixture_id, p.author_id AS user_id, p.created_at
+            FROM panel_post p WHERE p.removed_at IS NULL
           UNION ALL
-          SELECT p.fixture_id, r.created_at
+          SELECT p.fixture_id, r.user_id, r.created_at
             FROM panel_reaction r JOIN panel_post p ON p.id = r.post_id
            WHERE p.removed_at IS NULL
-        ) u ON u.fixture_id = e.entity_id AND u.created_at >= now() - ${window}::interval)`);
+        ) u ON u.fixture_id = e.entity_id AND u.created_at >= now() - ${window}::interval
+        JOIN person_account pa ON pa.id = u.user_id)`);
     return this.page(
       q,
       `, discussed AS (
@@ -392,11 +396,13 @@ export class PostgresNewsReadStore {
                JOIN panel_post p ON p.id = r.post_id
               WHERE p.removed_at IS NULL
            ) u ON u.fixture_id = e.entity_id AND u.created_at >= now() - ${window}::interval
+           JOIN person_account pa ON pa.id = u.user_id
           GROUP BY m.story_id
        ),
        saved AS (
          SELECT sa.story_id, count(DISTINCT sa.user_id)::int AS savers
            FROM saved_article sa
+           JOIN person_account pa ON pa.id = sa.user_id
            JOIN story_card sc ON sc.story_id = sa.story_id
           WHERE sa.saved_at >= now() - ${window}::interval
           GROUP BY sa.story_id
