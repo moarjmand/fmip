@@ -122,6 +122,12 @@ const READS: [file: string, table: Table, count: number, why: string][] = [
     'the settlements of the account that asks for its data',
   ],
   [
+    `${MODULES}/crew/internal/desk-store.ts`,
+    'user_account',
+    1,
+    'by what name the account goes that a group of the crew is handed to, one of the crew too',
+  ],
+  [
     `${MODULES}/crew/crew-removal.service.ts`,
     'user_account',
     1,
@@ -315,6 +321,7 @@ const READS: [file: string, table: Table, count: number, why: string][] = [
     'joined with person_prediction; and the first day any row stands on, which no robot precedes',
   ],
   [`${MODULES}/admin/internal/admin-store.ts`, NAME, 2, AUDITED],
+  [`${MODULES}/console-crew/console-crew.service.ts`, NAME, 1, AUDITED],
   [`${MODULES}/console-members/internal/member-actions.ts`, NAME, 1, AUDITED],
   [`${MODULES}/console-members/internal/members-store.ts`, NAME, 1, AUDITED],
   [
@@ -324,6 +331,7 @@ const READS: [file: string, table: Table, count: number, why: string][] = [
     'whether the one pick a card names is there',
   ],
   [`${MODULES}/conversations/internal/conversations-store.ts`, 'prediction_version', 1, ONE_PICK],
+  [`${MODULES}/crew/internal/desk-store.ts`, NAME, 1, AUDITED],
   [`${MODULES}/identity/internal/account-deletion-store.ts`, NAME, 1, AUDITED],
   [`${MODULES}/identity/internal/data-export-store.ts`, NAME, 2, AUDITED],
   [`${MODULES}/identity/internal/data-export-store.ts`, 'prediction_version', 1, ONE_PICK],

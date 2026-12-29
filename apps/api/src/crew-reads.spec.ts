@@ -139,6 +139,11 @@ const READS: Listed[] = [
     why: 'all: the groups an account that goes owns, whoever is in them, held until they are closed or handed on',
   },
   {
+    file: `${MODULES}/crew/internal/desk-store.ts`,
+    reads: { user_group: 1 },
+    why: 'all: the name of the group an act of the crew was in, for the team alone',
+  },
+  {
     file: `${MODULES}/crew/crew-removal.service.ts`,
     reads: {
       message: 1,

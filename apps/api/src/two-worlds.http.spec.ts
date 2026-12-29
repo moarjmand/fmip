@@ -150,6 +150,14 @@ const ROUTES: Record<string, Row> = {
   'GET /users/:username/achievements': same('username', at(`/users/${PEOPLE[0]!}/achievements`)),
 
   // The team's own page of the robots, each with its own record beside no person's.
+  'GET /console/crew': { not: 'the robot crew, for the team alone (T-2464)' },
+  'GET /console/crew/acts': { not: 'what the crew did, for the team alone (T-2464)' },
+  'GET /console/crew/contacts': {
+    not: 'the members the crew may speak with, people by the view alone, for the team (T-2464)',
+  },
+  'GET /console/crew/members/:name': {
+    not: 'the one of the crew named, for the team alone (T-2464)',
+  },
   'GET /console/robots': { shown: 'every robot, for the team alone (T-2363)' },
   'GET /console/robots/:name': { shown: 'the robot named, for the team alone (T-2363)' },
 

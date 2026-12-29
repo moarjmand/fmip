@@ -22,6 +22,12 @@ const CEILINGS = {
   'robots.stopped': null,
   'robots.started': 'console_site_change',
   'robots.hidden': null,
+  'crew.stopped': null,
+  'crew.started': 'console_site_change',
+  'crew.contact_added': 'console_site_change',
+  'crew.contact_removed': null,
+  'crew.removal_started': 'console_site_change',
+  'crew.removal_given_up': null,
 } as const;
 export type SiteChangeName = keyof typeof CEILINGS;
 

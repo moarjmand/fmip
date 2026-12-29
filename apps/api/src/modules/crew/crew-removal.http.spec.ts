@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { Client } from 'pg';
 import { afterAll, beforeAll, beforeEach, afterEach, describe, expect, it } from 'vitest';
 import { type CrewSite, crewSite } from '../../testing/crew-site';
-import { CrewRemovalService } from './crew-removal.service';
+import { CrewRemovalService, RemovalBusyError } from './crew-removal.service';
 
 /**
  * Taking away what the crew did (T-2463, D-658 point 9), on a site where two of
@@ -18,7 +19,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew’s
   const why = { reason: 'the month is over', by: '' };
 
   beforeAll(async () => {
-    site = await crewSite(DATABASE_URL!);
+    site = await crewSite(DATABASE_URL!, { removals: true });
     removal = site.app.get(CrewRemovalService);
     both = site.crew.map((one) => one.name);
     why.by = site.people.fay.id;
@@ -338,9 +339,20 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew’s
   const withoutTheHeir = ({ group_member: _, ...rest }: Record<string, string>): typeof rest =>
     rest;
 
+  /** As the console does it: the number is checked, and then it starts. */
+  const start = async ({
+    by,
+    reason,
+    ...asked
+  }: Parameters<CrewRemovalService['check']>[0] & typeof why) => {
+    const found = await removal.check(asked);
+    return found.status === 'ready'
+      ? removal.startWithin(site.client, found.preview, { by, reason })
+      : found;
+  };
   const begin = async (scope: 'activity' | 'accounts'): Promise<string> => {
     const preview = await removal.preview(scope, both);
-    const started = await removal.start({ scope, names: both, total: preview!.total, ...why });
+    const started = await start({ scope, names: both, total: preview!.total, ...why });
     if (started.status !== 'started') throw new Error(started.status);
     return started.id;
   };
@@ -386,10 +398,28 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew’s
     expect(preview!.total).toBe(Object.values(preview!.gone).reduce((sum, n) => sum + n, 0));
   });
 
+  it('makes one preview at a time, and waits for nobody for long', async () => {
+    const first = removal.preview('activity', both);
+    await expect(removal.preview('activity', both)).rejects.toThrow(RemovalBusyError);
+    expect(await first).toMatchObject({ scope: 'activity' });
+    // Somebody else's connection holds what it needs: it gives up, and the next one is made.
+    const other = new Client({ connectionString: process.env.DATABASE_URL });
+    await other.connect();
+    try {
+      await other.query("SELECT pg_advisory_lock(hashtext('crew-removal-preview'))");
+      expect(await removal.check({ scope: 'activity', names: both, total: 0 })).toEqual({
+        status: 'busy',
+      });
+    } finally {
+      await other.end();
+    }
+    expect(await removal.preview('activity', both)).toMatchObject({ scope: 'activity' });
+  });
+
   it('starts only with the number typed back, stops them, and runs once at a time', async () => {
     const preview = (await removal.preview('activity', both))!;
     const ask = { scope: 'activity' as const, names: both, ...why };
-    expect(await removal.start({ ...ask, total: preview.total + 1 })).toMatchObject({
+    expect(await start({ ...ask, total: preview.total + 1 })).toMatchObject({
       status: 'changed',
       preview: { total: preview.total },
     });
@@ -401,11 +431,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew’s
     // Nobody but an administrator, whoever calls this.
     const { ada } = site.people;
     for (const asked of [
-      () => removal.start({ ...ask, total: preview.total, by: ada.id }),
-      () => removal.giveUp({ reason: 'no', by: ada.id }),
+      () => start({ ...ask, total: preview.total, by: ada.id }),
+      () => removal.giveUpWithin(site.client, { reason: 'no', by: ada.id }),
     ])
       await expect(asked()).rejects.toThrow('only an administrator');
-    const started = await removal.start({ ...ask, total: preview.total });
+    const started = await start({ ...ask, total: preview.total });
     expect(started.status).toBe('started');
     expect(await acting()).toEqual([{ acting: false }]);
     expect(
@@ -420,7 +450,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew’s
         [(started as { id: string }).id],
       ),
     ).toEqual([{ actor_id: why.by, reason: why.reason, total: String(preview.total) }]);
-    expect(await removal.start({ ...ask, total: preview.total })).toEqual({ status: 'running' });
+    expect(await start({ ...ask, total: preview.total })).toEqual({ status: 'running' });
     expect(await removal.preview('activity', both)).toBeNull();
     // None of them starts again under it, from wherever it is asked.
     await q('SAVEPOINT again');
@@ -428,7 +458,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew’s
       q('UPDATE crew_member SET acting = true WHERE name = $1', [both[0]]),
     ).rejects.toMatchObject({ code: '23001' });
     await q('ROLLBACK TO SAVEPOINT again');
-    expect(await removal.start({ ...ask, names: ['nobody'], total: 0 })).toEqual({
+    expect(await start({ ...ask, names: ['nobody'], total: 0 })).toEqual({
       status: 'running',
     });
   });
@@ -507,7 +537,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew’s
     expect(preview.groups.find((one) => one.id === seen.bare)?.goes).toBe('crew');
     // What one that stays answered is kept as "removed", as a person's would be.
     expect(preview.gone.messages_blanked).toBe(3);
-    await removal.start({ scope: 'activity', names: [a.name], total: preview.total, ...why });
+    await start({ scope: 'activity', names: [a.name], total: preview.total, ...why });
     await removal.run(1);
     expect(
       await q("SELECT user_id FROM group_member WHERE group_id = $1 AND role = 'owner'", [
@@ -593,8 +623,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew’s
 
   it('ends when it is given up, and forgets what they said ninety days after', async () => {
     const which = await begin('activity');
-    expect(await removal.giveUp(why)).toBe(true);
-    expect(await removal.giveUp(why)).toBe(false);
+    expect(await removal.giveUpWithin(site.client, why)).toMatchObject({ id: which });
+    expect(await removal.giveUpWithin(site.client, why)).toBeNull();
     expect(await removal.run(1)).toBeNull();
     expect(await record(which)).toMatchObject({ state: 'given_up' });
     expect(await removal.forget()).toBe(0);

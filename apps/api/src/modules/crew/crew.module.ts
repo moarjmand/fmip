@@ -2,10 +2,12 @@ import { Module } from '@nestjs/common';
 import { FailureCountsModule } from '../failure-counts/failure-counts.module';
 import { IdentityModule } from '../identity/identity.module';
 import { IntelligenceModule } from '../intelligence/intelligence.module';
+import { CrewDeskService } from './crew-desk.service';
 import { CrewSchedulerService } from './crew-scheduler.service';
 import { CrewRemovalService } from './crew-removal.service';
 import { CrewService } from './crew.service';
 import { CrewCaller } from './internal/caller';
+import { CrewDeskStore } from './internal/desk-store';
 import { CrewJournalStore } from './internal/journal-store';
 import { CrewWordsStore } from './internal/words-store';
 import { CrewWriter } from './internal/writer';
@@ -19,6 +21,8 @@ import { CrewWriter } from './internal/writer';
   imports: [IdentityModule, IntelligenceModule, FailureCountsModule],
   providers: [
     CrewService,
+    CrewDeskService,
+    CrewDeskStore,
     CrewRemovalService,
     CrewSchedulerService,
     CrewCaller,
@@ -26,6 +30,6 @@ import { CrewWriter } from './internal/writer';
     CrewWriter,
     CrewWordsStore,
   ],
-  exports: [CrewService, CrewRemovalService, CrewSchedulerService],
+  exports: [CrewService, CrewDeskService, CrewRemovalService, CrewSchedulerService],
 })
 export class CrewModule {}

@@ -39,6 +39,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the removal 
   // One transaction's, never committed: neither a row nor a running removal is left.
   beforeEach(async () => {
     await client.query('BEGIN');
+    // One removal runs at a time on a database: the specs that start one take turns.
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('specs that remove the crew'))");
   });
   afterEach(async () => {
     await client.query('ROLLBACK');

@@ -51,6 +51,7 @@ import { CompetitorsModule } from './modules/competitors/competitors.module';
 import { ConsoleMembersModule } from './modules/console-members/console-members.module';
 import { ConsoleModelModule } from './modules/console-model/console-model.module';
 import { ConsoleServerModule } from './modules/console-server/console-server.module';
+import { ConsoleCrewModule } from './modules/console-crew/console-crew.module';
 import { ConsoleRobotsModule } from './modules/console-robots/console-robots.module';
 import { ConsoleSiteModule } from './modules/console-site/console-site.module';
 import { ConsoleRemindersModule } from './modules/console-reminders/console-reminders.module';
@@ -119,6 +120,7 @@ import { RatingThresholdsModule } from './modules/rating-thresholds/rating-thres
     ConsoleModelModule,
     ConsoleServerModule,
     ConsoleRobotsModule,
+    ConsoleCrewModule,
     ConsoleSiteModule,
     ConsoleRemindersModule,
     LocalisedNamesModule,

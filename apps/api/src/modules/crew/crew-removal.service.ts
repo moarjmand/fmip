@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Pool, type PoolClient } from 'pg';
 import { PG_JOBS_POOL, PG_POOL } from '../../database/database.module';
 import { CrewService } from './crew.service';
+import { CrewDeskStore } from './internal/desk-store';
 import {
   type OwnedGroup,
   type RemovalScope,
@@ -31,10 +32,20 @@ export interface RemovalPreview {
   waits: RemovalWork['waits'];
 }
 
-export type RemovalStart =
-  | { status: 'started'; id: string }
+export type RemovalCheck =
+  | { status: 'ready'; preview: RemovalPreview }
   /** The number typed is not what would go now. */
   | { status: 'changed'; preview: RemovalPreview }
+  | { status: 'running' }
+  | { status: 'nobody' }
+  /** Not counted now: ask again in a moment. */
+  | { status: 'busy' }
+  /** Too much to count at once: ask for fewer of them. */
+  | { status: 'too_much' };
+
+export type RemovalStart =
+  /** `stopped`: those that acted until now, or had a session open. */
+  | { status: 'started'; id: string; stopped: string[] }
   | { status: 'running' }
   | { status: 'nobody' };
 
@@ -58,8 +69,20 @@ interface Running {
 const QUIET_SECONDS = 90;
 /** A step meets a line somebody wrote in that moment: it is looked at again. */
 const TRIES = 3;
+/** A preview locks what it counts: it gives up soon rather than let a page or a stop wait. */
+const PREVIEW_LIMITS = "SET LOCAL lock_timeout = '2s'; SET LOCAL statement_timeout = '5s'";
+/** And no step of it begins after this. */
+const PREVIEW_MS = 8_000;
 /** How long the crew's own words stay in the journal after what they said is gone (D-658 point 9). */
 const WORDS_KEPT = '90 days';
+
+/** Another preview is being made, or what it counts is in use: ask again in a moment. */
+export class RemovalBusyError extends Error {
+  /** `too_much`: it is more than can be counted at once, and fewer of them can. */
+  constructor(readonly why: 'busy' | 'too_much' = 'busy') {
+    super(why);
+  }
+}
 
 /**
  * Taking away what the crew did (T-2463, D-658 point 9): a preview, a start
@@ -73,11 +96,13 @@ const WORDS_KEPT = '90 days';
 export class CrewRemovalService {
   private readonly log = new Logger('Crew');
   private left = false;
+  private previewing = false;
 
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
     @Inject(PG_JOBS_POOL) private readonly jobs: Pool,
     private readonly crew: CrewService,
+    private readonly desk: CrewDeskStore,
   ) {}
 
   /** The process is going down: the step under way is the last. */
@@ -92,9 +117,17 @@ export class CrewRemovalService {
   ): Promise<RemovalPreview | null> {
     const whose = await this.whose(names);
     if (whose.length === 0) return null;
-    const client = await this.jobs.connect();
+    // One at a time: each holds a connection the live scores are read over.
+    if (this.previewing) throw new RemovalBusyError();
+    this.previewing = true;
+    const client = await this.jobs.connect().catch((error: unknown) => {
+      this.previewing = false;
+      throw error;
+    });
     try {
       await client.query('BEGIN');
+      await client.query(PREVIEW_LIMITS);
+      await client.query("SELECT pg_advisory_xact_lock(hashtext('crew-removal-preview'))");
       const { rows } = await client.query<{ id: string }>(
         `INSERT INTO crew_removal (scope, members, names, reason, preview)
          SELECT $1, $2, $3, 'preview', '{}'
@@ -102,7 +135,6 @@ export class CrewRemovalService {
         [scope, whose.map((one) => one.id), whose.map((one) => one.name)],
       );
       if (rows[0] === undefined) return null;
-      await limits(client);
       await worksFor(client, rows[0].id);
       const members = whose.map((one) => one.id);
       const people = await share(client, members, scope);
@@ -113,14 +145,21 @@ export class CrewRemovalService {
         groups: [],
         waits: { groups: 0, accounts: 0 },
       };
-      for (const [name, step] of stepsOf(scope))
+      const until = Date.now() + PREVIEW_MS;
+      for (const [name, step] of stepsOf(scope)) {
+        if (Date.now() > until) throw new RemovalBusyError('too_much');
         if (name !== 'accounts' || work.waits.groups === 0) await step(work);
+      }
       // The rules that are asked at the end are asked here, where there is none.
       await client.query('SET CONSTRAINTS ALL IMMEDIATE');
       const { gone, groups, waits } = work;
       const total = Object.values(gone).reduce((sum, n) => sum + n, 0);
       return { scope, names: whose.map((one) => one.name), gone, total, people, groups, waits };
+    } catch (error) {
+      const why = unfinished(error);
+      throw why === null ? error : new RemovalBusyError(why);
     } finally {
+      this.previewing = false;
       // Always: a preview changes nothing.
       await client.query('ROLLBACK');
       client.release();
@@ -128,73 +167,65 @@ export class CrewRemovalService {
   }
 
   /**
-   * Stops them and opens the removal, if the number is still the right one. The
-   * run itself is the queue's (`run`).
+   * Whether the number typed back is what would go now, asked before the change
+   * and outside it: a preview does the whole removal once and takes it back.
    */
-  async start(asked: {
+  async check(asked: {
     scope: RemovalScope;
     names: readonly string[] | null;
     total: number;
-    reason: string;
-    /** The administrator's own account. */
-    by: string;
-  }): Promise<RemovalStart> {
+  }): Promise<RemovalCheck> {
     if ((await this.running()) !== null) return { status: 'running' };
-    const preview = await this.preview(asked.scope, asked.names);
-    if (preview === null) {
-      const runs = (await this.running()) !== null;
-      return { status: runs ? 'running' : 'nobody' };
-    }
-    if (preview.total !== asked.total) return { status: 'changed', preview };
-    const client = await this.pool.connect();
-    try {
-      await client.query('BEGIN');
-      // The command's lock too: one who starts them and one who removes take turns.
-      await client.query(`SELECT pg_advisory_xact_lock(hashtext('crew'))`);
-      await administrator(client, asked.by);
-      const { rows } = await client.query<{ id: string }>(
-        `INSERT INTO crew_removal (scope, members, names, reason, asked_by, preview)
-         SELECT $1, array_agg(m.user_id ORDER BY m.name), array_agg(m.name ORDER BY m.name),
-                $3, $4, $5
-           FROM crew_member m WHERE m.name = ANY ($2) AND m.user_id IS NOT NULL
-         HAVING count(*) > 0
-         RETURNING id`,
-        [asked.scope, preview.names, asked.reason, asked.by, JSON.stringify(preview)],
-      );
-      const id = rows[0]?.id;
-      if (id === undefined) {
-        await client.query('ROLLBACK');
-        return { status: 'nobody' };
-      }
-      // Their rows first and all of them, as a stop does: a request that asks whether its
-      // member still acts waits here, and one being started now is stopped after it.
-      await client.query(
-        `WITH whose AS (SELECT unnest(names) AS name FROM crew_removal WHERE id = $1)
-         UPDATE crew_member m SET acting = false FROM whose w WHERE w.name = m.name`,
-        [id],
-      );
-      await client.query(
-        `UPDATE session SET revoked_at = now()
-          WHERE revoked_at IS NULL
-            AND user_id = ANY (SELECT unnest(members) FROM crew_removal WHERE id = $1)`,
-        [id],
-      );
-      await audit(client, 'crew.removal_started', id, asked, {
-        scope: preview.scope,
-        names: preview.names,
-        total: preview.total,
-      });
-      await client.query('COMMIT');
-      return { status: 'started', id };
-    } catch (error) {
-      await client.query('ROLLBACK');
-      // Two asked at once.
-      if ((error as { constraint?: string }).constraint === 'crew_removal_one_running')
-        return { status: 'running' };
+    const preview = await this.preview(asked.scope, asked.names).catch((error: unknown) => {
+      if (error instanceof RemovalBusyError) return error.why;
       throw error;
-    } finally {
-      client.release();
+    });
+    if (preview === 'busy' || preview === 'too_much') return { status: preview };
+    if (preview === null) return { status: (await this.running()) !== null ? 'running' : 'nobody' };
+    return { status: preview.total === asked.total ? 'ready' : 'changed', preview };
+  }
+
+  /**
+   * Stops them and opens the removal, in the caller's transaction and under the
+   * lock `crew`, which the caller holds: one who starts them, on the server
+   * too, and one who removes take turns. The run itself is the queue's (`run`).
+   */
+  async startWithin(
+    client: PoolClient,
+    preview: RemovalPreview,
+    asked: { reason: string; by: string },
+  ): Promise<RemovalStart> {
+    await administrator(client, asked.by);
+    const { rowCount: runs } = await client.query(
+      "SELECT 1 FROM crew_removal WHERE state = 'running'",
+    );
+    if (runs !== 0) return { status: 'running' };
+    const { rows } = await client.query<{ id: string }>(
+      `INSERT INTO crew_removal (scope, members, names, reason, asked_by, preview)
+       SELECT $1, array_agg(m.user_id ORDER BY m.name), array_agg(m.name ORDER BY m.name),
+              $3, $4, $5
+         FROM crew_member m WHERE m.name = ANY ($2) AND m.user_id IS NOT NULL
+       HAVING count(*) > 0
+       RETURNING id`,
+      [preview.scope, preview.names, asked.reason, asked.by, JSON.stringify(preview)],
+    );
+    const id = rows[0]?.id;
+    if (id === undefined) return { status: 'nobody' };
+    // As a stop of each, with its own line on the record: what they were before is said there.
+    const stopped: string[] = [];
+    for (const name of preview.names) {
+      const made = await this.desk.stopWithin(client, name, {
+        actorId: asked.by,
+        reason: asked.reason,
+      });
+      if (made.kind === 'done') stopped.push(...made.changed);
     }
+    await audit(client, 'crew.removal_started', id, asked, {
+      scope: preview.scope,
+      names: preview.names,
+      total: preview.total,
+    });
+    return { status: 'started', id, stopped };
   }
 
   /**
@@ -223,27 +254,20 @@ export class CrewRemovalService {
     return { id: removal.id, held: null };
   }
 
-  /** Ends one that runs: what went stays gone, the rest stays. */
-  async giveUp(asked: { reason: string; by: string }): Promise<boolean> {
-    const client = await this.pool.connect();
-    try {
-      await client.query('BEGIN');
-      await administrator(client, asked.by);
-      const { rows } = await client.query<{ id: string; gone: Removed }>(
-        `UPDATE crew_removal SET state = 'given_up', held = NULL, finished_at = now()
-          WHERE state = 'running' RETURNING id, gone`,
-      );
-      const ended = rows[0];
-      if (ended !== undefined)
-        await audit(client, 'crew.removal_given_up', ended.id, asked, { gone: ended.gone });
-      await client.query('COMMIT');
-      return ended !== undefined;
-    } catch (error) {
-      await client.query('ROLLBACK');
-      throw error;
-    } finally {
-      client.release();
-    }
+  /** Ends one that runs, in the caller's transaction: what went stays gone, the rest stays. */
+  async giveUpWithin(
+    client: PoolClient,
+    asked: { reason: string; by: string },
+  ): Promise<{ id: string; gone: Removed } | null> {
+    await administrator(client, asked.by);
+    const { rows } = await client.query<{ id: string; gone: Removed }>(
+      `UPDATE crew_removal SET state = 'given_up', held = NULL, finished_at = now()
+        WHERE state = 'running' RETURNING id, gone`,
+    );
+    const ended = rows[0] ?? null;
+    if (ended !== null)
+      await audit(client, 'crew.removal_given_up', ended.id, asked, { gone: ended.gone });
+    return ended;
   }
 
   /**
@@ -364,6 +388,13 @@ function metSomebody(error: unknown): boolean {
   return (
     code === '23001' || code === '23503' || code === 'PL007' || code === '55P03' || code === '40P01'
   );
+}
+
+/** It waited for a lock or met another the wrong way round, or a step of it ran past its limit. */
+function unfinished(error: unknown): RemovalBusyError['why'] | null {
+  const code = (error as { code?: string } | null)?.code;
+  if (code === '55P03' || code === '40P01') return 'busy';
+  return code === '57014' ? 'too_much' : null;
 }
 
 /** A page waits for a removal for seconds at most, never the other way round. */

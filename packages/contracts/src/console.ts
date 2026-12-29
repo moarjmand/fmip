@@ -48,6 +48,17 @@ export {
   CONSOLE_ROBOT_OUTCOMES,
   CONSOLE_ROBOTS_ALL,
 } from './console-robots';
+// T-2464: the page of the robot crew.
+export {
+  CONSOLE_CREW_ACTS_PAGE,
+  CONSOLE_CREW_ALL,
+  CONSOLE_CREW_OUTCOMES,
+  CONSOLE_CREW_PAGES,
+  CONSOLE_CREW_REMOVAL_SCOPES,
+  CONSOLE_CREW_SLOW_MS,
+  CONSOLE_CREW_TROUBLE_DAYS,
+  CONSOLE_CREW_TROUBLES,
+} from './console-crew';
 // T-2288: the page of the site's members.
 export {
   CONSOLE_MEMBER_FILTERS,
