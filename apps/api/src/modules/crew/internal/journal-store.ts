@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { Pool } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
 import type { Known } from './moment';
-import { type ActName, ANSWERS, TOUCHES } from './plan';
+import { type ActName, ANSWERS, type PlannedAct, TOUCHES } from './plan';
 import type { Person } from './rules';
 
 /** An act of the plan, taken: its row says `running`, and nobody else takes it. */
@@ -100,6 +100,60 @@ export class CrewJournalStore {
       [CUT_OFF, TOO_LATE],
     );
     return rowCount ?? 0;
+  }
+
+  /** Who acts and has no act yet on this day, with the newest version of its persona. */
+  async unplanned(
+    day: string,
+  ): Promise<{ name: string; version: number; persona: Record<string, unknown> }[]> {
+    const { rows } = await this.pool.query<{
+      name: string;
+      version: number;
+      persona: Record<string, unknown>;
+    }>(
+      `SELECT DISTINCT ON (m.name) m.name, p.version, p.persona
+         FROM crew_member m JOIN crew_persona p ON p.name = m.name
+        WHERE m.acting
+          AND NOT EXISTS (SELECT 1 FROM crew_action a WHERE a.name = m.name AND a.day = $1)
+        ORDER BY m.name, p.version DESC`,
+      [day],
+    );
+    return rows;
+  }
+
+  /** Writes a day's plan; the same day a second time writes nothing. */
+  async plan(
+    who: { name: string; version: number },
+    day: string,
+    acts: readonly PlannedAct[],
+  ): Promise<number> {
+    const { rowCount } = await this.pool.query(
+      `INSERT INTO crew_action (name, persona_version, day, number, planned_for, act, seed)
+       SELECT $1, $2, $3, number, planned_for, act, seed
+         FROM unnest($4::int[], $5::timestamptz[], $6::text[], $7::text[])
+              AS planned (number, planned_for, act, seed)
+       ON CONFLICT ON CONSTRAINT crew_action_once DO NOTHING`,
+      [
+        who.name,
+        who.version,
+        day,
+        acts.map((one) => one.number),
+        acts.map((one) => one.planned_for),
+        acts.map((one) => one.act),
+        acts.map((one) => one.seed),
+      ],
+    );
+    return rowCount ?? 0;
+  }
+
+  /** How many acts are under way; of one of the crew, or of all of it. */
+  async underWay(name: string | null): Promise<number> {
+    const { rows } = await this.pool.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM crew_action
+        WHERE status = 'running' AND ($1::text IS NULL OR name = $1)`,
+      [name],
+    );
+    return rows[0]!.n;
   }
 
   /** The oldest act due of one that acts, taken; null when there is none. */

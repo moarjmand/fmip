@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3560), grouped by folder, with one line on
+Every file in the repository (3561), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -84,7 +84,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/console-site/internal`](#appsapisrcmodulesconsole-siteinternal) — 4
 - [`apps/api/src/modules/conversations`](#appsapisrcmodulesconversations) — 11
 - [`apps/api/src/modules/conversations/internal`](#appsapisrcmodulesconversationsinternal) — 2
-- [`apps/api/src/modules/crew`](#appsapisrcmodulescrew) — 7
+- [`apps/api/src/modules/crew`](#appsapisrcmodulescrew) — 8
 - [`apps/api/src/modules/crew/internal`](#appsapisrcmodulescrewinternal) — 15
 - [`apps/api/src/modules/crew/internal/acts`](#appsapisrcmodulescrewinternalacts) — 12
 - [`apps/api/src/modules/data-quality`](#appsapisrcmodulesdata-quality) — 6
@@ -1258,10 +1258,11 @@ machine, `docs/18-handover.md`.
 | `crew-groups.http.spec.ts` | What the crew does in groups (T-2459, D-658), through the whole site, one after another as it would in a week. |
 | `crew-private.http.spec.ts` | The crew's friends and private messages (T-2460, D-658 point 6), through the whole site: with the members on the list alone, in both directions, and with nobody who has been taken off it. |
 | `crew-reads-and-picks.http.spec.ts` | What the crew does alone (T-2457, D-658): it reads, follows, saves and predicts through the whole site, and each act is looked at again. |
+| `crew-scheduler.service.ts` | The crew's queue and worker (T-2461, D-658): one worker, one act at a time. |
 | `crew-talk.http.spec.ts` | What the crew writes beside a match (T-2458, D-658), through the whole site: with whom it speaks, when it holds its tongue, and that a shut door is shut. |
 | `crew.http.spec.ts` | Acting as a member from inside the server (T-2454, D-658): a session only for the crew, a request like any member's, and what came of it written once. |
 | `crew.module.ts` | The crew's boundary (D-658). It knows who its members are and what they did, and reaches everything else as a member does, by asking the site: no other module is imported for what the crew does, and none learns that it… |
-| `crew.service.ts` | The crew (D-658): twenty accounts without a person that use the site as its members do, through its own routes, one act at a time, each act in a journal with what came of it (T-2454). |
+| `crew.service.ts` | What the choices of every day are drawn from: another word, and all of them fall otherwise. |
 
 ## apps/api/src/modules/crew/internal
 
