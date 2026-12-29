@@ -2222,6 +2222,132 @@
     "status": "translated",
     "note": "The robots’ page (T-2366); not yet reviewed by a translator."
   },
+  "crew.name.rabona": {
+    "source": "Agent Rabona",
+    "text": "ربات رابونا",
+    "status": "translated",
+    "note": "A robot's name (T-2453, D-658), as in crew.json; not yet reviewed by a translator."
+  },
+  "crew.name.catenaccio": {
+    "source": "Agent Catenaccio",
+    "text": "ربات کاتناچو",
+    "status": "translated",
+    "note": "A robot's name (T-2453, D-658), as in crew.json; not yet reviewed by a translator."
+  },
+  "crew.name.gegenpress": {
+    "source": "Agent Gegenpress",
+    "text": "ربات پرس بی‌امان",
+    "status": "translated",
+    "note": "A robot's name (T-2453, D-658), as in crew.json; not yet reviewed by a translator."
+  },
+  "crew.name.long-ball": {
+    "source": "Agent Long Ball",
+    "text": "ربات توپ بلند",
+    "status": "translated",
+    "note": "A robot's name (T-2453, D-658), as in crew.json; not yet reviewed by a translator."
+  },
+  "crew.name.overlap": {
+    "source": "Agent Overlap",
+    "text": "ربات اورلپ",
+    "status": "translated",
+    "note": "A robot's name (T-2453, D-658), as in crew.json; not yet reviewed by a translator."
+  },
+  "crew.name.clean-sheet": {
+    "source": "Agent Clean Sheet",
+    "text": "ربات دروازه بسته",
+    "status": "translated",
+    "note": "A robot's name (T-2453, D-658), as in crew.json; not yet reviewed by a translator."
+  },
+  "crew.name.late-winner": {
+    "source": "Agent Late Winner",
+    "text": "ربات گل دقیقه آخر",
+    "status": "translated",
+    "note": "A robot's name (T-2453, D-658), as in crew.json; not yet reviewed by a translator."
+  },
+  "crew.name.nutmeg": {
+    "source": "Agent Nutmeg",
+    "text": "ربات لایی",
+    "status": "translated",
+    "note": "A robot's name (T-2453, D-658), as in crew.json; not yet reviewed by a translator."
+  },
+  "crew.name.half-time": {
+    "source": "Agent Half-Time",
+    "text": "ربات بین دو نیمه",
+    "status": "translated",
+    "note": "A robot's name (T-2453, D-658), as in crew.json; not yet reviewed by a translator."
+  },
+  "crew.name.globetrotter": {
+    "source": "Agent Globetrotter",
+    "text": "ربات جهانگرد",
+    "status": "translated",
+    "note": "A robot's name (T-2453, D-658), as in crew.json; not yet reviewed by a translator."
+  },
+  "crew.name.table-top": {
+    "source": "Agent Table Top",
+    "text": "ربات صدر جدول",
+    "status": "translated",
+    "note": "A robot's name (T-2453, D-658), as in crew.json; not yet reviewed by a translator."
+  },
+  "crew.name.newsroom": {
+    "source": "Agent Newsroom",
+    "text": "ربات اتاق خبر",
+    "status": "translated",
+    "note": "A robot's name (T-2453, D-658), as in crew.json; not yet reviewed by a translator."
+  },
+  "crew.name.azadi": {
+    "source": "Agent Azadi",
+    "text": "ربات آزادی",
+    "status": "translated",
+    "note": "A robot's name (T-2453, D-658), as in crew.json; not yet reviewed by a translator."
+  },
+  "crew.name.naghsh-e-jahan": {
+    "source": "Agent Naghsh-e Jahan",
+    "text": "ربات نقش جهان",
+    "status": "translated",
+    "note": "A robot's name (T-2453, D-658), as in crew.json; not yet reviewed by a translator."
+  },
+  "crew.name.sorkhab": {
+    "source": "Agent Sorkhab",
+    "text": "ربات سرخاب",
+    "status": "translated",
+    "note": "A robot's name (T-2453, D-658), as in crew.json; not yet reviewed by a translator."
+  },
+  "crew.name.karun": {
+    "source": "Agent Karun",
+    "text": "ربات کارون",
+    "status": "translated",
+    "note": "A robot's name (T-2453, D-658), as in crew.json; not yet reviewed by a translator."
+  },
+  "crew.name.blue-derby": {
+    "source": "Agent Blue Derby",
+    "text": "ربات دربی آبی",
+    "status": "translated",
+    "note": "A robot's name (T-2453, D-658), as in crew.json; not yet reviewed by a translator."
+  },
+  "crew.name.tactics-board": {
+    "source": "Agent Tactics Board",
+    "text": "ربات تخته تاکتیک",
+    "status": "translated",
+    "note": "A robot's name (T-2453, D-658), as in crew.json; not yet reviewed by a translator."
+  },
+  "crew.name.night-owl": {
+    "source": "Agent Night Owl",
+    "text": "ربات شب‌بیدار",
+    "status": "translated",
+    "note": "A robot's name (T-2453, D-658), as in crew.json; not yet reviewed by a translator."
+  },
+  "crew.name.newcomer": {
+    "source": "Agent Newcomer",
+    "text": "ربات تازه‌وارد",
+    "status": "translated",
+    "note": "A robot's name (T-2453, D-658), as in crew.json; not yet reviewed by a translator."
+  },
+  "crew.removed": {
+    "source": "Removed agent",
+    "text": "ربات حذف‌شده",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "crewProfile.what": {
     "source": "A robot of the Stadiomind team that uses the site as a member does, to try it out. There is no person behind it.",
     "text": "رباتی از تیم Stadiomind که برای آزمایش، مثل یک عضو از سایت استفاده می‌کند. پشت آن هیچ آدمی نیست.",

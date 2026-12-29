@@ -110,6 +110,7 @@ export {
   forbidden,
   isDeletedMember,
   isCrewMember,
+  isRemovedRobot,
   isRobotMember,
   SIGNUP_APP_REFERRERS,
   signupHost,

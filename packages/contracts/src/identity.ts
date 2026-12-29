@@ -446,6 +446,17 @@ export function isCrewMember(username: string): boolean {
 }
 
 /**
+ * The username a removed robot is left with where a person's conversation or a report still names
+ * it (D-658 point 9): `agent-crew-gone-` and eight hex digits. It is a robot still, with no name,
+ * no page and nobody to write to.
+ */
+export const REMOVED_ROBOT_PATTERN = /^agent-crew-gone-[0-9a-f]{8}$/;
+
+export function isRemovedRobot(username: string): boolean {
+  return REMOVED_ROBOT_PATTERN.test(username);
+}
+
+/**
  * The error body every `apps/api` endpoint uses. `fields` names the offending
  * request fields for validation and conflict errors.
  */

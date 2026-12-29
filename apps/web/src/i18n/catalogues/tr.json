@@ -1839,6 +1839,111 @@
     "text": "",
     "status": "untranslated"
   },
+  "crew.name.rabona": {
+    "source": "Agent Rabona",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.catenaccio": {
+    "source": "Agent Catenaccio",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.gegenpress": {
+    "source": "Agent Gegenpress",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.long-ball": {
+    "source": "Agent Long Ball",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.overlap": {
+    "source": "Agent Overlap",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.clean-sheet": {
+    "source": "Agent Clean Sheet",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.late-winner": {
+    "source": "Agent Late Winner",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.nutmeg": {
+    "source": "Agent Nutmeg",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.half-time": {
+    "source": "Agent Half-Time",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.globetrotter": {
+    "source": "Agent Globetrotter",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.table-top": {
+    "source": "Agent Table Top",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.newsroom": {
+    "source": "Agent Newsroom",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.azadi": {
+    "source": "Agent Azadi",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.naghsh-e-jahan": {
+    "source": "Agent Naghsh-e Jahan",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.sorkhab": {
+    "source": "Agent Sorkhab",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.karun": {
+    "source": "Agent Karun",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.blue-derby": {
+    "source": "Agent Blue Derby",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.tactics-board": {
+    "source": "Agent Tactics Board",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.night-owl": {
+    "source": "Agent Night Owl",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.newcomer": {
+    "source": "Agent Newcomer",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.removed": {
+    "source": "Removed agent",
+    "text": "",
+    "status": "untranslated"
+  },
   "crewProfile.what": {
     "source": "A robot of the Stadiomind team that uses the site as a member does, to try it out. There is no person behind it.",
     "text": "",

@@ -1,7 +1,7 @@
 import Link from '@/components/ui/link';
 import { isDeletedMember, isRobotMember } from '@fmip/contracts';
 import { Translated } from '@/components/translated';
-import { memberName, memberProfileHref, type NamedMember } from '@/lib/member-name';
+import { isGone, memberName, memberProfileHref, type NamedMember } from '@/lib/member-name';
 
 /**
  * A member's name on a page (T-908): the display name, a link to the profile
@@ -65,7 +65,7 @@ export function RobotLabel({ locale }: { locale: string }) {
 }
 
 /**
- * `@username` beside a name; nothing for a deleted member. Left to right in
+ * `@username` beside a name; nothing for one that is gone. Left to right in
  * its own isolate (T-1975), so a Persian line shows `@ali_fan`, not `ali_fan@`.
  * The isolate sits inside the span, so the span keeps the page's direction for
  * its alignment and its logical margins.
@@ -79,7 +79,7 @@ export function MemberHandle({
   className?: string;
   'data-testid'?: string;
 }) {
-  if (isDeletedMember(username)) return null;
+  if (isGone(username)) return null;
   return (
     <span className={className} data-testid={testId}>
       <bdi dir="ltr">@{username}</bdi>
