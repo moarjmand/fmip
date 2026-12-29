@@ -77,6 +77,12 @@ function AddForm({ close }: { close: () => void }) {
           'From now on the robots may write to this member and answer them, and their words are sent to the language model for the answer.',
         )}
       </p>
+      <p className="max-w-measure text-sm font-bold text-warning">
+        {t(
+          'فعلاً فقط اعضای تیم، تا متن حریم خصوصی منتشر شود. پیش از نخستین نام باید آموزش با داده‌ی ما در پنل Mistral خاموش و نسخه‌ی مدل ثابت شده باشد.',
+          'The team alone for now, until the privacy notice is published. Before the first name, training on our data has to be off in Mistral’s panel, and the model pinned to one version.',
+        )}
+      </p>
       <label className="flex flex-col gap-1 md:max-w-sm">
         <span className="text-sm font-bold text-fg">
           {t('نام کاربری عضو', 'The member’s username')}

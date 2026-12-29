@@ -146,6 +146,10 @@ export class PostgresFollowingFeedStore {
    * Stories about what the member follows. Each shows the report the reader
    * is shown (D-178): `locale` when the page sent one, else the language the
    * member chose in Settings -- a briefing is read without a page.
+   *
+   * Which report is shown is worked out a story at a time, so it is asked only
+   * of stories that name what the member follows and have a report of the
+   * window; asked of every story we hold it took eight seconds (T-2477).
    */
   async stories(
     teams: string[],
@@ -155,7 +159,19 @@ export class PostgresFollowingFeedStore {
     locale: string | null,
   ): Promise<StoryRow[]> {
     const { rows } = await this.pool.query<JudgedStoryRow>(
-      `SELECT s.id AS story_id, v.headline, v.language, v.published_at, a.fetched_at,
+      `WITH about AS MATERIALIZED (
+         SELECT DISTINCT m.story_id AS id
+           FROM article_entity e JOIN article m ON m.id = e.article_id
+          WHERE (e.entity_type = 'team' AND e.entity_id = ANY($1::uuid[]))
+             OR (e.entity_type = 'competition' AND e.entity_id = ANY($2::uuid[]))
+       ), recent AS MATERIALIZED (
+         SELECT about.id FROM about
+          WHERE EXISTS (
+            SELECT 1 FROM article x JOIN article_version xv ON xv.article_id = x.id
+             WHERE x.story_id = about.id
+               AND COALESCE(xv.published_at, x.fetched_at) BETWEEN $3::timestamptz AND $4::timestamptz)
+       )
+       SELECT s.id AS story_id, v.headline, v.language, v.published_at, a.fetched_at,
               src.name AS source_name, a.url,
               v.summary, src.feed_url, src.via_source_id IS NOT NULL AS searched,
               (SELECT array_agg(ac.category ORDER BY ac.position, ac.category)
@@ -165,7 +181,8 @@ export class PostgresFollowingFeedStore {
                 AS team_ids,
               array_remove(array_agg(DISTINCT CASE WHEN e.entity_type = 'competition' THEN e.entity_id END), NULL)
                 AS competition_ids
-         FROM story s
+         FROM recent
+         JOIN story s ON s.id = recent.id
          JOIN article a ON a.id = story_shown_article(
                 s.id, s.promoted_article_id,
                 COALESCE($5::text, (SELECT preferred_language FROM user_account WHERE id = $6::uuid)))
@@ -182,8 +199,6 @@ export class PostgresFollowingFeedStore {
         WHERE COALESCE(v.published_at, a.fetched_at) BETWEEN $3::timestamptz AND $4::timestamptz
         GROUP BY s.id, v.headline, v.summary, v.language, v.published_at, a.fetched_at, src.name, a.url,
                  src.feed_url, src.via_source_id, a.id
-       HAVING bool_or((e.entity_type = 'team' AND e.entity_id = ANY($1::uuid[]))
-                   OR (e.entity_type = 'competition' AND e.entity_id = ANY($2::uuid[])))
         ORDER BY COALESCE(v.published_at, a.fetched_at) DESC
         LIMIT 100`,
       [teams, competitions, window.since, window.until, locale, userId],
