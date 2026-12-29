@@ -183,4 +183,51 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew in 
     expect(polls[0]).toMatchObject({ my_vote: null });
     expect(await audit()).toBe(audited);
   });
+
+  it('is silent in a shared group after a member it is blocked with, and goes to none of theirs (T-2481)', async () => {
+    const { ada, bo } = site.people;
+    // Both are on the list since the specs above, whatever they took off it.
+    await site.client.query(
+      `INSERT INTO crew_contact (member_id, reason) VALUES ($1, 'spec'), ($2, 'spec')
+       ON CONFLICT DO NOTHING`,
+      [ada.id, bo.id],
+    );
+    const id = await group('spec-blocked', [ada], 'en');
+    await site.client.query('INSERT INTO user_block (blocker_id, blocked_id) VALUES ($1, $2)', [
+      ada.id,
+      one.id,
+    ]);
+    expect(await site.act(one, 'join_group')).toMatchObject({ reason: 'no_group_to_join' });
+    await site.client.query(
+      `INSERT INTO group_member (group_id, user_id, role) VALUES ($1, $2, 'member'), ($1, $3, 'member')`,
+      [id, one.id, bo.id],
+    );
+    // In this group alone, so that no other room is the one it finds.
+    await site.client.query('SET LOCAL session_replication_role = replica');
+    await site.client.query('DELETE FROM group_member WHERE user_id = $1 AND group_id <> $2', [
+      one.id,
+      id,
+    ]);
+    await site.client.query('SET LOCAL session_replication_role = DEFAULT');
+    const [room] = await site.ids(
+      `INSERT INTO conversation (kind, group_id) VALUES ('group', $1) RETURNING id`,
+      [id],
+    );
+    const line = (author: string, body: string) =>
+      site.client.query(
+        'INSERT INTO message (conversation_id, author_id, body) VALUES ($1, $2, $3)',
+        [room, author, body],
+      );
+    await line(ada.id, 'Who takes this one?');
+    const asked = site.model.prompts.length;
+    expect(await site.act(one, 'group_message')).toMatchObject({ reason: 'not_on_the_list' });
+    expect(site.model.prompts).toHaveLength(asked);
+    // Somebody else’s line after it is answered as ever.
+    await line(bo.id, 'I say the home side.');
+    site.model.answers = ['The table leans one way.'];
+    expect(await site.act(one, 'group_message')).toMatchObject({
+      status: 'done',
+      target: { group: id, person: bo.id },
+    });
+  });
 });

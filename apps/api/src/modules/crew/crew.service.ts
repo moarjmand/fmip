@@ -208,9 +208,9 @@ export class CrewService {
         return answer.body as T;
       },
       others: () => this.journal.others(taken.name),
-      know: (usernames) => this.journal.know(usernames),
+      know: (usernames) => this.journal.know(usernames, taken.user_id),
       listed: () => this.journal.listed(),
-      strangersIn: (groupId) => this.journal.strangersIn(groupId),
+      strangersIn: (groupId) => this.journal.strangersIn(groupId, taken.user_id),
       before: (act, about) => this.journal.before(act, about),
       done: (act, when, about) => this.journal.done(act, when, about),
       say: (what) => this.writer.write({ ...what, name: taken.name, persona }),
