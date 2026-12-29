@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { FailureCountsModule } from '../failure-counts/failure-counts.module';
 import { IdentityModule } from '../identity/identity.module';
 import { IntelligenceModule } from '../intelligence/intelligence.module';
+import { CrewController } from './crew.controller';
 import { CrewDeskService } from './crew-desk.service';
 import { CrewSchedulerService } from './crew-scheduler.service';
 import { CrewRemovalService } from './crew-removal.service';
@@ -19,6 +20,7 @@ import { CrewWriter } from './internal/writer';
  */
 @Module({
   imports: [IdentityModule, IntelligenceModule, FailureCountsModule],
+  controllers: [CrewController],
   providers: [
     CrewService,
     CrewDeskService,

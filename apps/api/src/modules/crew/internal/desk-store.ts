@@ -9,6 +9,7 @@ import type {
   ConsoleCrewPersona,
   ConsoleCrewRemoval,
   ConsoleCrewTrouble,
+  CrewFace,
 } from '@fmip/contracts';
 import {
   CONSOLE_CREW_ACTS_PAGE,
@@ -89,6 +90,29 @@ const iso = (at: Date | null): string | null => at?.toISOString() ?? null;
 @Injectable()
 export class CrewDeskStore {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
+
+  /** For a visitor: a hidden one is not said to exist, and one whose persona is not whole has no word of it. */
+  async faces(): Promise<CrewFace[]> {
+    const { rows } = await this.pool.query<{
+      name: string;
+      username: string;
+      acting: boolean;
+      persona: Record<string, unknown>;
+    }>(
+      `SELECT c.name, u.username, c.acting, p.persona
+         FROM crew_member c
+         JOIN user_account u ON u.id = c.user_id AND u.status = 'active'
+         JOIN LATERAL (SELECT persona FROM crew_persona
+                        WHERE name = c.name ORDER BY version DESC LIMIT 1) p ON true
+        ORDER BY u.username`,
+    );
+    return rows.flatMap(({ name, username, acting, persona }) => {
+      const whole = wholePersona(name, persona);
+      return whole === null
+        ? []
+        : [{ username, mission: whole.mission, language: whole.language, acting }];
+    });
+  }
 
   async members(which: WhichCrew): Promise<ConsoleCrewMember[]> {
     const { rows } = await this.pool.query<{
