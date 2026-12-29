@@ -32,8 +32,8 @@ export const REMOVAL_SCOPES: Record<ConsoleCrewRemovalScope, { name: Words; what
   accounts: {
     name: { fa: 'کارها و خود حساب‌ها', en: 'What they did and the accounts' },
     what: {
-      fa: 'حساب‌ها هم می‌روند و نامشان دیگر به کسی داده نمی‌شود. دفتر کارها (بی حرف عضوها) ۹۰ روز می‌ماند.',
-      en: 'The accounts go too, and their names are never given again. The journal, without members’ words, stays 90 days.',
+      fa: 'حساب‌ها هم می‌روند و نامشان دیگر به کسی داده نمی‌شود. متن‌هایشان و این‌که با چه کسی بوده ۹۰ روز در دفتر کارها می‌ماند؛ پس از آن دفتر فقط می‌گوید چه کاری و چه وقت.',
+      en: 'The accounts go too, and their names are never given again. Their texts, and whom an act was with, stay in the journal for 90 days; after that it says only what was done and when.',
     },
   },
 };
