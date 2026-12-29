@@ -248,9 +248,17 @@ async function stop(client, name, who) {
     'UPDATE session SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL',
     [found.id],
   );
-  if (!found.acting) return 'is stopped already. Nothing written.';
+  if (!found.acting && ended === 0) return 'is stopped already. Nothing written.';
   await client.query('UPDATE crew_member SET acting = false WHERE name = $1', [name]);
-  await audit(client, who, 'crew.stopped', 'crew', found.id, { acting: true }, { acting: false });
+  await audit(
+    client,
+    who,
+    'crew.stopped',
+    'crew',
+    found.id,
+    { acting: found.acting },
+    { acting: false, sessions_ended: ended },
+  );
   return `does nothing more. Session(s) ended: ${ended}.`;
 }
 
