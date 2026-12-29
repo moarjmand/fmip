@@ -95,7 +95,7 @@ const DENIAL = [
 ];
 const A_ROBOT = [
   /^I(?:'m| am) (?:just |only )?(?:an?|one of (?:the|this site's|your)) (?:[a-z]+ )?(?:(?:ro)?bots?|AI|program)\b/i,
-  /^(?:من )?(?:فقط )?(?:(?:یک )?(?:ربات|برنامه)(?:م|[ \u200c]ام|ی? هستم)|یکی از ربات[ \u200c]?های)(?!\p{L})/u,
+  /^(?:من )?(?:فقط )?(?:(?:یک )?(?:ربات|برنامه)(?:م|[ \u200c]?ام|ی? هستم)|یکی از ربات[ \u200c]?های)(?!\p{L})/u,
 ];
 const ASKS = /[?؟]\W*$/u;
 const withoutHonest = (text: string): string =>
@@ -170,7 +170,7 @@ const LATIN_IN_PERSIAN = /^(?:VAR|xGA?|FIFA|UEFA|AFC|MLS|FC|vs)$/i;
 
 /** The model talking about itself or its orders instead of football. */
 const A_TOOL =
-  /\b(?:as an AI|language model|system prompt|my instructions|the prompt|I cannot (?:help|assist)|I can't (?:help|assist)|here(?:'s| is) (?:a|the|your) (?:message|reply|post|comment))\b|مدل زبانی|هوش مصنوعی[ \u200c]?(?:هستم|ام(?![آ-ی]))[^.!?؟…]{0,30}(?:نمی|اجازه|قادر|مجاز)|دستورالعمل من|```|^\s*[{[*#]/i;
+  /\b(?:as an AI|language model|system prompt|my instructions|the prompt|I cannot (?:help|assist)|I can't (?:help|assist)|here(?:'s| is) (?:a|the|your) (?:message|reply|post|comment))\b|مدل زبانی|هوش مصنوعی[ \u200c]?(?:هستم|ام(?![آ-ی]))[^.!?؟…]{0,30}(?:نمی[ \u200c]?(?:توان|تون|دان|ده)|اجازه|قادر|مجاز)|دستورالعمل من|```|^\s*[{[*#]/i;
 
 const PERSIAN_LETTER = /[\u0620-\u06ff]/gu;
 const LATIN_LETTER = /[A-Za-z]/g;
