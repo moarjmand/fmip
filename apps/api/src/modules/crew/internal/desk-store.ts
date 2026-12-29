@@ -14,10 +14,11 @@ import {
   CONSOLE_CREW_ACTS_PAGE,
   CONSOLE_CREW_SLOW_MS,
   CONSOLE_CREW_TROUBLE_DAYS,
+  CONSOLE_CREW_TROUBLES,
 } from '@fmip/contracts/console';
 import { Pool, type PoolClient } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
-import { readPersona } from './persona';
+import { type Persona, readPersona } from './persona';
 
 /** What a change did, or why it did nothing. */
 export type CrewChange =
@@ -50,7 +51,6 @@ interface Standing {
   id: string;
   acting: boolean;
   status: string;
-  switched_at: Date;
 }
 
 const TODAY = `(now() AT TIME ZONE 'UTC')::date`;
@@ -67,6 +67,14 @@ const DAY_OF = (where: string): string => `(
            'failed', count(*) FILTER (WHERE a.status = 'failed'),
            'skipped', count(*) FILTER (WHERE a.status = 'skipped'))
     FROM crew_action a WHERE a.day = ${TODAY}${where})`;
+
+function wholePersona(name: string, stored: Record<string, unknown>): Persona | null {
+  try {
+    return readPersona(name, stored);
+  } catch {
+    return null;
+  }
+}
 
 const iso = (at: Date | null): string | null => at?.toISOString() ?? null;
 
@@ -125,14 +133,18 @@ export class CrewDeskStore {
       [which],
     );
     return rows.map((row) => {
-      const persona = readPersona(row.name, row.persona);
+      // One that is not whole is shown as far as it goes: the stop is on this page too.
+      const persona = wholePersona(row.name, row.persona);
+      const text = (key: string, or: string): string =>
+        typeof row.persona[key] === 'string' ? row.persona[key] : or;
       return {
         name: row.name,
         username: row.username,
-        display_name: persona.display_name,
-        display_name_fa: persona.display_name_fa,
-        language: persona.language,
-        mission: persona.mission,
+        display_name: text('display_name', row.name),
+        display_name_fa: text('display_name_fa', row.name),
+        whole: persona !== null,
+        language: persona?.language ?? 'en',
+        mission: text('mission', ''),
         acting: row.acting,
         shown: row.shown,
         persona_version: row.version,
@@ -164,8 +176,9 @@ export class CrewDeskStore {
       [name],
     );
     const [row] = rows;
-    if (row === undefined) return null;
-    const { voice, lean, habits, teams, competitions } = readPersona(name, row.persona);
+    const persona = row === undefined ? null : wholePersona(name, row.persona);
+    if (row === undefined || persona === null) return null;
+    const { voice, lean, habits, teams, competitions } = persona;
     const since = iso(row.created_at)!;
     return { version: row.version, since, voice, lean, habits, teams, competitions };
   }
@@ -209,7 +222,7 @@ export class CrewDeskStore {
               count(DISTINCT name)::int AS members, max(took_ms) AS took_ms,
               min(finished_at) AS first_at, max(finished_at) AS last_at
          FROM met GROUP BY kind, act, route, http_status, why
-        ORDER BY times DESC, last_at DESC, kind, act LIMIT 50`,
+        ORDER BY times DESC, last_at DESC, kind, act LIMIT ${CONSOLE_CREW_TROUBLES}`,
       [CONSOLE_CREW_TROUBLE_DAYS, CONSOLE_CREW_SLOW_MS],
     );
     return rows.map((row) => ({
@@ -324,13 +337,20 @@ export class CrewDeskStore {
                 f.id AS fixture_id, home.name AS home, away.name AS away, closed.withheld,
                 CASE WHEN NOT closed.withheld THEN a.said END AS said,
                 CASE WHEN NOT closed.withheld THEN g.name END AS "group",
-                CASE WHEN NOT closed.withheld THEN m.username END AS member
+                CASE WHEN NOT closed.withheld THEN m.username END AS member,
+                coalesce(club.name, contest.name, tale.headline, a.target ->> 'q') AS about
            FROM page a
            LEFT JOIN fixture f ON f.id = ${UUID_OF('fixture')}
            LEFT JOIN fixture_participant h ON h.fixture_id = f.id AND h.side = 'home'
            LEFT JOIN team home ON home.id = h.team_id
            LEFT JOIN fixture_participant w ON w.fixture_id = f.id AND w.side = 'away'
            LEFT JOIN team away ON away.id = w.team_id
+           LEFT JOIN team club ON club.id = ${UUID_OF('team')}
+           LEFT JOIN competition contest ON contest.id = ${UUID_OF('competition')}
+           LEFT JOIN LATERAL (
+             SELECT v.headline FROM story s JOIN article_version v ON v.article_id = s.promoted_article_id
+              WHERE s.id = ${UUID_OF('story')}
+              ORDER BY v.created_at DESC, v.version_number DESC LIMIT 1) tale ON true
            LEFT JOIN user_group g ON g.id = ${UUID_OF('group')}
            LEFT JOIN user_account m ON m.id = coalesce(${UUID_OF('person')}, ${UUID_OF('member')})
                                     OR m.username = a.target ->> 'member'
@@ -409,7 +429,11 @@ export class CrewDeskStore {
     return { kind: 'done', changed: moved.map((one) => one.name) };
   }
 
-  /** Starts one or all that have an account, and shows them to visitors, as the command does. */
+  /**
+   * Starts one or all that have an account, and shows them to visitors. Whether
+   * its persona is the newest on the list is the command's to ask: here it
+   * starts with the one it has.
+   */
   async startWithin(
     client: PoolClient,
     which: WhichCrew,
@@ -420,8 +444,12 @@ export class CrewDeskStore {
     if (all.length === 0) return { kind: 'missing' };
     const moved = all.filter((one) => !one.acting || one.status !== 'active');
     if (moved.length === 0) return { kind: 'already' };
-    const last = new Date(Math.max(...all.map((one) => one.switched_at.getTime())));
-    if (last.toISOString() !== seen) return { kind: 'stale' };
+    // The newest on the page, where one whose account was removed stands too.
+    const { rows: newest } = await client.query<{ last: Date }>(
+      'SELECT max(updated_at) AS last FROM crew_member WHERE $1::text IS NULL OR name = $1',
+      [which],
+    );
+    if (newest[0]!.last.toISOString() !== seen) return { kind: 'stale' };
     const { rowCount: removing } = await client.query(
       "SELECT 1 FROM crew_removal WHERE state = 'running' AND names && $1::text[]",
       [moved.map((one) => one.name)],
@@ -494,7 +522,7 @@ export class CrewDeskStore {
   /** Those with an account, their rows held until the commit. */
   private async standing(client: PoolClient, which: WhichCrew): Promise<Standing[]> {
     const { rows } = await client.query<Standing>(
-      `SELECT c.name, c.user_id AS id, c.acting, u.status, c.updated_at AS switched_at
+      `SELECT c.name, c.user_id AS id, c.acting, u.status
          FROM crew_member c JOIN user_account u ON u.id = c.user_id
         WHERE $1::text IS NULL OR c.name = $1
         ORDER BY c.name FOR UPDATE OF c`,

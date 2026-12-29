@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Pool, type PoolClient } from 'pg';
 import { PG_JOBS_POOL, PG_POOL } from '../../database/database.module';
 import { CrewService } from './crew.service';
+import { CrewDeskStore } from './internal/desk-store';
 import {
   type OwnedGroup,
   type RemovalScope,
@@ -38,10 +39,15 @@ export type RemovalCheck =
   | { status: 'running' }
   | { status: 'nobody' }
   /** Not counted now: ask again in a moment. */
-  | { status: 'busy' };
+  | { status: 'busy' }
+  /** Too much to count at once: ask for fewer of them. */
+  | { status: 'too_much' };
 
 export type RemovalStart =
-  { status: 'started'; id: string } | { status: 'running' } | { status: 'nobody' };
+  /** `stopped`: those that acted until now, or had a session open. */
+  | { status: 'started'; id: string; stopped: string[] }
+  | { status: 'running' }
+  | { status: 'nobody' };
 
 export interface RemovalTurn {
   id: string;
@@ -71,7 +77,12 @@ const PREVIEW_MS = 8_000;
 const WORDS_KEPT = '90 days';
 
 /** Another preview is being made, or what it counts is in use: ask again in a moment. */
-export class RemovalBusyError extends Error {}
+export class RemovalBusyError extends Error {
+  /** `too_much`: it is more than can be counted at once, and fewer of them can. */
+  constructor(readonly why: 'busy' | 'too_much' = 'busy') {
+    super(why);
+  }
+}
 
 /**
  * The accounts an earlier removal could only retire, for a line that still named
@@ -99,6 +110,7 @@ export class CrewRemovalService {
     @Inject(PG_POOL) private readonly pool: Pool,
     @Inject(PG_JOBS_POOL) private readonly jobs: Pool,
     private readonly crew: CrewService,
+    private readonly desk: CrewDeskStore,
   ) {}
 
   /** The process is going down: the step under way is the last. */
@@ -145,7 +157,7 @@ export class CrewRemovalService {
       };
       const until = Date.now() + PREVIEW_MS;
       for (const [name, step] of stepsOf(scope)) {
-        if (Date.now() > until) throw new RemovalBusyError();
+        if (Date.now() > until) throw new RemovalBusyError('too_much');
         if (name !== 'accounts' || work.waits.groups === 0) await step(work);
       }
       // The rules that are asked at the end are asked here, where there is none.
@@ -154,8 +166,8 @@ export class CrewRemovalService {
       const total = Object.values(gone).reduce((sum, n) => sum + n, 0);
       return { scope, names: whose.map((one) => one.name), gone, total, people, groups, waits };
     } catch (error) {
-      if (outOfTime(error)) throw new RemovalBusyError();
-      throw error;
+      const why = unfinished(error);
+      throw why === null ? error : new RemovalBusyError(why);
     } finally {
       this.previewing = false;
       // Always: a preview changes nothing.
@@ -175,10 +187,10 @@ export class CrewRemovalService {
   }): Promise<RemovalCheck> {
     if ((await this.running()) !== null) return { status: 'running' };
     const preview = await this.preview(asked.scope, asked.names).catch((error: unknown) => {
-      if (error instanceof RemovalBusyError) return 'busy' as const;
+      if (error instanceof RemovalBusyError) return error.why;
       throw error;
     });
-    if (preview === 'busy') return { status: 'busy' };
+    if (preview === 'busy' || preview === 'too_much') return { status: preview };
     if (preview === null) return { status: (await this.running()) !== null ? 'running' : 'nobody' };
     return { status: preview.total === asked.total ? 'ready' : 'changed', preview };
   }
@@ -209,25 +221,21 @@ export class CrewRemovalService {
     );
     const id = rows[0]?.id;
     if (id === undefined) return { status: 'nobody' };
-    // Their rows first and all of them, as a stop does: a request that asks whether its
-    // member still acts waits here, and one being started now is stopped after it.
-    await client.query(
-      `WITH whose AS (SELECT unnest(names) AS name FROM crew_removal WHERE id = $1)
-       UPDATE crew_member m SET acting = false FROM whose w WHERE w.name = m.name`,
-      [id],
-    );
-    await client.query(
-      `UPDATE session SET revoked_at = now()
-        WHERE revoked_at IS NULL
-          AND user_id = ANY (SELECT unnest(members) FROM crew_removal WHERE id = $1)`,
-      [id],
-    );
+    // As a stop of each, with its own line on the record: what they were before is said there.
+    const stopped: string[] = [];
+    for (const name of preview.names) {
+      const made = await this.desk.stopWithin(client, name, {
+        actorId: asked.by,
+        reason: asked.reason,
+      });
+      if (made.kind === 'done') stopped.push(...made.changed);
+    }
     await audit(client, 'crew.removal_started', id, asked, {
       scope: preview.scope,
       names: preview.names,
       total: preview.total,
     });
-    return { status: 'started', id };
+    return { status: 'started', id, stopped };
   }
 
   /**
@@ -393,9 +401,12 @@ function metSomebody(error: unknown): boolean {
   );
 }
 
-/** It waited for a lock, ran past its limit, or met another the wrong way round. */
-const outOfTime = (error: unknown): boolean =>
-  ['55P03', '57014', '40P01'].includes((error as { code?: string } | null)?.code ?? '');
+/** It waited for a lock or met another the wrong way round, or a step of it ran past its limit. */
+function unfinished(error: unknown): RemovalBusyError['why'] | null {
+  const code = (error as { code?: string } | null)?.code;
+  if (code === '55P03' || code === '40P01') return 'busy';
+  return code === '57014' ? 'too_much' : null;
+}
 
 /** A page waits for a removal for seconds at most, never the other way round. */
 const limits = async (client: PoolClient): Promise<void> => {

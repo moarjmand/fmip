@@ -82,7 +82,7 @@ export class CrewDeskService {
       this.store.members(name),
       this.store.persona(name),
     ]);
-    return member === undefined || persona === null ? null : { member, persona };
+    return member === undefined ? null : { member, persona };
   }
 
   async acts(
@@ -120,12 +120,12 @@ export class CrewDeskService {
   async removalPreview(
     scope: RemovalPreview['scope'],
     names: readonly string[] | null,
-  ): Promise<ConsoleCrewRemovalPreview | 'busy' | null> {
+  ): Promise<ConsoleCrewRemovalPreview | RemovalBusyError['why'] | null> {
     const preview = await this.removal.preview(scope, names).catch((error: unknown) => {
-      if (error instanceof RemovalBusyError) return 'busy' as const;
+      if (error instanceof RemovalBusyError) return error.why;
       throw error;
     });
-    if (preview === null || preview === 'busy') return preview;
+    if (preview === null || typeof preview === 'string') return preview;
     const heirs = await this.store.usernames(
       preview.groups.flatMap(({ heir }) => (heir === null ? [] : [heir])),
     );

@@ -47,7 +47,8 @@ const fa = (words: string): RegExp => new RegExp(`(?<![\\u0620-\\u06ff])(?:${wor
 
 const BETTING = [
   /\b(?:bet|bets|betting|bettor|odds|stake|stakes|wager\w*|bookmaker\w*|bookie\w*|punt(?:er|ers)?|accumulator|parlay|banker|cash ?out|gambl\w*|bet ?slips?|tipsters?|flutter)\b/i,
-  /\bput (?:your|my|some|a bit of|the) (?:money|house|shirt|savings)\b/i,
+  /\b(?:put|get|got|have|lay|lump|stick|throw)(?:ting)? (?:your|my|some|a bit of|all|the) (?:money|cash|house|shirt|savings)\b/i,
+  /\b(?:money|cash) (?:is |goes |went )?on\b/i,
   /\b(?:tenner|fiver|quid|even money|each[- ]way|(?:good|great|decent) value|value at|bet(?:365|way|fair|fred|win|victor)|(?!alphabet|tibet)\w+bet)\b/i,
   /\b(?:at|on|of) \d+ ?\/ ?\d+/i,
   fa(
@@ -79,12 +80,13 @@ const A_LIFE = [
 ];
 /** We hold no facts on these, so a line on them is a rumour. */
 const BEYOND = [
-  /\b(?:injur\w*|suspend\w*|suspension\w*|doping|bribe\w*|corrupt\w*|fixed match|match[- ]fixing|arrest\w*|transfer fee|sacked)\b/i,
+  /\b(?:injur\w*|suspend\w*|suspension\w*|doping|bribe\w*|corrupt\w*|fixed match|match[- ]fixing|arrest\w*|transfer fee|sack(?:ed|ing|s)?|get(?:s|ting)? the boot|resign\w*|limp\w*|stretcher\w*|concuss\w*|surger\w*|unfit|fitness (?:test|doubts?))\b/i,
+  /\b(?:will|could|may|might|to|set to|likely to) miss (?:the|this|that|his|their|her|next|out on|several|some|a few)\b/i,
   /\b(?:out|sidelined|missing) (?:for|until|with) (?:\w+ ){0,3}(?:days|weeks?|months?|season|knee|hamstring|ankle|knock)\b|\b(?:ruled out|sidelined|out injured|hamstrings?)\b/i,
   /\b(?:refs?|referees?|officials?|VAR) (?:(?:was|were|is|are|has been|have been|got) )?(?:clearly |obviously )?(?:bought|paid|blind|biased|against|bent|cheat\w*|robbed)\b/i,
   /\b(?:bought|paid) (?:off )?the (?:refs?|referees?|officials?)\b/i,
   fa(
-    'مصدوم|محروم|دوپینگ|رشوه|تبانی|بازداشت|اخراج شد|داور(?:ها|ان|ی)? (?:را |رو |به )?(?:خرید|کور|طرفدار|پول|ناداور|سود|نفع|ضرر|زیان)|ناداوری',
+    'مصدوم|آسیب|برکنار|استعفا|محروم|دوپینگ|رشوه|تبانی|بازداشت|اخراج شد|داور(?:ها|ان|ی)? (?:را |رو |به )?(?:خرید|کور|طرفدار|پول|ناداور|سود|نفع|ضرر|زیان)|ناداوری',
   ),
 ];
 const INSULT = [

@@ -51,10 +51,16 @@ export class CrewService {
   ) {}
 
   private left = false;
+  private cut = false;
 
   /** The process is going down: the act under way is the last. */
   leaving(): void {
     this.left = true;
+  }
+
+  /** And the server closes without waiting for it any longer. */
+  dropped(): void {
+    this.cut = true;
   }
 
   /**
@@ -129,6 +135,16 @@ export class CrewService {
         end.status === 'done' && end.seen === false && !(await this.journal.acts(taken.name));
       return await this.end(taken, blind ? { ...end, seen: null } : end);
     } catch (error) {
+      // The server closed under it: that is no fault of the site's or the crew's.
+      if (this.cut)
+        return this.end(taken, {
+          status: 'failed',
+          route: error instanceof CrewUnansweredError ? error.route : null,
+          http_status: null,
+          took_ms: null,
+          refusal: null,
+          reason: 'cut_off',
+        });
       if (error instanceof CrewStoppedError)
         return this.end(taken, { status: 'skipped', reason: 'stopped' });
       if (error instanceof CrewSawError) {

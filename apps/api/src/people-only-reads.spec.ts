@@ -130,8 +130,8 @@ const READS: [file: string, table: Table, count: number, why: string][] = [
   [
     `${MODULES}/crew/crew-removal.service.ts`,
     'user_account',
-    1,
-    'whether the one who asks for a removal is an administrator',
+    2,
+    'whether the one who asks for a removal is an administrator, and the crew’s own accounts an earlier one retired',
   ],
   [
     `${MODULES}/crew/internal/removal-steps.ts`,
