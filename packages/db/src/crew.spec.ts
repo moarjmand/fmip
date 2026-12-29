@@ -499,6 +499,13 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the command'
     expect(
       await refused(`UPDATE crew_action SET target = '{}', made = NULL WHERE id = $1`, [id]),
     ).toBeNull();
+    // When its words went is written once.
+    expect(
+      await refused(
+        `UPDATE crew_action SET said_gone_at = now() + interval '1 day' WHERE id = $1`,
+        [id],
+      ),
+    ).toBe('23001');
     expect(await refused(`UPDATE crew_action SET made = '{}' WHERE id = $1`, [id])).toBe('23001');
   });
 });

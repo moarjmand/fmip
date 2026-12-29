@@ -84,7 +84,11 @@ export class CrewCaller {
     try {
       return await work(async (request) => {
         if (!(await this.journal.acts(member.name))) throw new CrewStoppedError(member.name);
-        return this.ask(request, session, member.id, asked);
+        const answer = await this.ask(request, session, member.id, asked);
+        // Stopped between the question and the request: no fault of the site's.
+        if (answer.status === 401 && !(await this.journal.acts(member.name)))
+          throw new CrewStoppedError(member.name);
+        return answer;
       });
     } finally {
       // One that was given up on goes on in the server: the act ends after it, so

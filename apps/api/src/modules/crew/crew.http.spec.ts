@@ -334,6 +334,19 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('one of the c
     expect(await sessions()).toMatchObject({ open: 0 });
   });
 
+  it('keeps an act as done when what it made cannot be read', async () => {
+    vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    const unread: NonNullable<CrewAct['made']>[] = [
+      () => ({ post: 'سلام به همه' }),
+      () => {
+        throw new TypeError('another shape');
+      },
+      () => ({ post: undefined }) as unknown as Record<string, string>,
+    ];
+    for (const made of unread)
+      expect(await done(act('open', { made }))).toMatchObject({ status: 'done', made: null });
+  });
+
   it('asks nothing once it is stopped, before the act or in the middle of it', async () => {
     const halt = async () => {
       await client.query(`UPDATE crew_member SET acting = false WHERE name = 'spec'`);

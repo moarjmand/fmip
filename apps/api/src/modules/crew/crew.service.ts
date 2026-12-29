@@ -11,6 +11,7 @@ import {
   type ActEnd,
   CrewJournalStore,
   type CrewWords,
+  ids,
   type TakenAct,
 } from './internal/journal-store';
 
@@ -50,6 +51,9 @@ export class CrewService {
     let broken: unknown;
     try {
       end = await this.caller.as(taken, (ask) => this.do(ask, act));
+      // It looked with a session that a stop had just ended: that says nothing of the site.
+      if (end.status === 'done' && end.seen === false && !(await this.journal.acts(taken.name)))
+        end = { ...end, seen: null };
     } catch (error) {
       if (error instanceof CrewStoppedError) end = { status: 'skipped', reason: 'stopped' };
       else {
@@ -89,7 +93,7 @@ export class CrewService {
       took_ms: answer.took_ms,
     };
     if (answer.status >= 200 && answer.status < 300) {
-      const made = act.made?.(answer.body) ?? null;
+      const made = this.madeOf(act, answer);
       return { status: 'done', ...asked, made, seen: await this.look(ask, act, made) };
     }
     const refusal = refusalOf(answer);
@@ -101,6 +105,22 @@ export class CrewService {
         expected: refusal !== null && act.expects.includes(refusal),
       };
     return { status: 'failed', ...asked, refusal, reason: 'site_fault' };
+  }
+
+  /** What it made; an answer in another shape than it knew does not undo what was done. */
+  private madeOf(act: CrewAct, answer: CrewAnswer): Record<string, string> | null {
+    try {
+      const made = act.made?.(answer.body) ?? null;
+      if (made !== null) ids(made);
+      return made;
+    } catch (error) {
+      this.log.error('what an act of the crew made could not be read', {
+        event: 'crew.made_unread',
+        route: act.request.route,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return null;
+    }
   }
 
   /** The second look; null when there is none, or when it could not be made. */
