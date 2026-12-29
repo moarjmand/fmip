@@ -18,6 +18,7 @@ import { PanelModule } from '../panel/panel.module';
 import { ReputationModule } from '../reputation/reputation.module';
 import { ReputationService } from '../reputation/reputation.service';
 import { deleteRatedAccounts, withTriggersOff } from '../../testing/cleanup';
+import { insertCrew } from '../../testing/robot';
 import { DEFAULT_IDENTITY_OPTIONS, IDENTITY_OPTIONS } from './identity.service';
 import { IdentityModule } from './identity.module';
 
@@ -50,6 +51,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('Deleting an 
   const teams = [randomUUID(), randomUUID()];
   const played = [randomUUID(), randomUUID()];
   const upcoming = randomUUID();
+  let robot = '';
   const groups = { handed: randomUUID(), empty: randomUUID(), spoken: randomUUID() };
   const conversations: string[] = [];
   let direct = '';
@@ -286,6 +288,16 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('Deleting an 
                 ($1, $3, 'moderator', now() - interval '1 day')`,
         [groups.handed, id('keeper'), id('heir')],
       );
+      // One of the crew in the group nobody else is in: it inherits nothing.
+      robot = await insertCrew(client, `ad-${RUN}`);
+      await client.query(
+        `INSERT INTO group_member (group_id, user_id, role) VALUES ($1, $2, 'member')`,
+        [groups.empty, robot],
+      );
+      await client.query(
+        `INSERT INTO crew_contact (member_id, reason) VALUES ($1, 'the deletion spec')`,
+        [id('gone')],
+      );
       await client.query('COMMIT');
     } catch (error) {
       await client.query('ROLLBACK');
@@ -379,7 +391,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('Deleting an 
   });
 
   afterAll(async () => {
-    const ids = Object.values(members).map((m) => m.id);
+    const ids = [...Object.values(members).map((m) => m.id), robot];
     const fixtures = [...played, upcoming];
     const groupIds = Object.values(groups);
     await withTriggersOff(pool, async (c) => {
@@ -570,6 +582,14 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('Deleting an 
           `SELECT count(*)::text AS n FROM user_block WHERE blocker_id = $1 OR blocked_id = $1`,
           id,
         ),
+      ).toBe(0);
+    });
+
+    it('lets the robots talk with the account no more (D-658)', async () => {
+      expect(
+        await count(`SELECT count(*)::text AS n FROM crew_contact WHERE member_id = $1`, [
+          members.gone.id,
+        ]),
       ).toBe(0);
     });
 

@@ -21,6 +21,16 @@ export interface UserRow {
   created_at: Date;
 }
 
+/** The account behind a session: a person's, or one of the crew's, which has no address and no country (T-2454). */
+export interface SessionRow extends Omit<UserRow, 'email' | 'country_id'> {
+  email: string | null;
+  country_id: string | null;
+  crew?: boolean;
+}
+
+/** What the crew's sessions say of the browser there is none of. */
+export const CREW_USER_AGENT = 'fmip-crew';
+
 /** What anybody may know of the account behind a username: no address, and whether it is a robot (T-2357, D-610). */
 export interface FoundMember {
   id: string;
@@ -46,14 +56,18 @@ export type CreateUserResult =
 
 export type EmailTokenKind = 'verify_email' | 'reset_password';
 
-export function toAuthUser(row: UserRow): AuthUser {
+/**
+ * One of the crew has no address to confirm and may do what a confirmed member
+ * may (D-658 point 4). Its address and country are empty, never made up.
+ */
+export function toAuthUser(row: SessionRow): AuthUser {
   return {
     id: row.id,
     username: row.username,
     display_name: row.display_name,
-    email: row.email,
-    email_verified: row.email_verified_at !== null,
-    country_id: row.country_id,
+    email: row.email ?? '',
+    email_verified: row.email_verified_at !== null || row.crew === true,
+    country_id: row.country_id ?? '',
     preferred_language: row.preferred_language,
     timezone: row.timezone,
     created_at: row.created_at.toISOString(),
@@ -284,17 +298,32 @@ export class PostgresIdentityStore {
   }
 
   /**
+   * A session for one of the crew, and for no other account (T-2454, D-658):
+   * whoever asks, a person's or a robot's id writes nothing. Whether it was
+   * written.
+   */
+  async createCrewSession(userId: string, tokenHash: string, expiresAt: Date): Promise<boolean> {
+    const { rowCount } = await this.pool.query(
+      `INSERT INTO session (user_id, token_hash, expires_at, user_agent)
+       SELECT id, $2, $3, $4 FROM user_account
+        WHERE id = $1 AND kind = 'crew' AND status = 'active'`,
+      [userId, tokenHash, expiresAt, CREW_USER_AGENT],
+    );
+    return rowCount === 1;
+  }
+
+  /**
    * The live session's user, or `null`. Touches `last_seen_at` at most every
    * five minutes so a busy client does not turn every read into a write.
    */
-  async findSessionUser(tokenHash: string): Promise<UserRow | null> {
-    const { rows } = await this.pool.query<UserRow>(
+  async findSessionUser(tokenHash: string): Promise<SessionRow | null> {
+    const { rows } = await this.pool.query<SessionRow>(
       `WITH touched AS (
          UPDATE session SET last_seen_at = now()
           WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > now()
             AND last_seen_at < now() - interval '5 minutes'
        )
-       SELECT ${USER_COLUMNS}
+       SELECT ${USER_COLUMNS}, u.kind = 'crew' AS crew
          FROM session s
          JOIN user_account u ON u.id = s.user_id
         WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > now()

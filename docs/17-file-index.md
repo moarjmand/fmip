@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3519), grouped by folder, with one line on
+Every file in the repository (3533), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -84,6 +84,8 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/console-site/internal`](#appsapisrcmodulesconsole-siteinternal) — 4
 - [`apps/api/src/modules/conversations`](#appsapisrcmodulesconversations) — 11
 - [`apps/api/src/modules/conversations/internal`](#appsapisrcmodulesconversationsinternal) — 2
+- [`apps/api/src/modules/crew`](#appsapisrcmodulescrew) — 3
+- [`apps/api/src/modules/crew/internal`](#appsapisrcmodulescrewinternal) — 7
 - [`apps/api/src/modules/data-quality`](#appsapisrcmodulesdata-quality) — 6
 - [`apps/api/src/modules/data-quality/internal`](#appsapisrcmodulesdata-qualityinternal) — 3
 - [`apps/api/src/modules/delivery`](#appsapisrcmodulesdelivery) — 5
@@ -368,11 +370,11 @@ machine, `docs/18-handover.md`.
 - [`packages/contracts/src`](#packagescontractssrc) — 98
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 267
-- [`packages/db/scripts`](#packagesdbscripts) — 15
-- [`packages/db/scripts/data`](#packagesdbscriptsdata) — 3
+- [`packages/db/migrations`](#packagesdbmigrations) — 268
+- [`packages/db/scripts`](#packagesdbscripts) — 16
+- [`packages/db/scripts/data`](#packagesdbscriptsdata) — 4
 - [`packages/db/seed`](#packagesdbseed) — 7
-- [`packages/db/src`](#packagesdbsrc) — 34
+- [`packages/db/src`](#packagesdbsrc) — 35
 - [`packages/ingestion`](#packagesingestion) — 5
 - [`packages/ingestion/bakeoff`](#packagesingestionbakeoff) — 3
 - [`packages/ingestion/scripts`](#packagesingestionscripts) — 2
@@ -1247,6 +1249,26 @@ machine, `docs/18-handover.md`.
 | `chat-bus.ts` | What happened, and where. One shape on the wire between instances. |
 | `conversations-store.ts` | The SQL for conversations (T-221). All of it, and nothing else. The refusals are not here. Who may write, whether a block stands, whether a sanction is in force, whether the sender is over the ceiling, and what number a… |
 
+## apps/api/src/modules/crew
+
+| File | What it is |
+|---|---|
+| `crew.http.spec.ts` | Acting as a member from inside the server (T-2454, D-658): a session only for the crew, a request like any member's, and what came of it written once. |
+| `crew.module.ts` | The crew's boundary (D-658). It knows who its members are and what they did, and reaches everything else as a member does, by asking the site: no other module is imported for what the crew does, and none learns that it… |
+| `crew.service.ts` | One thing a member does: what it asks, and what it makes of the answer. |
+
+## apps/api/src/modules/crew/internal
+
+| File | What it is |
+|---|---|
+| `caller.spec.ts` | What the security review of the crew's session asked for (T-2454, D-658): no address leads out of its route, an act ends after everything it asked, and a session that could not be closed does not undo what was done. |
+| `caller.ts` | Longer than any member would wait. |
+| `journal-store.ts` | An act of the plan, taken: its row says `running`, and nobody else takes it. |
+| `persona.ts` | Who one of the crew is (T-2451, D-658), as `crew_persona` keeps it: written by hand in `packages/db/scripts/data/crew.json`, a new version for a change. |
+| `plan.spec.ts` | The plan and the ceilings (T-2455, D-658): a day follows from persona, date and seed alone, and no plan can put the crew where a rule says no. |
+| `plan.ts` | What one of the crew sets out to do in a day (T-2455, D-658 point 5): which acts, in which order and when, from its persona, the date and a seed, and from nothing else. |
+| `rules.ts` | What the crew may not do however its day was planned (T-2455, D-658): with whom it may speak, how much of a conversation may be its own, and how much of the language model it may use. |
+
 ## apps/api/src/modules/data-quality
 
 | File | What it is |
@@ -1533,7 +1555,7 @@ machine, `docs/18-handover.md`.
 | `identity.controller.ts` | A second copy of one's data within a day (D-158): when the next is possible, in hours. |
 | `identity.http.spec.ts` | Tests for `identity.http`. |
 | `identity.module.ts` | The close-sign-ups switch (T-1970, D-459): `on` closes sign-ups, `off` or unset leaves them open. |
-| `identity.service.ts` | The per-address ceilings other modules count a signed-out reader against (T-838). |
+| `identity.service.ts` | One of the crew's sessions lasts no longer than this (T-2454, D-658). |
 | `identity.spec.ts` | Tests for `identity`. |
 | `password-change.http.spec.ts` | A documentation-range IPv6 address nobody else's run will use. |
 | `persian-input.http.spec.ts` | Persian input over HTTP (T-2072, T-1975): sign-up display names and prediction notes keep Persian letters, digits, ZWNJ and Arabic ya/kaf exactly as typed, count length in characters rather than bytes, and never answer… |
@@ -5451,6 +5473,7 @@ machine, `docs/18-handover.md`.
 | `1765905000000_uefa-league-phase-keys.sql` | T-2095 (D-656, extending D-381): the Europa League's and the Conference League's league phases are in the committed league-zone list (`packages/contracts/zones/league-zones.json`) under our own codes, `UEL` and `UECL`,… |
 | `1765905500000_fixture-player-stat-check.sql` | T-2094: when a fixture's player statistics were last confirmed by an answer that carried them, as `fixture_stat_check` says for the teams' (T-1782, D-382). |
 | `1765906000000_crew-account.sql` | A third kind of account, the crew, closed by default (T-2441, D-658). |
+| `1765906100000_crew.sql` | The crew, who it may speak with, and everything it does (T-2451, D-658). |
 
 ## packages/db/scripts
 
@@ -5460,6 +5483,7 @@ machine, `docs/18-handover.md`.
 | `catalog.mjs` | The catalogue, as an operator sees it (T-029). docker compose run --rm migrate node scripts/catalog.mjs --list docker compose run --rm migrate node scripts/catalog.mjs --adopt-teams --dry-run Why this exists. |
 | `club-country.mjs` | A club's country from the domestic competitions it plays in (T-2014, D-484), reached through `catalog.mjs --derive-club-country`. |
 | `coach-named-persons.sql` | The candidate list for `catalog.mjs --rename-persons` (T-2020, D-487; aud-2026-12-04-01..03). |
+| `crew.mjs` | Make, start, stop and list the crew, and say who it may speak with (T-2451, D-658). docker compose run --rm migrate node scripts/crew.mjs --list docker compose run --rm migrate node scripts/crew.mjs --check docker compo… |
 | `fixture-turn.mjs` | A match's home and away turned round by an administrator (T-2187, D-531): node scripts/fixture-turn.mjs --fixture <fixture uuid> \ --reason "<decision and official source>" --by <admin e-mail> [--dry-run] Ingestion turn… |
 | `grant-role.mjs` | Grant, revoke and list the roles a member holds (T-076). docker compose run --rm migrate node scripts/grant-role.mjs --list docker compose run --rm migrate node scripts/grant-role.mjs \ --email you@your-domain --role ad… |
 | `highlightly-pairs.mjs` | Highlightly's teams paired with ours by matching kick-offs (T-1370, D-188). docker compose run --rm -v /tmp:/tmp migrate node scripts/highlightly-pairs.mjs docker compose run --rm -v /tmp:/tmp migrate node scripts/highl… |
@@ -5477,6 +5501,7 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `club-country-exceptions.csv` | CSV data (fixture or reference). |
+| `crew.json` | JSON data or settings. |
 | `robots.json` | JSON data or settings. |
 | `training-aliases.csv` | CSV data (fixture or reference). |
 
@@ -5508,6 +5533,7 @@ machine, `docs/18-handover.md`.
 | `catalog-venue.spec.ts` | An editor's ground for one match (T-1986, D-472; aud-2026-11-27-01, UEFA's move of Beşiktaş v Hapoel Be'er Sheva to Batumi): `fixture.venue_source` (`provider` \| `editor`), `catalog.mjs --set-venue` setting the ground,… |
 | `catalog.spec.ts` | The refusals in `scripts/catalog.mjs` (T-029). |
 | `competitors.spec.ts` | The page of competitors in the database (T-2371, D-620): what holds whoever writes the next query, and what the page starts with. |
+| `crew.spec.ts` | The crew's tables and the command that makes them (T-2451, D-658): only from the list, only by an administrator with a reason, born stopped and hidden, speaking with nobody who is not on their list, and what they planne… |
 | `fixture-turn.spec.ts` | `fixture-turn.mjs` (T-2187, D-531): a match's sides turned round by an administrator, its forecasts set aside (never changed), the participant rows' ids and everything hanging off them kept, all audited. |
 | `founder-analysis.spec.ts` | What the founder-analysis migration guarantees (T-130). |
 | `grant-role.spec.ts` | The refusals in `scripts/grant-role.mjs` (T-076). |

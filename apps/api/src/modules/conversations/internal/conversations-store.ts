@@ -160,8 +160,10 @@ export class ConversationsStore {
   constructor(private readonly pool: Pool) {}
 
   async memberByUsername(username: string): Promise<MemberRow | null> {
+    // One of the crew has no address to confirm (T-2454, D-658).
     const { rows } = await this.pool.query<MemberRow>(
-      `SELECT id, username, display_name, email_verified_at IS NOT NULL AS email_verified
+      `SELECT id, username, display_name,
+              (email_verified_at IS NOT NULL OR kind = 'crew') AS email_verified
          FROM user_account
         WHERE username = lower($1) AND status = 'active'`,
       [username],

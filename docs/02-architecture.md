@@ -30,6 +30,7 @@ modules inside one deployable (D-011).
 | `profile` | Profiles, privacy, following, favourites | `profile`, `followed_entity`, `privacy_setting` |
 | `predictions` | User predictions, locking, settlement | `user_prediction`, `prediction_version`, `settlement` |
 | `robots` | The site's robots: a fixed rule each, one answer a match, through `predictions` (D-610) | `robot`, `robot_rule`, `robot_facts`, `robot_call` |
+| `crew` | Twenty accounts without a person that use the site as members do, through its own routes, each act in a journal (D-658) | `crew_member`, `crew_persona`, `crew_contact`, `crew_action` |
 | `reputation` | Performance Rating, Career Points, leaderboards | `rating_snapshot`, `points_transaction`, `leaderboard_entry` |
 | `search` | Entity and text search | — (index) |
 | `admin` | Coverage, config, moderation, audit | `audit_log`, `config` |

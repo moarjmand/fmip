@@ -18,19 +18,20 @@ const OPEN: Record<string, string> = {
   'member_follow.followed_id': 'a person may follow it',
   'user_block.blocked_id': 'a person may block it',
   'robot.user_id': 'it is one: the key takes no other account',
+  'crew_member.user_id': 'the key takes one of the crew and no other account',
 };
 
 /** Columns that name who on the staff did it: a role is closed to robots, so no robot can. */
 const STAFF = [
   'appeal_answer.moderator_id',
   'audience.created_by',
-  'audit_log.actor_id',
   'campaign.created_by',
   'campaign_dispatch.started_by',
   'community_analysis_review.reviewer_id',
   'contributor_flag.closed_by',
   'contributor_grant.granted_by',
   'contributor_grant_event.actor_id',
+  'crew_contact.added_by',
   'data_quality_finding.reviewed_by',
   'fixture_note.created_by',
   'fixture_note.updated_by',
@@ -71,7 +72,11 @@ const STAFF = [
   'viewing_default_skip.created_by',
 ];
 
-/** Done to a group's row by one of its members, and `group_member` is closed to robots. */
+/**
+ * Done to a group's row by one of its members, and `group_member` is closed to robots. It is not
+ * to the crew, which may close its own poll or take back its own line: its name falls away with
+ * the account, and holds nothing (below).
+ */
 const GROUP = [
   'group_invite_link.revoked_by',
   'group_poll.closed_by',
@@ -85,10 +90,12 @@ const GROUP = [
  * guarded column is one of `crew_open_columns()`.
  */
 const CLOSED_TO_CREW: Record<string, string> = {
+  'audit_log.actor_id': 'such a row never goes, and would hold the account for good',
   'credential.user_id': 'it has no password',
   'email_token.user_id': 'it has no e-mail',
   'user_role.user_id': 'it holds no role',
   'console_user.member_id': 'nobody signs in to the console as it',
+  'crew_contact.member_id': 'the list is of the members it may speak with',
   'platform_rules_acceptance.user_id': 'a robot accepts nothing',
   'notification_preference.user_id': 'nothing is sent to it',
   'notification_mute.user_id': 'nothing is sent to it',
@@ -219,6 +226,18 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('a robot’s 
     expect(named.filter((column) => closed.includes(column))).toEqual([]);
     expect(closed.filter((column) => !all.includes(column))).toEqual([]);
     expect(closed).toHaveLength(all.length - named.length);
+  });
+
+  it('holds no account of the crew by a column it may stand in unguarded', async () => {
+    const { rows } = await client.query<{ column: string }>(
+      `SELECT c.relname || '.' || a.attname AS "column"
+         FROM pg_constraint k JOIN pg_class c ON c.oid = k.conrelid
+         JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = k.conkey[1]
+        WHERE k.contype = 'f' AND k.confrelid = 'user_account'::regclass
+          AND c.relname || '.' || a.attname = ANY ($1::text[]) AND k.confdeltype <> 'n'`,
+      [GROUP],
+    );
+    expect(rows).toEqual([]);
   });
 
   it('is asked about in a table nobody has thought of', async () => {
