@@ -407,6 +407,15 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the command'
         [number],
       );
     const { id } = await plan(1);
+    // The day's plan has no target yet: it is written once, when the act finds it.
+    await client.query(
+      `INSERT INTO crew_action (name, persona_version, day, number, planned_for, act, seed)
+       VALUES ('rabona', 1, '2026-12-30', 2, now(), 'post_panel', 's')`,
+    );
+    const aim = (target: string) =>
+      refused(`UPDATE crew_action SET target = $1 WHERE number = 2 AND name = 'rabona'`, [target]);
+    expect(await aim('{"fixture":"y"}')).toBeNull();
+    expect(await aim('{"fixture":"z"}')).toBe('23001');
     await client.query('SAVEPOINT twice');
     await expect(plan(1)).rejects.toMatchObject({ code: '23505' });
     await client.query('ROLLBACK TO twice');

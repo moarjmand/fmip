@@ -45,7 +45,7 @@ const COMMANDS = ['create', 'start', 'stop', 'rule'];
  * How many columns the migrations close to robots, so that `--check` misses a
  * guard that is gone. The spec holds it to a migrated database.
  */
-export const CLOSED_COLUMNS = 53;
+export const CLOSED_COLUMNS = 54;
 
 const USAGE = `Usage:
   node scripts/robot.mjs --list

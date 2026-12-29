@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3528), grouped by folder, with one line on
+Every file in the repository (3532), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -85,7 +85,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/conversations`](#appsapisrcmodulesconversations) — 11
 - [`apps/api/src/modules/conversations/internal`](#appsapisrcmodulesconversationsinternal) — 2
 - [`apps/api/src/modules/crew`](#appsapisrcmodulescrew) — 3
-- [`apps/api/src/modules/crew/internal`](#appsapisrcmodulescrewinternal) — 2
+- [`apps/api/src/modules/crew/internal`](#appsapisrcmodulescrewinternal) — 6
 - [`apps/api/src/modules/data-quality`](#appsapisrcmodulesdata-quality) — 6
 - [`apps/api/src/modules/data-quality/internal`](#appsapisrcmodulesdata-qualityinternal) — 3
 - [`apps/api/src/modules/delivery`](#appsapisrcmodulesdelivery) — 5
@@ -1263,6 +1263,10 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `caller.ts` | Longer than any member would wait. |
 | `journal-store.ts` | An act of the plan, taken: its row says `running`, and nobody else takes it. |
+| `persona.ts` | Who one of the crew is (T-2451, D-658), as `crew_persona` keeps it: written by hand in `packages/db/scripts/data/crew.json`, a new version for a change. |
+| `plan.spec.ts` | The plan and the ceilings (T-2455, D-658): a day follows from persona, date and seed alone, and no plan can put the crew where a rule says no. |
+| `plan.ts` | What one of the crew sets out to do in a day (T-2455, D-658 point 5): which acts, in which order and when, from its persona, the date and a seed, and from nothing else. |
+| `rules.ts` | What the crew may not do however its day was planned (T-2455, D-658): with whom it may speak, how much of a conversation may be its own, and how much of the language model it may use. |
 
 ## apps/api/src/modules/data-quality
 

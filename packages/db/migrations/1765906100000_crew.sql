@@ -15,6 +15,11 @@
 --     an act has ended neither does its end. Only its own words can go, ninety
 --     days after a removal. A member's words never stand here: ids do.
 --
+-- And `audit_log` is closed to both kinds of robot: a row there can never go,
+-- and holds the account it names. One of the crew may own a group, so without
+-- this its rules, its invitations or a message taken down would leave such a
+-- row, and the account could not be removed (D-658 point 9).
+--
 -- New tables, with keys to `user_account`, a table of a few rows.
 
 SET LOCAL lock_timeout = '5s';
@@ -78,7 +83,8 @@ CREATE TABLE crew_action (
   number          integer NOT NULL,
   planned_for     timestamptz NOT NULL,
   act             text NOT NULL,
-  -- Ids only: the match, the group, the member, the post answered.
+  -- Ids only: the match, the group, the member, the post answered. Empty in the
+  -- day's plan, and written once, when the act finds what it is about.
   target          jsonb NOT NULL DEFAULT '{}',
   seed            text NOT NULL,
   -- What came of it.
@@ -146,12 +152,13 @@ CREATE FUNCTION refuse_crew_action_change() RETURNS trigger
 BEGIN
   IF TG_OP = 'UPDATE' THEN
     IF OLD.status IN ('planned', 'running') THEN
-      -- Under way: all but the plan is written, and it never goes back.
+      -- Under way: all but the plan is written, its target once, and it never goes back.
       IF (OLD.id, OLD.name, OLD.persona_version, OLD.day, OLD.number, OLD.planned_for, OLD.act,
-          OLD.target, OLD.seed)
+          OLD.seed)
          IS NOT DISTINCT FROM
          (NEW.id, NEW.name, NEW.persona_version, NEW.day, NEW.number, NEW.planned_for, NEW.act,
-          NEW.target, NEW.seed)
+          NEW.seed)
+         AND (OLD.target = NEW.target OR OLD.target = '{}')
          AND NOT (OLD.status = 'running' AND NEW.status = 'planned') THEN
         RETURN NEW;
       END IF;
@@ -178,7 +185,18 @@ CREATE TRIGGER crew_action_final
 CREATE TRIGGER crew_action_no_truncate
   BEFORE TRUNCATE ON crew_action FOR EACH STATEMENT EXECUTE FUNCTION refuse_change();
 
+CREATE TRIGGER audit_log_no_robot
+  BEFORE INSERT OR UPDATE OF actor_id ON audit_log
+  FOR EACH ROW EXECUTE FUNCTION refuse_robot_row('actor_id');
+
+COMMENT ON FUNCTION refuse_unapproved_post() IS
+  'A panel post needs an approved contributor grant (PL014), or one of the crew as its author (T-2441, D-658).';
+COMMENT ON FUNCTION refuse_unapproved_analysis() IS
+  'A community analysis needs an approved contributor grant (PL014), or one of the crew as its author (T-2441, D-658).';
+
 -- Down Migration
+
+DROP TRIGGER audit_log_no_robot ON audit_log;
 
 DROP TABLE crew_action;
 DROP TABLE crew_contact;
