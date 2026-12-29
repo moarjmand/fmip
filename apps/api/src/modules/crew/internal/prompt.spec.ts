@@ -64,6 +64,25 @@ describe('the crew', () => {
     ).toEqual({ ok: false, reason: 'figure_not_given' });
   });
 
+  it('is never told who a person is, only that two lines are of the same one (T-2476)', () => {
+    const talk = [
+      { name: 'Mina K.', robot: false, text: 'They sit deep.' },
+      { name: 'Agent Rabona', robot: true, text: 'They do.' },
+      { name: 'Omid', robot: false, text: 'I would take a draw.' },
+      { name: 'Mina K.', robot: false, text: 'Not me.' },
+    ];
+    for (const [voice, one, other] of [
+      [english, 'member A', 'member B'],
+      [CREW.find(({ language }) => language === 'fa')!, 'عضو الف', 'عضو ب'],
+    ] as const) {
+      const { prompt } = crewPrompt(saying(voice, { talk }));
+      expect(prompt).not.toMatch(/Mina|Omid/);
+      expect(prompt.split(`"from":"${one}"`)).toHaveLength(3);
+      expect(prompt.split(`"from":"${other}"`)).toHaveLength(2);
+      expect(prompt).toContain('"from":"Agent Rabona"');
+    }
+  });
+
   it('hears the last six lines and no more than is worth of each', () => {
     const talk = Array.from({ length: 9 }, (_, at) => ({
       name: `n${at}`,
