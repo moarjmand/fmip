@@ -254,7 +254,7 @@ jobs:
         run: pnpm --filter @fmip/web build:check-chunks
 
   # T-2117 (arc-2026-11-27-03): the agents' command guards in .claude/hooks
-  # (guard.mjs for every session, team-guard.mjs for the sixteen team agents)
+  # (guard.mjs for every session, team-guard.mjs for the seventeen team agents)
   # against every case of guard.cases.json and team-guard.cases.json, through
   # test-guard.mjs; one wrong verdict fails the job. Windows, because that is
   # where the guards run: drive letters, backslashes, junctions and

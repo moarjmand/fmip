@@ -241,7 +241,13 @@ export function securityLedger(
     const key = normalId(id);
     const before = seen.get(key);
     // Once the security agent has written a finding, every later line of that id is its.
-    if (before === undefined && !isSecurityFinding(id, agent)) continue;
+    // One another agent hands to it is a weakness too, whatever its id.
+    if (
+      before === undefined &&
+      !isSecurityFinding(id, agent) &&
+      str(record.owner) !== SECURITY_AGENT
+    )
+      continue;
     // Only the security agent's own latest line closes it; any other latest line reopens it.
     const resolved = record.status === 'resolved' && agent === SECURITY_AGENT;
     // The public mark stays until a later line takes it back.

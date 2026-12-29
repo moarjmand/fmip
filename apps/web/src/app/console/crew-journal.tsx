@@ -63,7 +63,7 @@ export function CrewJournal({
   data: ConsoleCrewActsResponse | null;
   view: JournalView;
   path: string;
-  /** Whose act each one is, by name on the list; left out on one's own page. */
+  /** Whose act each one is, by name on the list, which stands for one not in it; left out on one's own page. */
   names?: ReadonlyMap<string, string>;
 }) {
   const t = useT();
@@ -136,7 +136,11 @@ export function CrewJournal({
       ) : (
         <ul className="flex flex-col rounded-card border border-default bg-surface px-4">
           {data.acts.map((one) => (
-            <Act key={one.id} act={one} who={names?.get(one.name) ?? null} />
+            <Act
+              key={one.id}
+              act={one}
+              who={names === undefined ? null : (names.get(one.name) ?? one.name)}
+            />
           ))}
         </ul>
       )}

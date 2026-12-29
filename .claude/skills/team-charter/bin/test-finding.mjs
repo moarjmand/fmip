@@ -1145,6 +1145,16 @@ const BROKEN = [
   rmSync(lintRoot, { recursive: true, force: true });
 }
 
+// ---------- 8c. a weakness another agent finds (T-2467, D-340) ----------
+{
+  const root = ops({});
+  check('add --owner security gives a security id, whoever found it', (() => {
+    const one = run(root, ['add', ...args({ owner: 'security', title: 'a door that stood open' })]);
+    return one.code === 0 && /^sec-/.test(parsed(root).at(-1).id) && parsed(root).at(-1).agent !== 'security';
+  })());
+  rmSync(root, { recursive: true, force: true });
+}
+
 // ---------- 8b. the topic of a finding (T-2231, D-542) ----------
 {
   const root = ops({});

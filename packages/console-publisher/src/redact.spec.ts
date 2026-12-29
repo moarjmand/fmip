@@ -454,6 +454,17 @@ describe('who may release a security finding (review of #947, rule 1)', () => {
     ).toBe(false);
   });
 
+  it('withholds one another agent hands to the security agent, whatever its id (T-2467)', () => {
+    const id = 'crw-2026-12-30-01';
+    const lines = [by('crew-watch', id, 'new', { owner: 'security', title: 'let in by a door' })];
+    expect(withholds(securityLedger(lines), id, 'crew-watch')).toBe(true);
+    // Handed over later, and closed by nobody but it.
+    const ours = by('crew-watch', id, 'new', { owner: 'engineering-session' });
+    expect(withholds(securityLedger([ours]), id, 'crew-watch')).toBe(false);
+    const closed = by('crew-watch', id, 'resolved', { owner: 'security' });
+    expect(withholds(securityLedger([ours, ...lines, closed]), id, 'crew-watch')).toBe(true);
+  });
+
   it('keeps the public mark from any line until a later line takes it back', () => {
     const open = (extra: Record<string, unknown> = {}) => by('security', ID, 'open', extra);
     expect(withheld([open({ public: true })])).toBe(false);
