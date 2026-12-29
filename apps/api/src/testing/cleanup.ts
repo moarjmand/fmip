@@ -92,3 +92,40 @@ export async function deleteRatedAccounts(
     }
   }
 }
+
+/**
+ * Deletes a spec's settled matches, with any settlement a run wrote for them.
+ *
+ * **Why this is more than one delete.** `POST /settlement/run` settles every
+ * finished match, not only its caller's, so under a parallel run another suite
+ * settles *this* suite's matches. Deleting the runs in one block and the
+ * matches in a later statement leaves a gap: a run already under way writes
+ * its row in between, and the match is then refused (23001 on
+ * `settlement_run_fixture_id_fkey`), which failed a whole build once.
+ *
+ * Locking the matches first closes it. A run's row needs the match to be there,
+ * so one under way is waited for and its row is seen by the delete, and one
+ * that starts later waits and finds no match. The matches themselves go with
+ * the foreign keys back on, so anything else still holding one is an error.
+ *
+ * Call it after the accounts and their predictions are gone.
+ */
+export async function deleteSettledFixtures(pool: Pool, ids: readonly string[]): Promise<void> {
+  await withTriggersOff(pool, async (client) => {
+    await client.query('BEGIN');
+    try {
+      await client.query(
+        `SELECT 1 FROM fixture WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE`,
+        [ids],
+      );
+      await client.query(`DELETE FROM settlement WHERE fixture_id = ANY($1::uuid[])`, [ids]);
+      await client.query(`DELETE FROM settlement_run WHERE fixture_id = ANY($1::uuid[])`, [ids]);
+      await client.query(`SET LOCAL session_replication_role = 'origin'`);
+      await client.query(`DELETE FROM fixture WHERE id = ANY($1::uuid[])`, [ids]);
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    }
+  });
+}

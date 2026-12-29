@@ -13,7 +13,7 @@ import { DEFAULT_IDENTITY_OPTIONS, IDENTITY_OPTIONS } from '../identity/identity
 import { PostgresSettlementStore } from './internal/settlement-store';
 import { PredictionsModule } from './predictions.module';
 import { SettlementService } from './settlement.service';
-import { withTriggersOff } from '../../testing/cleanup';
+import { deleteSettledFixtures, withTriggersOff } from '../../testing/cleanup';
 import { insertRobot } from '../../testing/robot';
 
 // Settlement is decided by rows in the database and must be safe to re-run:
@@ -172,7 +172,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('settlement',
     // Accounts after, with foreign-key triggers back on, so the cascade runs.
     await pool.query(`DELETE FROM user_account WHERE username LIKE $1`, [`st_${RUN}%`]);
     if (robot !== '') await pool.query(`DELETE FROM user_account WHERE id = $1`, [robot]);
-    await pool.query(`DELETE FROM fixture WHERE id = ANY($1::uuid[])`, [fixtures]);
+    await deleteSettledFixtures(pool, fixtures);
     await pool.query(`DELETE FROM team WHERE id = ANY($1::uuid[])`, [[HOME_TEAM, AWAY_TEAM]]);
     await pool.end();
     await app.close();
