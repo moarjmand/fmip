@@ -35,6 +35,13 @@ describe('otherCodeOf', () => {
       'american_football',
     ],
     ['Most Underrated College Football Teams in Week 6 AP Poll', null, 'american_football'],
+    // T-2438: "redshirt" beside "football" only; the second is written for the spec.
+    [
+      'Memphis football player Xavier Miles dies after medical emergency at team facility',
+      'The redshirt junior was taken to hospital on Monday after experiencing a medical emergency',
+      'american_football',
+    ],
+    ['MLS SuperDraft: Columbus take redshirt junior goalkeeper first', null, null],
     [
       'Dallas-area Texas high school football players to watch in Week 8',
       'Southlake Carroll QB Hudson Tomcheck will suit up this week',

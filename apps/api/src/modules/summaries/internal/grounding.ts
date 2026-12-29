@@ -72,8 +72,9 @@ export function vocabularyOf(facts: MatchFacts): { names: string[]; numbers: Set
     add(side.coach);
   }
   for (const i of facts.timeline.incidents) {
-    add(i.player);
-    add(i.related_player);
+    for (const role of ['player', 'assist', 'player_on', 'player_off', 'other_player'] as const) {
+      if (role in i) add((i as Partial<Record<typeof role, string | null>>)[role]);
+    }
   }
   for (const side of [facts.lineups.home, facts.lineups.away]) for (const p of side) add(p.name);
   for (const side of [facts.form.home, facts.form.away]) for (const e of side) add(e.opponent);

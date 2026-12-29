@@ -1859,7 +1859,6 @@ Accepted · 2026-12-29 · T-2422 · The third wave of the design review of 2026-
 - *Relegation may go to a further decision*, as point 5 says, and to no page. The gain over past seasons is small (about a twentieth of the loss). On the 71 seasons before 2020/21 alone its interval reaches zero (−0.018 to 0.001), and in Portugal and Turkey past seasons did better. Whoever decides should weigh a store, a nightly job and four weeks in secret against that.
 - *Changed before the run, none of it on a judged season:* the older files are read for the run and stored nowhere; twelve deductions, clubs of awarded matches paired by hand and the marks' whole-number comparisons came from the review of the code. Five of the 148 listed seasons were left out, with their reasons in the report.
 
-
 ---
 
 ## D-656 — The Europa League's and the Conference League's league phases are marked as the Champions League's is, each from its own regulations
@@ -1877,5 +1876,20 @@ Accepted · 2026-12-29 · T-2422 · The third wave of the design review of 2026-
 **Rejected.** *One entry for the three*: their regulations are three documents and one of them plays six matches. *Copying the places to earlier seasons*: not read, so not stated (rule 3).
 
 **Consequences.** Clubs level after goal difference and goals scored are listed by name here, while UEFA counts more (Article 18); the note under the table says so.
+---
+
+## D-657 — A match that moved leaves its old day in the training store, and a load that read too little takes nothing away
+
+**Status:** Accepted · 2026-12-29 · **Tasks:** T-2436 (arc-2026-12-29-01) · Extends D-083, D-111 · Touches no stored forecast (rule 5)
+
+**Context.** Our own records are written to `training.match` by division, day and the two clubs. A match put on another day, or taken out of our records, was written again on its new day and stayed on the old one: three rows of 17,916 between leagues on 2026-12-29, one of them a result counted twice in the fit across leagues and in our own Elo.
+
+**Decision.**
+1. A load of our records reads its whole division, so when it succeeds the rows it did not write are taken away, in the same transaction.
+2. When more than 20 rows would go, or for a small division more than 5% of what was read (three may always go), nothing goes and the log warns: that is not matches that moved but a load that read too little, or a competition taken out of training, which someone should look at.
+3. The log says each time how many rows went, as a warning, since the service prints nothing lower.
+4. The next daily fit and the next computation of our own Elo read the store as it then is. Forecasts already stored keep their inputs and are not changed.
+
+**Rejected.** *Deleting the division before each load*: a load that failed half-way in its reading would leave the model with nothing. *Marking the rows instead*: every reader of the store would have to know the mark.
 
 ---
