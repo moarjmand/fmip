@@ -558,6 +558,12 @@ export interface CompetitionPage {
    */
   conference_tables: Covered<ConferenceTable[]> | null;
   /**
+   * The matches of `fixtures` in play that `table` counts once they finish
+   * (T-2091), by the table's own rule: a play-off or a cup tie never reaches
+   * it, though the feed may not have named its stage yet (D-325).
+   */
+  table_live?: string[];
+  /**
    * The season's qualification and relegation places from the committed
    * list (T-1167, D-171), or why there are none.
    */

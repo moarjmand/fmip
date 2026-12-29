@@ -2820,6 +2820,15 @@
   "competitionPage.col.points": "Pts",
   "competitionPage.col.pointsTitle": "Points",
   "competitionPage.col.form": "Form",
+  "competitionPage.col.next": "Next",
+  "competitionPage.col.nextTitle": "Next match in this competition",
+  "competitionPage.next.home": "Home to {team}, {when}",
+  "competitionPage.next.away": "Away at {team}, {when}",
+  "competitionPage.next.none": "No coming match in our records",
+  "competitionPage.tableLive": {
+    "one": "This table counts finished matches only; {count} of its matches is live now.",
+    "other": "This table counts finished matches only; {count} of its matches are live now."
+  },
   "competitionPage.form.won": "W",
   "competitionPage.form.drawn": "D",
   "competitionPage.form.lost": "L",

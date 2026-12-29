@@ -868,6 +868,8 @@ export class CatalogService {
     const results = fixtures.filter((f) => f.status === 'finished').reverse();
     // Their freshness is the request's, derived after the cache (`competitionPageAt`).
     const upcoming = fixtures.filter((f) => f.status !== 'finished');
+    const inPlay = upcoming.filter((f) => f.status === 'live').map((f) => f.id);
+    const tableLive = [...(await this.standings.matchesOfTable(inPlay))];
     // The logo, the table's crests and the leaders' photos from our own origin
     // (T-1320), and the other boards' rows too (T-1321), in one query.
     const leaders = scored.module;
@@ -961,6 +963,7 @@ export class CatalogService {
                         teams: c.teams.map((t) => ({ ...t, crest: media.crest(t.id) })),
                       })),
               },
+        table_live: tableLive,
         zones,
         results: results.map((f) => withCrests(f, media)),
         fixtures: upcoming.map((f) => withCrests(f, media)),

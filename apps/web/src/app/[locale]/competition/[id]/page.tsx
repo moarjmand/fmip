@@ -53,6 +53,8 @@ import {
   pageLocale,
   readMinMinutesParam,
   readSeasonParam,
+  liveForTable,
+  nextMatches,
   say,
   withKnownZones,
 } from '@/lib/competition';
@@ -108,6 +110,7 @@ import {
   SeasonOutlookLine,
   SwitchedTable,
   TableCard,
+  TableLiveLine,
   TableMissingCard,
 } from './competition-cards';
 import { CompetitionHeader } from './competition-header';
@@ -294,7 +297,8 @@ export default async function CompetitionPage({
   };
   const ctx = { page, locale, timeZone, now, freshnessWords };
   // A cup with no table has nothing at the top of its Overview (D-378's D12).
-  const tables = tab === 'overview' ? TableModules({ page, locale, timeZone, brief: true }) : null;
+  const tables =
+    tab === 'overview' ? TableModules({ page, locale, timeZone, now, brief: true }) : null;
   const catchUpCard = <CatchUpCard {...ctx} matches={catchUps} forecasts={catchUpForecasts} />;
   // What comes next when no match is near (T-2009): a stored kick-off further
   // away, that none is scheduled, or that the season is over; nothing when one is.
@@ -439,11 +443,13 @@ function TableModules({
   page,
   locale,
   timeZone,
+  now,
   brief = false,
 }: {
   page: Page;
   locale: string;
   timeZone: string;
+  now: number;
   /** The overview's copy: a phone shows the ranking columns and links to the Table tab (T-2272). */
   brief?: boolean;
 }) {
@@ -472,13 +478,25 @@ function TableModules({
           locale={locale}
           timeZone={timeZone}
           footer={
-            hasConferenceZones(page.zones) &&
-            (conferences.data ?? []).some((c) => c.rows.length > 0) ? (
-              <ZoneLegend locale={locale} zones={page.zones} tables="conferences" />
+            (conferences.data ?? []).some((c) => c.rows.length > 0) &&
+            (hasConferenceZones(page.zones) || liveForTable(page, now) > 0) ? (
+              <>
+                <TableLiveLine page={page} locale={locale} now={now} />
+                {hasConferenceZones(page.zones) && (
+                  <ZoneLegend locale={locale} zones={page.zones} tables="conferences" />
+                )}
+              </>
             ) : undefined
           }
         >
-          {(data) => <ConferenceTables conferences={data} locale={locale} zones={page.zones} />}
+          {(data) => (
+            <ConferenceTables
+              conferences={data}
+              locale={locale}
+              zones={page.zones}
+              next={{ of: nextMatches(page.fixtures, now), timeZone }}
+            />
+          )}
         </CoveredCard>
       )}
       {showsLeagueTable(page) &&
@@ -487,12 +505,13 @@ function TableModules({
             page={page}
             locale={locale}
             timeZone={timeZone}
+            now={now}
             fullTableHref={fullTableHref}
           />
         ) : (
           // Beside the conference tables the overall table folds (T-1760, D-377).
           <OverallFold locale={locale} clubs={(page.table.data ?? []).length}>
-            <TableCard page={page} locale={locale} timeZone={timeZone} overall />
+            <TableCard page={page} locale={locale} timeZone={timeZone} now={now} overall />
           </OverallFold>
         ))}
       {page.group_tables !== null && (
@@ -519,6 +538,7 @@ function TableTab({
   page,
   locale,
   timeZone,
+  now,
   stage,
   counts,
   part,
@@ -535,11 +555,12 @@ function TableTab({
           page={page}
           locale={locale}
           timeZone={timeZone}
+          now={now}
           counts={counts}
           table={part}
         />
       ) : (
-        <TableModules page={page} locale={locale} timeZone={timeZone} />
+        <TableModules page={page} locale={locale} timeZone={timeZone} now={now} />
       )}
       {bracket !== null && (
         <div className="min-w-0 rounded-tile border border-default bg-surface p-4 sm:p-4.5 [&_h2]:text-lg [&_h2]:font-extrabold">

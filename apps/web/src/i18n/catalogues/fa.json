@@ -15555,6 +15555,48 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "competitionPage.col.next": {
+    "source": "Next",
+    "text": "بعدی",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "competitionPage.col.nextTitle": {
+    "source": "Next match in this competition",
+    "text": "بازی بعدی در همین رقابت",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "competitionPage.next.home": {
+    "source": "Home to {team}, {when}",
+    "text": "میزبان {team}، {when}",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "competitionPage.next.away": {
+    "source": "Away at {team}, {when}",
+    "text": "مهمان {team}، {when}",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "competitionPage.next.none": {
+    "source": "No coming match in our records",
+    "text": "بازی بعدی در داده‌های ما نیست",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "competitionPage.tableLive": {
+    "source": {
+      "one": "This table counts finished matches only; {count} of its matches is live now.",
+      "other": "This table counts finished matches only; {count} of its matches are live now."
+    },
+    "forms": {
+      "one": "این جدول فقط بازی‌های تمام‌شده را حساب می‌کند؛ {count} بازی آن اکنون زنده است.",
+      "other": "این جدول فقط بازی‌های تمام‌شده را حساب می‌کند؛ {count} بازی آن اکنون زنده است."
+    },
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "competitionPage.form.won": {
     "source": "W",
     "text": "ب",

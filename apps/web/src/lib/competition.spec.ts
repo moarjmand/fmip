@@ -7,6 +7,8 @@ import {
   formLine,
   formatFixtureDate,
   leadersHref,
+  liveForTable,
+  nextMatches,
   readMinMinutesParam,
   readSeasonParam,
   seasonHref,
@@ -29,6 +31,47 @@ const fixture = (over: Partial<SeasonFixture> = {}): SeasonFixture => ({
   away: { id: 'b', name: 'Test Beta', short_name: null },
   score: { home: 3, away: 1 },
   ...over,
+});
+
+describe('each club’s next match (T-2096)', () => {
+  const now = Date.parse('2026-12-29T12:00:00.000Z');
+  const at = (id: string, kickoff_at: string, over: Partial<SeasonFixture> = {}) =>
+    fixture({ id, kickoff_at, status: 'scheduled', score: null, ...over });
+
+  it('is the soonest one still to come, for both sides, whatever the list’s order', () => {
+    const next = nextMatches(
+      [at('later', '2027-01-10T15:00:00.000Z'), at('soon', '2027-01-03T15:00:00.000Z')],
+      now,
+    );
+    expect(next.get('a')).toMatchObject({ fixture_id: 'soon', home: true, opponent: { id: 'b' } });
+    expect(next.get('b')).toMatchObject({ fixture_id: 'soon', home: false, opponent: { id: 'a' } });
+    expect(next.get('c')).toBeUndefined();
+  });
+
+  it('is never a match in play, postponed, or whose kick-off has passed without a word', () => {
+    for (const over of [
+      { status: 'live' },
+      { status: 'postponed' },
+      { kickoff_at: '2026-12-29T11:00:00.000Z' },
+    ])
+      expect(nextMatches([at('m', '2027-01-03T15:00:00.000Z', over)], now).size).toBe(0);
+  });
+});
+
+describe('the live matches a table will count (T-2091)', () => {
+  const now = Date.parse('2026-12-29T12:00:00.000Z');
+
+  it('counts those in play that the API says the table counts, and none the feed left behind', () => {
+    const live = (id: string, kickoff_at = '2026-12-29T11:00:00.000Z') =>
+      fixture({ id, status: 'live', kickoff_at });
+    const fixtures = [live('l'), live('play-off'), fixture({ id: 'done' })];
+    expect(liveForTable({ table_live: ['l', 'done'], fixtures }, now)).toBe(1);
+    // An API from before the field says nothing, so neither does the page.
+    expect(liveForTable({ fixtures }, now)).toBe(0);
+    // Still "live" a day after its kick-off: the feed gave it up.
+    const left = live('l', '2026-12-28T11:00:00.000Z');
+    expect(liveForTable({ table_live: ['l'], fixtures: [left] }, now)).toBe(0);
+  });
 });
 
 describe('season selection', () => {

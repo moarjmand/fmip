@@ -34,6 +34,7 @@ import {
   SeasonOutlookLine,
   SwitchedTable,
   TableCard,
+  TableLiveLine,
   TableMissingCard,
   roundTitle,
 } from './competition-cards';
@@ -64,6 +65,9 @@ function fixture(over: Partial<SeasonFixture> = {}): SeasonFixture {
     ...over,
   };
 }
+
+/** The reader's clock in these specs: before the fixtures below that are still to come. */
+const NOW = Date.parse('2026-10-25T12:00:00.000Z');
 
 const row = (id: string, position: number, form: TableRow['form']): TableRow => ({
   position,
@@ -246,7 +250,9 @@ describe('the table', () => {
   };
 
   it('draws no zone colour where the feed does not list the places, and says so', () => {
-    const html = renderToStaticMarkup(<TableCard page={page()} locale="en" timeZone="UTC" />);
+    const html = renderToStaticMarkup(
+      <TableCard page={page()} locale="en" timeZone="UTC" now={NOW} />,
+    );
     expect(html).not.toContain('data-zone=');
     expect(html).not.toMatch(/border-s-(accent|danger|warning)/);
     expect(html).toContain('data-testid="table-zones-absent"');
@@ -255,7 +261,7 @@ describe('the table', () => {
 
   it('marks each listed place on its start edge, named for a screen reader', () => {
     const html = renderToStaticMarkup(
-      <TableCard page={page({ zones: listed })} locale="en" timeZone="UTC" />,
+      <TableCard page={page({ zones: listed })} locale="en" timeZone="UTC" now={NOW} />,
     );
     expect(html).toContain('data-zone="champions_league"');
     expect(html).toContain('data-zone="relegation"');
@@ -264,7 +270,9 @@ describe('the table', () => {
   });
 
   it('writes the goals as one pair and the form in letters, most recent first', () => {
-    const html = renderToStaticMarkup(<TableCard page={page()} locale="en" timeZone="UTC" />);
+    const html = renderToStaticMarkup(
+      <TableCard page={page()} locale="en" timeZone="UTC" now={NOW} />,
+    );
     expect(html).toContain('>20:9<');
     expect(html).toContain('+11');
     expect(html).toContain('−3');
@@ -282,6 +290,7 @@ describe('the table', () => {
         page={page({ table: { coverage: 'not_supplied', last_updated_at: null, data: null } })}
         locale="en"
         timeZone="UTC"
+        now={NOW}
       />,
     );
     expect(html).toContain('data-testid="table-empty"');
@@ -290,18 +299,24 @@ describe('the table', () => {
   });
 
   it('is the overall table beside conference tables (T-1672), in English and Persian', () => {
-    const plain = renderToStaticMarkup(<TableCard page={page()} locale="en" timeZone="UTC" />);
+    const plain = renderToStaticMarkup(
+      <TableCard page={page()} locale="en" timeZone="UTC" now={NOW} />,
+    );
     expect(plain).not.toContain('Overall table');
-    const en = renderToStaticMarkup(<TableCard page={page()} locale="en" timeZone="UTC" overall />);
+    const en = renderToStaticMarkup(
+      <TableCard page={page()} locale="en" timeZone="UTC" now={NOW} overall />,
+    );
     expect(en).toContain('Overall table');
-    const fa = renderToStaticMarkup(<TableCard page={page()} locale="fa" timeZone="UTC" overall />);
+    const fa = renderToStaticMarkup(
+      <TableCard page={page()} locale="fa" timeZone="UTC" now={NOW} overall />,
+    );
     expect(fa).toContain('جدول کلی');
   });
 
   it('says cup winners reassign the Europa and Conference League places only for a UEFA league (T-1674)', () => {
     const line = 'Cup winners change who takes the Europa and Conference League places';
     const european = renderToStaticMarkup(
-      <TableCard page={page({ zones: listed })} locale="en" timeZone="UTC" />,
+      <TableCard page={page({ zones: listed })} locale="en" timeZone="UTC" now={NOW} />,
     );
     expect(european).toContain(line);
     // A Brasileirão-like entry: Libertadores places, no UEFA competition to speak of.
@@ -318,13 +333,15 @@ describe('the table', () => {
       unmarked_cup_places: false,
     };
     const html = renderToStaticMarkup(
-      <TableCard page={page({ zones: brazil })} locale="en" timeZone="UTC" />,
+      <TableCard page={page({ zones: brazil })} locale="en" timeZone="UTC" now={NOW} />,
     );
     expect(html).toContain('data-testid="table-zones"');
     expect(html).not.toContain('Europa');
     expect(html).toContain('Copa Libertadores');
     const fa = (zones: LeagueZones) =>
-      renderToStaticMarkup(<TableCard page={page({ zones })} locale="fa" timeZone="UTC" />);
+      renderToStaticMarkup(
+        <TableCard page={page({ zones })} locale="fa" timeZone="UTC" now={NOW} />,
+      );
     const faLine = message('fa', 'competitionPage.zones.cupWinners').text;
     expect(fa(listed)).toContain(faLine);
     expect(fa(brazil)).not.toContain(faLine);
@@ -350,7 +367,7 @@ describe('the table', () => {
 
     it('marks nothing on the overall table, which leaves the legend to the conference tables', () => {
       const html = renderToStaticMarkup(
-        <TableCard page={page({ zones: both })} locale="en" timeZone="UTC" overall />,
+        <TableCard page={page({ zones: both })} locale="en" timeZone="UTC" now={NOW} overall />,
       );
       expect(html).not.toContain('data-zone=');
       expect(html).not.toContain('data-testid="table-zones"');
@@ -390,7 +407,9 @@ describe('the table', () => {
   });
 
   it('writes the table in Persian digits on /fa', () => {
-    const html = renderToStaticMarkup(<TableCard page={page()} locale="fa" timeZone="UTC" />);
+    const html = renderToStaticMarkup(
+      <TableCard page={page()} locale="fa" timeZone="UTC" now={NOW} />,
+    );
     expect(html).toContain('>۲۱<');
     expect(html).toContain('+۱۱');
   });
@@ -403,7 +422,7 @@ describe('the table', () => {
     };
     const at = (locale: string) =>
       renderToStaticMarkup(
-        <TableCard page={page({ zones: noted })} locale={locale} timeZone="UTC" />,
+        <TableCard page={page({ zones: noted })} locale={locale} timeZone="UTC" now={NOW} />,
       );
     const fa = at('fa');
     expect(fa).toContain('<p data-testid="table-zones-note">اگر دو تیم');
@@ -414,13 +433,108 @@ describe('the table', () => {
   });
 
   it('sets each form letter apart, so Persian letters never join into a word (T-1557)', () => {
-    const html = renderToStaticMarkup(<TableCard page={page()} locale="fa" timeZone="UTC" />);
+    const html = renderToStaticMarkup(
+      <TableCard page={page()} locale="fa" timeZone="UTC" now={NOW} />,
+    );
     const form = html.slice(html.indexOf('data-testid="form"'));
     // D-367's squares since T-1760 (D-377): each letter its own box.
     expect(form).toMatch(/^data-testid="form"><span data-result="L"/);
     expect(form).toMatch(
       /<span data-result="L" class="[^"]*">ش<\/span><span data-result="W" class="[^"]*">ب<\/span>/,
     );
+  });
+});
+
+describe('what the table says beside its figures (T-2091, T-2096)', () => {
+  const club = (id: string) => ({ id, name: `Team ${id}`, short_name: null });
+  const draw = (
+    fixtures: SeasonFixture[],
+    { locale = 'en', counted = [] as string[], overall = false } = {},
+  ) =>
+    renderToStaticMarkup(
+      <TableCard
+        page={page({ fixtures, table_live: counted })}
+        locale={locale}
+        timeZone="UTC"
+        now={NOW}
+        overall={overall}
+      />,
+    );
+  const live = (id: string) =>
+    fixture({
+      id,
+      status: 'live',
+      kickoff_at: '2026-10-25T11:00:00.000Z',
+      home: club('a'),
+      away: club('b'),
+    });
+
+  it('says how many of its matches are live, in the reader’s words, and nothing when none is', () => {
+    expect(draw([fixture()])).not.toContain('table-live');
+    expect(draw([live('m1')], { counted: ['m1'] })).toContain('1 of its matches is live now');
+    const two = [live('m1'), live('m2')];
+    const counted = ['m1', 'm2'];
+    expect(draw(two, { counted })).toContain('2 of its matches are live now');
+    expect(draw(two, { counted, locale: 'fa' })).toContain('۲ بازی آن اکنون زنده است');
+  });
+
+  it('counts no live match the API does not name, and leaves the line to the conference tables', () => {
+    expect(draw([live('m1')])).not.toContain('table-live');
+    // The folded overall table: the line stands on the open card above it.
+    expect(draw([live('m1')], { counted: ['m1'], overall: true })).not.toContain('table-live');
+    const line = renderToStaticMarkup(
+      <TableLiveLine
+        page={page({ fixtures: [live('m1')], table_live: ['m1'] })}
+        locale="en"
+        now={NOW}
+      />,
+    );
+    expect(line).toContain('data-testid="table-live"');
+  });
+
+  it('links each club’s next opponent to the match, and says where and when', () => {
+    const html = draw([
+      fixture({
+        id: 'n1',
+        kickoff_at: '2026-10-31T15:00:00.000Z',
+        home: club('a'),
+        away: club('z'),
+      }),
+      fixture({
+        id: 'n2',
+        kickoff_at: '2026-10-28T20:00:00.000Z',
+        home: club('y'),
+        away: club('a'),
+      }),
+    ]);
+    const links = [...html.matchAll(/<a [^>]*data-testid="table-next"[^>]*>/g)].map((m) => m[0]);
+    expect(links).toHaveLength(1);
+    expect(links[0]).toContain('href="/en/match/n2"');
+    expect(links[0]).toMatch(/aria-label="Away at .*Team y.*28 Oct 2026.*UTC/);
+    // Team b has none in our records, and the cell says so (rule 3).
+    expect(html).toContain('data-testid="table-next-none"');
+    expect(html).toContain('No coming match in our records');
+    expect(html).not.toMatch(PHYSICAL);
+  });
+
+  it('leaves the table’s figures as they were, and a part table without the column', () => {
+    const plain = (html: string) =>
+      html.replace(/<t[dh][^>]* class="hidden @2xl[^]*?<\/t[dh]>/g, '');
+    const next = fixture({ id: 'n1', kickoff_at: '2026-10-31T15:00:00.000Z', home: club('a') });
+    expect(plain(draw([next]))).toBe(plain(draw([])));
+    // Nothing left to play: no column of dashes.
+    expect(draw([])).not.toContain('table-next');
+    const part = { counts: 'home' as const, table: page().table };
+    const html = renderToStaticMarkup(
+      <TableCard
+        page={page({ fixtures: [next] })}
+        locale="en"
+        timeZone="UTC"
+        now={NOW}
+        part={part}
+      />,
+    );
+    expect(html).not.toContain('table-next');
   });
 });
 
@@ -445,6 +559,7 @@ describe('the Table tab’s switch (T-2421)', () => {
         page={page({ zones })}
         locale={locale}
         timeZone="UTC"
+        now={NOW}
         counts={counts}
         table={table}
       />,
