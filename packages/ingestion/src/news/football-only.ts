@@ -277,12 +277,15 @@ const PERSIAN_OTHER_SPORT_HEADLINE = new RegExp(
     // T-2438: the clubs' weightlifting and athletics leagues came filed to the
     // football clubs ("... با صدرنشینی سپاهان اصفهان"), a player by his sport.
     'وزنه[‌ ]?بردار(ی|ان)?',
-    '(پارا)?دوو[‌ ]?میدانی([‌ ]?کار(ان)?)?',
+    // Not the running track around a football pitch.
+    '(?<!پیست )(پارا)?دوو[‌ ]?میدانی([‌ ]?کار(ان)?)?',
     '(پارا)?شمشیر[‌ ]?باز(ی|ان)?',
-    '(والیبالیست|بسکتبالیست|هندبالیست)([‌ ]?ها)?',
+    // Not a footballer's family ("his volleyballer father").
+    '(?<!(پدر|مادر|برادر|خواهر|همسر) )(والیبالیست|بسکتبالیست|هندبالیست)([‌ ]?ها)?',
     // Hockey by its bodies only: a television show joked of it to Esteghlal.
     '(لیگ|لیگ برتر|فدراسیون|مسابقات|تیم ملی|فینال) هاکی',
-    '(انتخابات|مجمع|هیئت اجرایی|هیات اجرایی) کمیته ملی المپیک',
+    // Not where football's own president or federation stands in them.
+    '(?<!(تاج|فوتبال).*)(انتخابات|مجمع|هیئت اجرایی|هیات اجرایی) کمیته ملی المپیک(?!.*(تاج|فوتبال))',
   ].join('|')})${END}`,
   'u',
 );

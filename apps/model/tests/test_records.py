@@ -11,6 +11,7 @@ from collections.abc import Iterator
 from datetime import date
 from pathlib import Path
 from typing import NamedTuple
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -205,6 +206,24 @@ def test_a_match_that_moved_is_learned_on_its_new_day_alone(
         load_records(store, ["Z9"])
     assert held() == [(date(2024, 8, 25),), (date(2024, 8, 28),)]
     assert "too many to have moved, kept" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("stale", "read", "goes"),
+    [
+        (3, 20, True),  # a small cup with matches put off
+        (4, 20, False),  # more than that is a competition taken out of training
+        (15, 300, True),
+        (16, 300, False),
+        (20, 17_916, True),
+        (21, 17_916, False),  # however many the division holds
+    ],
+)
+def test_only_as_many_rows_go_as_can_have_moved(stale: int, read: int, goes: bool) -> None:
+    store = MagicMock()
+    store.rows_of_other_loads.return_value = stale
+    load.drop_moved_matches(store, "Z9", "a load", read)
+    assert store.drop_rows_of_other_loads.called is goes
 
 
 @needs_db

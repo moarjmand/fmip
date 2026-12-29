@@ -168,10 +168,12 @@ def load_clubelo(
     return results
 
 
-#: A load of our records drops at most this many rows it did not read, or this
-#: share of what it read when that is more (T-2436).
+#: A load of our records drops at most this many rows it did not read, and for a
+#: small division no more than this share of what it read (T-2436); three may
+#: always go, since a division of a few matches can have one put off.
 STALE_ROWS_AT_MOST = 20
-STALE_SHARE_AT_MOST = 0.01
+STALE_SHARE_AT_MOST = 0.05
+STALE_ROWS_ALWAYS = 3
 
 
 def drop_moved_matches(store: TrainingStore, division: str, load_id: str, read: int) -> None:
@@ -186,7 +188,7 @@ def drop_moved_matches(store: TrainingStore, division: str, load_id: str, read: 
     stale = store.rows_of_other_loads(division, load_id)
     if stale == 0:
         return
-    if stale > max(STALE_ROWS_AT_MOST, read * STALE_SHARE_AT_MOST):
+    if stale > min(STALE_ROWS_AT_MOST, max(STALE_ROWS_ALWAYS, read * STALE_SHARE_AT_MOST)):
         log.warning(
             "%s: %d matches held are not among the %d read; too many to have moved, kept",
             division,
@@ -195,7 +197,8 @@ def drop_moved_matches(store: TrainingStore, division: str, load_id: str, read: 
         )
         return
     store.drop_rows_of_other_loads(division, load_id)
-    log.info("%s: %d matches that moved or went were taken away", division, stale)
+    # A warning, not an info: the service prints no info, and a deletion is never silent.
+    log.warning("%s: %d matches that moved or went were taken away", division, stale)
 
 
 def load_records(store: TrainingStore, divisions: Sequence[str]) -> list[LoadResult]:

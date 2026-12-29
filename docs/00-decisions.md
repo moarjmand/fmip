@@ -1870,8 +1870,9 @@ Accepted · 2026-12-29 · T-2422 · The third wave of the design review of 2026-
 
 **Decision.**
 1. A load of our records reads its whole division, so when it succeeds the rows it did not write are taken away, in the same transaction.
-2. When more than 20 rows, or more than 1% of what was read where that is more, would go, nothing goes and the log warns: that is not matches that moved but a load that read too little, or a competition taken out of training, which someone should look at.
-3. The next daily fit and the next computation of our own Elo read the store as it then is. Forecasts already stored keep their inputs and are not changed.
+2. When more than 20 rows would go, or for a small division more than 5% of what was read (three may always go), nothing goes and the log warns: that is not matches that moved but a load that read too little, or a competition taken out of training, which someone should look at.
+3. The log says each time how many rows went, as a warning, since the service prints nothing lower.
+4. The next daily fit and the next computation of our own Elo read the store as it then is. Forecasts already stored keep their inputs and are not changed.
 
 **Rejected.** *Deleting the division before each load*: a load that failed half-way in its reading would leave the model with nothing. *Marking the rows instead*: every reader of the store would have to know the mark.
 

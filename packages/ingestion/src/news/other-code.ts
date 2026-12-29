@@ -260,8 +260,6 @@ export const OTHER_CODE_RULES: readonly OtherCodeRule[] = [
         'gridiron',
         'college football',
         'high school football',
-        // A college player held out a year (T-2438); no other sport we carry says it so.
-        'redshirt(ed)? (freshman|sophomore|junior|senior)',
         'hs football',
         'flag football',
         'friday night football',
@@ -398,6 +396,14 @@ export const OTHER_CODE_RULES: readonly OtherCodeRule[] = [
     code: 'rugby_league',
     pattern: words('back-?row forwards?|second-?row forwards?|front-?row forwards?'),
     caseSensitive: false,
+  },
+  // A college player held out a year (T-2438), beside the word "football": a
+  // college soccer player is one too, and an MLS draft story need not say "soccer".
+  {
+    code: 'american_football',
+    pattern: words('redshirt(ed)? (freshman|sophomore|junior|senior)'),
+    caseSensitive: false,
+    alongside: words('football'),
   },
   // Its Broncos only beside "rugby" or the NRL or RFL, and on read only for an
   // unfiled search item: London Broncos have shared a football club's ground,

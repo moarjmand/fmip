@@ -29,9 +29,11 @@ export const FACTS_VERSION = 'facts@2';
 /**
  * The standing instruction's version, stored on every summary. `@3` (T-2049)
  * asks for plain prose with no markdown; versions written under `@2` are kept
- * as they are (immutable).
+ * as they are (immutable). `@4` (T-2437) is the same words over `facts@2`:
+ * showing a prompt shows every text stored under it (`SHOWN_PROMPTS`), and the
+ * texts of `@3` were written from `facts@1`.
  */
-export const PROMPT_VERSION = 'match-summary@3';
+export const PROMPT_VERSION = 'match-summary@4';
 
 /** The people of one event, each under what he did (T-2437); a part the record lacks is null. */
 type IncidentPeople =
