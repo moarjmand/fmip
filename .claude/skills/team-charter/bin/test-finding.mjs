@@ -505,7 +505,7 @@ const BROKEN = [
 
 // ---------- 4b. a person's decisions, and stale (D-457 points 2 and 7) ----------
 {
-  const sixteen = [
+  const everyAgent = [
     'chief-of-staff',
     'ops-release',
     'code-reviewer',
@@ -522,6 +522,7 @@ const BROKEN = [
     'seo-search',
     'social-media',
     'growth-analyst',
+    'crew-watch',
   ];
   const root = ops({
     '2026-11-01.jsonl': [
@@ -559,11 +560,11 @@ const BROKEN = [
       alone.code === 1 && /a person's decision: say whose with --by/.test(alone.err),
       alone.err,
     );
-    const byAgents = sixteen.map((agent) =>
+    const byAgents = everyAgent.map((agent) =>
       seen('qa-2026-11-10-01', ['--status', status, '--by', agent, ...extra]),
     );
     check(
-      `${status} by any of the sixteen agents is refused`,
+      `${status} by any of the agents is refused`,
       byAgents.every((r) => r.code === 1 && /is an agent/.test(r.err)),
       byAgents.map((r) => r.err).join(''),
     );

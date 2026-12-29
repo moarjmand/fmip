@@ -55,6 +55,7 @@ const PREFIX = {
   'seo-search': 'seo',
   'social-media': 'soc',
   'growth-analyst': 'gro',
+  'crew-watch': 'crw',
 };
 const AGENTS = [...Object.keys(PREFIX), 'chief-of-staff'];
 const OWNERS = ['maintainer', 'engineering-session', ...AGENTS];

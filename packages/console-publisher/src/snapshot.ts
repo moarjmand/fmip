@@ -49,6 +49,8 @@ export const DEFAULT_SCHEDULES: Record<string, string> = {
   'business-adviser': 'monthly',
   'code-reviewer': 'on-demand',
   designer: 'on-demand',
+  // Daily from the day the crew acts on the live site (T-2471).
+  'crew-watch': 'on-demand',
 };
 
 /** Where each agent leaves its reports, relative to the ops folder's parent (`E:/FMIP`). */
