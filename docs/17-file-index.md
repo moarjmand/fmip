@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3502), grouped by folder, with one line on
+Every file in the repository (3505), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -338,11 +338,11 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/sitemaps`](#appswebsrcappsitemaps) — 1
 - [`apps/web/src/app/social-card/[id]/card.png`](#appswebsrcappsocial-cardidcardpng) — 1
 - [`apps/web/src/app/social-videos/[id]/[file]`](#appswebsrcappsocial-videosidfile) — 1
-- [`apps/web/src/components`](#appswebsrccomponents) — 375
+- [`apps/web/src/components`](#appswebsrccomponents) — 376
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
-- [`apps/web/src/lib`](#appswebsrclib) — 293
+- [`apps/web/src/lib`](#appswebsrclib) — 295
 - [`apps/web/tests/e2e`](#appswebtestse2e) — 33
 - [`apps/web/tests/e2e/budgets`](#appswebtestse2ebudgets) — 1
 - [`apps/web/tests/e2e/fixtures/match-band`](#appswebtestse2efixturesmatch-band) — 14
@@ -4082,6 +4082,7 @@ machine, `docs/18-handover.md`.
 | `home-member.spec.tsx` | The homepage's member sections and today's panels (T-942, D-115), rendered: each section says once when it has nothing, says so when it could not be loaded, and a friend's call is labelled as a member's own and never as… |
 | `home-member.tsx` | The homepage's member sections and today's panels (blueprint 2.3, T-942, D-115). |
 | `home-rail.tsx` | The homepage's side column and its news in the Hybrid design (T-1382, D-200; boards h1 and h9): the league table's top five, the model's accuracy, today's broadcasts, the member's teams, the founder's column and the cal… |
+| `home-screen-steps.tsx` | How an iPhone or iPad gets alerts (T-2422, D-652): the site goes on the home screen, and alerts are turned on from there. |
 | `home-stand-place.tsx` | The home page: `/en`, and nothing under it. |
 | `home-stand.spec.tsx` | The home page's stand (T-2400, D-630): on the home page alone, the logo and the slogan as text a screen reader hears, nothing of the model's (rule 6), and the drawings beside brand.css the ones their script makes. |
 | `home-stand.tsx` | The home page's stand (T-2400, D-630): a low band over the header, drawn as rows of seats round the Stadio Mind logo, a few of them lit, with the slogan in the same dots, as supporters hold it up. 84px on a phone, with… |
@@ -4498,6 +4499,8 @@ machine, `docs/18-handover.md`.
 | `group-settings.ts` | What the owner's settings on a group's page read from their forms, and how the group's history is put into words (T-1026, over T-1020..T-1023). |
 | `highlights.spec.ts` | The Highlights page's address (T-1434): what it reads from the query, what it asks the API, and the links that keep the filter, the page and a guest's territory. |
 | `highlights.ts` | The Highlights page's address (T-1434, D-226): the competition filter, the page and a guest's territory, read from the query and written back into every link, so a filtered page is an address to share. |
+| `home-screen.spec.ts` | Tests for `home-screen`. |
+| `home-screen.ts` | Whether this reader would get alerts if the site were on their home screen (T-2422, D-652). |
 | `home.spec.ts` | T-526: the homepage keeps the reader's order and shows only what is real. |
 | `home.ts` | What the homepage shows (blueprint 2.3, T-526; the Hybrid front page, T-1382, D-200), chosen from answers the product already gives. |
 | `homepage-feature-actions.ts` | Featuring a match on the homepage and clearing it early from the web (T-1161, D-153), over the audited API. |

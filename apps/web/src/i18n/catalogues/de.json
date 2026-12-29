@@ -4940,6 +4940,31 @@
     "text": "",
     "status": "untranslated"
   },
+  "homeScreen.why": {
+    "source": "An iPhone or iPad shows alerts only from a site on its home screen.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "homeScreen.share": {
+    "source": "Tap the browser's Share button, a square with an arrow pointing up. In newer versions it is behind the ••• button.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "homeScreen.add": {
+    "source": "Choose “Add to Home Screen”, then Add.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "homeScreen.open": {
+    "source": "Open Stadiomind from the new icon and sign in if it asks. In its Settings, under “Following”, open “Alerts on this device” and turn push on.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "homeScreen.gotIt": {
+    "source": "Got it",
+    "text": "",
+    "status": "untranslated"
+  },
   "story.bodyAtSource": {
     "source": "Only the headline and summary appear here; the full article is on the publisher's site.",
     "text": "",

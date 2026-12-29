@@ -3,6 +3,9 @@ import { join } from 'node:path';
 import type { FollowedEntity } from '@fmip/contracts';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { Translated } from '@/components/translated';
+import { resolveMessages } from '@/i18n/messages';
+import { HOME_SCREEN_KEYS } from '@/lib/notification-messages';
 import {
   DISMISSED_KEY,
   DISMISS_DAYS,
@@ -12,6 +15,7 @@ import {
   markFollowIntent,
   rememberDismissal,
   shouldOffer,
+  shouldShowHomeScreen,
   takeFollowIntent,
 } from '@/lib/push-offer';
 
@@ -27,6 +31,7 @@ vi.mock('@/lib/push-actions', () => ({
 }));
 
 const { EntityFollow } = await import('./competition-page');
+const { HomeScreenSteps } = await import('./home-screen-steps');
 const { MatchFollow } = await import('./match-follow');
 const { FollowingSection } = await import('./following-section');
 
@@ -245,5 +250,44 @@ describe('the browser prompt', () => {
   it('keeps the offer in logical properties', () => {
     const PHYSICAL = /\b(?:m|p|border|rounded)-?[lr]-|\b(?:left|right)-\d|text-(?:left|right)\b/;
     expect(read('components', 'push-offer.tsx')).not.toMatch(PHYSICAL);
+  });
+});
+
+describe('an iPhone, which gets alerts only from its home screen (T-2422)', () => {
+  it('is shown the three steps in the words of its own menus, in either language', () => {
+    for (const [locale, words] of [
+      ['en', ['only from a site on its home screen']],
+      ['fa', ['روی صفحه‌ی اصلی']],
+    ] as const) {
+      const html = renderToStaticMarkup(
+        <HomeScreenSteps messages={resolveMessages(locale, HOME_SCREEN_KEYS)} />,
+      );
+      expect(html.match(/<li>/g)).toHaveLength(3);
+      // iOS has no Persian menus, so the button keeps the name it has on the phone.
+      expect(html).toContain('Add to Home Screen');
+      for (const word of words) expect(html).toContain(word);
+      // The way to the switch, in the names the site itself has on that way.
+      const [followed, link] = (['nav.following', 'feed.alertSettings'] as const).map((key) =>
+        renderToStaticMarkup(<Translated locale={locale} message={key} />).replace(/<[^>]*>/g, ''),
+      );
+      const way = html.slice(html.lastIndexOf('<li>'));
+      expect(way.indexOf(followed!)).toBeGreaterThan(0);
+      expect(way.indexOf(link!)).toBeGreaterThan(way.indexOf(followed!));
+    }
+  });
+
+  it('only where it helps, not once dismissed, and not on a deployment without push', () => {
+    const yes = { wouldHelp: true, dismissed: false, deploymentHasPush: true };
+    expect(shouldShowHomeScreen(yes)).toBe(true);
+    expect(shouldShowHomeScreen({ ...yes, wouldHelp: false })).toBe(false);
+    expect(shouldShowHomeScreen({ ...yes, dismissed: true })).toBe(false);
+    expect(shouldShowHomeScreen({ ...yes, deploymentHasPush: false })).toBe(false);
+  });
+
+  it('after a follow alone, as the offer is', () => {
+    const source = readFileSync(join(__dirname, 'push-offer.tsx'), 'utf8');
+    const follow = source.indexOf('if (intent.current === null) return;');
+    expect(follow).toBeGreaterThan(0);
+    expect(source.indexOf('homeScreenWouldHelp(),')).toBeGreaterThan(follow);
   });
 });

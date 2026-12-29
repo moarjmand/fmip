@@ -118,3 +118,17 @@ export interface OfferFacts {
 export function shouldOffer(facts: OfferFacts): boolean {
   return facts.supported && facts.permission !== 'denied' && !facts.subscribed && !facts.dismissed;
 }
+
+/**
+ * Where the browser cannot take push: whether to show the way to the home
+ * screen instead (T-2422, D-652). The same quiet after "Got it" as after "Not
+ * now", and nothing on a deployment that has no push to send.
+ */
+export function shouldShowHomeScreen(facts: {
+  /** `homeScreenWouldHelp()`. */
+  wouldHelp: boolean;
+  dismissed: boolean;
+  deploymentHasPush: boolean;
+}): boolean {
+  return facts.wouldHelp && !facts.dismissed && facts.deploymentHasPush;
+}

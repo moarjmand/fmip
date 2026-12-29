@@ -2,8 +2,10 @@
 
 import Link from '@/components/ui/link';
 import { useEffect, useRef, useState, useTransition } from 'react';
+import { HomeScreenSteps } from '@/components/home-screen-steps';
 import { MessageText } from '@/components/message-text';
 import type { Message } from '@/i18n/messages';
+import { homeScreenWouldHelp } from '@/lib/home-screen';
 import type { PushOfferMessages } from '@/lib/notification-messages';
 import { pushOfferKeyAction } from '@/lib/push-actions';
 import {
@@ -12,6 +14,7 @@ import {
   isDismissed,
   rememberDismissal,
   shouldOffer,
+  shouldShowHomeScreen,
   takeFollowIntent,
 } from '@/lib/push-offer';
 import { pushSupported, subscribeThisDevice } from '@/lib/push-subscribe';
@@ -25,7 +28,8 @@ import { Button } from '@/components/ui';
  * never on a page load, and the browser's own permission prompt only after
  * they say yes. "Not now" quiets it on this device for a while; a browser
  * that cannot take push, has refused it, or already receives it is never
- * offered. The rules are `@/lib/push-offer`. The live region around it is
+ * offered. An iPhone's browser cannot until the site is on the home screen, so
+ * there the same moment shows how (T-2422). The rules are `@/lib/push-offer`. The live region around it is
  * `PushOfferFor`'s, drawn on the server, so the offer is announced when it
  * appears.
  */
@@ -46,7 +50,7 @@ function localStore(): Storage | null {
   }
 }
 
-type View = 'hidden' | 'asking' | 'working' | 'on' | 'denied' | 'failed';
+type View = 'hidden' | 'homeScreen' | 'asking' | 'working' | 'on' | 'denied' | 'failed';
 
 export function PushOffer({
   locale,
@@ -82,7 +86,19 @@ export function PushOffer({
           now,
         );
       }
-      if (intent.current === null || !pushSupported()) return;
+      if (intent.current === null) return;
+      if (!pushSupported()) {
+        const facts = {
+          wouldHelp: homeScreenWouldHelp(),
+          dismissed: isDismissed(localStore(), now),
+        };
+        // Every other browser without push stops here, before the server is asked.
+        if (!shouldShowHomeScreen({ ...facts, deploymentHasPush: true })) return;
+        const deploymentHasPush = (await pushOfferKeyAction()) !== null;
+        if (shouldShowHomeScreen({ ...facts, deploymentHasPush }) && !cancelled)
+          setView('homeScreen');
+        return;
+      }
       // No service worker, no push: the offer would promise what the device cannot do.
       const registration = await navigator.serviceWorker.getRegistration();
       if (registration === undefined) return;
@@ -136,6 +152,26 @@ export function PushOffer({
 
   return (
     <>
+      {view === 'homeScreen' && (
+        <div
+          className="flex flex-col gap-2 rounded border border-default bg-surface px-3 py-2 text-sm"
+          data-testid="push-offer-home-screen"
+        >
+          <p className="font-semibold">
+            <MessageText message={question} />
+          </p>
+          <HomeScreenSteps messages={messages} />
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={decline}
+            className="w-fit"
+            data-testid="push-offer-got-it"
+          >
+            <MessageText message={messages['homeScreen.gotIt']} />
+          </Button>
+        </div>
+      )}
       {(view === 'asking' || view === 'working') && (
         <div
           className="flex flex-col gap-2 rounded border border-default bg-surface px-3 py-2 text-sm"
