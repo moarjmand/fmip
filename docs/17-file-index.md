@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3600), grouped by folder, with one line on
+Every file in the repository (3603), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -50,7 +50,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/backtest`](#appsapibacktest) — 22
 - [`apps/api/scripts`](#appsapiscripts) — 3
 - [`apps/api/src`](#appsapisrc) — 21
-- [`apps/api/src/cli`](#appsapisrccli) — 16
+- [`apps/api/src/cli`](#appsapisrccli) — 17
 - [`apps/api/src/database`](#appsapisrcdatabase) — 15
 - [`apps/api/src/modules/activity`](#appsapisrcmodulesactivity) — 4
 - [`apps/api/src/modules/activity/internal`](#appsapisrcmodulesactivityinternal) — 3
@@ -86,7 +86,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/console-site/internal`](#appsapisrcmodulesconsole-siteinternal) — 4
 - [`apps/api/src/modules/conversations`](#appsapisrcmodulesconversations) — 11
 - [`apps/api/src/modules/conversations/internal`](#appsapisrcmodulesconversationsinternal) — 2
-- [`apps/api/src/modules/crew`](#appsapisrcmodulescrew) — 11
+- [`apps/api/src/modules/crew`](#appsapisrcmodulescrew) — 13
 - [`apps/api/src/modules/crew/internal`](#appsapisrcmodulescrewinternal) — 17
 - [`apps/api/src/modules/crew/internal/acts`](#appsapisrcmodulescrewinternalacts) — 12
 - [`apps/api/src/modules/data-quality`](#appsapisrcmodulesdata-quality) — 6
@@ -842,6 +842,7 @@ machine, `docs/18-handover.md`.
 | `agents-console.ts` | — |
 | `backfill.spec.ts` | T-502: the season backfill from the server's terminal names an administrator and a reason, exactly as the admin page asks for them, before anything runs. |
 | `backfill.ts` | The season backfill (T-030) from a terminal on the server (T-502). docker compose run --rm -T api node dist/cli/backfill.js \ --by you@your-domain --reason "six new leagues added" `--season 2025/26` reads that season in… |
+| `crew-words-trial.ts` | How well a language model writes for the crew (T-2470, D-658 point 5). docker compose run --rm -T api node dist/cli/crew-words-trial.js run > a.json docker compose run --rm -T -e INTELLIGENCE_MODEL=... api node dist/cli… |
 | `incident.ts` | Incident switches without a deploy (T-2016, D-488), from a terminal on the server -- no `.env` edit, no rollout: docker compose exec -T api node dist/cli/incident.js status ... pause --switch chat\|panel --by <admin user… |
 | `leave.spec.ts` | A pipe that takes its time: each chunk is handed over a tick later. |
 | `leave.ts` | Leaving a command-line tool once what it printed has been handed over (T-1754). |
@@ -1290,6 +1291,8 @@ machine, `docs/18-handover.md`.
 | `crew-removal.service.ts` | What people gave to the crew's things, which goes with them. |
 | `crew-scheduler.service.ts` | The crew's queue and worker (T-2461, D-658): one worker, one act at a time. |
 | `crew-talk.http.spec.ts` | What the crew writes beside a match (T-2458, D-658), through the whole site: with whom it speaks, when it holds its tongue, and that a shut door is shut. |
+| `crew-trial.spec.ts` | The trial of a language model for the crew (T-2470): the same sixty for each, and a sheet that names nobody. |
+| `crew-trial.ts` | How well a language model writes for the crew, measured (T-2470, D-658 point 5): sixty fixed tasks, thirty in each language, asked with the crew's own prompt, held to its own gate and given its own second try, so that t… |
 | `crew.http.spec.ts` | Acting as a member from inside the server (T-2454, D-658): a session only for the crew, a request like any member's, and what came of it written once. |
 | `crew.module.ts` | The crew's boundary (D-658). It knows who its members are and what they did, and reaches everything else as a member does, by asking the site: no other module is imported for what the crew does, and none learns that it… |
 | `crew.service.ts` | What the choices of every day are drawn from: another word, and all of them fall otherwise. |
