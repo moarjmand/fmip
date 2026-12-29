@@ -144,6 +144,8 @@ export class PostgresAccountDeletionStore {
     // Picks saved before the address was confirmed (T-1740, D-361): none is a
     // prediction, so none is needed by a settlement or a rating.
     await q(`DELETE FROM pending_pick WHERE user_id = $1`);
+    // The robots may no longer talk with this account (D-658 point 6).
+    await q(`DELETE FROM crew_contact WHERE member_id = $1`);
 
     // 5. The social graph, both directions.
     await q(`DELETE FROM member_follow WHERE follower_id = $1 OR followed_id = $1`);
@@ -152,14 +154,16 @@ export class PostgresAccountDeletionStore {
     await q(`DELETE FROM user_block WHERE blocker_id = $1 OR blocked_id = $1`);
 
     // 6. Groups (D-057: exactly one owner). Each group this member owns goes
-    //    to its longest-standing moderator, else its longest-standing member;
-    //    a group with nobody else in it is deleted, or -- when a conversation
+    //    to its longest-standing moderator, else its longest-standing member,
+    //    of people alone (D-658: no robot is left to run people's group);
+    //    a group with no other person in it is deleted, or -- when a conversation
     //    in it holds messages, which are never deleted -- closed: made
     //    invite-only with the tombstone as its nominal owner, so nobody can
     //    find it or get in, and what former members wrote is kept.
     const owned = await client.query<{ group_id: string; heir: string | null; spoken: boolean }>(
       `SELECT gm.group_id,
               (SELECT other.user_id FROM group_member other
+                JOIN person_account p ON p.id = other.user_id
                 WHERE other.group_id = gm.group_id AND other.user_id <> $1
                 ORDER BY (other.role = 'moderator') DESC, other.joined_at, other.user_id
                 LIMIT 1) AS heir,

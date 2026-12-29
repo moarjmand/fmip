@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import type { FastifyInstance } from 'fastify';
 import { CREW_USER_AGENT, IdentityService, SESSION_COOKIE } from '../../identity/identity.service';
@@ -6,6 +6,12 @@ import { CrewJournalStore } from './journal-store';
 
 /** Longer than any member would wait. */
 const PATIENCE_MS = 15_000;
+
+/** How long an unanswered request may still go on before its act is given up. */
+const SETTLE_MS = 60_000;
+
+/** Where none of the crew has any business, whatever an act asks (D-658 point 2). */
+const CLOSED = /^\/(?:auth|admin|console)(?:\/|$)/;
 
 /** One request to the site's own routes, by the template the site knows it by. */
 export interface CrewRequest {
@@ -40,8 +46,11 @@ export function urlOf({ route, params = {}, query = {} }: CrewRequest): string {
   const path = route.slice(route.indexOf(' ') + 1).replace(/:([a-z_]+)/gi, (_, name: string) => {
     const value = params[name];
     if (value === undefined || value === '') throw new Error(`${route} without its ${name}`);
+    // The one part of an address that is not itself: it would lead to another route.
+    if (/^\.{1,2}$/.test(value)) throw new Error(`${route} with "${value}" for its ${name}`);
     return encodeURIComponent(value);
   });
+  if (CLOSED.test(path)) throw new Error(`${route} is closed to the crew`);
   const search = new URLSearchParams(query).toString();
   return search === '' ? path : `${path}?${search}`;
 }
@@ -56,6 +65,8 @@ export function urlOf({ route, params = {}, query = {} }: CrewRequest): string {
  */
 @Injectable()
 export class CrewCaller {
+  private readonly logger = new Logger(CrewCaller.name);
+
   constructor(
     private readonly host: HttpAdapterHost,
     private readonly identity: IdentityService,
@@ -69,38 +80,52 @@ export class CrewCaller {
   ): Promise<T> {
     const session = await this.identity.startCrewSession(member.user_id);
     if (session === null) throw new CrewStoppedError(member.name);
+    const asked = new Set<Promise<unknown>>();
     try {
       return await work(async (request) => {
         if (!(await this.journal.acts(member.name))) throw new CrewStoppedError(member.name);
-        return this.ask(request, session, member.id);
+        return this.ask(request, session, member.id, asked);
       });
     } finally {
-      await this.identity.logout(session);
+      // One that was given up on goes on in the server: the act ends after it, so
+      // that nothing is written in its name once it is said to have ended.
+      await settled(asked);
+      // Its session ends by itself within the hour; what it did is done either way.
+      await this.identity
+        .logout(session)
+        .catch((error: unknown) =>
+          this.logger.warn(`the session of ${member.name} stays open: ${String(error)}`),
+        );
     }
   }
 
-  private async ask(request: CrewRequest, session: string, id: string): Promise<CrewAnswer> {
+  private async ask(
+    request: CrewRequest,
+    session: string,
+    id: string,
+    asked: Set<Promise<unknown>>,
+  ): Promise<CrewAnswer> {
     const server = this.host.httpAdapter.getInstance<FastifyInstance>();
     const method = request.route.slice(0, request.route.indexOf(' ')) as 'GET';
     const started = performance.now();
+    const url = urlOf(request);
     let timer: NodeJS.Timeout | undefined;
     const late = new Promise<never>((_, reject) => {
       timer = setTimeout(() => reject(new CrewUnansweredError(request.route)), PATIENCE_MS);
     });
     try {
-      const answer = await Promise.race([
-        server.inject({
-          method,
-          url: urlOf(request),
-          headers: {
-            cookie: `${SESSION_COOKIE}=${encodeURIComponent(session)}`,
-            'user-agent': CREW_USER_AGENT,
-            'x-request-id': `crew-${id}`,
-          },
-          ...(request.body === undefined ? {} : { payload: request.body }),
-        }),
-        late,
-      ]);
+      const sent = server.inject({
+        method,
+        url,
+        headers: {
+          cookie: `${SESSION_COOKIE}=${encodeURIComponent(session)}`,
+          'user-agent': CREW_USER_AGENT,
+          'x-request-id': `crew-${id}`,
+        },
+        ...(request.body === undefined ? {} : { payload: request.body }),
+      });
+      asked.add(sent);
+      const answer = await Promise.race([sent, late]);
       return {
         status: answer.statusCode,
         body: read(answer.body),
@@ -110,6 +135,18 @@ export class CrewCaller {
       clearTimeout(timer);
     }
   }
+}
+
+/** When all of these have ended, or after a minute. */
+async function settled(asked: ReadonlySet<Promise<unknown>>): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+  await Promise.race([
+    Promise.allSettled(asked),
+    new Promise((resolve) => {
+      timer = setTimeout(resolve, SETTLE_MS);
+    }),
+  ]);
+  clearTimeout(timer);
 }
 
 function read(body: string): unknown {

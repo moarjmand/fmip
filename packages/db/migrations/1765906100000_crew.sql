@@ -103,7 +103,8 @@ CREATE TABLE crew_action (
   -- What it made, by id, and whether a second look found it.
   made            jsonb,
   seen            boolean,
-  -- Its own words, and what wrote them.
+  -- Its own words, and what wrote them. When they go, what it was about and
+  -- what it made may go with them: those are ids of members too.
   said            text,
   said_gone_at    timestamptz,
   model           text,
@@ -145,7 +146,7 @@ CREATE INDEX crew_action_open_idx ON crew_action (planned_for) WHERE status IN (
 CREATE INDEX crew_action_day_idx ON crew_action (day, planned_for);
 
 COMMENT ON TABLE crew_action IS
-  'What each of the crew plans and what came of it (T-2451, D-658). The plan is fixed; once ended, only its own words may be taken out. Never a member''s words.';
+  'What each of the crew plans and what came of it (T-2451, D-658). The plan is fixed; once ended, only its own words, and with them what it was about and what it made, may be taken out. Never a member''s words.';
 
 CREATE FUNCTION refuse_crew_action_change() RETURNS trigger
   LANGUAGE plpgsql AS $$
@@ -163,8 +164,10 @@ BEGIN
         RETURN NEW;
       END IF;
     ELSIF NEW.said IS NULL AND NEW.said_gone_at IS NOT NULL
-          AND to_jsonb(OLD) - ARRAY['said', 'said_gone_at']
-              = to_jsonb(NEW) - ARRAY['said', 'said_gone_at'] THEN
+          AND (NEW.target = OLD.target OR NEW.target = '{}')
+          AND (NEW.made IS NOT DISTINCT FROM OLD.made OR NEW.made IS NULL)
+          AND to_jsonb(OLD) - ARRAY['said', 'said_gone_at', 'target', 'made']
+              = to_jsonb(NEW) - ARRAY['said', 'said_gone_at', 'target', 'made'] THEN
       RETURN NEW;
     END IF;
   END IF;
@@ -174,7 +177,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION refuse_crew_action_change() IS
-  'crew_action: the plan never changes, an ended act loses only its own words, no row is deleted (T-2451).';
+  'crew_action: the plan never changes, an ended act loses only its words and the ids it names, no row is deleted (T-2451).';
 
 CREATE TRIGGER crew_persona_immutable
   BEFORE UPDATE OR DELETE ON crew_persona FOR EACH ROW EXECUTE FUNCTION refuse_change();

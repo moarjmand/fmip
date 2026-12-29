@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3554), grouped by folder, with one line on
+Every file in the repository (3555), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -85,7 +85,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/conversations`](#appsapisrcmodulesconversations) — 11
 - [`apps/api/src/modules/conversations/internal`](#appsapisrcmodulesconversationsinternal) — 2
 - [`apps/api/src/modules/crew`](#appsapisrcmodulescrew) — 6
-- [`apps/api/src/modules/crew/internal`](#appsapisrcmodulescrewinternal) — 14
+- [`apps/api/src/modules/crew/internal`](#appsapisrcmodulescrewinternal) — 15
 - [`apps/api/src/modules/crew/internal/acts`](#appsapisrcmodulescrewinternalacts) — 10
 - [`apps/api/src/modules/data-quality`](#appsapisrcmodulesdata-quality) — 6
 - [`apps/api/src/modules/data-quality/internal`](#appsapisrcmodulesdata-qualityinternal) — 3
@@ -1265,6 +1265,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `caller.spec.ts` | What the security review of the crew's session asked for (T-2454, D-658): no address leads out of its route, an act ends after everything it asked, and a session that could not be closed does not undo what was done. |
 | `caller.ts` | Longer than any member would wait. |
 | `journal-store.ts` | An act of the plan, taken: its row says `running`, and nobody else takes it. |
 | `moment.ts` | One thing a member does: what it asks, and what it makes of the answer. |
