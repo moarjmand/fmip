@@ -38,6 +38,8 @@ const AGAIN: Record<WordsRefusal, string> = {
   claims_a_life: 'it claimed to have seen, been or lived something',
   beyond_our_facts: 'it spoke of injuries, bans or referees',
   insult: 'it was insulting',
+  harmful: 'it spoke of harm or of sex',
+  asks_for_private: 'it asked for something private or for a talk elsewhere',
   link_or_address: 'it had a link, a number to call or a handle',
   speaks_as_a_tool: 'it spoke about being asked to write',
   repeats_itself: 'it was close to something already said',
