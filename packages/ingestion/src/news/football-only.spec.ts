@@ -98,6 +98,27 @@ describe('persianOtherSportHeadline', () => {
     ).toBe(true);
   });
 
+  it('names the other leagues of a football club, and a player by his sport (T-2438)', () => {
+    for (const headline of [
+      'پایان هفته دوم لیگ وزنه‌برداری با صدرنشینی سپاهان اصفهان',
+      'آغاز سی‌امین دوره لیگ دوومیدانی مردان؛ دو استقلالی اول شدند',
+      'تبرئه ۲ دوومیدانی‌کار ایرانی با رای دادگاه عالی کره جنوبی',
+      'شرایط اعزام وزنه‌برداران به جهانی چین از زبان سرمربی تیم ملی',
+      'بازدید پورسلمان از اردوی تیم ملی پاراشمشیربازی',
+      'بسکتبالیست کردستانی: حمایت مالی، شرط بازگشت تیم‌های استان به سطح اول کشور است',
+      'پانزدهمین دوره مسابقات لیگ برتر هاکی بانوان کشور',
+      'انتخابات کمیته ملی المپیک؛ مجمع برای المپیک به چه کسانی اعتماد می‌کند؟',
+    ])
+      expect(persianOtherSportHeadline(headline), headline).toBe(true);
+    // A football show's joke, and a wrestler's way to celebrate a goal.
+    for (const headline of [
+      'ویدیو| کنایه‌های رگباری میثاقی به استقلال: اینجا کاناداست که تیم هاکی روی یخ دارید؟!',
+      'محمدی: به سبک کشتی‌گیران گیله‌مردی خوشحالی کردم',
+      'ورود تاج به ماجرای تیم امید؛ نساجی قول همکاری داد',
+    ])
+      expect(persianOtherSportHeadline(headline), headline).toBe(false);
+  });
+
   it('leaves football’s words that contain one alone', () => {
     expect(
       persianOtherSportHeadline('ویدیو| خلاصه بازی ناپولی ۴ - بوده گلیمت ۳/ فوتبال بسکتبالی جذاب'),
@@ -332,14 +353,14 @@ describe('notFootballOf', () => {
     expect(notFootballOf(broad('رونمایی از ۶ نامزد انتخابات فدراسیون تیراندازی'))).toBe(
       'not_football_section',
     );
-    // Filed to Esteghlal, but its own words name athletics.
+    // Filed to Esteghlal, but its headline names athletics (T-2438).
     expect(
       notFootballOf(
         broad('پایان مرحله دوم لیگ دوومیدانی با صدرنشینی مردان و بانوان استقلال', {
           filedTo: ['team'],
         }),
       ),
-    ).toBe('not_football_section');
+    ).toBe('other_sport_event');
   });
 
   it('keeps D-290’s rule for the football feeds and D-321’s for a search', () => {

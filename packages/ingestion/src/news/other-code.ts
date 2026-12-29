@@ -260,6 +260,8 @@ export const OTHER_CODE_RULES: readonly OtherCodeRule[] = [
         'gridiron',
         'college football',
         'high school football',
+        // A college player held out a year (T-2438); no other sport we carry says it so.
+        'redshirt(ed)? (freshman|sophomore|junior|senior)',
         'hs football',
         'flag football',
         'friday night football',
