@@ -24,6 +24,7 @@ export {
   type RankableFixture,
   compareByFavourites,
   favouriteRank,
+  ownPlace,
 } from './internal/favourite-order';
 
 /**
@@ -262,6 +263,11 @@ export class ProfileService {
   /** Whether anything was removed. */
   unfollow(userId: string, type: FollowedEntityType, entityId: string): Promise<boolean> {
     return this.following.remove(userId, type, entityId);
+  }
+
+  /** The member's own order of leagues (T-2423); false when one of them is not a competition they follow. */
+  setCompetitionOrder(userId: string, competitionIds: readonly string[]): Promise<boolean> {
+    return this.following.setCompetitionOrder(userId, competitionIds);
   }
 
   /** For personalised views (the scores API, T-030): the id sets `compareByFavourites` ranks with. */
