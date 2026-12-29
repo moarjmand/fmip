@@ -24,6 +24,11 @@
     "source": "corner",
     "locked": false
   },
+  "term.derby": {
+    "kind": "term",
+    "source": "derby",
+    "locked": false
+  },
   "term.extra-time": {
     "kind": "term",
     "source": "extra time",

@@ -113,7 +113,9 @@ describe('what the robots say (T-2468)', () => {
 
   it('sends to the whole report when a part is not under its heading, and never says it is empty', () => {
     const bold = text(draw(snapshot('# x\n\n- **«به چه مشکلی خوردند»**: پیوستن رد می‌شود.')));
-    expect(bold).toContain('بخش‌های «به چه مشکلی خوردند» و «چه پیشنهادی دارند» در این گزارش پیدا نشد');
+    expect(bold).toContain(
+      'بخش‌های «به چه مشکلی خوردند» و «چه پیشنهادی دارند» در این گزارش پیدا نشد',
+    );
     expect(bold).not.toContain('نیامده است');
     const one = text(draw(snapshot('# x\n\n## چه پیشنهادی دارند\nدلیلش را بنویسند.')));
     expect(one).toContain('بخش «به چه مشکلی خوردند» در این گزارش پیدا نشد');
