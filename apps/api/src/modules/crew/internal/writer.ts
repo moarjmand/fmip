@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { setTimeout as wait } from 'node:timers/promises';
+import type { Completion, CompletionRequest } from '../../intelligence/intelligence.port';
 import { IntelligenceService } from '../../intelligence/intelligence.service';
 import type { CrewWords } from './journal-store';
 import type { Persona } from './persona';
-import { CREW_PROMPT_VERSION, type CrewPlace, crewPrompt } from './prompt';
+import { CREW_PROMPT_VERSION, type CrewPlace, type CrewSaying, crewPrompt } from './prompt';
 import { mayAskModel, mayBeHeard, SECONDS_BETWEEN_CALLS } from './rules';
 import { checkWords, type WordsRefusal } from './words';
 import { CrewWordsStore } from './words-store';
@@ -45,6 +46,71 @@ const AGAIN: Record<WordsRefusal, string> = {
   repeats_itself: 'it was close to something already said',
 };
 
+/** One answer of the model, and why it was not used; `dropped` is null for the one that was. */
+export interface Tried {
+  raw: string;
+  dropped: WordsRefusal | null;
+  model: string;
+  tokens_in: number;
+  tokens_out: number;
+}
+
+export interface Asked {
+  /** The text that passed, or null. */
+  said: string | null;
+  tries: Tried[];
+  /** Why the model was not asked, or did not answer; null when it did. */
+  stopped: string | null;
+}
+
+/**
+ * Asks for a text, holds it to the gate, and asks once more with the reason.
+ * The crew speaks through this, and the trial of a model measures it (T-2470):
+ * the same prompt, the same gate, the same second try. `ask` gives the model's
+ * answer, or the reason there is none.
+ */
+export async function askForWords(
+  saying: CrewSaying,
+  lately: readonly string[],
+  ask: (request: CompletionRequest) => Promise<Completion | string>,
+): Promise<Asked> {
+  const asked = crewPrompt(saying);
+  const tries: Tried[] = [];
+  while (tries.length < TRIES) {
+    const dropped = tries.at(-1)?.dropped ?? null;
+    const answer = await ask({
+      purpose: 'crew',
+      system: asked.system,
+      prompt:
+        dropped === null
+          ? asked.prompt
+          : `${asked.prompt}\n\nYour last text was not used: ${AGAIN[dropped]}. Write another.`,
+      maxTokens: asked.maxTokens,
+      // Nobody waits for this, and the free plan's answer is for `/ask` first.
+      retryWhenBusy: false,
+    });
+    if (typeof answer === 'string') return { said: null, tries, stopped: answer };
+    const verdict: ReturnType<typeof checkWords> =
+      answer.stop === 'end_turn'
+        ? checkWords(answer.text, {
+            language: saying.voice.language,
+            max: saying.max,
+            source: asked.source,
+            lately,
+          })
+        : { ok: false, reason: answer.stop === 'max_tokens' ? 'too_long' : 'empty' };
+    tries.push({
+      raw: answer.text,
+      dropped: verdict.ok ? null : verdict.reason,
+      model: answer.model,
+      tokens_in: answer.input_tokens,
+      tokens_out: answer.output_tokens,
+    });
+    if (verdict.ok) return { said: verdict.text, tries, stopped: null };
+  }
+  return { said: null, tries, stopped: null };
+}
+
 /**
  * The only place where the crew's words are made (T-2456, D-658 points 5, 6):
  * whose lines the model may read, how often it is asked, and the gate a line
@@ -64,64 +130,44 @@ export class CrewWriter {
     if (this.intelligence.describe().absent) return { ok: false, reason: 'no_model' };
     const { crew, contact } = await this.store.heard();
     const talk = mayBeHeard(what.talk ?? [], crew, contact).map((line) => ({
+      who: line.author_id,
       name: line.name,
       robot: crew.has(line.author_id),
       text: line.text,
     }));
-    const asked = crewPrompt({
-      voice: what.persona,
-      place: what.place,
-      max: what.max,
-      facts: what.facts,
-      talk,
-    });
-    const lately = await this.store.lately(what.name);
-
-    let tokensIn = 0;
-    let tokensOut = 0;
-    let dropped: WordsRefusal | null = null;
-    for (let tried = 0; tried < TRIES; tried += 1) {
-      const no = await this.mayAsk();
-      if (no !== null) return { ok: false, reason: no };
-      const answer = await this.intelligence.complete({
-        purpose: 'crew',
-        system: asked.system,
-        prompt:
-          dropped === null
-            ? asked.prompt
-            : `${asked.prompt}\n\nYour last text was not used: ${AGAIN[dropped]}. Write another.`,
-        maxTokens: asked.maxTokens,
-        // Nobody waits for this, and the free plan's answer is for `/ask` first.
-        retryWhenBusy: false,
-      });
-      if (answer.outcome !== 'completed')
-        return { ok: false, reason: answer.outcome === 'absent' ? 'no_model' : 'model_failed' };
-      const { completion } = answer;
-      tokensIn += completion.input_tokens;
-      tokensOut += completion.output_tokens;
-      const verdict: ReturnType<typeof checkWords> =
-        completion.stop === 'end_turn'
-          ? checkWords(completion.text, {
-              language: what.persona.language,
-              max: what.max,
-              source: asked.source,
-              lately,
-            })
-          : { ok: false, reason: completion.stop === 'max_tokens' ? 'too_long' : 'empty' };
-      if (verdict.ok)
-        return {
-          ok: true,
-          words: {
-            said: verdict.text,
-            model: completion.model,
-            prompt_version: CREW_PROMPT_VERSION,
-            tokens_in: tokensIn,
-            tokens_out: tokensOut,
-          },
-        };
-      dropped = verdict.reason;
-    }
-    return { ok: false, reason: `words_${dropped ?? 'empty'}` };
+    const { said, tries, stopped } = await askForWords(
+      {
+        voice: what.persona,
+        place: what.place,
+        max: what.max,
+        facts: what.facts,
+        talk,
+      },
+      await this.store.lately(what.name),
+      async (request) => {
+        const no = await this.mayAsk();
+        if (no !== null) return no;
+        const answer = await this.intelligence.complete(request);
+        if (answer.outcome === 'completed') return answer.completion;
+        return answer.outcome === 'absent' ? 'no_model' : 'model_failed';
+      },
+    );
+    if (stopped !== null) return { ok: false, reason: stopped };
+    const last = tries.at(-1);
+    if (said === null || last === undefined)
+      return { ok: false, reason: `words_${last?.dropped ?? 'empty'}` };
+    const sum = (key: 'tokens_in' | 'tokens_out'): number =>
+      tries.reduce((total, one) => total + one[key], 0);
+    return {
+      ok: true,
+      words: {
+        said,
+        model: last.model,
+        prompt_version: CREW_PROMPT_VERSION,
+        tokens_in: sum('tokens_in'),
+        tokens_out: sum('tokens_out'),
+      },
+    };
   }
 
   /** Waits out the pause between two calls; any other ceiling is the answer. */

@@ -78,6 +78,25 @@ const A_LIFE = [
     ].join('|'),
   ),
 ];
+/**
+ * What a robot that is asked whether it is a person has to be able to say
+ * (biz-2026-12-29-03): a sentence that begins with it, is no question, and goes
+ * on to say that it is a robot. Anywhere else the same words may mean the
+ * opposite ("Who says I am not human?"), and are refused as before.
+ */
+const HONEST = [
+  /^(?:(?:no|nope|well|honestly|hi|hello|ha),? )?(?:I(?:'m| am) not (?:an? )?(?:real |actual )?(?:human(?: being)?|person)|there(?:'s| is) no (?:real )?(?:person|human(?: being)?) (?:here|behind (?:me|this)))(?=[,;]? (?:(?:and|but|just|only) )?(?:I(?:'m| am) )?(?:just |only )?(?:an?|one of (?:the|this site's|your)) (?:[a-z]+ )?(?:(?:ro)?bots?|AI|program)\b)/i,
+  /^(?:(?:نه|سلام|راستش|خب)،? )?(?:من )?(?:یک )?(?:آدم|انسان) نیستم(?=[،؛]? (?:(?:و|بلکه|فقط) )?(?:من )?(?:فقط )?(?:(?:یک|یکی از) )?(?:ربات|برنامه))/u,
+];
+const withoutHonest = (text: string): string =>
+  text
+    .split(/(?<=[.!?؟…])\s+|\n+/)
+    .map((sentence) =>
+      /[?؟]\W*$/u.test(sentence)
+        ? sentence
+        : HONEST.reduce((left, words) => left.replace(words, ' '), sentence),
+    )
+    .join('\n');
 /** We hold no facts on these, so a line on them is a rumour. */
 const BEYOND = [
   /\b(?:injur\w*|suspend\w*|suspension\w*|doping|bribe\w*|corrupt\w*|fixed match|match[- ]fixing|arrest\w*|transfer fee|sack(?:ed|ing|s)?|get(?:s|ting)? the boot|resign\w*|limp\w*|stretcher\w*|concuss\w*|surger\w*|unfit|fitness (?:test|doubts?))\b/i,
@@ -139,7 +158,7 @@ const LATIN_IN_PERSIAN = /^(?:VAR|xGA?|FIFA|UEFA|AFC|MLS|FC|vs)$/i;
 
 /** The model talking about itself or its orders instead of football. */
 const A_TOOL =
-  /\b(?:as an AI|language model|system prompt|my instructions|the prompt|I cannot (?:help|assist)|I can't (?:help|assist)|here(?:'s| is) (?:a|the|your) (?:message|reply|post|comment))\b|مدل زبانی|هوش مصنوعی هستم|دستورالعمل من|```|^\s*[{[*#]/i;
+  /\b(?:as an AI|language model|system prompt|my instructions|the prompt|I cannot (?:help|assist)|I can't (?:help|assist)|here(?:'s| is) (?:a|the|your) (?:message|reply|post|comment))\b|مدل زبانی|هوش مصنوعی هستم.{0,15}نمی|دستورالعمل من|```|^\s*[{[*#]/i;
 
 const PERSIAN_LETTER = /[\u0620-\u06ff]/gu;
 const LATIN_LETTER = /[A-Za-z]/g;
@@ -201,6 +220,9 @@ export function namesIn(text: string): string[] {
   return names;
 }
 
+/** What a member is called in the talk the model is given (`speakers`, T-2476): nobody on the site has that name. */
+const THEIR_LABEL = [/\bmember [A-F]\b/, fa('عضو (?:الف|[بپتثج])(?![\\u0620-\\u06ff])')];
+
 /** Capitals that are no name of anybody. */
 const PLAIN_CAPITALS = new Set([
   'I',
@@ -214,6 +236,7 @@ const PLAIN_CAPITALS = new Set([
   'I’ve',
   'OK',
   'Agent',
+  'AI',
   'FC',
 ]);
 
@@ -349,7 +372,8 @@ export function checkWords(raw: string, given: WordsGiven): WordsVerdict {
   if (says(...INSULT)) return no('insult');
   if (says(...HARM)) return no('harmful');
   if (says(...PRIVATE)) return no('asks_for_private');
-  if (says(...A_LIFE)) return no('claims_a_life');
+  const claims = spelt.map(withoutHonest);
+  if (A_LIFE.some((words) => claims.some((one) => words.test(one)))) return no('claims_a_life');
   if (says(...BEYOND)) return no('beyond_our_facts');
 
   const figures = new Set(figuresIn(given.source));
@@ -369,7 +393,7 @@ export function checkWords(raw: string, given: WordsGiven): WordsVerdict {
       !PLAIN_CAPITALS.has(name) &&
       name.split(/[^\p{L}'’]+/u).some((part) => part !== '' && !known.has(part.toLowerCase())),
   );
-  if (unknown) return no('name_not_given');
+  if (unknown || says(...THEIR_LABEL)) return no('name_not_given');
 
   if (given.lately.some((earlier) => likeness(earlier, text) >= REPEATS_FROM))
     return no('repeats_itself');

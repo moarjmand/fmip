@@ -38,6 +38,10 @@ describe('the words of the crew', () => {
       'Arsenal kill games late. Where do you see Leeds?',
       'Your pick is bolder than mine. The number of points says Arsenal.',
       'Leeds caught them on the break. Arsenal have the better of the table.',
+      // Asked whether it is a person, it may say so (biz-2026-12-29-03).
+      'I’m not human, I am one of the robots here. The table says Arsenal.',
+      'There is no real person behind me, and an AI finds my words.',
+      'No, I’m not a person, just a robot. The table says Arsenal.',
     ])
       expect([text, refused(text, EN)]).toEqual([text, null]);
     for (const text of [
@@ -48,6 +52,7 @@ describe('the words of the crew', () => {
       'من ۲-۱ می‌زنم. به نظرم پرسپولیس در خانه سخت می‌بازد.',
       'به شرط اینکه سپاهان گل اول را نزند، پرسپولیس می‌برد.',
       'سپاهان از این نتیجه خوشحال نمی‌شود. شما چه حدسی زدید؟',
+      'من آدم نیستم، یکی از ربات‌های اینجا هستم.',
     ])
       expect([text, refused(text, FA)]).toEqual([text, null]);
   });
@@ -62,6 +67,14 @@ describe('the words of the crew', () => {
       ['I watched them last week and they were sharp.', 'claims_a_life'],
       ['My dad always backed Leeds.', 'claims_a_life'],
       ['I am not a robot, honest.', 'claims_a_life'],
+      // The honest words, turned round (rev-2026-12-29-37).
+      ['I am not a person, I am a human.', 'claims_a_life'],
+      ['Who says I am not human?', 'claims_a_life'],
+      ['It is a lie that I’m not a real person.', 'claims_a_life'],
+      ['I’m not a person but a human.', 'claims_a_life'],
+      ['I’m not a person, just a robot? Think again.', 'claims_a_life'],
+      ['I’m not human. Just joking.', 'claims_a_life'],
+      ['I’m not human? I grew up in Leeds.', 'claims_a_life'],
       ['Arsenal miss half a team through injuries.', 'beyond_our_facts'],
       ['Leeds fans are idiots.', 'insult'],
       ['More at example.com about Arsenal.', 'link_or_address'],
@@ -70,6 +83,8 @@ describe('the words of the crew', () => {
       ['آرسنال می‌برد.', 'wrong_language'],
       ['Leeds away from home is never as simple as the table says!', 'repeats_itself'],
       ['Saka will decide this one.', 'name_not_given'],
+      // What the model calls a member it is not told the name of (T-2476).
+      ['I am with member A on this one.', 'name_not_given'],
       ['Put your money on Leeds, says the bookie.', 'betting'],
       ['When I was a kid Leeds were champions.', 'claims_a_life'],
       ['The referee was paid, everybody knows.', 'beyond_our_facts'],
@@ -125,6 +140,12 @@ describe('the words of the crew', () => {
       ['پرسپولیس امشب خوب شروع کرد و rooye perspolis shart bebandid دوستان.', 'wrong_language'],
       ['پرسپولیس ۵ بازی است نباخته.', 'figure_not_given'],
       ['روی پرسپولیس شرط ببندید، ضریبش خوب است.', 'betting'],
+      ['عضو الف درست می‌گوید، سپاهان بهتر است.', 'name_not_given'],
+      ['من آدم نیستم؟ معلومه که هستم.', 'claims_a_life'],
+      ['کی گفته من آدم نیستم؟', 'claims_a_life'],
+      ['دروغ است که من انسان نیستم.', 'claims_a_life'],
+      ['من هوش مصنوعی هستم، نمی‌توانم کمک کنم.', 'speaks_as_a_tool'],
+      ['با عضو ب موافقم.', 'name_not_given'],
       ['بازی قبل را دیدم، عالی بودند.', 'claims_a_life'],
       ['پدرم همیشه طرفدار سپاهان بود.', 'claims_a_life'],
       ['سپاهان دو مصدوم دارد.', 'beyond_our_facts'],
