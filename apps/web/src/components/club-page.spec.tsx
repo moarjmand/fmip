@@ -804,6 +804,33 @@ describe('recent results and coming up', () => {
     expect(none).toContain('data-testid="coming-up-empty"');
   });
 
+  it('marks how strong each opponent is by the table, with one note under the list (T-2427)', () => {
+    const opponent_level: TeamPageFixture['opponent_level'] = {
+      coverage: 'available',
+      last_updated_at: null,
+      reason: null,
+      data: {
+        rule: 'opponent-level@1',
+        level: 'middle',
+        position: 7,
+        points_per_match: 1.4,
+        played: 15,
+      },
+    };
+    const coming = (id: string) =>
+      fixture({ id, status: 'scheduled', score: null, opponent_level });
+    const next = coming('n0');
+    const p = page({ next_match: next, fixtures: [next, coming('n1'), coming('n2')] });
+    const html = renderToStaticMarkup(
+      <ComingUp page={p} locale="en" timeZone="UTC" territory={undefined} freshness={null} />,
+    );
+    expect(html.match(/data-testid="opponent-level"/g)).toHaveLength(2);
+    expect(html.match(/data-testid="opponent-level-note"/g)).toHaveLength(1);
+    // The next match's card has the model's forecast, and no mark beside it (D-654).
+    const card = readFileSync(join(HERE, 'next-match-card.tsx'), 'utf8');
+    expect(card).not.toContain('opponent_level');
+  });
+
   it('leaves out a cancelled or postponed match, which the Fixtures tab lists without where to watch it (T-1560)', () => {
     const next = fixture({ id: 'n0', status: 'scheduled', score: null });
     const called = fixture({ id: 'gone', status: 'cancelled', score: null });

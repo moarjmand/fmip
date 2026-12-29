@@ -13425,6 +13425,57 @@
     "text": "",
     "status": "untranslated"
   },
+  "opponentLevel.harder": {
+    "source": "Harder",
+    "text": "",
+    "status": "untranslated"
+  },
+  "opponentLevel.middle": {
+    "source": "Average",
+    "text": "",
+    "status": "untranslated"
+  },
+  "opponentLevel.easier": {
+    "source": "Easier",
+    "text": "",
+    "status": "untranslated"
+  },
+  "opponentLevel.place": {
+    "source": {
+      "type": "ordinal",
+      "one": "{count}st in the table",
+      "two": "{count}nd in the table",
+      "few": "{count}rd in the table",
+      "other": "{count}th in the table"
+    },
+    "forms": {},
+    "status": "untranslated"
+  },
+  "opponentLevel.note": {
+    "source": "Harder, average or easier is counted from the opponent’s points a match in the league table and from who plays at home. It is not a forecast.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "opponentLevel.early": {
+    "source": "A club with fewer than ten matches played can still move a long way.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "opponentLevel.few": {
+    "source": "There is no mark until a club has played five matches in the league.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "opponentLevel.noTable": {
+    "source": "A match outside the league has no mark: the two clubs share no table there.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "opponentLevel.behind": {
+    "source": "The table is waiting for results, so the marks may be behind.",
+    "text": "",
+    "status": "untranslated"
+  },
   "teamPage.soFar": {
     "source": "{competition} so far",
     "text": "",

@@ -16359,6 +16359,68 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "opponentLevel.harder": {
+    "source": "Harder",
+    "text": "سخت‌تر",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "opponentLevel.middle": {
+    "source": "Average",
+    "text": "متوسط",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "opponentLevel.easier": {
+    "source": "Easier",
+    "text": "آسان‌تر",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "opponentLevel.place": {
+    "source": {
+      "type": "ordinal",
+      "one": "{count}st in the table",
+      "two": "{count}nd in the table",
+      "few": "{count}rd in the table",
+      "other": "{count}th in the table"
+    },
+    "forms": {
+      "other": "رده‌ی {count} جدول"
+    },
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "opponentLevel.note": {
+    "source": "Harder, average or easier is counted from the opponent’s points a match in the league table and from who plays at home. It is not a forecast.",
+    "text": "سخت‌تر، متوسط و آسان‌تر از روی جدول لیگ حساب شده است: امتیاز حریف در هر بازی و اینکه چه تیمی میزبان است. این پیش‌بینی نتیجه نیست.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "opponentLevel.early": {
+    "source": "A club with fewer than ten matches played can still move a long way.",
+    "text": "جای تیمی که کمتر از ده بازی انجام داده، هنوز ممکن است خیلی عوض شود.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "opponentLevel.few": {
+    "source": "There is no mark until a club has played five matches in the league.",
+    "text": "تا تیمی پنج بازی در لیگ انجام ندهد، نشانه‌ای ندارد.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "opponentLevel.noTable": {
+    "source": "A match outside the league has no mark: the two clubs share no table there.",
+    "text": "بازی بیرون از لیگ نشانه ندارد، چون دو تیم آنجا جدول مشترکی ندارند.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "opponentLevel.behind": {
+    "source": "The table is waiting for results, so the marks may be behind.",
+    "text": "جدول منتظر نتیجه‌هاست و نشانه‌ها شاید عقب باشند.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "teamPage.soFar": {
     "source": "{competition} so far",
     "text": "{competition} تا این‌جا",

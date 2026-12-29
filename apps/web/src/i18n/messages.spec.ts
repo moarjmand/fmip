@@ -286,9 +286,11 @@ describe('plurals (T-301)', () => {
     // T-2366: three added (the robots, their exact scores, the matches they left out).
     // T-2367: two more (a robot's earlier rules, its picks held back).
     // T-2368: two more (the robots' picks held back on a match, and those folded).
-    expect(pluralKeys).toHaveLength(145);
+    // T-2427: one added (an opponent's place in the table), an ordinal.
+    expect(pluralKeys).toHaveLength(146);
     expect(pluralKeys.filter((key) => (EN[key] as PluralForms).type === 'ordinal')).toEqual([
       'team.position',
+      'opponentLevel.place',
       'matchNote.minute',
     ]);
   });
