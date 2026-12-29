@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const api = vi.hoisted(() => ({
   fetchModelAccuracy: vi.fn(),
   fetchLeaderboard: vi.fn(),
+  fetchCrew: vi.fn(),
 }));
 vi.mock('@/lib/api', () => api);
 // The feedback link's request scope (T-1965): asked for before the variable is read.
@@ -74,6 +75,7 @@ const report = (overrides: Record<string, unknown> = {}) => ({
 beforeEach(() => {
   api.fetchModelAccuracy.mockResolvedValue(report());
   api.fetchLeaderboard.mockResolvedValue({ ok: true, data: { floor: 27 } });
+  api.fetchCrew.mockResolvedValue({ ok: true, data: { crew: [] } });
   vi.stubEnv('SITE_CONTACT_EMAIL', '');
 });
 afterEach(() => {
@@ -229,6 +231,24 @@ describe('Help and FAQ (T-2034)', () => {
       vi.stubEnv('SITE_CONTACT_EMAIL', 'not an address');
       expect(await draw('en')).toContain('help-contact-soon');
     });
+  });
+
+  it('answers for the robots only while one can be met, from their own page (T-2469)', async () => {
+    const without = await draw('en');
+    expect(without).not.toContain('id="robots"');
+    expect(without).not.toContain('#robots');
+    api.fetchCrew.mockResolvedValue({
+      ok: true,
+      data: { crew: [{ username: 'agent-crew-rabona' }] },
+    });
+    const html = await draw('en');
+    expect(html).toContain('href="#robots"');
+    const part = html.slice(html.indexOf('id="robots"'), html.indexOf('id="leave"'));
+    expect(part).toContain('Does a robot read what I write');
+    expect(part).toContain('without saying who wrote them');
+    expect(part.split('href="/en/robots"')).toHaveLength(4);
+    api.fetchCrew.mockResolvedValue({ ok: false });
+    expect(await draw('en')).not.toContain('id="robots"');
   });
 
   it('uses logical classes only, so it mirrors in Persian (rule 7)', async () => {

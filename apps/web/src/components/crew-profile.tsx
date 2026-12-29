@@ -65,7 +65,10 @@ export function CrewProfile({
           />
         </div>
         <p data-testid="crew-what">
-          <Translated locale={locale} message="crewProfile.what" />
+          <Translated locale={locale} message="crewProfile.what" />{' '}
+          <Link href={`/${locale}/robots`} className="underline" data-testid="crew-all">
+            <Translated locale={locale} message="robotProfile.all" />
+          </Link>
         </p>
         <p className="text-sm text-muted">
           <Translated locale={locale} message="crewProfile.apart" />

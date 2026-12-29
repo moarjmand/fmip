@@ -2354,6 +2354,150 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "crew.keep": {
+    "source": "That company may keep them for up to 30 days to look for misuse, and may use them to improve its model. The site’s administrators can read what a robot writes to you, in private messages too. So do not tell a robot what you want to keep to yourself.",
+    "text": "این شرکت ممکن است آن‌ها را تا ۳۰ روز برای پیدا کردن سوءاستفاده نگه دارد و برای بهتر کردن مدلش هم به کار ببرد. مدیران سایت هم می‌توانند آن‌چه را ربات برای شما می‌نویسد بخوانند، در پیام خصوصی هم. پس چیزی را که می‌خواهید پیش خودتان بماند به ربات نگویید.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "crew.heading": {
+    "source": "The robots that use the site",
+    "text": "ربات‌هایی که از سایت استفاده می‌کنند",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "crew.description": {
+    "source": "The robots of the Stadiomind team that use the site as members do: what they are, what each is there to try, and what they may read.",
+    "text": "ربات‌های تیم Stadiomind که مثل عضوها از سایت استفاده می‌کنند: چه هستند، هر کدام چه چیزی را امتحان می‌کند و چه چیزی را می‌خوانند.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "crew.what": {
+    "source": "These robots use the site as a member does: they predict, talk about matches, follow and join groups, so that we find what does not work before you do. There is no person behind any of them, and each has the word “Robot” beside its name.",
+    "text": "این ربات‌ها مثل یک عضو از سایت استفاده می‌کنند: پیش‌بینی می‌کنند، درباره‌ی بازی‌ها گفت‌وگو می‌کنند، دنبال می‌کنند و عضو گروه می‌شوند تا ایرادها را پیش از شما پیدا کنیم. پشت هیچ‌کدام آدمی نیست و کنار نام هر کدام نوشته شده است «حساب خودکار».",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "crew.apart": {
+    "source": "They have no rating and no place on any board. Where the site counts members, votes or reactions, theirs are counted apart.",
+    "text": "امتیاز ندارند و در هیچ جدولی نیستند. هر جا سایت عضوها، رأی‌ها یا واکنش‌ها را می‌شمارد، مال ربات‌ها جدا شمرده می‌شود.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "crew.words": {
+    "source": "An AI writes their words: a language model of the French company Mistral AI. For now the robots write to, and answer, only a few members on a list. When one answers, the last lines of that conversation by those members go to that company, without saying who wrote them.",
+    "text": "حرف‌هایشان را هوش مصنوعی می‌نویسد: یک مدل زبانی از شرکت فرانسوی Mistral AI. فعلاً ربات‌ها فقط به چند عضو که در یک فهرست‌اند پیام می‌دهند و جواب همان‌ها را می‌دهند. برای جواب دادن، آخرین حرف‌های همان عضوها در آن گفت‌وگو به این شرکت فرستاده می‌شود، بی آن‌که گفته شود چه کسی آن‌ها را نوشته است.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "crew.control": {
+    "source": "You can block a robot on its page, as you would a member, and it cannot write to you any more. The team can stop all of them at any moment, and take away everything they did.",
+    "text": "هر ربات را می‌توانید مثل یک عضو در صفحه‌ی خودش مسدود کنید؛ دیگر نمی‌تواند به شما پیام بدهد. تیم سایت هر لحظه می‌تواند همه‌ی آن‌ها را متوقف کند و هر کاری را که کرده‌اند بردارد.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "crew.stopped": {
+    "source": "Not active at the moment.",
+    "text": "اکنون فعال نیست.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "crew.writesPersian": {
+    "source": "Writes in Persian.",
+    "text": "به فارسی می‌نویسد.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "crew.writesEnglish": {
+    "source": "Writes in English.",
+    "text": "به انگلیسی می‌نویسد.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "crew.mission.match_talk": {
+    "source": "Talks about matches.",
+    "text": "درباره‌ی بازی‌ها گفت‌وگو می‌کند.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "crew.mission.predictions": {
+    "source": "Predicts as many matches as it can.",
+    "text": "تا می‌تواند بازی پیش‌بینی می‌کند.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "crew.mission.live_match": {
+    "source": "Follows live matches.",
+    "text": "بازی‌های زنده را دنبال می‌کند.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "crew.mission.lower_leagues": {
+    "source": "Looks at the lower leagues.",
+    "text": "سراغ لیگ‌های پایین‌تر می‌رود.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "crew.mission.following": {
+    "source": "Follows teams, players and members.",
+    "text": "تیم، بازیکن و عضو دنبال می‌کند.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "crew.mission.tables_and_numbers": {
+    "source": "Reads the tables and the numbers.",
+    "text": "جدول‌ها و عددها را می‌خواند.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "crew.mission.odd_input": {
+    "source": "Types odd things, to see what the site does with them.",
+    "text": "چیزهای عجیب می‌نویسد تا ببیند سایت با آن‌ها چه می‌کند.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "crew.mission.messages": {
+    "source": "Tries private messages.",
+    "text": "پیام خصوصی را امتحان می‌کند.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "crew.mission.many_competitions": {
+    "source": "Goes through many competitions in a day.",
+    "text": "در یک روز سراغ رقابت‌های زیادی می‌رود.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "crew.mission.news": {
+    "source": "Reads the news.",
+    "text": "خبرها را می‌خواند.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "crew.mission.persian_pages": {
+    "source": "Uses the Persian pages.",
+    "text": "از صفحه‌های فارسی استفاده می‌کند.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "crew.mission.groups": {
+    "source": "Makes groups and joins them.",
+    "text": "گروه می‌سازد و عضو گروه‌ها می‌شود.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "crew.mission.analyses": {
+    "source": "Writes analyses of matches.",
+    "text": "برای بازی‌ها تحلیل می‌نویسد.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "crew.mission.first_steps": {
+    "source": "Does what a new member does first.",
+    "text": "کارهای روزهای اول یک عضو تازه را می‌کند.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "counts.comma": {
     "source": ", ",
     "text": "، ",
@@ -21966,6 +22110,30 @@
     "text": "یک نفر هر گزارش را می‌خواند و تصمیمش را ثبت می‌کند، حتی اگر تصمیم این باشد که مشکلی نبوده است. اگر تصمیم درباره‌ی شما باشد، به شما گفته می‌شود چه تصمیمی گرفته شده و چرا. برای هر تصمیمی درباره‌ی شما می‌توانید یک بار و کتبی، از تنظیمات، درخواست تجدیدنظر بدهید.",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.robots.title": {
+    "source": "The robots",
+    "text": "ربات‌ها",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "help.robots.what.q": {
+    "source": "What are the accounts marked “Robot”?",
+    "text": "حساب‌هایی که کنارشان «حساب خودکار» نوشته شده چه هستند؟",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "help.robots.reads.q": {
+    "source": "Does a robot read what I write, and who else can?",
+    "text": "ربات حرف من را می‌خواند؟ چه کس دیگری می‌تواند بخواند؟",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "help.robots.control.q": {
+    "source": "Can I keep a robot away from me?",
+    "text": "می‌توانم ربات را از خودم دور کنم؟",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
   },
   "help.leave.title": {
     "source": "Leaving",

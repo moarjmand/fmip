@@ -11,7 +11,7 @@ import { formatDate, formatNumber } from '@/i18n/format';
 import { DEFAULT_LOCALE, type Locale, isLocale } from '@/i18n/locales';
 import { type MessageKey, attribute, message, plural, t } from '@/i18n/messages';
 import { edgeOverGuess, verdictState, weeklyEdges } from '@/lib/accuracy-edge';
-import { fetchLeaderboard, fetchModelAccuracy } from '@/lib/api';
+import { fetchCrew, fetchLeaderboard, fetchModelAccuracy } from '@/lib/api';
 import { pageMetadata } from '@/lib/seo';
 import { formatPercent } from '@/lib/words';
 
@@ -43,6 +43,7 @@ const ABOUT: Source = { label: 'about.meta.title', to: '/about' };
 const DATA: Source = { label: 'shell.footer.dataSources', to: '/about#data' };
 const LEADERBOARD: Source = { label: 'nav.leaderboard', to: '/leaderboard' };
 const PLAIN_RULES: Source = { label: 'rules.plain.title', to: '/rules#in-plain-words' };
+const ROBOTS: Source = { label: 'robotsPage.heading', to: '/robots' };
 const MODEL: Source = { label: 'modelAccuracy.meta.title', to: '/model-accuracy' };
 
 /** The sections, in order, for the "On this page" list; `contact` closes the page. */
@@ -52,8 +53,16 @@ const SECTIONS: readonly { id: string; title: MessageKey }[] = [
   { id: 'model', title: 'help.model.title' },
   { id: 'data', title: 'help.data.title' },
   { id: 'rules', title: 'help.rules.title' },
+  { id: 'robots', title: 'help.robots.title' },
   { id: 'leave', title: 'help.leave.title' },
   { id: 'contact', title: 'help.contact.title' },
+];
+
+/** What is asked about the crew, answered in the robots' page's own sentences (T-2469). */
+const ABOUT_ROBOTS: readonly (readonly [MessageKey, readonly MessageKey[]])[] = [
+  ['help.robots.what.q', ['crew.what', 'crew.apart']],
+  ['help.robots.reads.q', ['crew.words', 'crew.keep']],
+  ['help.robots.control.q', ['crew.control']],
 ];
 
 /** The three prediction products as What Stadiomind is names them, never blended (rule 6). */
@@ -87,11 +96,15 @@ const THREE: readonly (readonly [MessageKey, MessageKey])[] = [
 export default async function HelpPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   const lang = isLocale(locale) ? locale : DEFAULT_LOCALE;
-  const [accuracy, leaderboard, contact] = await Promise.all([
+  const [accuracy, leaderboard, contact, crew] = await Promise.all([
     fetchModelAccuracy('week', { calibration: false }),
     fetchLeaderboard(''),
     feedbackAddress(),
+    fetchCrew(),
   ]);
+  // Nothing is said of robots nobody can meet, nor a page linked that is not there.
+  const robots = crew.ok && crew.data.crew.length > 0;
+  const sections = SECTIONS.filter(({ id }) => id !== 'robots' || robots);
   const floor = leaderboard.ok ? leaderboard.data.floor : null;
   // The all-time board's recency rule (T-2061, D-500), from the API's rules, never typed here.
   const activeDays = leaderboard.ok ? (leaderboard.data.active_within_days ?? null) : null;
@@ -114,7 +127,7 @@ export default async function HelpPage({ params }: { params: Promise<{ locale: s
 
   const links = (
     <ul className="flex flex-col">
-      {SECTIONS.map((section) => (
+      {sections.map((section) => (
         <li key={section.id}>
           <a
             href={`#${section.id}`}
@@ -260,6 +273,21 @@ export default async function HelpPage({ params }: { params: Promise<{ locale: s
             </Question>
           ))}
         </Section>
+
+        {robots && (
+          <Section id="robots" title="help.robots.title" lang={lang}>
+            {ABOUT_ROBOTS.map(([question, answers]) => (
+              <Question key={question} lang={lang} question={question}>
+                {answers.map((answer) => (
+                  <p key={answer} className="[&+p]:mt-2">
+                    <Translated locale={lang} message={answer} />
+                  </p>
+                ))}
+                {from([ROBOTS])}
+              </Question>
+            ))}
+          </Section>
+        )}
 
         <Section id="leave" title="help.leave.title" lang={lang}>
           <Question lang={lang} question="help.leave.q">

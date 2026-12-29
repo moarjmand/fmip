@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3604), grouped by folder, with one line on
+Every file in the repository (3607), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -86,7 +86,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/console-site/internal`](#appsapisrcmodulesconsole-siteinternal) — 4
 - [`apps/api/src/modules/conversations`](#appsapisrcmodulesconversations) — 11
 - [`apps/api/src/modules/conversations/internal`](#appsapisrcmodulesconversationsinternal) — 2
-- [`apps/api/src/modules/crew`](#appsapisrcmodulescrew) — 11
+- [`apps/api/src/modules/crew`](#appsapisrcmodulescrew) — 12
 - [`apps/api/src/modules/crew/internal`](#appsapisrcmodulescrewinternal) — 17
 - [`apps/api/src/modules/crew/internal/acts`](#appsapisrcmodulescrewinternalacts) — 12
 - [`apps/api/src/modules/data-quality`](#appsapisrcmodulesdata-quality) — 6
@@ -348,7 +348,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/sitemaps`](#appswebsrcappsitemaps) — 1
 - [`apps/web/src/app/social-card/[id]/card.png`](#appswebsrcappsocial-cardidcardpng) — 1
 - [`apps/web/src/app/social-videos/[id]/[file]`](#appswebsrcappsocial-videosidfile) — 1
-- [`apps/web/src/components`](#appswebsrccomponents) — 382
+- [`apps/web/src/components`](#appswebsrccomponents) — 383
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
@@ -375,7 +375,7 @@ machine, `docs/18-handover.md`.
 - [`packages/console-publisher/src`](#packagesconsole-publishersrc) — 22
 - [`packages/contracts`](#packagescontracts) — 6
 - [`packages/contracts/glossary`](#packagescontractsglossary) — 9
-- [`packages/contracts/src`](#packagescontractssrc) — 99
+- [`packages/contracts/src`](#packagescontractssrc) — 100
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
 - [`packages/db/migrations`](#packagesdbmigrations) — 269
@@ -1290,6 +1290,7 @@ machine, `docs/18-handover.md`.
 | `crew-removal.service.ts` | What people gave to the crew's things, which goes with them. |
 | `crew-scheduler.service.ts` | The crew's queue and worker (T-2461, D-658): one worker, one act at a time. |
 | `crew-talk.http.spec.ts` | What the crew writes beside a match (T-2458, D-658), through the whole site: with whom it speaks, when it holds its tongue, and that a shut door is shut. |
+| `crew.controller.ts` | The crew for a visitor (T-2469, D-658): who of them is shown, and what each is there to try. |
 | `crew.http.spec.ts` | Acting as a member from inside the server (T-2454, D-658): a session only for the crew, a request like any member's, and what came of it written once. |
 | `crew.module.ts` | The crew's boundary (D-658). It knows who its members are and what they did, and reaches everything else as a member does, by asking the site: no other module is imported for what the crew does, and none learns that it… |
 | `crew.service.ts` | What the choices of every day are drawn from: another word, and all of them fall otherwise. |
@@ -4154,6 +4155,7 @@ machine, `docs/18-handover.md`.
 | `conversation-controls.tsx` | The composer (blueprint 8.3, T-224). A plain form over a server action (`sendMessageAction`): it works without JavaScript, and there is **no socket behind it** — T-230 is the transport, and this surface is correct befor… |
 | `conversation.spec.ts` | The conversation surface's guards (T-224). |
 | `conversation.tsx` | A member's call on a shared prediction card, in words. |
+| `crew-list.tsx` | What each is there to try, by the word of its persona (`MISSIONS`); one the site has no sentence for goes without. |
 | `crew-profile.tsx` | One of the robots that use the site as a member does (T-2452, D-658), at `/u/agent-crew-…`: what it is, before anything it says of itself; a follow for everybody; friendship and messages for the members on its list, and… |
 | `data-export.spec.ts` | Download my data on the page (T-846, D-158). |
 | `data-quality-admin.spec.tsx` | The data-quality page (T-821): open findings by check and competition, linked, reviewable. |
@@ -5239,6 +5241,7 @@ machine, `docs/18-handover.md`.
 | `coverage.spec.ts` | Tests for `coverage`. |
 | `coverage.ts` | Coverage states. Not every competition has the same data depth. Rule 3 in `CLAUDE.md`: when data is missing the API says so explicitly. It never returns an empty module that looks populated, and never invents a value. |
 | `crew-member.spec.ts` | Who is a robot, and which of the two kinds, is read off the username (D-610, D-658). |
+| `crew.ts` | The robots that use the site as members do (D-658), as a visitor may know of them (T-2469). |
 | `data-quality.ts` | Data-quality checks over the stored feed (T-820, E82, D-097). |
 | `entry-points.spec.ts` | The browser gets ES modules, Node gets CommonJS (T-1730, D-356). |
 | `failure-counts.ts` | API errors and job failures, counted (T-803): 5xx responses per route template and failed or stalled BullMQ jobs per queue, in UTC-hour buckets, kept for thirty days. |
