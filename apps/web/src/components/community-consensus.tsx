@@ -5,7 +5,7 @@ import { interpolate, message, t } from '@/i18n/messages';
 import { formatKickoff } from '@/lib/scores';
 import { formatPercent, formatSigned } from '@/lib/words';
 import { FilledMessage } from '@/components/filled-message';
-import { LtrNumeric, nameIsolate } from '@/components/score';
+import { LtrNumeric, nameIsolate, Score } from '@/components/score';
 import { Translated } from '@/components/translated';
 import { type Triple, difference, sharesToPercentages } from '@/lib/triple';
 import { CoverageBadge, Icon, Notice } from '@/components/ui';
@@ -312,6 +312,7 @@ export function CommunityForecastPanel({
   locale,
   revealed = true,
   result = null,
+  pastNinety = false,
 }: {
   consensus: CommunityConsensusResponse | null;
   home: string;
@@ -319,12 +320,15 @@ export function CommunityForecastPanel({
   timeZone: string;
   locale: string;
   /**
-   * The full-time score, once there is one (T-1744): the panel then opens
+   * The score after ninety minutes, which is what a pick is settled by, once
+   * the match is over and it is stored (T-1744, T-2415): the panel then opens
    * with the share of members who picked what happened. The members' picks
    * only: a spread of picks against a result, never a probability and never
    * beside the model's or the founder's in one figure (rule 6).
    */
   result?: { home: number; away: number } | null;
+  /** The match is over and went to extra time or penalties. */
+  pastNinety?: boolean;
   /**
    * Whether the reader may see the spread (T-1388, D-206): on the match centre,
    * only once they have made their own pick, or once kick-off has locked every
@@ -438,6 +442,18 @@ export function CommunityForecastPanel({
               share: formatPercent(l, crowdPercentages[happened]),
               team: nameIsolate(happened === 'home' ? home : away),
             },
+          )}
+        </p>
+      )}
+      {pastNinety && (
+        <p className="text-sm text-muted" data-testid="community-ninety">
+          {result === null ? (
+            <Translated locale={locale} message="matchCentre.community.noNinety" />
+          ) : (
+            <FilledMessage
+              message={message(l, 'matchCentre.community.ninety')}
+              params={{ score: <Score home={result.home} away={result.away} locale={l} /> }}
+            />
           )}
         </p>
       )}

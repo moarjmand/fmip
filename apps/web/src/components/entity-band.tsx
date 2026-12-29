@@ -124,7 +124,8 @@ export function EntityBand({
         <div className="min-w-0 flex-[1_1_16rem]">{tabs}</div>
         <div
           className={cx(
-            'flex shrink-0 flex-col items-start gap-2 py-2',
+            // Never wider than the page: the push offer under Follow is a paragraph (T-2422).
+            'flex max-w-full shrink-0 flex-col items-start gap-2 py-2',
             actionsFromTablet && 'max-md:hidden',
           )}
         >

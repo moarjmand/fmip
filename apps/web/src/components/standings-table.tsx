@@ -249,7 +249,8 @@ export function StandingsTable({
   /**
    * On a phone, only the columns a reader ranks by -- played, goal difference,
    * points -- and the form, so the points are in sight without a swipe
-   * (T-2272). The page links to the table that has every column.
+   * (T-2272). The league's front page links to the table that has every column; a
+   * home, away or last-five table has them from a tablet on (D-651).
    */
   phoneBrief?: boolean;
   /** How many rows' crests load eagerly; a second group or conference table takes none. */

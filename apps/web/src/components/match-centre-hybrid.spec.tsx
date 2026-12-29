@@ -1103,11 +1103,13 @@ describe('the founder against the result', () => {
   const founder = (
     a: FounderAnalysisResponse | null,
     result: { home: number; away: number } | null = DRAW,
+    pastNinety = false,
   ) =>
     renderToStaticMarkup(
       <FounderAnalysisPanel
         analysis={a}
         result={result}
+        pastNinety={pastNinety}
         home="Tractor"
         away="Esteghlal"
         timeZone="UTC"
@@ -1134,6 +1136,21 @@ describe('the founder against the result', () => {
     const html = founder(analysis('draw', null), null);
     expect(html).not.toContain('data-testid="founder-verdict-settled"');
     expect(html).not.toContain('data-settled');
+  });
+
+  it('reads a match that went past ninety minutes at the ninety, and says so', () => {
+    const right = founder(analysis('draw', { home: 1, away: 1 }), DRAW, true);
+    expect(right).toContain('data-settled="right"');
+    expect(right.replace(/<[^>]+>/g, '')).toContain(
+      'After 90 minutes it was 1–1, and that matched the pick. The score was exact too.',
+    );
+    expect(right).not.toContain('The result matched the pick.');
+    const wrong = founder(analysis('home', null), DRAW, true).replace(/<[^>]+>/g, '');
+    expect(wrong).toContain('After 90 minutes it was 1–1, and that did not match the pick.');
+    // The score after ninety is not stored: no verdict is made up (rule 3).
+    const none = founder(analysis('draw', null), null, true);
+    expect(none).not.toContain('data-settled');
+    expect(none).toContain(EN['analysis.founder.verdict.noNinety']);
   });
 
   it('with no analysis is one compact row in the founder’s voice, never a card', () => {
@@ -1178,11 +1195,12 @@ describe('the community against the result', () => {
       computed_at: '2026-10-08T13:30:00.000Z',
     },
   };
-  const community = (result: { home: number; away: number } | null) =>
+  const community = (result: { home: number; away: number } | null, pastNinety = false) =>
     renderToStaticMarkup(
       <CommunityForecastPanel
         consensus={consensus}
         result={result}
+        pastNinety={pastNinety}
         home="Tractor"
         away="Esteghlal"
         timeZone="UTC"
@@ -1199,6 +1217,18 @@ describe('the community against the result', () => {
     expect(html).toContain('data-testid="consensus-crowd"');
     expect(html).not.toMatch(/bg-model|bg-founder/);
     expect(community({ home: 2, away: 0 })).toContain('55.0% picked');
+  });
+
+  it('names the ninety minutes a pick is settled by when the match went on', () => {
+    const html = community(DRAW, true);
+    expect(html).toContain('25.0% picked a draw');
+    expect(html.replace(/<[^>]+>/g, '')).toContain(
+      'After 90 minutes it was 1–1: the picks are read against that result.',
+    );
+    expect(community(DRAW)).not.toContain('After 90 minutes');
+    const none = community(null, true);
+    expect(none).not.toContain('data-testid="community-verdict-share"');
+    expect(none).toContain(EN['matchCentre.community.noNinety']);
   });
 
   it('says no share before there is a result', () => {

@@ -24,6 +24,7 @@ Criterion = Literal[
     "mutual_points",
     "mutual_goal_difference",
     "mutual_goals_for",
+    "mutual_away_goals",
 ]
 CRITERIA: tuple[Criterion, ...] = get_args(Criterion)
 
@@ -64,6 +65,8 @@ class Tallies:
     #: (run, club, opponent): what the club took from its matches with the opponent.
     pair_points: Ints | None = None
     pair_goals: Ints | None = None
+    #: Of those goals, the ones scored on the opponent's ground.
+    pair_away_goals: Ints | None = None
 
 
 def rank(tallies: Tallies, rules: SeasonRules, lots: NDArray[np.float64]) -> Ints:
@@ -94,13 +97,15 @@ def _overall(tallies: Tallies, criterion: Criterion) -> Ints:
 
 
 def _mutual(tallies: Tallies, criterion: Criterion, among: NDArray[np.bool_]) -> Ints:
-    points, goals = tallies.pair_points, tallies.pair_goals
-    if points is None or goals is None:
+    points, goals, away = tallies.pair_points, tallies.pair_goals, tallies.pair_away_goals
+    if points is None or goals is None or away is None:
         raise ValueError("a mutual tie-break needs each pair's own results")
     if criterion == "mutual_points":
         each = points
     elif criterion == "mutual_goals_for":
         each = goals
+    elif criterion == "mutual_away_goals":
+        each = away
     else:
         each = goals - goals.transpose(0, 2, 1)
     summed: Ints = (each * among).sum(axis=2, dtype=np.int64)
