@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { closeGroups, holdOwnedGroups } from '../../../database/closed-group';
 
 /** What goes: what the crew did, or that and their accounts. */
 export type RemovalScope = 'activity' | 'accounts';
@@ -35,6 +36,8 @@ export interface OwnedGroup {
   name: string;
   /** Handed to a person, or to one of the crew that stays; deleted; or closed, for a person's words in it. */
   goes: 'person' | 'crew' | 'deleted' | 'closed';
+  /** The account it is handed to. */
+  heir: string | null;
 }
 
 /** One removal's work inside one transaction: whose rows, and what came of them. */
@@ -128,6 +131,7 @@ const messages: Step = async (work) => {
  */
 const groups: Step = async (work) => {
   const { client, members } = work;
+  await holdOwnedGroups(client, members);
   const { rows } = await client.query<{
     id: string;
     name: string;
@@ -152,8 +156,7 @@ const groups: Step = async (work) => {
           ORDER BY (a.kind = 'person') DESC, (o.role = 'moderator') DESC, o.joined_at, o.user_id
           LIMIT 1) heir ON true
       WHERE mine.user_id = ANY ($1) AND mine.role = 'owner'
-      ORDER BY g.name, g.id
-        FOR UPDATE OF g`,
+      ORDER BY g.name, g.id`,
     [members],
   );
   for (const group of rows) {
@@ -167,22 +170,18 @@ const groups: Step = async (work) => {
         "UPDATE group_member SET role = 'owner' WHERE group_id = $1 AND user_id = $2",
         [id, heir],
       );
-      work.groups.push({ id, name, goes: group.person === true ? 'person' : 'crew' });
+      work.groups.push({ id, name, goes: group.person === true ? 'person' : 'crew', heir });
     } else if (group.spoken) {
-      const { rowCount } = await client.query(
-        `UPDATE user_group SET visibility = 'invite_only'
-          WHERE id = $1 AND visibility <> 'invite_only'`,
-        [id],
-      );
+      const closed = await closeGroups(client, [id]);
       // One that is closed already is not closed again by the next look.
-      if (rowCount) work.gone.groups_closed = (work.gone.groups_closed ?? 0) + rowCount;
-      work.groups.push({ id, name, goes: 'closed' });
+      if (closed) work.gone.groups_closed = (work.gone.groups_closed ?? 0) + closed;
+      work.groups.push({ id, name, goes: 'closed', heir });
     } else if (group.reported) {
       // The queue finds a group by its row: deleted, the report would count and never show.
       work.waits.groups += 1;
     } else {
       await client.query('DELETE FROM user_group WHERE id = $1', [id]);
-      work.groups.push({ id, name, goes: 'deleted' });
+      work.groups.push({ id, name, goes: 'deleted', heir });
     }
   }
   const count = (goes: OwnedGroup['goes'][]): number =>

@@ -238,6 +238,24 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the removal 
     expect(await refusedIn(rows)).toEqual(TABLES);
   });
 
+  it('asks the site’s own tables, and keeps whose an analysis and a report are', async () => {
+    const [crew, person] = [await account('crew'), await account('person')];
+    const rows = await rowsOf(person);
+    await worksFor(await removal([crew, person]));
+    // Both ways a row of a person could be passed off as the crew's (sec-2026-12-29-07).
+    const passOff = (table: string, column: string): Promise<boolean> =>
+      refused(`UPDATE ${table} SET ${column} = $1 WHERE ${column} = $2`, [crew, person]);
+    expect(await passOff('community_analysis', 'author_id')).toBe(true);
+    expect(await passOff('report', 'reporter_id')).toBe(true);
+    await client.query(
+      `CREATE TEMPORARY TABLE user_account ON COMMIT DROP AS
+       SELECT id, 'crew'::text AS kind FROM public.user_account WHERE id = $1`,
+      [person],
+    );
+    await client.query('SET LOCAL search_path = pg_temp, public');
+    expect(await refusedIn(rows)).toEqual(TABLES);
+  });
+
   it('refuses a rewrite and an emptying of the table as before', async () => {
     const crew = await account('crew');
     const rows = await rowsOf(crew);
