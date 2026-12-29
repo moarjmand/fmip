@@ -43,7 +43,7 @@ import { ReadCache } from '../../observability/read-cache';
 import { FeedStateService } from '../feed-state/feed-state.service';
 import { derived, listFreshnessOf } from '../fixtures/fixtures.service';
 import { MediaService, type MediaIndex } from '../media/media.service';
-import { LEADERS_LIMIT, NO_SHARED_TABLE, StandingsService } from '../standings/standings.service';
+import { LEADERS_LIMIT, OUTSIDE_TABLE, StandingsService } from '../standings/standings.service';
 import { bounded } from './internal/bounded';
 import { buildBracket, tieOf } from './internal/bracket';
 import { contextTable, phaseOf } from './internal/competition-context';
@@ -1098,13 +1098,16 @@ export class CatalogService {
     const headCoach = await readTeamHeadCoach(this.pool, id, locale, lineup?.coach?.id ?? null);
     const tables = standings.map((s) => s.table);
     const contexts = seasons.map((_, i) => tableContext(tables[i]!, id));
-    // How strong each coming opponent is (T-2426, D-654): only a league with
-    // one table can say it; a cup or a league in groups says why not.
+    // How strong each coming opponent is (T-2426, D-654): only a match of a
+    // league's one table can say it; a cup, a play-off or a league in groups
+    // says it stands outside.
     const levels = new Map(
-      seasons.map((s, i) => [
-        s.season.id,
-        s.kind === 'league' && !s.groupStage ? standings[i]!.levels : () => NO_SHARED_TABLE,
-      ]),
+      seasons.flatMap((s, i) =>
+        s.kind === 'league' && !s.groupStage ? [[s.season.id, standings[i]!.levels] as const] : [],
+      ),
+    );
+    const ofTable = await this.standings.matchesOfTable(
+      fixtures.filter((f) => f.status !== 'finished' && levels.has(f.season.id)).map((f) => f.id),
     );
     // The crest (T-1320) and the squad's and coach's photos (T-1321) from our
     // own origin, in one query; and the crests of every listed match and the
@@ -1126,13 +1129,15 @@ export class CatalogService {
     // the next match are the request's, derived after the cache (`teamPageAt`).
     const upcoming = listed
       .filter((f) => f.status !== 'finished')
-      .map((f) => ({
-        ...f,
-        opponent_level:
-          (f.home.id === id
-            ? levels.get(f.season.id)?.(f.away.id, 'away')
-            : levels.get(f.season.id)?.(f.home.id, 'home')) ?? NO_SHARED_TABLE,
-      }));
+      .map((f) => {
+        const levelOf = ofTable.has(f.id) ? levels.get(f.season.id) : undefined;
+        return {
+          ...f,
+          opponent_level:
+            (f.home.id === id ? levelOf?.(f.away.id, 'away') : levelOf?.(f.home.id, 'home')) ??
+            OUTSIDE_TABLE,
+        };
+      });
     return {
       kind: 'ok',
       page: {

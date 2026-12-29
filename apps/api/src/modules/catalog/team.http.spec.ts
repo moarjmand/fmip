@@ -328,16 +328,28 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('team page', 
         tie,
         cup.season,
       ]);
-      const [league, inCup] = await read();
+      // And two ties of the league's own season that its table does not count (D-325).
+      for (const [round, day] of [
+        ['Relegation Round', '2099-03-01T15:00:00Z'],
+        ['Final', '2099-03-08T15:00:00Z'],
+      ] as const) {
+        const id = await fixture(TEAMS.alpha, TEAMS.beta, day, null);
+        await pool.query(`UPDATE fixture SET stage_id = NULL, round = $2 WHERE id = $1`, [
+          id,
+          round,
+        ]);
+      }
+      const [league, inCup, relegation, final] = await read();
       expect(league).toMatchObject({
         reason: null,
         data: { rule: 'opponent-level@1', level: 'harder', position: 1, played: 32 },
       });
-      expect(inCup).toMatchObject({
-        coverage: 'not_supplied',
-        data: null,
-        reason: 'no_shared_table',
-      });
+      for (const outside of [inCup, relegation, final])
+        expect(outside).toMatchObject({
+          coverage: 'not_supplied',
+          data: null,
+          reason: 'outside_table',
+        });
     } finally {
       await pool.query(`DELETE FROM fixture WHERE id = ANY($1::uuid[])`, [fixtures.splice(before)]);
       await pool.query(`DELETE FROM season WHERE id = $1`, [cup.season]);
