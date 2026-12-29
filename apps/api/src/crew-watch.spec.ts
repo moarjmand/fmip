@@ -108,13 +108,13 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('a watch of t
   const faults = () => node('crew-watch/faults.mjs', kept);
   const door = (...args: string[]) => node('team-charter/bin/finding.mjs', ...args);
   /** A finding as the agent files it: its evidence is the line the matcher printed. */
-  const add = (agent: string, title: string, evidence: string) => {
+  const add = (agent: string, title: string, evidence: string, owner = 'engineering-session') => {
     const file = join(ops, 'evidence.txt');
     writeFileSync(file, evidence);
     const added = door(
       ...['add', '--agent', agent, '--severity', 'minor', '--visible', 'true', '--title', title],
       ...['--evidence-file', file, '--cause', 'unknown', '--proposal', 'say why on the page'],
-      ...['--owner', 'engineering-session', '--confidence', 'high', '--new'],
+      ...['--owner', owner, '--confidence', 'high', '--new'],
     );
     expect(added.stderr).toBe('');
     return /[a-z]+-\d{4}-\d{2}-\d{2}-\d{2}/.exec(added.stdout)![0];
@@ -296,6 +296,36 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('a watch of t
     await act(one, 1, { route });
     await run();
     expect(faults().stdout).toContain(`used 10 times without it: \`seen ${id} --status resolved\``);
+  });
+
+  it('files an open door as a security finding, which it does not close', async () => {
+    const route = at('PUT /private');
+    const id = add(
+      'crew-watch',
+      'an act that had to be refused was let in',
+      `fault [door; ${route}; 201; let_in]: 1 of 1 times`,
+      'security',
+    );
+    // By this id the console's publisher keeps its route and cause on this computer (D-340).
+    expect(id).toMatch(/^sec-/);
+    await act(one, 1, { route }, 10);
+    await run();
+    const said = faults()
+      .stdout.split('\n')
+      .find((line) => line.includes(id));
+    expect(said).toContain('the security agent closes it');
+    expect(
+      door('seen', id, '--status', 'resolved', '--as', 'crew-watch', '--evidence', 'x').status,
+    ).not.toBe(0);
+  });
+
+  it('refuses an output of another day', async () => {
+    await run();
+    const today = readFileSync(kept, 'utf8');
+    writeFileSync(kept, today.replace(/(== taken\n)\S+/, '$12026-12-01T06:00:00Z'));
+    expect(faults()).toMatchObject({ status: 2, stdout: '' });
+    writeFileSync(kept, today);
+    expect(faults().status).toBe(0);
   });
 
   it('takes a run that failed or was cut short for no clean day', async () => {

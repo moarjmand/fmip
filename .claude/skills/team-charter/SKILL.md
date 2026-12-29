@@ -174,7 +174,8 @@ maintainer and the teammate (never the security agent's, T-1879).
   finding's detail show on the agents console whatever its status; it is written only when the
   maintainer says so, it stays in force on later lines that omit it, and a later line with
   `"public": false` takes it back (see "Security detail stays on the computer").
-- `id`: `<agent prefix>-<date first seen>-<nn>`. A finding seen again keeps its id: append a
+- `id`: `<agent prefix>-<date first seen>-<nn>`; `sec-...` for one filed with `--owner security`,
+  whoever found it, so that its detail stays on the computer. A finding seen again keeps its id: append a
   line with the same id, today's evidence and `"status": "open"`, so the brief shows only
   what is new or changed.
 - `severity` is the harm now, not the effort or the rule broken. `critical`: visitors see something

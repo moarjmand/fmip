@@ -73,6 +73,17 @@ const TONES = { running: SHOWN, done: WORKS, given_up: STOPPED } as const;
 const goneIn = (removal: ConsoleCrewRemoval): number =>
   Object.values(removal.gone).reduce((sum, count) => sum + count, 0);
 
+/**
+ * How far it is. What waited for a report was not in the number typed back and
+ * goes all the same, so more may have gone than was asked: never "661 of 640".
+ */
+function progressWords(removal: ConsoleCrewRemoval, t: ConsoleT): string {
+  const gone = goneIn(removal);
+  return gone > removal.total
+    ? t.n(gone)
+    : t(`${t.n(gone)} از ${t.n(removal.total)}`, `${t.n(gone)} of ${t.n(removal.total)}`);
+}
+
 /** "All 20" or their names: who was asked for, and not how many were found. */
 function whoseWords(
   { names }: ConsoleCrewRemoval,
@@ -120,9 +131,7 @@ function Removal({
         <div className="flex flex-col gap-1">
           <p className="flex items-baseline justify-between gap-4">
             <span className="text-muted">{t('پیشرفت', 'Progress')}</span>
-            <b className="tabular-nums text-fg">
-              {t(`${t.n(gone)} از ${t.n(total)}`, `${t.n(gone)} of ${t.n(total)}`)}
-            </b>
+            <b className="tabular-nums text-fg">{progressWords(removal, t)}</b>
           </p>
           <div aria-hidden className="h-2 overflow-hidden rounded-pill bg-surface-raised">
             <div
@@ -175,18 +184,14 @@ function Removal({
 /** At the head of the crew's page while one runs: why all of them stand still. */
 export function RemovalUnderWay({ removal }: { removal: ConsoleCrewRemoval }) {
   const t = useT();
-  const { held, total } = removal;
+  const { held } = removal;
   return (
     <section
       aria-label={t(CREW_REMOVAL_TITLE)}
       className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-card border-2 border-warning bg-surface p-4 text-sm"
     >
       <p className="min-w-0 flex-1 basis-60 text-fg">
-        <b>{t(STATES.running)}</b>{' '}
-        {t(
-          `(${t.n(goneIn(removal))} از ${t.n(total)})`,
-          `(${t.n(goneIn(removal))} of ${t.n(total)})`,
-        )}
+        <b>{t(STATES.running)}</b> ({progressWords(removal, t)})
         {held !== null && (
           <span className="block text-warning">{t.or(HELD_WORDS[held], held)}</span>
         )}

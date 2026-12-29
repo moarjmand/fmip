@@ -12,18 +12,21 @@ export const CREW_WATCH = 'crew-watch';
 /** As its skill has it write them; `crew-voice.spec.tsx` holds the two together. */
 export const VOICE_PARTS = ['به چه مشکلی خوردند', 'چه پیشنهادی دارند'] as const;
 
-/** A part of the report under its heading; null when it has none, or an empty one. */
+const levelOf = (line: string): number => /^(#{1,6})\s/.exec(line)?.[1]?.length ?? 0;
+/** As it is compared: an Arabic yeh or kaf is the same letter to who reads it. */
+const plain = (line: string): string => line.replace(/ي/g, 'ی').replace(/ك/g, 'ک');
+
+/** A part of the report under its heading, empty when nothing is; null when it has no such heading. */
 export function partOf(report: string, heading: string): string | null {
   const lines = report.split(/\r?\n/);
-  const at = lines.findIndex((line) => /^#{2,3}\s/.test(line) && line.includes(heading));
+  const at = lines.findIndex((line) => levelOf(line) > 0 && plain(line).includes(heading));
   if (at === -1) return null;
-  const end = lines.findIndex((line, i) => i > at && /^#{1,3}\s/.test(line));
-  return (
-    lines
-      .slice(at + 1, end === -1 ? undefined : end)
-      .join('\n')
-      .trim() || null
-  );
+  const own = levelOf(lines[at]!);
+  const end = lines.findIndex((line, i) => i > at && levelOf(line) > 0 && levelOf(line) <= own);
+  return lines
+    .slice(at + 1, end === -1 ? undefined : end)
+    .join('\n')
+    .trim();
 }
 
 /** What the robots ran into and what they suggest, in their agent's words, from its last report. */
@@ -38,13 +41,13 @@ export function CrewVoice({
   const waiting = (snapshot?.findings ?? []).filter(
     (one) => one.agent === CREW_WATCH && one.status === 'open',
   ).length;
-  const said =
-    report === undefined
-      ? []
-      : VOICE_PARTS.flatMap((heading) => {
-          const text = partOf(report.text, heading);
-          return text === null ? [] : [{ heading, text }];
-        });
+  const parts = VOICE_PARTS.map((heading) => ({
+    heading,
+    text: report === undefined ? '' : partOf(report.text, heading),
+  }));
+  const said = parts.flatMap(({ heading, text }) => (text ? [{ heading, text }] : []));
+  // A part without its heading is not one with nothing in it: the reader is sent to the report.
+  const missing = parts.filter(({ text }) => text === null).map(({ heading }) => heading);
   return (
     <Card>
       <div className="flex items-center gap-3">
@@ -79,14 +82,23 @@ export function CrewVoice({
         </p>
       ) : (
         <>
-          {said.length === 0 ? (
+          {missing.length > 0 && (
+            <p className="mt-3 max-w-measure text-sm text-warning">
+              {t(
+                `${missing.length === 1 ? 'بخش' : 'بخش‌های'} «${missing.join('» و «')}» در این گزارش پیدا نشد؛ شاید با عنوان دیگری آمده باشد. گزارش کامل را ببینید.`,
+                `${missing.length === 1 ? 'A part' : 'The two parts'} shown here could not be found in this report, and may be under another heading. See the whole report.`,
+              )}
+            </p>
+          )}
+          {said.length === 0 && missing.length === 0 && (
             <p className="mt-3 text-sm text-muted">
               {t(
                 'در این گزارش مشکل یا پیشنهادی نیامده است.',
                 'This report names no problem and no suggestion.',
               )}
             </p>
-          ) : (
+          )}
+          {said.length > 0 && (
             <div className="mt-4 grid gap-5 lg:grid-cols-2">
               {said.map(({ heading, text }) => (
                 <section key={heading}>

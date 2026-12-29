@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3597), grouped by folder, with one line on
+Every file in the repository (3600), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -296,7 +296,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/api/search/suggest`](#appswebsrcappapisearchsuggest) — 2
 - [`apps/web/src/app/brand`](#appswebsrcappbrand) — 9
 - [`apps/web/src/app/brand-card.png`](#appswebsrcappbrand-cardpng) — 1
-- [`apps/web/src/app/console`](#appswebsrcappconsole) — 160
+- [`apps/web/src/app/console`](#appswebsrcappconsole) — 162
 - [`apps/web/src/app/console/(app)`](#appswebsrcappconsoleapp) — 4
 - [`apps/web/src/app/console/(app)/[...path]`](#appswebsrcappconsoleapppath) — 1
 - [`apps/web/src/app/console/(app)/agents/[name]`](#appswebsrcappconsoleappagentsname) — 1
@@ -337,7 +337,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/console/(open)/login`](#appswebsrcappconsoleopenlogin) — 1
 - [`apps/web/src/app/console/competitor-pages/[id]/pictures`](#appswebsrcappconsolecompetitor-pagesidpictures) — 1
 - [`apps/web/src/app/console/competitor-pictures/[id]`](#appswebsrcappconsolecompetitor-picturesid) — 1
-- [`apps/web/src/app/console/portraits`](#appswebsrcappconsoleportraits) — 16
+- [`apps/web/src/app/console/portraits`](#appswebsrcappconsoleportraits) — 17
 - [`apps/web/src/app/console/reminders-worker`](#appswebsrcappconsolereminders-worker) — 1
 - [`apps/web/src/app/console/request-images`](#appswebsrcappconsolerequest-images) — 1
 - [`apps/web/src/app/console/request-images/[requestId]`](#appswebsrcappconsolerequest-imagesrequestid) — 1
@@ -3655,6 +3655,8 @@ machine, `docs/18-handover.md`.
 | `crew-removal-page.tsx` | Taking away what the crew did (T-2466, D-658 point 9): the one that runs, or the last and a new one. |
 | `crew-removal-words.ts` | The words of taking away what the crew did (T-2466, D-658 point 9): what goes, what of members' goes with it, and what is kept. |
 | `crew-removal.spec.tsx` | Taking away what the crew did, on the console (T-2466, D-658 point 9): the preview names every count and every group, nothing begins without its number typed back, and one that runs is shown and can only be given up. |
+| `crew-voice.spec.tsx` | What the robots say, on their own page (T-2468, D-658). |
+| `crew-voice.tsx` | The agent that speaks for the robots, and the two parts of its report that are asked for (T-2468). |
 | `crew-words.ts` | The words of the console's page of the robot crew (T-2465, D-658), in both of its languages. |
 | `crew.fixture.ts` | The crew as the command on the server makes it, its names and voices word for word, with made-up acts, members and matches (T-2465): for the specs only. |
 | `decision-form.tsx` | One option as the form draws it: a radio card with its label, what it does, and the asker's mark. |
@@ -4011,6 +4013,7 @@ machine, `docs/18-handover.md`.
 | `chief-of-staff.svg` | Image asset. |
 | `code-reviewer.svg` | Image asset. |
 | `content-community.svg` | Image asset. |
+| `crew-watch.svg` | Image asset. |
 | `data-auditor.svg` | Image asset. |
 | `designer.svg` | Image asset. |
 | `growth-analyst.svg` | Image asset. |

@@ -79,7 +79,7 @@ describe('what the robots say (T-2468)', () => {
       join(import.meta.dirname, '../../../../../.claude/skills/crew-watch/SKILL.md'),
       'utf8',
     );
-    for (const heading of VOICE_PARTS) expect(skill).toContain(`«${heading}»`);
+    for (const heading of VOICE_PARTS) expect(skill).toContain(`\`## ${heading}\``);
   });
 
   it('shows the problems and the suggestions of the last report, and nothing else of it', () => {
@@ -102,15 +102,29 @@ describe('what the robots say (T-2468)', () => {
 
   it('says that there is no report, that one names nothing, and that none could be read', () => {
     expect(text(draw(snapshot(null)))).toContain('هنوز گزارشی ننوشته است');
-    const nothing = text(draw(snapshot('# گزارش\n\n## چه پیشنهادی دارند\n\n## دیگر\nx')));
+    const nothing = text(
+      draw(snapshot('# x\n\n## به چه مشکلی خوردند\n\n## چه پیشنهادی دارند\n\n## دیگر\nx')),
+    );
     expect(nothing).toContain('در این گزارش مشکل یا پیشنهادی نیامده است.');
     expect(nothing).toContain('گزارش کامل');
+    expect(nothing).not.toContain('پیدا نشد');
     expect(text(draw(null))).toContain('گزارش‌ها اکنون خوانده نمی‌شوند');
   });
 
-  it('takes a part up to the next heading, whichever way the lines end', () => {
-    expect(partOf('## الف\r\nیک\r\n### ب\r\nدو', 'الف')).toBe('یک');
-    expect(partOf('## الف\n### ب\nدو', 'الف')).toBeNull();
+  it('sends to the whole report when a part is not under its heading, and never says it is empty', () => {
+    const bold = text(draw(snapshot('# x\n\n- **«به چه مشکلی خوردند»**: پیوستن رد می‌شود.')));
+    expect(bold).toContain('بخش‌های «به چه مشکلی خوردند» و «چه پیشنهادی دارند» در این گزارش پیدا نشد');
+    expect(bold).not.toContain('نیامده است');
+    const one = text(draw(snapshot('# x\n\n## چه پیشنهادی دارند\nدلیلش را بنویسند.')));
+    expect(one).toContain('بخش «به چه مشکلی خوردند» در این گزارش پیدا نشد');
+    expect(one).toContain('دلیلش را بنویسند.');
+  });
+
+  it('takes a part up to the next heading of its level, whichever way the lines end', () => {
+    expect(partOf('## الف\r\nیک\r\n## ب\r\nدو', 'الف')).toBe('یک');
+    expect(partOf('## الف\n### ب\nدو\n# پ', 'الف')).toBe('### ب\nدو');
+    expect(partOf('## الف\n## ب\nدو', 'الف')).toBe('');
+    expect(partOf('#### علي\nیک', 'علی')).toBe('یک');
     expect(partOf('الف در متن', 'الف')).toBeNull();
   });
 });
