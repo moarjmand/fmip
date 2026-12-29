@@ -1,7 +1,8 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { deleteRatedAccounts, withTriggersOff } from './cleanup';
+import { Pool } from 'pg';
+import { afterAll, describe, expect, it } from 'vitest';
+import { deleteRatedAccounts, deleteSettledFixtures, withTriggersOff } from './cleanup';
 
 /**
  * The cleanup convention, made enforceable (`docs/03-project-map.md`).
@@ -150,5 +151,41 @@ describe('deleteRatedAccounts', () => {
       deleteRatedAccounts(racingPool(log, [late, late, late]) as never, ['a'], 2),
     ).rejects.toMatchObject(late);
     expect(log.filter((l) => l.startsWith('pool:'))).toHaveLength(2);
+  });
+});
+
+describe('deleteSettledFixtures', () => {
+  const pool = new Pool({ connectionString: process.env['DATABASE_URL'], max: 3 });
+  const PL_2025 = '00000000-0000-4000-8000-000000000302';
+  afterAll(() => pool.end());
+
+  it('waits for a run another suite has under way, and takes its row with the match', async () => {
+    const { rows } = await pool.query<{ id: string }>(
+      `INSERT INTO fixture (season_id, kickoff_at, status)
+       VALUES ($1, now() - interval '3 hours', 'cancelled') RETURNING id`,
+      [PL_2025],
+    );
+    const fixture = rows[0]!.id;
+    const other = await pool.connect();
+    try {
+      await other.query('BEGIN');
+      await other.query(`INSERT INTO settlement_run (fixture_id) VALUES ($1)`, [fixture]);
+      const cleaned = deleteSettledFixtures(pool, [fixture]);
+      const first = await Promise.race([
+        cleaned.then(() => 'cleaned'),
+        new Promise((resolve) => setTimeout(() => resolve('waiting'), 300)),
+      ]);
+      expect(first).toBe('waiting');
+      await other.query('COMMIT');
+      await cleaned;
+    } finally {
+      other.release();
+    }
+    const left = await pool.query(
+      `SELECT (SELECT count(*)::int FROM fixture WHERE id = $1) AS matches,
+              (SELECT count(*)::int FROM settlement_run WHERE fixture_id = $1) AS runs`,
+      [fixture],
+    );
+    expect(left.rows[0]).toEqual({ matches: 0, runs: 0 });
   });
 });

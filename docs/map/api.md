@@ -61,7 +61,9 @@ decision (`docs/00-decisions.md`) and its task row, not here (D-530).
 enforceable: it reads every spec in the tree and fails on a new offender,
 holding the remaining unconverted files in a list that may only get shorter.
 The rule had been prose since T-120 and was broken in thirteen files by the
-time anything checked -- two of which a hand search missed.
+time anything checked -- two of which a hand search missed. `deleteSettledFixtures`
+(T-2433) takes a spec's settled matches with any run another suite is writing
+for them.
 
 **A settled pick for a board spec.** `src/testing/settled-pick.ts`
 (`SettledPicks`, T-2061): one settled pick per call on a fixture of its own in

@@ -1775,3 +1775,23 @@ Accepted · 2026-12-29 · T-2423, T-2424 · The third wave of the design review 
 **Rejected.** *Our own Elo*: better from the first round and no better after it to a reader's eye, but it is the model's rating under another name, and two leagues' ratings are not on one scale. *The fitted strengths*: a forecast in disguise that would need its own immutable record. *Forecasting five weeks ahead*: not measured; D-655's first gate measures it. *The opponent's home or away table alone*: half the matches, and the weakest of the three grades. *Last season's table before five matches*: promoted clubs are not in it.
 
 **Consequences.** One read of the results the page already reads serves the table and the levels (`StandingsService.tableWithLevels`); one small query by id says which matches to come are the table's (`matchesOfTable`). `apps/api/src/modules/standings/internal/opponent-level.ts` and `StandingsService`; `catalog` attaches the level to the club page's coming matches (no new edge between modules); `packages/contracts/src/catalog.ts`; `apps/web/src/components/club-overview.tsx`. No migration, no job, no request.
+
+---
+
+## D-655 — The chances of the title and of relegation are measured in the lab against a mark set beforehand, and nothing is built or shown until they pass
+
+**Status:** Accepted for the measurement · 2026-12-29 (the maintainer's general approval of 2026-12-28; the mark was set before any run) · **Tasks:** T-2428, T-2429 (and T-2430, T-2431 for points deducted) · The third wave of the design review of 2026-12-26 · Follows D-016, D-038, D-139, D-171, D-303 · Touches rules 3, 5 and 6
+
+**Context.** A league's page could say how likely each club is to win or go down. It is asked of the model, which forecasts single matches seven days ahead and has never been measured further. Of 49 competitions 26 are leagues; in 11 of them today the fixture list is whole, one table decides, and the model forecasts better than a guess. Points deducted and all but one league's tie-breaks are not stored. The leader at half-way ended first in 68% of 92 past seasons, so a plain count is already hard to beat.
+
+**Decision.**
+1. A simulation of the rest of a season is written in `apps/model` for the lab alone: the day's fit, a drift of strengths learned from 2021/22 and 2022/23, 10,000 runs from a stated seed, the league's own tie-breaks and deductions from a committed list with sources.
+2. It is judged once, at a quarter, half and three quarters of each season, on 2023/24 to 2025/26 and on older seasons of nine leagues loaded into the lab store only, against (a) how past seasons ended from the same place and gap and (b) the same simulation with strengths from the table alone.
+3. It passes when all hold: matches over eight weeks ahead beat the league's own shares by D-139's interval; the log loss is below (a) with the paired interval over league-seasons wholly below zero, and not above (b); the calibration slope's interval contains 1, with at least nine in ten of the 95% claims and at most one in ten of the 5% claims coming true; worse than (a) in at most a third of the leagues with five seasons. Title and relegation pass or fail apart.
+4. Failing the first gate ends the work. A second look needs new seasons and is named a second look.
+5. Passing allows a further decision, not a page: stored versions that are never changed, with their inputs, strengths and seed; four weeks in secret; then a league at a time, from a season's start. Cups, leagues that split, play-off titles, leagues with an incomplete list, and leagues where the model is no better than a guess stay out until each has its own rule and its own measurement.
+6. If it is ever shown, it is the statistical model's, with its version and time. "Certain" and "impossible" come from arithmetic only.
+
+**Rejected.** *Building the tables and the nightly job now*: a store and a job for a product that may fail its first gate, and one season's 11 champions judge nothing. *Judging on this season live*: the same. *Stored match forecasts as the source*: seven days. *A mark chosen after a first run.* *The provider's own predictions or bookmakers' prices for the title*: not ours to show as the model's (rules 2 and 6).
+
+**Consequences.** `apps/model/fmip_model/season/`, `apps/model/fmip_model/backtest/season.py`, a report under `apps/model/reports/`, `docs/15-model.md`. The run writes to `fmip_lab` and the operator's report folder, never to `fmip`.

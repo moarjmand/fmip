@@ -40,6 +40,10 @@ const LEAGUE_ROUND = `(f.round IS NULL OR NOT (
     OR f.round ~* '^(wild card|round one|conference semi-?finals)$'
   ))`;
 
+/** A match (`f`, its stage `st`, its competition `c`) that a league's table counts. */
+const TABLE_MATCH = `(st.kind = 'league'
+    OR (f.stage_id IS NULL AND c.kind = 'league' AND ${LEAGUE_ROUND}))`;
+
 /** A leader as the standings boundary knows it: goals, not minutes (T-824 adds those in the catalog). */
 export type Scorer = Omit<Leader, 'minutes' | 'appearances'>;
 
@@ -112,7 +116,7 @@ export class PostgresStandingsStore {
   ): Promise<{ results: Result[]; lastUpdatedAt: string | null }> {
     return this.results(
       `f.season_id = $1
-       AND (st.kind = 'league' OR (f.stage_id IS NULL AND c.kind = 'league' AND ${LEAGUE_ROUND}))`,
+       AND ${TABLE_MATCH}`,
       [seasonId],
       before,
     );
@@ -128,7 +132,7 @@ export class PostgresStandingsStore {
          JOIN competition c ON c.id = se.competition_id
          LEFT JOIN stage st ON st.id = f.stage_id
         WHERE f.id = ANY($1::uuid[])
-          AND (st.kind = 'league' OR (f.stage_id IS NULL AND c.kind = 'league' AND ${LEAGUE_ROUND}))`,
+          AND ${TABLE_MATCH}`,
       [fixtureIds],
     );
     return new Set(rows.map((r) => r.id));
@@ -374,7 +378,11 @@ export class PostgresStandingsStore {
     };
   }
 
-  /** Every team that appears in a league-stage fixture of the season, finished or not. */
+  /**
+   * Every team with a match of the season's table, finished or not. A club known
+   * from a tie alone (the second division's side of a relegation play-off) is
+   * not of this league, and stood last in its table with no match (T-2432).
+   */
   async leagueParticipants(seasonId: string): Promise<TableRow['team'][]> {
     const { rows } = await this.pool.query<{ id: string; name: string; short_name: string | null }>(
       `SELECT DISTINCT t.id, t.name, t.short_name
@@ -385,7 +393,7 @@ export class PostgresStandingsStore {
          JOIN fixture_participant p ON p.fixture_id = f.id
          JOIN team t ON t.id = p.team_id
         WHERE f.season_id = $1
-          AND (st.kind = 'league' OR (f.stage_id IS NULL AND c.kind = 'league'))
+          AND ${TABLE_MATCH}
         ORDER BY t.name`,
       [seasonId],
     );
