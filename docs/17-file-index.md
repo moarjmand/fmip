@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3505), grouped by folder, with one line on
+Every file in the repository (3507), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -338,7 +338,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/sitemaps`](#appswebsrcappsitemaps) — 1
 - [`apps/web/src/app/social-card/[id]/card.png`](#appswebsrcappsocial-cardidcardpng) — 1
 - [`apps/web/src/app/social-videos/[id]/[file]`](#appswebsrcappsocial-videosidfile) — 1
-- [`apps/web/src/components`](#appswebsrccomponents) — 376
+- [`apps/web/src/components`](#appswebsrccomponents) — 378
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
@@ -4215,6 +4215,8 @@ machine, `docs/18-handover.md`.
 | `notification-settings.spec.ts` | Choosing what arrives, and when (T-273). The criterion is that a held notification **says which** rule held it, and the settings page is where a member goes to understand why. So the guard is about honesty rather than m… |
 | `notification-settings.tsx` | Choosing what arrives, and when (blueprint 12.2, T-273). **Every kind is listed, including the ones already on.** A settings page that showed only what a member had changed would get emptier the more they agreed with it… |
 | `notifications-persian.spec.tsx` | Following and notifications in Persian (T-1305, D-175): the settings section, the inbox and the notification settings render the catalogue's Persian on `/fa`, and the English on `/en` word for word as before. |
+| `opponent-level.spec.tsx` | The opponent's level beside a coming match (T-2427, D-654): the table's words, never the model's. |
+| `opponent-level.tsx` | How strong the opponent of a coming match is, by the league table (T-2427, D-654): a word, three short marks and what the reader can check, the opponent's place in the table. |
 | `panel-social.spec.ts` | Reacting and following on the page (T-252). |
 | `panel-social.tsx` | Reacting to a panel post, and following a contributor (blueprint 10.2, T-252). **Both of these are shown to any signed-in member, and to nobody else.** Not because approval is being checked — it is deliberately not — bu… |
 | `panels-admin.spec.ts` | Featured matches on the web (T-613): open and close a discussion with a reason, over T-253's API. |

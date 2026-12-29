@@ -4,6 +4,7 @@ import type { SquadPlayer, TeamCompetition, TeamPage, TeamPageFixture } from '@f
 import { stillToPlay } from '@fmip/contracts';
 import { Coverage, MoreLink, When, zoneWords } from '@/components/competition-page';
 import { EntityImage } from '@/components/entity-image';
+import { OpponentLevelMark, OpponentLevelNote } from '@/components/opponent-level';
 import { Score, ScorePair } from '@/components/score';
 import { ResultSquare } from '@/components/form-squares';
 import { Translated } from '@/components/translated';
@@ -562,6 +563,7 @@ export function ComingUp({
                       <span className="text-caption">
                         · <bdi>{fixture.competition.short_name ?? fixture.competition.name}</bdi>
                       </span>
+                      <OpponentLevelMark level={fixture.opponent_level} locale={locale} />
                     </span>
                   </span>
                 </Link>
@@ -569,6 +571,7 @@ export function ComingUp({
             ))}
           </ul>
           <p className="px-4 pt-2 text-xs text-muted">{zoneWords(locale, timeZone)}</p>
+          <OpponentLevelNote levels={shown.map((f) => f.opponent_level)} locale={locale} />
           {page.fixtures.length > shown.length + (nextId === undefined ? 0 : 1) && (
             <div className="px-4">
               <MoreLink href={withTerritory(teamTabHref(locale, teamId, 'fixtures'), territory)}>
