@@ -201,6 +201,9 @@ export function namesIn(text: string): string[] {
   return names;
 }
 
+/** What a member is called in the talk the model is given (`speakers`, T-2476): nobody on the site has that name. */
+const THEIR_LABEL = [/\bmember [A-F]\b/, fa('عضو (?:الف|[بپتثج])(?![\\u0620-\\u06ff])')];
+
 /** Capitals that are no name of anybody. */
 const PLAIN_CAPITALS = new Set([
   'I',
@@ -369,7 +372,7 @@ export function checkWords(raw: string, given: WordsGiven): WordsVerdict {
       !PLAIN_CAPITALS.has(name) &&
       name.split(/[^\p{L}'’]+/u).some((part) => part !== '' && !known.has(part.toLowerCase())),
   );
-  if (unknown) return no('name_not_given');
+  if (unknown || says(...THEIR_LABEL)) return no('name_not_given');
 
   if (given.lately.some((earlier) => likeness(earlier, text) >= REPEATS_FROM))
     return no('repeats_itself');
