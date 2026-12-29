@@ -18,7 +18,9 @@ const Section = ({ title, children }: { title: string; children: ReactNode }) =>
 
 const List = ({ children, ordered = false }: { children: ReactNode; ordered?: boolean }) =>
   ordered ? (
-    <ol className="flex list-decimal flex-col gap-1 ps-5">{children}</ol>
+    <ol className="flex list-decimal flex-col gap-1 ps-5 [&:lang(fa)]:[list-style-type:persian]">
+      {children}
+    </ol>
   ) : (
     <ul className="flex list-disc flex-col gap-1 ps-5">{children}</ul>
   );
