@@ -200,6 +200,13 @@ describe('the page of a removal (T-2466)', () => {
     expect(overview).not.toContain('همه را روشن کن');
   });
 
+  it('never says that more has gone than there was', () => {
+    // What a report held back was not in the number, and goes once it is decided.
+    const html = text(page({ removal: crewRemoval({ total: 2 }) }));
+    expect(html).not.toContain(' از ۲ ');
+    expect(html).toContain('پیشرفت ۳۲۰');
+  });
+
   it('shows the last one beside a new, and changes nothing for who may not', () => {
     const removal = crewRemoval({ state: 'done', finished_at: '2026-12-29T10:00:00.000Z' });
     const after = page({ removal });

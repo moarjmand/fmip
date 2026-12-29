@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ConsoleCrewMember } from '@fmip/contracts';
+import { CONSOLE_CREW_REMOVING } from '@fmip/contracts/console';
 import type * as ReactModule from 'react';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -390,6 +391,21 @@ describe('a change of the crew (T-2465)', () => {
     });
     expect(world.asked[0]!.body).toMatchObject({ seen });
     expect(world.read).toBe(1);
+  });
+
+  it('says of one whose acts are being removed that it waits for that', async () => {
+    world.answers['crew/members/rabona/start'] = {
+      ok: false,
+      status: 409,
+      error: { message: CONSOLE_CREW_REMOVING },
+    };
+    const said = await send({
+      do: 'crew-start',
+      target: 'rabona',
+      seen: '2026-12-29T10:00:00.000Z',
+    });
+    expect(said.error).toContain('دارد برچیده می‌شود');
+    expect(said.conflict).toBe(false);
   });
 
   it('takes a username as it is read, and says why one is not put on the list', async () => {
