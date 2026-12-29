@@ -116,6 +116,12 @@ const READS: [file: string, table: Table, count: number, why: string][] = [
     'the settlements of the account that asks for its data',
   ],
   [
+    `${MODULES}/crew/internal/journal-store.ts`,
+    'user_account',
+    1,
+    'who a username met on the site is: one of the crew, or a person and whether they are on the list',
+  ],
+  [
     `${MODULES}/identity/internal/identity-store.ts`,
     'user_account',
     5,

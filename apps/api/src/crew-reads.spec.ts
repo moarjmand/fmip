@@ -114,6 +114,11 @@ const READS: Listed[] = [
     why: 'the rooms the reader is in, by their id or the reader’s; an author’s name carries its label',
   },
   {
+    file: `${MODULES}/crew/internal/journal-store.ts`,
+    reads: { group_member: 1 },
+    why: 'people: how many in a group have not agreed to talk with the crew',
+  },
+  {
     file: `${MODULES}/following-feed/internal/following-feed-store.ts`,
     reads: { member_follow: 1, panel_post: 3, panel_reaction: 1 },
     why: 'whom the reader follows and what they posted, with the label; the most discussed match counts people',
