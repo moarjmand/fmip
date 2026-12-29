@@ -38,6 +38,7 @@ import {
   pageHref,
   readNewsQuery,
   recentAge,
+  wordsDir,
 } from '@/lib/news';
 import { pageMetadata } from '@/lib/seo';
 import { sessionCookieHeader } from '@/lib/session';
@@ -447,7 +448,7 @@ function RailBlock({
                 href={card.url}
                 rel="noopener"
                 lang={card.language}
-                dir="auto"
+                dir={wordsDir(card.language, card.headline)}
                 className="leading-snug font-semibold hover:underline"
                 data-testid="rail-story"
               >

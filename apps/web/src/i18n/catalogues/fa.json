@@ -9466,6 +9466,12 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "status.interval": {
+    "source": "HT",
+    "text": "بین دو نیمه",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "status.regularTime": {
     "source": "90′",
     "text": "۹۰ دقیقه",

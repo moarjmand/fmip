@@ -211,6 +211,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('GET /scores'
     expect(live).toMatchObject({
       status: 'live',
       minute: 55,
+      at_half_time: false,
       scores: { current: { home: 0, away: 1 }, full_time: null },
       red_cards: { home: 1, away: 0 },
     });

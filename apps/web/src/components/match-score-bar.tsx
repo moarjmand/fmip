@@ -50,13 +50,7 @@ export function bandState(
       ((f.status === 'live' || f.status === 'suspended') && f.freshness === 'awaiting_update'));
   return {
     headline: f.status === 'finished' ? resultLine(f.scores) : f.scores.current,
-    // At the half-time interval the feed's minute stays at 45: the band says
-    // "HT" rather than a clock that looks stalled (T-1551). A feed that has
-    // fallen behind keeps its own words (rule 4).
-    status:
-      f.status === 'live' && f.at_half_time === true && !behind
-        ? m['status.halfTime'].text
-        : statusLabel(f, at.locale, at.timeZone, at.now, m),
+    status: statusLabel(f, at.locale, at.timeZone, at.now, m),
     live: f.status === 'live' && !behind && !awaiting,
     behind,
     awaiting,

@@ -97,7 +97,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('GET /fixture
          ($1, $3, $5, NULL, 'yellow_card', 45, 1, 2, 'Yellow Card'),
          ($1, $3, $5, NULL, 'penalty_goal', 67, NULL, 3, 'Penalty'),
          ($1, $2, $4, $5, 'substitution', 80, NULL, 4, 'Substitution 1'),
-         ($1, NULL, NULL, NULL, 'var', 88, NULL, 5, 'Goal cancelled')`,
+         ($1, NULL, NULL, NULL, 'var', 88, NULL, 5, 'Goal cancelled'),
+         ($1, $2, $4, $4, 'yellow_card', 89, NULL, 6, 'Yellow Card')`,
       [MATCH, home, away, SALAH, BRUNO],
     );
     await pool.query(
@@ -312,10 +313,14 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('GET /fixture
       [3, 'penalty_goal', 'away', 'Bruno Fernandes', null],
       [4, 'substitution', 'home', 'Mohamed Salah', 'Bruno Fernandes'],
       [5, 'var', null, null, null],
+      // The feed named him twice: the second name is left out (T-2435).
+      [6, 'yellow_card', 'home', 'Mohamed Salah', null],
     ]);
     expect(timeline.data?.[1]?.added_time).toBe(1);
     // No shoot-out: no incident is a kick (T-1673).
-    expect(timeline.data?.map((i) => i.in_shootout)).toEqual([false, false, false, false, false]);
+    expect(timeline.data?.map((i) => i.in_shootout)).toEqual(
+      Array.from({ length: 6 }, () => false),
+    );
     expect(timeline.last_updated_at).not.toBeNull();
   });
 
@@ -323,7 +328,14 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('GET /fixture
     const { timeline } = (await get(MATCH)).json() as MatchCentre;
     // Rows written before T-1378 hold "Normal Goal", "Substitution 1", "Goal
     // cancelled": only what the VAR review decided survives, as our code.
-    expect(timeline.data?.map((i) => i.detail)).toEqual([null, null, null, null, 'goal_cancelled']);
+    expect(timeline.data?.map((i) => i.detail)).toEqual([
+      null,
+      null,
+      null,
+      null,
+      'goal_cancelled',
+      null,
+    ]);
   });
 
   it('pairs statistics per metric and leaves an unsupplied side null, never zero', async () => {

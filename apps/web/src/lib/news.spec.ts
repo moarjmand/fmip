@@ -21,9 +21,25 @@ import {
   readStoryQuery,
   storyHref,
   versionStatus,
+  wordsDir,
 } from './news';
 
 const TEAM = '0e230000-0000-4000-8000-000000000001';
+
+describe('the direction of a publisher’s words (T-2435)', () => {
+  it('is the story’s language’s where that is written from the right, whatever letter opens it', () => {
+    expect(wordsDir('fa', 'AFC از پرسپولیس طلب دارد')).toBe('rtl');
+    expect(wordsDir('fa-IR', '۲ گل در ۵ دقیقه')).toBe('rtl');
+    expect(wordsDir('ar', 'VAR يحسم المباراة')).toBe('rtl');
+  });
+
+  it('is left to the text itself in every other case', () => {
+    expect(wordsDir('en', 'Arsenal win at Anfield')).toBe('auto');
+    // An English headline a Persian source carried as it was.
+    expect(wordsDir('fa', 'Arsenal win at Anfield')).toBe('auto');
+    expect(wordsDir(null, 'پرسپولیس برد')).toBe('auto');
+  });
+});
 
 describe('readNewsQuery', () => {
   it('defaults to latest with no filters', () => {

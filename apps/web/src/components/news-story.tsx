@@ -10,7 +10,14 @@ import { Translated } from '@/components/translated';
 import { cx } from '@/components/ui/cx';
 import { inlineTargetClasses } from '@/components/ui';
 import { formatAgo, formatDate, formatDateTime, formatNumber } from '@/i18n/format';
-import { STORY_TYPE_KEY, entityHref, orderedEntities, recentAge, storyHref } from '@/lib/news';
+import {
+  STORY_TYPE_KEY,
+  entityHref,
+  orderedEntities,
+  recentAge,
+  storyHref,
+  wordsDir,
+} from '@/lib/news';
 
 /**
  * One story on the news front page (T-1570; T-1613, D-284): the publisher's
@@ -75,7 +82,7 @@ export function NewsStory({
         {/*
           The heading's block takes the headline's direction, so an English one
           on /fa sits flush left like its summary. Only the heading says
-          `dir="auto"`: a link inside it that says so too is left out of the
+          a direction: a link inside it that says `auto` too is left out of the
           count, and every Persian headline was laid out left to right (T-2297).
         */}
         {/*
@@ -83,7 +90,7 @@ export function NewsStory({
           headline is never set in the serif that marks the founder's voice.
         */}
         <H
-          dir="auto"
+          dir={wordsDir(card.language, card.headline)}
           className={cx(
             lead
               ? 'text-[1.375rem] leading-tight font-bold sm:text-display-1 lg:text-display-2'
@@ -109,7 +116,7 @@ export function NewsStory({
           <p
             className="line-clamp-3 text-sm text-muted sm:line-clamp-none sm:text-base"
             lang={card.language}
-            dir="auto"
+            dir={wordsDir(card.language, card.summary)}
             data-testid="story-summary"
           >
             {card.summary}

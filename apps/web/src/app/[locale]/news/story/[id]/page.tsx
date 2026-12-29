@@ -35,6 +35,7 @@ import {
   readStoryQuery,
   storyHref,
   versionStatus,
+  wordsDir,
 } from '@/lib/news';
 import { JsonLd } from '@/components/json-ld';
 import {
@@ -286,7 +287,7 @@ export default async function StoryPage({
               {/* The publisher's words in their own direction (T-1622): an English
                   story on /fa ends its sentences on the right side. */}
               <h1
-                dir="auto"
+                dir={wordsDir(story.language, story.headline)}
                 className="text-display-1 font-bold break-words sm:text-display-2 md:text-display-3"
                 data-testid="title"
               >
@@ -294,7 +295,7 @@ export default async function StoryPage({
               </h1>
               {story.summary !== null && (
                 <p
-                  dir="auto"
+                  dir={wordsDir(story.language, story.summary)}
                   className="font-article text-xl text-muted"
                   data-testid="story-summary"
                 >
@@ -353,7 +354,7 @@ export default async function StoryPage({
 
             {page.body.data !== null && (
               <div
-                dir="auto"
+                dir={wordsDir(story.language, page.body.data)}
                 className="font-article text-article whitespace-pre-line"
                 data-testid="story-body"
               >
