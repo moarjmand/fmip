@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3574), grouped by folder, with one line on
+Every file in the repository (3579), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -295,7 +295,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/api/search/suggest`](#appswebsrcappapisearchsuggest) — 2
 - [`apps/web/src/app/brand`](#appswebsrcappbrand) — 9
 - [`apps/web/src/app/brand-card.png`](#appswebsrcappbrand-cardpng) — 1
-- [`apps/web/src/app/console`](#appswebsrcappconsole) — 149
+- [`apps/web/src/app/console`](#appswebsrcappconsole) — 153
 - [`apps/web/src/app/console/(app)`](#appswebsrcappconsoleapp) — 4
 - [`apps/web/src/app/console/(app)/[...path]`](#appswebsrcappconsoleapppath) — 1
 - [`apps/web/src/app/console/(app)/agents/[name]`](#appswebsrcappconsoleappagentsname) — 1
@@ -346,7 +346,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
-- [`apps/web/src/lib`](#appswebsrclib) — 295
+- [`apps/web/src/lib`](#appswebsrclib) — 296
 - [`apps/web/tests/e2e`](#appswebtestse2e) — 33
 - [`apps/web/tests/e2e/budgets`](#appswebtestse2ebudgets) — 1
 - [`apps/web/tests/e2e/fixtures/match-band`](#appswebtestse2efixturesmatch-band) — 14
@@ -3631,6 +3631,9 @@ machine, `docs/18-handover.md`.
 | `console-persian.spec.tsx` | The console is Persian, with English a button away (T-1725, D-352; T-2299, D-584), and each agent page draws how the agent works. |
 | `console.css` | — |
 | `console.spec.tsx` | The agents console's web side (T-1698, D-340): served on its own host only, its cookie read back from the API's, and an open security finding shown without its detail. |
+| `crew-journal.tsx` | The crew's journal on the console (T-2465, D-658): what each act was about, what came of it, and the robot's own words. |
+| `crew-page.tsx` | The robot crew on the console (T-2465, D-658): whether all is well, what they did today, what the site refused or broke, what the language model has left, who the twenty are, and whom they may speak with. |
+| `crew-words.ts` | The words of the console's page of the robot crew (T-2465, D-658), in both of its languages. |
 | `decision-form.tsx` | One option as the form draws it: a radio card with its label, what it does, and the asker's mark. |
 | `decision-view.fixture.ts` | The three data questions of 2026-12-13 (T-2137), as the publisher's `deskDecisions` turns the desk files `E:/FMIP/ops/desk/decisions/ d-2026-12-13-0{2,3,4}.json` into the snapshot: real questions, for the page's spec an… |
 | `decision-view.spec.tsx` | Tests for `decision-view`. |
@@ -3685,6 +3688,7 @@ machine, `docs/18-handover.md`.
 | `robot-words.ts` | The words of the console's page of the site's robots (T-2363, D-615), in both of its languages, and what may be done to one of them or to all. |
 | `robots-page.spec.tsx` | The page «ربات‌های سایت» (T-2363, D-615): each robot's rule and record, a record too small for a percentage only counted, and changes that say what they will do. |
 | `robots-page.tsx` | The site's robots on the console (T-2363, D-615): what each one's rule is, what it did with the matches, how that came out, and the buttons that stop them. |
+| `robots-tabs.tsx` | The site's two kinds of robot (T-2465): the twelve that predict, and the crew that uses the site. |
 | `robots.fixture.ts` | The robots as the command on the server makes them, their rules word for word, with made-up records and matches (T-2363): for the specs only. |
 | `schematic.tsx` | How one agent works, drawn on the server as SVG (T-1725, D-352): what starts it, what it reads, its method's steps and its model, what it may not do, what it leaves and who reads that, with a legend. |
 | `server-chart.tsx` | One measure over time (T-2274, D-566): a line for the mean of each bucket, a pale band up to its highest sample, the warning line where the measure has one, and a crosshair that says a point's time and values under the… |
@@ -4532,6 +4536,7 @@ machine, `docs/18-handover.md`.
 | `console-competitor-actions.ts` | What a person changes on the page of competitors (T-2376 to T-2378, D-620), as server actions: each posts to the API with the console's cookie. |
 | `console-competitors.ts` | What the page of competitors reads (T-2376, D-620). |
 | `console-cookie.spec.ts` | The console's cookie in the browser: one only the console's own host can set (T-2418). |
+| `console-crew-actions.ts` | Stopping and starting the crew, and the list of those it may speak with (T-2465, D-658), as a server action. |
 | `console-headers.ts` | The response headers of every agents-console route (T-1881, D-340, D-341): never framed, never cached, never indexed, no referrer, and an enforced content policy that names only what the console loads. |
 | `console-host.ts` | The agents console's host (D-340): `CONSOLE_HOST`, e.g. |
 | `console-lang-action.ts` | The console's language for this browser (T-2299, D-584): a choice of display, so it needs no session and no audit. |
