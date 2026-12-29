@@ -44,6 +44,7 @@ export const AGENT_TITLES: Record<string, Words> = {
   'seo-search': { fa: 'جست‌وجو و سئو', en: 'Search and SEO' },
   'social-media': { fa: 'شبکه‌های اجتماعی', en: 'Social media' },
   'growth-analyst': { fa: 'تحلیلگر رشد', en: 'Growth analyst' },
+  'crew-watch': { fa: 'سخنگوی ربات‌ها', en: 'Voice of the robots' },
 };
 export const agentTitle = (name: string, t: ConsoleT): string =>
   AGENT_TITLES[name] === undefined ? name : t(AGENT_TITLES[name]);
@@ -116,6 +117,10 @@ export const AGENT_DESCRIPTIONS: Record<string, Words> = {
   'growth-analyst': {
     fa: 'قیف ثبت‌نام و بازگشت، گروه‌های هفتگی، دنبال‌کردن‌ها و پیش‌بینی‌های جامعه را از پایگاه داده‌ی خود سایت با SQL فقط‌خواندنی می‌سنجد و فقط شمار کلی گزارش می‌کند؛ ردیاب اضافه نمی‌کند.',
     en: 'Measures the sign-up and return funnel, weekly cohorts, follows and community predictions from the site’s own database with read-only SQL, and reports totals only; adds no tracker.',
+  },
+  'crew-watch': {
+    fa: 'دفتر کار ربات‌های سایت را می‌خواند و می‌گوید به چه مشکلی خوردند، یک عضو عادی جای آن‌ها چه می‌دید و چه پیشنهادی دارند؛ برای هر خطا یک یافته می‌نویسد. حرف هیچ عضوی را نمی‌خواند و رباتی را روشن، متوقف یا پاک نمی‌کند.',
+    en: 'Reads the journal of the site’s robots and says what they ran into, what an ordinary member would have seen in their place and what they suggest, with one finding a fault; reads no member’s words and never starts, stops or removes a robot.',
   },
 };
 export const agentDescription = (name: string, t: ConsoleT): string =>
