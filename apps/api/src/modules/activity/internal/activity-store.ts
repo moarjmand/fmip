@@ -92,7 +92,7 @@ const ACTIVITY_SQL = [
      FROM activity_daily WHERE day >= ${FIRST_DAY} AND active_members > 0`,
   `SELECT '${DAILY_THROUGH}' AS metric, to_char(max(day), 'YYYY-MM-DD') AS day, 0 AS n
      FROM activity_daily HAVING max(day) IS NOT NULL`,
-  perDay('deletions', 'retired_username', 'retired_at'),
+  perDay('deletions', 'retired_username', 'retired_at', `username !~ '^agent-'`),
   perDay('predictions', 'person_prediction', 'created_at'),
   perDay(
     'prediction_changes',

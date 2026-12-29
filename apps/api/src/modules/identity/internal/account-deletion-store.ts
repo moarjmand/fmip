@@ -159,7 +159,9 @@ export class PostgresAccountDeletionStore {
     //    a group with no other person in it is deleted, or -- when a conversation
     //    in it holds messages, which are never deleted -- closed: made
     //    invite-only with the tombstone as its nominal owner, so nobody can
-    //    find it or get in, and what former members wrote is kept.
+    //    find it or get in, and what former members wrote is kept. A robot
+    //    that was in it leaves too, and so does whatever could still let
+    //    somebody in: nobody is there to see what it does (T-2463).
     const owned = await client.query<{ group_id: string; heir: string | null; spoken: boolean }>(
       `SELECT gm.group_id,
               (SELECT other.user_id FROM group_member other
@@ -195,6 +197,12 @@ export class PostgresAccountDeletionStore {
         `UPDATE user_group SET visibility = 'invite_only' WHERE id = ANY($1::uuid[])`,
         [closed],
       );
+      await client.query(
+        `DELETE FROM group_member WHERE group_id = ANY($1::uuid[]) AND user_id <> $2`,
+        [closed, userId],
+      );
+      for (const way of ['group_invite', 'group_invite_link', 'group_join_request'])
+        await client.query(`DELETE FROM ${way} WHERE group_id = ANY($1::uuid[])`, [closed]);
     }
     await q(`DELETE FROM group_invite WHERE invitee_id = $1 OR invited_by = $1`);
     await q(`DELETE FROM group_join_request WHERE user_id = $1`);

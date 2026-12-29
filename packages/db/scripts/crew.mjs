@@ -26,8 +26,8 @@
  *
  * `--contact` puts a member on the list of those the crew may speak with, and
  * `--no-contact` takes one off. Only their words may reach the language model
- * (D-658 point 6). `--contact everybody` is every active member of today, not
- * of tomorrow.
+ * (D-658 point 6). `--contact every-member` is every active member of today,
+ * not of tomorrow; no username has a hyphen, so it is nobody's name.
  *
  * Every change names an administrator and a reason, and writes one `audit_log`
  * row each (rule 10). `--list` and `--check` write nothing: the second looks
@@ -52,7 +52,7 @@ const USAGE = `Usage:
   node scripts/crew.mjs --list
   node scripts/crew.mjs --check
   node scripts/crew.mjs --create|--start|--stop|--persona <name|all> --by <address> --reason "<why>"
-  node scripts/crew.mjs --contact|--no-contact <username|everybody> --by <address> --reason "<why>"
+  node scripts/crew.mjs --contact|--no-contact <username|every-member> --by <address> --reason "<why>"
 
   <name> is one of ${NAMES.join(', ')}.
   --by is the administrator making the change.`;
@@ -93,7 +93,7 @@ export function parseArgs(argv) {
   if (by === '') return { error: '--by is required: the administrator making the change.' };
   const reason = (flags.get('reason') ?? '').trim();
   if (reason === '') return { error: '--reason is required, and is recorded against the change.' };
-  if (which === '') return { error: `--${command} needs a username, or everybody.` };
+  if (which === '') return { error: `--${command} needs a username, or every-member.` };
   if (command === 'stop') return { command, names: which, by, reason };
   return OF_MEMBERS.includes(command)
     ? { command, member: which, by, reason }
@@ -289,7 +289,11 @@ async function stops(client, names, who, crew) {
   if (rows.length === 0) {
     if (names !== 'all' && !crew.some(({ name }) => name === names))
       throw new Refused(`There is no "${names}" in the crew. Nothing written.`);
-    return ['Nobody to stop: none has been made on this deployment.'];
+    return [
+      names === 'all'
+        ? 'Nobody to stop: none has been made on this deployment.'
+        : `Nobody to stop: "${names}" has not been made on this deployment.`,
+    ];
   }
   const lines = [];
   for (const { name } of rows) lines.push(`@${usernameOf(name)} ${await stop(client, name, who)}`);
@@ -305,7 +309,7 @@ async function contacts(client, { command, member }, who) {
   const { rows: members } = await client.query(
     `SELECT u.id, u.username, u.kind, u.status, c.member_id IS NOT NULL AS listed
        FROM user_account u LEFT JOIN crew_contact c ON c.member_id = u.id
-      WHERE CASE WHEN $1 = 'everybody'
+      WHERE CASE WHEN $1 = 'every-member'
                  THEN u.kind = 'person' AND (u.status = 'active' OR c.member_id IS NOT NULL)
                  ELSE u.username = $1 END
       ORDER BY u.username`,
@@ -322,7 +326,7 @@ async function contacts(client, { command, member }, who) {
       continue;
     }
     if (add && one.status !== 'active') {
-      if (member === 'everybody') continue;
+      if (member === 'every-member') continue;
       throw new Refused(`@${one.username} is not active. Nothing written.`);
     }
     if (add)
@@ -492,7 +496,8 @@ export async function check(client, say = console.log, refuse = console.error, c
     for (const { open } of unguarded) found(`${open}: open to the crew, and its guard is gone.`);
     const { rows: loose } = await client.query(
       `SELECT u.username FROM user_account u
-        WHERE u.kind = 'crew' AND NOT EXISTS (SELECT 1 FROM crew_member c WHERE c.user_id = u.id)
+        WHERE u.kind = 'crew' AND u.status <> 'deleted'
+          AND NOT EXISTS (SELECT 1 FROM crew_member c WHERE c.user_id = u.id)
         ORDER BY 1`,
     );
     for (const { username } of loose) found(`@${username}: a crew account that is nobody's.`);

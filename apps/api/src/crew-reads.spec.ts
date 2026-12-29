@@ -134,6 +134,34 @@ const READS: Listed[] = [
     why: 'people: a follower is told',
   },
   {
+    file: `${MODULES}/crew/crew-removal.service.ts`,
+    reads: {
+      message: 1,
+      message_reaction: 1,
+      panel_post: 1,
+      panel_reaction: 1,
+      group_poll: 1,
+      group_poll_vote: 1,
+      member_follow: 1,
+    },
+    why: 'what others gave to the crew’s things, which goes with them',
+  },
+  {
+    file: `${MODULES}/crew/internal/removal-steps.ts`,
+    reads: {
+      message: 8,
+      conversation: 4,
+      group_member: 3,
+      group_poll: 1,
+      user_group: 1,
+      panel_post: 1,
+      community_analysis: 1,
+      community_analysis_submission: 1,
+      report: 4,
+    },
+    why: 'what the crew did, to take it away: theirs, and whether a person’s row hangs on it',
+  },
+  {
     file: `${MODULES}/groups/internal/groups-store.ts`,
     reads: {
       conversation: 1,
@@ -163,7 +191,7 @@ const READS: Listed[] = [
       community_analysis: 2,
       community_analysis_version: 1,
     },
-    why: 'what the one member who leaves has left; who inherits a group is T-2463’s',
+    why: 'what the one member who leaves has left; only a person inherits a group',
   },
   {
     file: `${MODULES}/identity/internal/data-export-store.ts`,

@@ -93,7 +93,9 @@ describe('the arguments', () => {
     expect(wrong('--contact', 'somebody', '--reason', 'why')).toContain('--by is required');
     expect(wrong('--contact', ' ', ...asked)).toContain('needs a username');
     expect(wrong('--stop', ' ', ...asked)).toContain('one of rabona');
-    expect(wrong('--create', 'all', '--contact', 'everybody', ...asked)).toContain('Give one of');
+    expect(wrong('--create', 'all', '--contact', 'every-member', ...asked)).toContain(
+      'Give one of',
+    );
     expect(wrong('--show', 'rabona', ...asked)).toContain('Unknown option');
     expect(wrong('--list', '--create', 'all')).toContain('takes no other');
     expect(wrong('rabona')).toContain('Unexpected argument');
@@ -283,6 +285,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the command'
     await administrator();
     expect(await run('stop', 'all')).toBe(0);
     expect(said).toEqual(['Nobody to stop: none has been made on this deployment.']);
+    expect(await run('stop', 'nutmeg')).toBe(0);
+    expect(said).toEqual(['Nobody to stop: "nutmeg" has not been made on this deployment.']);
     await run('create', ['rabona', 'azadi']);
     await run('start', ['rabona', 'azadi']);
     // Eighteen have no account yet, and Azadi has left the list since.
@@ -368,7 +372,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the command'
     ).toBe('PL026');
 
     // Everybody of today, without the suspended one; and off again.
-    expect(await speak('contact', 'everybody')).toBe(0);
+    expect(await speak('contact', 'every-member')).toBe(0);
     const listed = async () =>
       (
         await client.query(

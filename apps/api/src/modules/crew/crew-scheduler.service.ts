@@ -1,10 +1,12 @@
 import { Injectable, Logger, type OnApplicationShutdown, type OnModuleInit } from '@nestjs/common';
 import { Queue, Worker } from 'bullmq';
 import { FailureCountsService } from '../failure-counts/failure-counts.service';
+import { CrewRemovalService } from './crew-removal.service';
 import { CrewService } from './crew.service';
 
 export const CREW_QUEUE = 'crew';
 export const CREW_JOB = 'act-due';
+export const CREW_REMOVAL_JOB = 'remove';
 /** Every ten minutes, off the robots', the forecast's and the settlement's minutes. */
 export const CREW_SCHEDULE = '7-59/10 * * * *';
 
@@ -23,6 +25,7 @@ export class CrewSchedulerService implements OnModuleInit, OnApplicationShutdown
 
   constructor(
     private readonly crew: CrewService,
+    private readonly removal: CrewRemovalService,
     private readonly failures: FailureCountsService,
   ) {}
 
@@ -45,7 +48,7 @@ export class CrewSchedulerService implements OnModuleInit, OnApplicationShutdown
   async start(url: string): Promise<void> {
     const connection = { url, maxRetriesPerRequest: null };
     this.queue = new Queue(CREW_QUEUE, { connection });
-    this.worker = new Worker(CREW_QUEUE, async () => this.crew.tick(), {
+    this.worker = new Worker(CREW_QUEUE, async (job) => this.turn(job.name), {
       connection,
       concurrency: 1,
     });
@@ -65,9 +68,35 @@ export class CrewSchedulerService implements OnModuleInit, OnApplicationShutdown
     this.log.log('crew tick on', { event: 'crew.schedule_on' });
   }
 
+  /**
+   * What is left of a removal goes first, at every turn, so that one a restart
+   * cut off or a report held goes on by itself; then what is due.
+   */
+  async turn(job: string): Promise<unknown> {
+    let broke: unknown = null;
+    const removal = await this.removal.run().catch((error: unknown) => {
+      broke = error;
+      return null;
+    });
+    if (job === CREW_REMOVAL_JOB) {
+      if (broke !== null) throw broke;
+      return { removal };
+    }
+    await this.removal.forget();
+    const acts = await this.crew.tick();
+    if (broke !== null) throw broke;
+    return { removal, ...acts };
+  }
+
+  /** Asks for a removal now and not at the next turn; where no jobs run, it waits for one that does. */
+  async soon(): Promise<void> {
+    await this.queue?.add(CREW_REMOVAL_JOB, {}, { removeOnComplete: 50, removeOnFail: 50 });
+  }
+
   async onApplicationShutdown(): Promise<void> {
     // The act under way ends; the ones after it wait for the next process.
     this.crew.leaving();
+    this.removal.leaving();
     await this.worker?.close();
     await this.queue?.close();
     this.worker = null;

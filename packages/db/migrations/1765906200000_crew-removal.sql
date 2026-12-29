@@ -78,6 +78,28 @@ CREATE TRIGGER crew_removal_final
 CREATE TRIGGER crew_removal_no_truncate
   BEFORE TRUNCATE ON crew_removal FOR EACH STATEMENT EXECUTE FUNCTION refuse_change();
 
+-- None of them starts again while what they did is being taken away, from
+-- wherever it is asked.
+CREATE FUNCTION refuse_crew_start_in_removal() RETURNS trigger
+  LANGUAGE plpgsql AS $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM crew_removal r
+              WHERE r.state = 'running' AND NEW.user_id = ANY (r.members)) THEN
+    RAISE EXCEPTION 'a removal of what "%" did is running: it is started after it', NEW.name
+      USING ERRCODE = 'restrict_violation';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER crew_member_not_in_removal
+  BEFORE UPDATE OF acting ON crew_member FOR EACH ROW
+  WHEN (NEW.acting AND NOT OLD.acting) EXECUTE FUNCTION refuse_crew_start_in_removal();
+
+-- Deleting a message looks for what answers it.
+-- migration-check: allow big-table: no row on production on 2026-12-29, a moment's build, T-2462
+CREATE INDEX message_reply_to_idx ON message (reply_to_id) WHERE reply_to_id IS NOT NULL;
+
 CREATE FUNCTION crew_removal_lets_go(author uuid) RETURNS boolean
   LANGUAGE sql STABLE AS $$
   SELECT EXISTS (
@@ -367,5 +389,8 @@ CREATE OR REPLACE TRIGGER moderation_suggestion_immutable
 
 DROP FUNCTION refuse_change_but_crew_removal();
 DROP FUNCTION crew_removal_lets_go(uuid);
+DROP INDEX message_reply_to_idx;
+DROP TRIGGER crew_member_not_in_removal ON crew_member;
+DROP FUNCTION refuse_crew_start_in_removal();
 DROP TABLE crew_removal;
 DROP FUNCTION refuse_crew_removal_change();
