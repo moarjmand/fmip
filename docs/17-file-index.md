@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3561), grouped by folder, with one line on
+Every file in the repository (3567), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -50,7 +50,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/scripts`](#appsapiscripts) — 3
 - [`apps/api/src`](#appsapisrc) — 20
 - [`apps/api/src/cli`](#appsapisrccli) — 16
-- [`apps/api/src/database`](#appsapisrcdatabase) — 14
+- [`apps/api/src/database`](#appsapisrcdatabase) — 15
 - [`apps/api/src/modules/activity`](#appsapisrcmodulesactivity) — 4
 - [`apps/api/src/modules/activity/internal`](#appsapisrcmodulesactivityinternal) — 3
 - [`apps/api/src/modules/admin`](#appsapisrcmodulesadmin) — 8
@@ -84,8 +84,8 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/console-site/internal`](#appsapisrcmodulesconsole-siteinternal) — 4
 - [`apps/api/src/modules/conversations`](#appsapisrcmodulesconversations) — 11
 - [`apps/api/src/modules/conversations/internal`](#appsapisrcmodulesconversationsinternal) — 2
-- [`apps/api/src/modules/crew`](#appsapisrcmodulescrew) — 8
-- [`apps/api/src/modules/crew/internal`](#appsapisrcmodulescrewinternal) — 15
+- [`apps/api/src/modules/crew`](#appsapisrcmodulescrew) — 10
+- [`apps/api/src/modules/crew/internal`](#appsapisrcmodulescrewinternal) — 16
 - [`apps/api/src/modules/crew/internal/acts`](#appsapisrcmodulescrewinternalacts) — 12
 - [`apps/api/src/modules/data-quality`](#appsapisrcmodulesdata-quality) — 6
 - [`apps/api/src/modules/data-quality/internal`](#appsapisrcmodulesdata-qualityinternal) — 3
@@ -371,11 +371,11 @@ machine, `docs/18-handover.md`.
 - [`packages/contracts/src`](#packagescontractssrc) — 98
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 268
+- [`packages/db/migrations`](#packagesdbmigrations) — 269
 - [`packages/db/scripts`](#packagesdbscripts) — 16
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 4
 - [`packages/db/seed`](#packagesdbseed) — 7
-- [`packages/db/src`](#packagesdbsrc) — 35
+- [`packages/db/src`](#packagesdbsrc) — 36
 - [`packages/ingestion`](#packagesingestion) — 5
 - [`packages/ingestion/bakeoff`](#packagesingestionbakeoff) — 3
 - [`packages/ingestion/scripts`](#packagesingestionscripts) — 2
@@ -841,6 +841,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `closed-group.ts` | Closes groups nobody is left to look after (D-094, T-2463): invite-only, and with every way in that was already open taken away, for a link or an invitation outlives the one who made it. |
 | `crew-contact.ts` | With whom the site's crew of robots talks in private, and is asked into a group by (T-2460, D-658 point 6, D-659): only the members on `crew_contact`, until the privacy notice says more. |
 | `database.module.spec.ts` | Tests for `database.module`. |
 | `database.module.ts` | Injection token for the process's `pg.Pool`. |
@@ -1258,6 +1259,8 @@ machine, `docs/18-handover.md`.
 | `crew-groups.http.spec.ts` | What the crew does in groups (T-2459, D-658), through the whole site, one after another as it would in a week. |
 | `crew-private.http.spec.ts` | The crew's friends and private messages (T-2460, D-658 point 6), through the whole site: with the members on the list alone, in both directions, and with nobody who has been taken off it. |
 | `crew-reads-and-picks.http.spec.ts` | What the crew does alone (T-2457, D-658): it reads, follows, saves and predicts through the whole site, and each act is looked at again. |
+| `crew-removal.http.spec.ts` | Taking away what the crew did (T-2463, D-658 point 9), on a site where two of them have done everything a member can do once, among people who did too: nothing of theirs is left where it could go, nothing of anybody els… |
+| `crew-removal.service.ts` | What people gave to the crew's things, which goes with them. |
 | `crew-scheduler.service.ts` | The crew's queue and worker (T-2461, D-658): one worker, one act at a time. |
 | `crew-talk.http.spec.ts` | What the crew writes beside a match (T-2458, D-658), through the whole site: with whom it speaks, when it holds its tongue, and that a shut door is shut. |
 | `crew.http.spec.ts` | Acting as a member from inside the server (T-2454, D-658): a session only for the crew, a request like any member's, and what came of it written once. |
@@ -1277,6 +1280,7 @@ machine, `docs/18-handover.md`.
 | `plan.ts` | What one of the crew sets out to do in a day (T-2455, D-658 point 5): which acts, in which order and when, from its persona, the date and a seed, and from nothing else. |
 | `prompt.spec.ts` | What the model is told for the crew (T-2456, D-658). |
 | `prompt.ts` | What the language model is told when one of the crew has something to say (T-2456, D-658). |
+| `removal-steps.ts` | What goes: what the crew did, or that and their accounts. |
 | `rules.ts` | What the crew may not do however its day was planned (T-2455, D-658): with whom it may speak, how much of a conversation may be its own, and how much of the language model it may use. |
 | `words-store.ts` | How many of its own texts, and of the whole crew's, a new one is held against. |
 | `words.spec.ts` | The gate of the crew's words (T-2456, D-658). |
@@ -5508,6 +5512,7 @@ machine, `docs/18-handover.md`.
 | `1765905500000_fixture-player-stat-check.sql` | T-2094: when a fixture's player statistics were last confirmed by an answer that carried them, as `fixture_stat_check` says for the teams' (T-1782, D-382). |
 | `1765906000000_crew-account.sql` | A third kind of account, the crew, closed by default (T-2441, D-658). |
 | `1765906100000_crew.sql` | The crew, who it may speak with, and everything it does (T-2451, D-658). |
+| `1765906200000_crew-removal.sql` | The door by which the crew's own rows can go (T-2462, D-658 point 9). |
 
 ## packages/db/scripts
 
@@ -5567,6 +5572,7 @@ machine, `docs/18-handover.md`.
 | `catalog-venue.spec.ts` | An editor's ground for one match (T-1986, D-472; aud-2026-11-27-01, UEFA's move of Beşiktaş v Hapoel Be'er Sheva to Batumi): `fixture.venue_source` (`provider` \| `editor`), `catalog.mjs --set-venue` setting the ground,… |
 | `catalog.spec.ts` | The refusals in `scripts/catalog.mjs` (T-029). |
 | `competitors.spec.ts` | The page of competitors in the database (T-2371, D-620): what holds whoever writes the next query, and what the page starts with. |
+| `crew-removal.spec.ts` | The door in the eight tables that refuse a deletion (T-2462, D-658 point 9): it opens for a row of the crew's own while a removal that names its account runs, for the transaction that works for that removal, and for not… |
 | `crew.spec.ts` | The crew's tables and the command that makes them (T-2451, D-658): only from the list, only by an administrator with a reason, born stopped and hidden, speaking with nobody who is not on their list, and what they planne… |
 | `fixture-turn.spec.ts` | `fixture-turn.mjs` (T-2187, D-531): a match's sides turned round by an administrator, its forecasts set aside (never changed), the participant rows' ids and everything hanging off them kept, all audited. |
 | `founder-analysis.spec.ts` | What the founder-analysis migration guarantees (T-130). |

@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Pool, type PoolClient } from 'pg';
+import { closeGroups, holdOwnedGroups } from '../../../database/closed-group';
 import { PG_POOL } from '../../../database/database.module';
 
 /** What one deletion did, beyond the account itself. Goes into the audit row's `next`. */
@@ -159,7 +160,10 @@ export class PostgresAccountDeletionStore {
     //    a group with no other person in it is deleted, or -- when a conversation
     //    in it holds messages, which are never deleted -- closed: made
     //    invite-only with the tombstone as its nominal owner, so nobody can
-    //    find it or get in, and what former members wrote is kept.
+    //    find it or get in, and what former members wrote is kept. A robot
+    //    that was in it leaves too, and so does whatever could still let
+    //    somebody in: nobody is there to see what it does (T-2463).
+    await holdOwnedGroups(client, [userId]);
     const owned = await client.query<{ group_id: string; heir: string | null; spoken: boolean }>(
       `SELECT gm.group_id,
               (SELECT other.user_id FROM group_member other
@@ -191,9 +195,10 @@ export class PostgresAccountDeletionStore {
       await client.query(`DELETE FROM user_group WHERE id = ANY($1::uuid[])`, [emptied]);
     }
     if (closed.length > 0) {
+      await closeGroups(client, closed);
       await client.query(
-        `UPDATE user_group SET visibility = 'invite_only' WHERE id = ANY($1::uuid[])`,
-        [closed],
+        `DELETE FROM group_member WHERE group_id = ANY($1::uuid[]) AND user_id <> $2`,
+        [closed, userId],
       );
     }
     await q(`DELETE FROM group_invite WHERE invitee_id = $1 OR invited_by = $1`);

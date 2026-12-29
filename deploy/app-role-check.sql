@@ -60,7 +60,7 @@ BEGIN
     RAISE EXCEPTION 'the role may change the structure of: %', short;
   END IF;
   IF has_schema_privilege('public', 'CREATE') OR has_schema_privilege('training', 'CREATE')
-     OR has_database_privilege(current_database(), 'CREATE')
+     OR has_database_privilege(current_database(), 'CREATE, TEMPORARY')
      OR has_table_privilege('schema_migration', 'INSERT, UPDATE, DELETE') THEN
     RAISE EXCEPTION 'the role may create here or write the migrations'' record';
   END IF;

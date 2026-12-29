@@ -3,6 +3,7 @@ import { FailureCountsModule } from '../failure-counts/failure-counts.module';
 import { IdentityModule } from '../identity/identity.module';
 import { IntelligenceModule } from '../intelligence/intelligence.module';
 import { CrewSchedulerService } from './crew-scheduler.service';
+import { CrewRemovalService } from './crew-removal.service';
 import { CrewService } from './crew.service';
 import { CrewCaller } from './internal/caller';
 import { CrewJournalStore } from './internal/journal-store';
@@ -18,12 +19,13 @@ import { CrewWriter } from './internal/writer';
   imports: [IdentityModule, IntelligenceModule, FailureCountsModule],
   providers: [
     CrewService,
+    CrewRemovalService,
     CrewSchedulerService,
     CrewCaller,
     CrewJournalStore,
     CrewWriter,
     CrewWordsStore,
   ],
-  exports: [CrewService],
+  exports: [CrewService, CrewRemovalService, CrewSchedulerService],
 })
 export class CrewModule {}

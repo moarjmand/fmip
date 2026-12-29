@@ -535,6 +535,13 @@ real database with the `pg_restore` line above targeting `fmip`, run
 T-2270), and bring the stack up. Expect this to take under an hour; the drill is the rehearsal
 of exactly these steps.
 
+**What was taken away since comes back with either.** A dump holds the accounts
+and the crew's activity as they were that night, so what was removed after it is
+removed again: the crew's by its removal on the console (T-2463; `crew_removal`
+in the newest copy of the live database says when one ran), and a member's
+account by whoever kept the request. The copies at the remote go after ninety
+days, and with them the last of it.
+
 ## A copy on the maintainer's machine (T-1341)
 
 The off-provider copy is encrypted and needs `rclone.conf` to read. For a

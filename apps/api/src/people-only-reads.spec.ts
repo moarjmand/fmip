@@ -122,6 +122,24 @@ const READS: [file: string, table: Table, count: number, why: string][] = [
     'the settlements of the account that asks for its data',
   ],
   [
+    `${MODULES}/crew/crew-removal.service.ts`,
+    'user_account',
+    1,
+    'whether the one who asks for a removal is an administrator',
+  ],
+  [
+    `${MODULES}/crew/internal/removal-steps.ts`,
+    'user_account',
+    2,
+    'the crew’s own accounts, and whether who is in a group of theirs is a person',
+  ],
+  [
+    `${MODULES}/crew/internal/removal-steps.ts`,
+    'user_prediction',
+    1,
+    'the crew’s own predictions, to take them away',
+  ],
+  [
     `${MODULES}/crew/internal/journal-store.ts`,
     'user_account',
     1,

@@ -23,6 +23,10 @@ ALTER ROLE :"app_role" WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICAT
 SELECT format('GRANT CONNECT ON DATABASE %I TO %I', current_database(), :'app_role')
 \gexec
 
+-- A temporary table could stand before one of ours of the same name (T-2462).
+SELECT format('REVOKE TEMPORARY ON DATABASE %I FROM PUBLIC', current_database())
+\gexec
+
 -- Rows, not structure: no CREATE, TRUNCATE, TRIGGER or ownership, so the
 -- append-only guards (T-2262) cannot be taken off from here.
 GRANT USAGE ON SCHEMA public, training TO :"app_role";

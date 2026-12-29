@@ -288,11 +288,19 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('Deleting an 
                 ($1, $3, 'moderator', now() - interval '1 day')`,
         [groups.handed, id('keeper'), id('heir')],
       );
-      // One of the crew in the group nobody else is in: it inherits nothing.
+      // One of the crew in the groups nobody else is in: it inherits neither, and is left in none.
       robot = await insertCrew(client, `ad-${RUN}`);
+      // It is written for good, and nobody's: the check of `crew.spec.ts`, which may look at
+      // the same database meanwhile, passes over one that is gone.
+      await client.query(`UPDATE user_account SET status = 'deleted' WHERE id = $1`, [robot]);
       await client.query(
-        `INSERT INTO group_member (group_id, user_id, role) VALUES ($1, $2, 'member')`,
-        [groups.empty, robot],
+        `INSERT INTO group_member (group_id, user_id, role)
+         VALUES ($1, $3, 'member'), ($2, $3, 'moderator')`,
+        [groups.empty, groups.spoken, robot],
+      );
+      await client.query(
+        `INSERT INTO group_invite (group_id, invitee_id, invited_by) VALUES ($1, $2, $3)`,
+        [groups.spoken, id('keeper'), robot],
       );
       await client.query(
         `INSERT INTO crew_contact (member_id, reason) VALUES ($1, 'the deletion spec')`,
@@ -610,6 +618,19 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('Deleting an 
         [groups.spoken],
       );
       expect(closed.rows[0]?.visibility).toBe('invite_only');
+      expect(
+        (
+          await pool.query<{ user_id: string }>(
+            `SELECT user_id FROM group_member WHERE group_id = $1`,
+            [groups.spoken],
+          )
+        ).rows,
+      ).toEqual([{ user_id: members.gone.id }]);
+      expect(
+        await count(`SELECT count(*)::text AS n FROM group_invite WHERE group_id = $1`, [
+          groups.spoken,
+        ]),
+      ).toBe(0);
       expect(
         await count(
           `SELECT count(*)::text AS n FROM group_member WHERE user_id = $1 AND group_id <> $2`,
