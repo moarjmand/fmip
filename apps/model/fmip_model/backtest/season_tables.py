@@ -7,9 +7,13 @@ relegation places and the points taken off, with the day each was announced
 where the page gives one. Facts alone, for the lab; nothing of it is shown.
 
 Our results name clubs differently, so a club is found by its record -- won,
-drawn, lost, goals for and against -- never by its name (CLAUDE.md rule 1). The
-pairing is also the check that our results are the season's: one that needs
-more than an awarded match or two to fit is refused.
+drawn, lost, goals for and against -- never by its name (CLAUDE.md rule 1). A
+match awarded afterwards makes two records differ, and near the line two such
+clubs could change places unseen: those are paired by hand in the file, and one
+not listed there is refused.
+
+The file is also the list of what is judged. A season with ``left_out`` has its
+reason; every other one must be recognised, or the run does not start.
 """
 
 from __future__ import annotations
@@ -30,6 +34,7 @@ FILE = Path(__file__).with_name("season_tables.json")
 #: The most a club's five numbers may differ from the official ones in all: a
 #: result awarded afterwards moves a win, a loss and a few goals.
 AWARDED = 8
+FAR = 10_000
 
 Record = tuple[int, int, int, int, int]
 
@@ -51,6 +56,8 @@ class OfficialSeason:
     #: ``None`` for the day: the page gives none, so it is known at the end alone.
     deductions: Mapping[str, tuple[tuple[date | None, int], ...]]
     left_out: str | None
+    #: Our name of a club -> the official one, where a match was awarded.
+    paired_by_hand: Mapping[str, str]
     table: tuple[tuple[str, Record], ...]
 
     def taken_off(self, club: str, day: date | None = None) -> int:
@@ -86,6 +93,7 @@ def read(path: Path = FILE) -> tuple[OfficialSeason, ...]:
                     for club, steps in e.get("deductions", {}).items()
                 },  # fmt: skip
                 left_out=e.get("left_out"),
+                paired_by_hand=e.get("paired_by_hand", {}),
                 table=table,
             )
         )
@@ -111,13 +119,29 @@ def recognise(official: OfficialSeason, results: Sequence[MatchObservation]) -> 
         raise UnrecognisedSeasonError(
             f"{len(clubs)} clubs in our results, {len(official.table)} in the official table"
         )
+    names = [name for name, _ in official.table]
     ours = np.array([records[c] for c in clubs])
     theirs = np.array([record for _, record in official.table])
     apart = np.abs(ours[:, None, :] - theirs[None, :, :]).sum(axis=2)
+    for club, name in official.paired_by_hand.items():
+        if club not in records or name not in names:
+            raise UnrecognisedSeasonError(f"no club {club} here to pair with {name}")
+        i, j = clubs.index(club), names.index(name)
+        if apart[i, j] > AWARDED:
+            raise UnrecognisedSeasonError(f"the record of {club} is not near that of {name}")
+        kept = apart[i, j]
+        apart[i, :], apart[:, j] = FAR, FAR
+        apart[i, j] = kept
     rows, columns = linear_sum_assignment(apart)
-    far = [clubs[i] for i, j in zip(rows, columns, strict=True) if apart[i, j] > AWARDED]
-    if far:
-        raise UnrecognisedSeasonError(f"no official record is near that of {', '.join(far)}")
+    for i, j in zip(rows.tolist(), columns.tolist(), strict=True):
+        if apart[i, j] > AWARDED:
+            raise UnrecognisedSeasonError(f"no official record is near that of {clubs[i]}")
+        if apart[i, j] > 0 and clubs[i] not in official.paired_by_hand:
+            raise UnrecognisedSeasonError(
+                f"the record of {clubs[i]} differs from {names[j]}'s and nobody has paired them"
+            )
+        if (apart[i] == 0).sum() > 1:
+            raise UnrecognisedSeasonError(f"two official records are that of {clubs[i]}")
     pairs = {clubs[i]: int(j) for i, j in zip(rows, columns, strict=True)}
     return Recognised(
         place={club: j + 1 for club, j in pairs.items()},

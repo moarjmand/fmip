@@ -25,6 +25,7 @@ from fmip_model.backtest.season import (
     read_older,
     render,
     standing,
+    unexpected,
     walked_forecast,
 )
 from fmip_model.backtest.season_tables import (
@@ -89,6 +90,7 @@ def official(
         relegation=(7, 8),
         deductions={},
         left_out=None,
+        paired_by_hand={},
         table=tuple((f"FC {c.upper()}", tuple(record[c])) for c in order),  # type: ignore[misc]
     )
     return replace(base, **changes)  # type: ignore[arg-type]
@@ -125,6 +127,12 @@ def test_every_official_table_is_whole() -> None:
             days = [d for d, _ in steps if d is not None]
             assert days == sorted(days), key
         assert s.page and s.revision > 0, key
+        assert set(s.paired_by_hand.values()) <= set(clubs), key
+        # The final order is by points, once those taken off are off; Iraklis went
+        # down in 2017 for their papers, behind a club with fewer.
+        points = [3 * r[0] + r[1] - s.taken_off(name) for name, r in s.table]
+        if s.left_out is None and key != "G1 2016/17":
+            assert points == sorted(points, reverse=True), key
 
 
 def test_the_points_off_are_the_ones_known_that_day() -> None:
@@ -156,7 +164,26 @@ def test_a_match_awarded_afterwards_is_allowed_and_named() -> None:
     table = official("E0", 2023, matches)
     name, (w, d, lost, gf, ga) = table.table[0]
     changed = replace(table, table=((name, (w, d, lost, gf + 1, ga)), *table.table[1:]))
-    assert len(recognise(changed, matches).differing) == 1
+    ours = next(c for c, n in recognise(table, matches).name.items() if n == name)
+    with pytest.raises(UnrecognisedSeasonError, match="nobody has paired"):
+        recognise(changed, matches)
+    paired = replace(changed, paired_by_hand={ours: name})
+    assert recognise(paired, matches).differing == (ours,)
+    assert recognise(paired, matches).place[ours] == 1
+
+
+def test_two_clubs_near_each_other_keep_the_places_given_by_hand() -> None:
+    # Sanat Naft and Mes Kerman of 2022/23: a draw between them, awarded to one.
+    records = {"safe": (7, 9, 14, 21, 32), "down": (6, 10, 14, 23, 33)}
+    assert sum(abs(a - b) for a, b in zip(*records.values(), strict=True)) <= 8
+
+
+def test_a_pair_that_is_not_there_is_refused() -> None:
+    matches = results(2023, 1)
+    table = official("E0", 2023, matches)
+    for wrong in ({"nobody": table.table[0][0]}, {"club-0": "nobody"}, {"club-0": "FC CLUB-7"}):
+        with pytest.raises(UnrecognisedSeasonError):
+            recognise(replace(table, paired_by_hand=wrong), matches)
 
 
 def test_another_seasons_table_is_refused() -> None:
@@ -180,6 +207,8 @@ def test_a_season_that_cannot_be_judged_is_named_with_its_reason() -> None:
     assert out["D1 2023/24"] == "a club withdrew"
     assert out["E0 2025/26"] == "no results held"
     assert "equally often" in out["E0 2024/25"]
+    # The first was left out on purpose; the other two stop the run.
+    assert unexpected(out, tables) == ["E0 2024/25", "E0 2025/26"]
 
 
 # --- what was known on the day -----------------------------------------------------
@@ -280,7 +309,12 @@ def rows_with(model: float, past: float, table: float, honest: bool = True) -> l
         came = ~came
     return [
         Judged(
-            f"{league} {y}", league, {"model": model, "past": past, "table": table}, chance, came
+            f"{league} {y}",
+            league,
+            f"{2011 + y}/{12 + y}",
+            {"model": model, "past": past, "table": table},
+            chance,
+            came,
         )
         for league in ("E0", "D1", "I1")
         for y in range(6)
@@ -292,6 +326,30 @@ def test_better_than_both_and_honest_and_broad_passes() -> None:
     assert v.against_past[2] < 0 and v.better
     assert v.slope[0] == pytest.approx(1, abs=0.05) and v.honest
     assert v.broad and v.passed
+
+
+def test_exactly_one_in_ten_is_allowed() -> None:
+    rows = [
+        replace(
+            r,
+            chance=np.concatenate([r.chance, np.full(20, 0.04)]),
+            happened=np.concatenate([r.happened, np.arange(20) < 2]),
+        )
+        for r in rows_with(0.8, 0.9, 0.85)
+    ]
+    v = judge("title", rows)
+    assert v.unlikely == (360, 36)
+    honest = replace(v, slope=(1.0, 0.9, 1.1))
+    assert honest.honest
+    assert not replace(honest, unlikely=(360, 37)).honest
+    assert replace(honest, sure=(30, 27)).honest
+    assert not replace(honest, sure=(30, 26)).honest
+
+
+def test_no_league_with_enough_seasons_is_not_broad() -> None:
+    v = judge("title", [r for r in rows_with(0.8, 0.9, 0.85) if r.key.endswith(("0", "1"))])
+    assert v.leagues == {}
+    assert not v.broad
 
 
 def test_each_mark_can_fail_alone() -> None:
@@ -354,6 +412,8 @@ def test_the_measurement_from_end_to_end(monkeypatch: pytest.MonkeyPatch) -> Non
         assert isinstance(verdict, dict)
         assert verdict["league_seasons"] == 10
         assert set(verdict["log_loss"]) == {"model", "past", "table"}
+        assert verdict["not_judged"] == []
+        assert verdict["before_the_tuning"]["league_seasons"] == 2
     text = render(body)
     assert "## Title" in text and "## Relegation" in text
 

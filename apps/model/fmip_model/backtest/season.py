@@ -60,14 +60,17 @@ CHECKPOINTS = (0.25, 0.5, 0.75)
 FAR_DAYS = 56
 DRIFTS = (0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.08, 0.10)
 DRIFT_SEASONS = ("2021/22", "2022/23")
+#: The published constants were chosen on seasons from here on (docs/15-model.md).
+TUNED_FROM = "2020/21"
 RUNS = 10_000
 DRIFT_RUNS = 4_000
 SEED = 2429
 RESAMPLES = 10_000
 SLOPE_RESAMPLES = 1_000
 #: D-655's mark.
-SURE, SURE_RIGHT = 0.95, 0.9
-MAX_WORSE_SHARE = 1 / 3
+SURE = 0.95
+#: In whole numbers: exactly nine in ten is met, whatever a float makes of 0.1.
+SURE_RIGHT_IN_TEN = 9
 MIN_LEAGUE_SEASONS = 5
 TARGETS = ("title", "relegation")
 
@@ -389,6 +392,7 @@ class Judged:
 
     key: str
     division: str
+    season: str
     loss: Mapping[str, float]
     chance: Floats
     happened: Bools
@@ -431,11 +435,11 @@ class Verdict:
             self,
             "honest",
             self.slope[1] <= 1 <= self.slope[2]
-            and (given == 0 or right >= SURE_RIGHT * given)
-            and (few == 0 or came <= (1 - SURE_RIGHT) * few),
+            and 10 * right >= SURE_RIGHT_IN_TEN * given
+            and 10 * came <= (10 - SURE_RIGHT_IN_TEN) * few,
         )
         worse = [d for _, d in self.leagues.values() if d > 0]
-        put(self, "broad", len(worse) <= MAX_WORSE_SHARE * len(self.leagues))
+        put(self, "broad", 0 < len(self.leagues) and 3 * len(worse) <= len(self.leagues))
 
     @property
     def passed(self) -> bool:
@@ -607,6 +611,12 @@ def cases_of(
     return cases, out
 
 
+def unexpected(out: Mapping[str, str], official: Sequence[OfficialSeason]) -> list[str]:
+    """Seasons that fell out without the list of official tables saying so beforehand."""
+    known = {f"{o.division} {o.season}" for o in official if o.left_out is not None}
+    return sorted(set(out) - known)
+
+
 # --- the run -----------------------------------------------------------------------
 
 _HISTORY: History | None = None
@@ -687,8 +697,25 @@ def measure(
         PastSeasons({c.key: standing(c, c.day(share)) for c in ordered}) for share in CHECKPOINTS
     ]
     for target in TARGETS:
-        body[target] = as_dict(judge(target, judged_rows(target, judged, simulated, past)))
+        rows = judged_rows(target, judged, simulated, past)
+        verdict = as_dict(judge(target, rows))
+        verdict["not_judged"] = [c.key for c in judged if c.key not in {r.key for r in rows}]
+        verdict["before_the_tuning"] = before_the_tuning(rows)
+        body[target] = verdict
     return body
+
+
+def before_the_tuning(rows: Sequence[Judged]) -> dict[str, object] | None:
+    """For information, no mark: the seasons older than any the constants were chosen on."""
+    old = [r for r in rows if r.season < TUNED_FROM]
+    if not old:
+        return None
+    v = judge("before the tuning", old)
+    return {
+        "league_seasons": v.seasons,
+        "against_past": [round(x, 5) for x in v.against_past],
+        "against_table": round(v.against_table, 5),
+    }
 
 
 def judged_rows(
@@ -711,6 +738,7 @@ def judged_rows(
             Judged(
                 case.key,
                 case.official.division,
+                case.official.season,
                 {who: losses(target, g, case) for who, g in given.items()},
                 np.concatenate(given["model"]),
                 np.tile(came, len(given["model"])),
@@ -757,6 +785,24 @@ def met(passed: object) -> str:
     return "met" if passed else "NOT met"
 
 
+def information(v: Mapping[str, object]) -> list[str]:
+    """What a reader should know beside the marks; none of it decides."""
+    out = []
+    old = v.get("before_the_tuning")
+    if isinstance(old, dict):
+        past = old["against_past"]
+        out.append(
+            f"- For information: on the {old['league_seasons']} league seasons before "
+            f"{TUNED_FROM}, which no constant of the model was chosen on, against past seasons "
+            f"{past[0]:+} (95%: {past[1]} to {past[2]}) and against the table alone "
+            f"{old['against_table']:+}."
+        )
+    missing = v.get("not_judged")
+    if isinstance(missing, list) and missing:
+        out.append(f"- Not judged, their places not being known: {', '.join(missing)}.")
+    return out
+
+
 def render(body: Mapping[str, object]) -> str:
     """The report a person reads; the numbers are the JSON's own."""
     drift, distance = body["drift"], body["distance"]
@@ -793,11 +839,22 @@ def render(body: Mapping[str, object]) -> str:
             f"given 95% or more, {sure[1]} of {sure[0]} did it; "
             f"given 5% or less, {unlikely[1]} of {unlikely[0]}.",
             f"- **4. Broad:** {met(v['broad'])}.",
+            *information(v),
             "",
             "| League | Seasons | Model against past seasons |",
             "|---|---|---|",
             *(f"| {k} | {n} | {d:+} |" for k, (n, d) in v["leagues"].items()),
         ]
+    out += [
+        "",
+        "## Read with it",
+        "",
+        "- A match left is played on the day it was really played, which nobody knew beforehand.",
+        "- The simulation from the table alone walks with the drift learned for the model.",
+        "- Serie A since 2022/23 plays off a level first place and a level seventeenth; "
+        "here the matches between the clubs decide.",
+        "- Points taken off without a known day are known at the end alone.",
+    ]
     left = body.get("left_out")
     if isinstance(left, dict) and left:
         out += ["", "## Seasons left out", "", *(f"- {k}: {why}" for k, why in left.items())]
@@ -820,6 +877,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     older, hashes = read_older(args.older, {(r.division, r.season) for r in stored})
     rows = sorted([*stored, *older], key=lambda r: (r.match.date, r.division, r.match.home))
     cases, left_out = cases_of(rows, read())
+    lost = unexpected(left_out, read())
+    if lost:
+        print("not judged, though the list of official tables says they are:", file=sys.stderr)
+        for key in lost:
+            print(f"  {key}: {left_out[key]}", file=sys.stderr)
+        return 1
     if args.check:
         print(f"{len(cases)} league seasons can be judged")
         for case in cases:
@@ -840,6 +903,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "model_version": PUBLISHED.id,
         "computed_on": date.today().isoformat(),
         "left_out": left_out,
+        "awarded": {c.key: list(c.found.differing) for c in cases if c.found.differing},
         "matches_sha256": digest.hexdigest(),
         "files_sha256": hashes,
     }
