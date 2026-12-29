@@ -96,7 +96,7 @@ const ASKED: Record<string, Asked> = {
     waits: 'T-2444',
   },
   'GET /news': { url: () => `/news?section=trending`, people: [''], waits: 'T-2443' },
-  'GET /me/feed': { url: () => '/me/feed', people: [''], waits: 'T-2443' },
+  'GET /me/feed': { url: () => '/me/feed', people: ['items'], waits: 'T-2443' },
   'GET /groups': {
     url: () => `/groups?q=cw-${RUN}`,
     people: ['groups.*.slug', 'groups.*.member_count'],
@@ -265,8 +265,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew’s
     (await client.query<{ id: string }>(sql, values)).rows.map((row) => row.id);
   const each = 'unnest($1::uuid[]) AS who (id)';
 
-  /** What every one of `who` does; `loud` does it to the quieter match, club, story and group. */
-  async function act(who: string[], loud: { club: string; match: string; story: string }) {
+  /** What every one of `who` does, `ago`; `loud` does it to the quieter match, club, story and group. */
+  async function act(
+    who: string[],
+    loud: { club: string; match: string; story: string; ago: string },
+  ) {
     await client.query(
       `INSERT INTO session (user_id, token_hash, expires_at)
        SELECT id, md5(random()::text || id), now() + interval '1 day' FROM ${each}`,
@@ -283,8 +286,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew’s
       [who, loud.story],
     );
     await client.query(
-      `INSERT INTO panel_post (fixture_id, author_id, body) SELECT $2, id, 'A word.' FROM ${each}`,
-      [who, loud.match],
+      `INSERT INTO panel_post (fixture_id, author_id, body, created_at)
+       SELECT $2, id, 'A word.', now() - $3::interval FROM ${each}`,
+      [who, loud.match, loud.ago],
     );
     await client.query(
       `INSERT INTO user_prediction (user_id, fixture_id) SELECT id, $2 FROM ${each}`,
@@ -407,8 +411,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew’s
 
     // A post needs the contributor's grant, which these six have not earned.
     await client.query(`SET LOCAL session_replication_role = replica`);
-    await act([ada, bo, cyd], { club: ONE, match: world.match, story: stories[0]! });
-    await act([dan], { club: TWO, match: world.other, story: stories[1]! });
+    await act([ada, bo, cyd], { club: ONE, match: world.match, story: stories[0]!, ago: '1 hour' });
+    await act([dan], { club: TWO, match: world.other, story: stories[1]!, ago: '1 hour' });
     await client.query(`SET LOCAL session_replication_role = DEFAULT`);
 
     const pair = (a: string, b: string) => (a < b ? [a, b] : [b, a]);
@@ -512,7 +516,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew’s
     const [ada, bo, , dan] = people as [string, string, string, string];
     await client.query(`SET LOCAL session_replication_role = DEFAULT`);
     // As the crew will: with every guard of the database standing.
-    await act(crew, { club: TWO, match: world.other, story: stories[1]! });
+    await act(crew, { club: TWO, match: world.other, story: stories[1]!, ago: '1 minute' });
     await client.query(
       `INSERT INTO panel_post (fixture_id, author_id, body) SELECT $2, id, 'Another.' FROM ${each}`,
       [crew, world.match],
