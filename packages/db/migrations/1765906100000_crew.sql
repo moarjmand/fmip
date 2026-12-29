@@ -6,7 +6,7 @@
 --
 --   * `crew_member`: it is on the list, and whether it acts. It starts stopped,
 --     its account hidden. The row outlives the account, so that a removal
---     leaves the journal whole and the same name can be made again;
+--     leaves the journal whole;
 --   * `crew_persona`: who it is and how it writes, one row a version. An act
 --     names the version that did it, so a persona never changes under its acts;
 --   * `crew_contact`: the members it may start with, answer, or have read to a
@@ -126,6 +126,7 @@ CREATE TABLE crew_action (
   CONSTRAINT crew_action_numbers_check CHECK (
     took_ms >= 0 AND tokens_in >= 0 AND tokens_out >= 0
   ),
+  CONSTRAINT crew_action_times_check CHECK (finished_at >= started_at),
   CONSTRAINT crew_action_said_or_gone CHECK (said IS NULL OR said_gone_at IS NULL),
   CONSTRAINT crew_action_whole CHECK (
     CASE status
@@ -137,7 +138,7 @@ CREATE TABLE crew_action (
       WHEN 'refused' THEN started_at IS NOT NULL AND finished_at IS NOT NULL
                           AND http_status IS NOT NULL AND http_status BETWEEN 400 AND 499
                           AND expected IS NOT NULL
-      ELSE started_at IS NOT NULL AND finished_at IS NOT NULL
+      ELSE started_at IS NOT NULL AND finished_at IS NOT NULL AND reason IS NOT NULL
     END
   )
 );
@@ -164,6 +165,8 @@ BEGIN
         RETURN NEW;
       END IF;
     ELSIF NEW.said IS NULL AND NEW.said_gone_at IS NOT NULL
+          -- When they went is written once, whatever goes after them.
+          AND (OLD.said_gone_at IS NULL OR NEW.said_gone_at = OLD.said_gone_at)
           AND (NEW.target = OLD.target OR NEW.target = '{}')
           AND (NEW.made IS NOT DISTINCT FROM OLD.made OR NEW.made IS NULL)
           AND to_jsonb(OLD) - ARRAY['said', 'said_gone_at', 'target', 'made']

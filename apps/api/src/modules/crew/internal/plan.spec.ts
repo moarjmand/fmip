@@ -120,6 +120,12 @@ describe('a day', () => {
 });
 
 describe('the ceilings', () => {
+  it('are the numbers that were decided (D-658)', () => {
+    expect([CALLS_A_DAY, TOKENS_A_DAY, ANSWERS_A_DAY, CREW_ALONE_A_DAY]).toEqual([
+      120, 150_000, 12, 12,
+    ]);
+  });
+
   const c: Voice = 'crew';
   const p: Voice = 'person';
 
