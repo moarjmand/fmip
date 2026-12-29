@@ -292,6 +292,59 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('team page', 
     ]);
   });
 
+  it('says how strong each coming opponent is by the league table, or why it cannot (T-2426)', async () => {
+    const read = async () =>
+      (
+        (await app.inject({ method: 'GET', url: `/teams/${TEAMS.alpha}` })).json() as TeamPage
+      ).fixtures.map((f) => f.opponent_level);
+    // Three finished matches in the league: too few to say anything.
+    expect(await read()).toEqual([
+      expect.objectContaining({ coverage: 'not_supplied', data: null, reason: 'few_matches' }),
+    ]);
+    const before = fixtures.length;
+    const cup = { competition: randomUUID(), season: randomUUID() };
+    try {
+      // Beta wins thirty more, at home and away: first, and hard to visit.
+      for (let i = 0; i < 30; i++) {
+        const other = i % 4 < 2 ? TEAMS.gamma : TEAMS.alpha;
+        const day = new Date(Date.UTC(2025, 9, 1 + i, 15)).toISOString();
+        await (i % 2 === 0
+          ? fixture(TEAMS.beta, other, day, [2, 0])
+          : fixture(other, TEAMS.beta, day, [0, 1]));
+      }
+      // And a cup match against the same club: two clubs of one league, but no table of the cup's.
+      await pool.query(
+        `INSERT INTO competition (id, name, kind, scope, gender, country_id)
+         VALUES ($1, $2, 'cup', 'domestic', 'men', $3)`,
+        [cup.competition, `Test Cup ${RUN}`, ENGLAND],
+      );
+      await pool.query(
+        `INSERT INTO season (id, competition_id, label, start_date, end_date, is_current)
+         VALUES ($1, $2, '2025/26', DATE '2025-08-01', DATE '2026-05-31', true)`,
+        [cup.season, cup.competition],
+      );
+      const tie = await fixture(TEAMS.alpha, TEAMS.beta, '2099-02-01T15:00:00Z', null);
+      await pool.query(`UPDATE fixture SET season_id = $2, stage_id = NULL WHERE id = $1`, [
+        tie,
+        cup.season,
+      ]);
+      const [league, inCup] = await read();
+      expect(league).toMatchObject({
+        reason: null,
+        data: { rule: 'opponent-level@1', level: 'harder', position: 1, played: 32 },
+      });
+      expect(inCup).toMatchObject({
+        coverage: 'not_supplied',
+        data: null,
+        reason: 'no_shared_table',
+      });
+    } finally {
+      await pool.query(`DELETE FROM fixture WHERE id = ANY($1::uuid[])`, [fixtures.splice(before)]);
+      await pool.query(`DELETE FROM season WHERE id = $1`, [cup.season]);
+      await pool.query(`DELETE FROM competition WHERE id = $1`, [cup.competition]);
+    }
+  });
+
   it('names the club’s top scorer per competition from our recorded goals (T-1528)', async () => {
     const [first, second] = fixtures;
     // The striker scored both of alpha's goals against beta and its one at

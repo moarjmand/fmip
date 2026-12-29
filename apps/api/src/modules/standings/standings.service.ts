@@ -22,10 +22,12 @@ import {
   type Scorer,
   type StageSpan,
 } from './internal/standings-store';
+import { opponentLevels, type OpponentLevels } from './internal/opponent-level';
 import { rankGroup, rankTable, type Result } from './internal/table';
 
 // The module's public surface. Other modules import from this file only.
 export { FORM_WINDOW, rankGroup, rankTable, type Result } from './internal/table';
+export { NO_SHARED_TABLE, type OpponentLevels } from './internal/opponent-level';
 export type { BoardRow, IncidentTally, Scorer, StageSpan } from './internal/standings-store';
 
 /** The boards beyond goals as the standings boundary knows them (T-943): no minutes yet. */
@@ -70,6 +72,21 @@ export class StandingsService {
    * with `counts` (T-2420), counted from the clubs' home, away or last five matches.
    */
   async table(seasonId: string, counts: TableCount = 'all'): Promise<Covered<TableRow[]>> {
+    return (await this.counted(seasonId, counts)).table;
+  }
+
+  /** The league table, and how strong each of its clubs is as an opponent (T-2426, D-654): one read. */
+  async tableWithLevels(
+    seasonId: string,
+  ): Promise<{ table: Covered<TableRow[]>; levels: OpponentLevels }> {
+    const { results, table } = await this.counted(seasonId, 'all');
+    return { table, levels: opponentLevels(results, table) };
+  }
+
+  private async counted(
+    seasonId: string,
+    counts: TableCount,
+  ): Promise<{ results: Result[]; table: Covered<TableRow[]> }> {
     const [{ results, lastUpdatedAt }, participants, declared, ranking] = await Promise.all([
       this.store.leagueResults(seasonId),
       this.store.leagueParticipants(seasonId),
@@ -77,7 +94,7 @@ export class StandingsService {
       this.ranking(seasonId),
     ]);
     const rows = results.length === 0 ? [] : rankTable(results, participants, ranking, counts);
-    return covered(rows, rows.length === 0, declared, lastUpdatedAt);
+    return { results, table: covered(rows, rows.length === 0, declared, lastUpdatedAt) };
   }
 
   /**
