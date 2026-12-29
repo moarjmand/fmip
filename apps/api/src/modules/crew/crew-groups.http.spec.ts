@@ -87,15 +87,22 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew in 
     expect(site.model.prompts.at(-1)).toContain('The table is tight.');
 
     expect(await site.act(one, 'open_thread')).toMatchObject({ status: 'done', seen: true });
-    expect(await site.act(other, 'create_poll')).toMatchObject({ status: 'done', seen: true });
+    expect(await site.act(other, 'create_poll')).toMatchObject({ status: 'skipped' });
+    // The group speaks English, and so does its poll.
+    expect(await site.act(one, 'create_poll')).toMatchObject({ status: 'done', seen: true });
+    // One room a day and one open poll of the whole crew: the other places are the group's.
+    for (const member of [one, other]) {
+      expect(await site.act(member, 'open_thread')).toMatchObject({ reason: 'nothing_to_open' });
+      expect(await site.act(member, 'create_poll')).toMatchObject({ reason: 'nothing_to_ask' });
+    }
     for (const member of [one, other])
       expect(await site.act(member, 'vote_poll')).toMatchObject({ status: 'done', seen: true });
     expect(await site.act(one, 'vote_poll')).toMatchObject({ reason: 'no_open_poll' });
     const { rows } = await site.client.query<{ question: string }>(
       'SELECT question FROM group_poll WHERE created_by = $1',
-      [other.id],
+      [one.id],
     );
-    expect(rows).toEqual([{ question: expect.stringContaining('کدام می‌برد؟') as string }]);
+    expect(rows).toEqual([{ question: expect.stringContaining('who wins?') as string }]);
   });
 
   it('goes into a group with people only where all of them agreed to talk with it', async () => {
@@ -134,6 +141,23 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew in 
       status: 'done',
       target: { group: id, answer: 'no' },
       seen: true,
+    });
+    // The word of a robot is not enough either, where somebody is inside who agreed to nothing.
+    await site.client.query(
+      `INSERT INTO group_member (group_id, user_id, role) VALUES ($1, $2, 'member')`,
+      [id, other.id],
+    );
+    await site.client.query(`UPDATE user_group SET invite_policy = 'members' WHERE id = $1`, [id]);
+    for (let n = 0; n < 6; n += 1)
+      expect(await site.act(other, 'invite_to_group', `into-${String(n)}`)).not.toMatchObject({
+        target: { group: id },
+      });
+    await site.client.query(
+      'INSERT INTO group_invite (group_id, invitee_id, invited_by) VALUES ($1, $2, $3)',
+      [id, one.id, other.id],
+    );
+    expect(await site.act(one, 'join_group', 'again')).toMatchObject({
+      target: { group: id, answer: 'no' },
     });
     await list(cyd);
     const invited: string[] = [];

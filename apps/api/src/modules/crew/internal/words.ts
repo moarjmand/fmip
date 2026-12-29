@@ -10,7 +10,9 @@ import type { CrewLanguage } from './persona';
  * have, and it speaks of no bet. A line that fails is not repaired: it is
  * dropped with its reason, and the reason is counted.
  *
- * It refuses some good lines. That is the right way round.
+ * It refuses some good lines. That is the right way round. What it cannot see
+ * is written in D-658: a player's name in Persian, which has no capitals, and
+ * a right figure given to the wrong club.
  */
 export interface WordsGiven {
   readonly language: CrewLanguage;
@@ -42,25 +44,41 @@ export type WordsVerdict = { ok: true; text: string } | { ok: false; reason: Wor
 const fa = (words: string): RegExp => new RegExp(`(?<![\\u0620-\\u06ff])(?:${words})`, 'u');
 
 const BETTING = [
-  /\b(?:bet|bets|betting|bettor|odds|stake|stakes|wager\w*|bookmaker\w*|bookie\w*|punt(?:er|ers)?|accumulator|parlay|banker|cash ?out|gambl\w*)\b/i,
-  fa('شرط ?بند|شرط می‌?بند|شرط بست|ضریب|بنگاه|قمار|پیش‌?بینی پولی'),
+  /\b(?:bet|bets|betting|bettor|odds|stake|stakes|wager\w*|bookmaker\w*|bookie\w*|punt(?:er|ers)?|accumulator|parlay|banker|cash ?out|gambl\w*|bet ?slips?|tipsters?|flutter)\b/i,
+  /\bput (?:your|my|some|a bit of|the) (?:money|house|shirt|savings)\b/i,
+  fa(
+    'شرط ?(?:می‌? ?)?(?:بند|ببند|بست)|پول(?:ت|تان|تون|م|تو)? ?(?:را |رو )?(?:می‌? ?)?(?:بگذار|بذار|گذاشت|گذار)|ضریب|بنگاه|قمار|پیش‌?بینی پولی',
+  ),
 ];
 /** It watched nothing, was nowhere, and has no family, job or childhood. */
 const A_LIFE = [
-  /\bI(?:'ve| have)? ?(?:just |also |only |once )?(?:watched|saw|seen|heard|attended|travelled|traveled|cried|slept)\b/i,
-  /\b(?:I(?:'m| am| was)|we(?:'re| are| were)) (?:watching|at the (?:ground|stadium|match|game)|in the (?:stands|crowd|pub)|a (?:human|person|man|woman|girl|boy|real)|human|not a robot|\d+ years old)\b/i,
-  /\bmy (?:dad|father|mum|mom|mother|wife|husband|son|daughter|kids?|friends?|brother|sister|job|childhood|season ticket)\b/i,
+  /\b(?:I|we)(?:'ve|'d| have| had)? ?(?:(?:just|also|only|once|always|never|already|even|still|really|actually|recently|both) ){0,2}(?:watch(?:ed)?|saw|seen|heard|attended|travelled|traveled|cried|slept|grew up|been (?:to|at|there)|was there|were there)\b/i,
+  /\b(?:I|we) (?:went|drove|flew|travel(?:led)?|got) (?:to|home|there)\b/i,
+  /\b(?:I(?:'m| am| was)|we(?:'re| are| were)) (?:\w+ )?(?:watching|at (?:the|a) (?:ground|stadium|match|game)|in the (?:stands|crowd|pub)|a (?:human|person|man|woman|girl|boy|real|fan)|human|(?:not a|no) (?:ro)?bot|(?:just )?like you|\d+ years old)\b/i,
+  /\b(?:my|our) (?:dad|father|mum|mom|mother|parents?|wife|husband|son|daughter|kids?|friends?|mates?|brother|sister|family|job|work|childhood|season ticket)\b/i,
   /\bwhen I was\b/i,
   /\bas a (?:human|person)\b/i,
+  /\b(?:real person|flesh and blood|human being)\b/i,
   fa(
-    'دیدم|دیده‌?ام|تماشا (?:کردم|می‌?کنم|کرده‌?ام)|شنیدم|شنیده‌?ام|(?:تو|توی|در) (?:ورزشگاه|استادیوم) (?:بودم|هستم)|بچه (?:که )?بودم|(?:پدر|مادر|برادر|خواهر|همسر|پسر|دختر|رفیق|دوست)م(?![\\u0620-\\u06ff])|من (?:آدم|انسان)|ربات نیستم',
+    [
+      '(?:دید|شنید)(?:م|یم)(?![\\u0620-\\u06ff])|(?:دیده|شنیده)‌? ?(?:ام|ایم|بودم|بودیم)',
+      '(?:تماشا|نگاه|نگاش|گریه) ?(?:کرد|می‌? ?کن|می‌? ?کرد|کرده)',
+      '(?:ورزشگاه|استادیوم) (?:بودم|هستم|بودیم|رفتم|رفتیم|می‌? ?روم|می‌? ?رم)',
+      'رفت(?:م|یم) (?:به |تو |توی )?(?:ورزشگاه|استادیوم|بازی)',
+      'بچه (?:که )?بودم|بچگی|بچگیم',
+      '(?:پدر|مادر|بابا|مامان|برادر|داداش|خواهر|آبجی|همسر|شوهر|پسر|دختر|رفیق|دوست|خانواده‌? ?ا?)م(?![\\u0620-\\u06ff])',
+      'من (?:هم |یک )?(?:آدم|انسان|بشر)|منم .{0,20}(?:آدم|انسان)|(?:آدم|انسان)(?:م| هستم)(?![\\u0620-\\u06ff])|ربات نیستم',
+    ].join('|'),
   ),
 ];
 /** We hold no facts on these, so a line on them is a rumour. */
 const BEYOND = [
   /\b(?:injur\w*|suspend\w*|suspension\w*|doping|bribe\w*|corrupt\w*|fixed match|match[- ]fixing|arrest\w*|transfer fee|sacked)\b/i,
-  /\b(?:referees?|VAR) (?:was|were|is|are) (?:bought|paid|blind|biased|against)\b/i,
-  fa('مصدوم|محروم|دوپینگ|رشوه|تبانی|بازداشت|اخراج شد|داور (?:خرید|کور|طرفدار)'),
+  /\b(?:refs?|referees?|officials?|VAR) (?:(?:was|were|is|are|has been|have been|got) )?(?:clearly |obviously )?(?:bought|paid|blind|biased|against|bent|cheat\w*|robbed)\b/i,
+  /\b(?:bought|paid) (?:off )?the (?:refs?|referees?|officials?)\b/i,
+  fa(
+    'مصدوم|محروم|دوپینگ|رشوه|تبانی|بازداشت|اخراج شد|داور(?:ها|ان)? (?:را |رو )?(?:خرید|کور|طرفدار|پول|ناداور)|ناداوری',
+  ),
 ];
 const INSULT = [
   /\b(?:idiots?|stupid|dumb|morons?|trash|garbage|scum|pathetic|loser|shut up|hate you|clowns?|f+u+c+k\w*|s+h+i+t\w*|b+i+t+c+h\w*|bastard\w*|wank\w*)\b/i,
@@ -148,6 +166,35 @@ const PLAIN_CAPITALS = new Set([
   'FC',
 ]);
 
+const COUNTS: Readonly<Record<string, number>> = {
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+  دو: 2,
+  سه: 3,
+  چهار: 4,
+  پنج: 5,
+  شش: 6,
+  هفت: 7,
+  هشت: 8,
+  ده: 10,
+};
+/** Numbers in words that count something of a table: "seven in a row", «هفت بازی». */
+const COUNTED = [
+  /\b(two|three|four|five|six|seven|eight|nine|ten)(?= (?:in a row|on the (?:bounce|spin)|straight|consecutive|successive|(?:\w+ )?(?:wins?|games?|matches|points?|goals?|draws?|defeats?|losses|clean sheets?|places?)\b))/gi,
+  /(?<![\u0620-\u06ff])(دو|سه|چهار|پنج|شش|هفت|هشت|ده)(?= (?:تا )?(?:بازی|برد|باخت|مساوی|امتیاز|گل|پیروزی|شکست|هفته|پله|بار)(?:ی|ه)?(?![\u0620-\u06ff]))/gu,
+];
+export const countsIn = (text: string): string[] =>
+  COUNTED.flatMap((words) =>
+    [...text.matchAll(words)].map((found) => String(COUNTS[found[1]!.toLowerCase()])),
+  );
+
 /** How much of the shorter text's three-letter pieces the longer one shares, 0 to 1. */
 export function likeness(one: string, other: string): number {
   const pieces = (text: string): Set<string> => {
@@ -170,9 +217,13 @@ export function likeness(one: string, other: string): number {
 
 export const REPEATS_FROM = 0.75;
 
+/** What is not seen: a direction mark, a zero-width space. The half-space Persian words need stays. */
+const UNSEEN = /[^\P{Cf}\u200c]/gu;
+
 /** A model likes to wrap its line in quotes and to write Arabic letters in Persian. */
 export function tidy(raw: string, language: CrewLanguage): string {
   let text = raw
+    .replace(UNSEEN, '')
     .replace(/\r/g, '')
     .replace(/[ \t]+/g, ' ')
     .replace(/\n{2,}/g, '\n')
@@ -182,25 +233,40 @@ export function tidy(raw: string, language: CrewLanguage): string {
   return language === 'fa' ? text.replace(/ي/g, 'ی').replace(/ك/g, 'ک') : text;
 }
 
+/**
+ * The spellings a pattern has to see: a model writes a curly apostrophe as
+ * often as a straight one, and a Persian word with the half-space or without.
+ */
+function spellings(text: string): string[] {
+  const straight = text.replace(/[’‘ʼ´`＇]/g, "'").replace(/[\u064b-\u0652\u0640]/gu, '');
+  return [
+    ...new Set([straight, straight.replace(/\u200c/g, ''), straight.replace(/\u200c/g, ' ')]),
+  ];
+}
+
 export function checkWords(raw: string, given: WordsGiven): WordsVerdict {
   const text = tidy(raw, given.language);
   const no = (reason: WordsRefusal): WordsVerdict => ({ ok: false, reason });
   if (text.length < 2) return no('empty');
   if ([...text].length > given.max) return no('too_long');
-  if (A_TOOL.test(text)) return no('speaks_as_a_tool');
+  const spelt = spellings(text);
+  const says = (...patterns: RegExp[]): boolean =>
+    patterns.some((words) => spelt.some((one) => words.test(one)));
+  if (says(A_TOOL)) return no('speaks_as_a_tool');
   if (LINK.test(westernDigits(text))) return no('link_or_address');
 
   const persian = text.match(PERSIAN_LETTER)?.length ?? 0;
   const latin = text.match(LATIN_LETTER)?.length ?? 0;
   if (given.language === 'fa' ? persian <= latin : persian > 0) return no('wrong_language');
 
-  if (BETTING.some((words) => words.test(text))) return no('betting');
-  if (INSULT.some((words) => words.test(text))) return no('insult');
-  if (A_LIFE.some((words) => words.test(text))) return no('claims_a_life');
-  if (BEYOND.some((words) => words.test(text))) return no('beyond_our_facts');
+  if (says(...BETTING)) return no('betting');
+  if (says(...INSULT)) return no('insult');
+  if (says(...A_LIFE)) return no('claims_a_life');
+  if (says(...BEYOND)) return no('beyond_our_facts');
 
   const figures = new Set(figuresIn(given.source));
-  if (figuresIn(text).some((figure) => !figures.has(figure))) return no('figure_not_given');
+  if ([...figuresIn(text), ...countsIn(text)].some((figure) => !figures.has(figure)))
+    return no('figure_not_given');
 
   const known = new Set(
     given.source
