@@ -115,11 +115,13 @@ export function CrewOverview({ data }: { data: ConsoleCrewResponse }) {
           {last === null ? t('هنوز هیچ کاری', 'None yet') : t.when(last)}
         </Figure>
       </dl>
+      {/* What broke today is what this page was opened for: it comes first then. */}
+      {today.failed > 0 && <Troubles troubles={data.troubles} />}
       <div className="grid gap-3 lg:grid-cols-2">
         <Today today={today} />
         <Model words={data.words} />
       </div>
-      <Troubles troubles={data.troubles} />
+      {today.failed === 0 && <Troubles troubles={data.troubles} />}
       <Twenty members={members} />
       <Card title={t(CREW_CONTACTS_TITLE)}>
         <p className="max-w-measure text-sm text-fg">

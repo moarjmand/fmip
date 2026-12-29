@@ -196,6 +196,10 @@ describe('the crew at a glance (T-2465)', () => {
       expect(text(html), words).toContain(words);
     expect(html).toContain('/robots/crew/journal?act=reply_panel&amp;outcome=failed');
     expect(text(overview({ troubles: [] }))).toContain('هیچ چیز: نه خطایی');
+    // It comes first on a day something failed.
+    const order = (html: string) => html.indexOf('چه چیزی خراب شد') < html.indexOf('کارهای امروز');
+    expect(order(html)).toBe(false);
+    expect(order(overview({ today: { ...crewAnswer().today, failed: 1 } }))).toBe(true);
   });
 });
 
