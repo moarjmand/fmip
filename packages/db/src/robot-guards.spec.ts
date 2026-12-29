@@ -18,6 +18,7 @@ const OPEN: Record<string, string> = {
   'member_follow.followed_id': 'a person may follow it',
   'user_block.blocked_id': 'a person may block it',
   'robot.user_id': 'it is one: the key takes no other account',
+  'crew_member.user_id': 'the key takes one of the crew and no other account',
 };
 
 /** Columns that name who on the staff did it: a role is closed to robots, so no robot can. */
@@ -31,6 +32,7 @@ const STAFF = [
   'contributor_flag.closed_by',
   'contributor_grant.granted_by',
   'contributor_grant_event.actor_id',
+  'crew_contact.added_by',
   'data_quality_finding.reviewed_by',
   'fixture_note.created_by',
   'fixture_note.updated_by',
@@ -89,6 +91,7 @@ const CLOSED_TO_CREW: Record<string, string> = {
   'email_token.user_id': 'it has no e-mail',
   'user_role.user_id': 'it holds no role',
   'console_user.member_id': 'nobody signs in to the console as it',
+  'crew_contact.member_id': 'the list is of the members it may speak with',
   'platform_rules_acceptance.user_id': 'a robot accepts nothing',
   'notification_preference.user_id': 'nothing is sent to it',
   'notification_mute.user_id': 'nothing is sent to it',
