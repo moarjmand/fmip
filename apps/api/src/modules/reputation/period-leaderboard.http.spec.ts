@@ -11,7 +11,7 @@ import { computeRating, type RatingInput } from './internal/formula';
 import { LEADERBOARD_RULES_V1 } from './internal/leaderboard';
 import { ReputationModule } from './reputation.module';
 import { ReputationService } from './reputation.service';
-import { deleteRatedAccounts, withTriggersOff } from '../../testing/cleanup';
+import { deleteRatedAccounts, deleteSettledFixtures, withTriggersOff } from '../../testing/cleanup';
 import { insertRobot } from '../../testing/robot';
 import { SettledPicks } from '../../testing/settled-pick';
 
@@ -315,7 +315,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('Period leade
       );
     });
     await pool.query(`DELETE FROM user_prediction WHERE fixture_id = ANY($1::uuid[])`, [fixtures]);
-    await pool.query(`DELETE FROM fixture WHERE id = ANY($1::uuid[])`, [fixtures]);
+    await deleteSettledFixtures(pool, fixtures);
     await pool.query(`DELETE FROM season WHERE id = ANY($1::uuid[])`, [Object.values(seasons)]);
     await pool.query(`DELETE FROM competition WHERE id = $1`, [CUP]);
     await picks.remove();
