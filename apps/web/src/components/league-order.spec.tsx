@@ -17,19 +17,27 @@ const draw = (following: FollowedEntity[], locale = 'en') =>
   renderToStaticMarkup(
     <LeagueOrder locale={locale} following={following} stated={['a', 'b', 'c']} />,
   );
+/** What each button posts: the league, the way it goes, and whether it stands at an end. */
 const posted = (html: string) =>
-  [...html.matchAll(/name="order" value="([^"]*)"/g)].map((match) => match[1]);
+  [
+    ...html.matchAll(
+      /name="league" value="([^"]*)".*?name="move" value="([^"]*)".*?<button([^>]*)>/g,
+    ),
+  ].map(
+    ([, id, way, button]) =>
+      `${id} ${way}${button!.includes('aria-disabled="true"') ? ' end' : ''}`,
+  );
 
 describe('the order of leagues in Settings (T-2424)', () => {
-  it('posts the whole order each button leads to, and stops at the ends', () => {
+  it('posts which league goes which way, and stays in reach of the keyboard at the ends', () => {
     const html = draw([
       league('c', 'Serie A'),
       league('a', 'Premier League'),
       league('b', 'La Liga'),
     ]);
     // Up and down of each row, in the site's order: a, b, c.
-    expect(posted(html)).toEqual(['', 'b,a,c', 'b,a,c', 'a,c,b', 'a,c,b', '']);
-    expect(html.match(/ disabled=""/g)).toHaveLength(2);
+    expect(posted(html)).toEqual(['a up end', 'a down', 'b up', 'b down', 'c up', 'c down end']);
+    expect(html).not.toContain(' disabled=""');
     expect(html).toContain('aria-label="Move La Liga up"');
     expect(html).toContain('aria-label="Move La Liga down"');
     // Nothing of theirs to give up yet.
@@ -40,7 +48,9 @@ describe('the order of leagues in Settings (T-2424)', () => {
     const html = draw([league('a', 'Premier League'), league('b', 'La Liga', 1)]);
     expect(html.indexOf('La Liga')).toBeLessThan(html.indexOf('Premier League'));
     expect(html).toContain('league-order-reset');
-    expect(posted(html).at(-1)).toBe('');
+    expect(html.match(/name="reset"/g)).toHaveLength(1);
+    // One league is left of an order: still there to be given up.
+    expect(draw([league('b', 'La Liga', 1)])).toContain('league-order-reset');
   });
 
   it('has nothing to order with one league, and speaks Persian on /fa', () => {

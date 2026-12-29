@@ -19,11 +19,18 @@ import type {
 import { signupSource } from '@fmip/contracts';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { type ApiResult, apiRequest, savePendingPick } from './api';
+import {
+  type ApiResult,
+  apiRequest,
+  fetchCompetitionDirectory,
+  fetchFollowing,
+  savePendingPick,
+} from './api';
 import { stepHref } from './first-run';
 import { applyGuestChoices } from './first-run-actions';
 import { afterRegistration, readInviter } from './invite';
 import { offeredNow } from './language-hold';
+import { moved, orderedLeagues } from './league-order';
 import { pickFromReturnPath } from './pick';
 import { registrationDisplayName, registrationLanguage, registrationRefusal } from './register';
 import { RETURN_PARAM, safeReturnPath } from './return-to';
@@ -462,28 +469,40 @@ export async function unfollowAction(locale: string, formData: FormData): Promis
 }
 
 /**
- * The member's own order of leagues (T-2424, D-653): the whole of it, ids apart
- * by commas; nothing gives it up. The API refuses an order that names a league
- * unfollowed since the page was drawn (in another tab, say); then the rest of
- * it is saved, which is what the press asked for.
+ * The member's own order of leagues (T-2424, D-653). A button says only which
+ * league goes up or down, and the move is made on the order as it is now, so
+ * quick presses add up and a page open since yesterday undoes nothing. `reset`
+ * gives the member's order up.
  */
 export async function orderLeaguesAction(locale: string, formData: FormData): Promise<void> {
   const cookie = await sessionCookieHeader();
-  const save = (competition_ids: string[]) =>
-    apiRequest<FollowingResponse>('/me/competition-order', {
+  const order =
+    text(formData, 'reset') !== ''
+      ? []
+      : await orderAfterMove(cookie, text(formData, 'league'), text(formData, 'move'));
+  if (order !== null) {
+    await apiRequest<FollowingResponse>('/me/competition-order', {
       method: 'PUT',
-      body: { competition_ids } satisfies OwnOrderRequest,
+      body: { competition_ids: order } satisfies OwnOrderRequest,
       cookie,
     });
-  const ids = text(formData, 'order').split(',').filter(Boolean);
-  const result = await save(ids);
-  if (!result.ok && result.status === 400) {
-    const now = await apiRequest<FollowingResponse>('/me/following', { cookie });
-    if (now.ok) {
-      const followed = new Set(now.data.items.map((item) => item.entity_id));
-      const left = ids.filter((id) => followed.has(id));
-      if (left.length > 0 && left.length < ids.length) await save(left);
-    }
   }
   revalidatePath(`/${locale}/settings`);
+}
+
+/** Null where there is no such move, or the order it starts from cannot be read. */
+async function orderAfterMove(
+  cookie: string | undefined,
+  league: string,
+  move: string,
+): Promise<string[] | null> {
+  const [following, directory] = await Promise.all([
+    fetchFollowing(cookie),
+    fetchCompetitionDirectory(),
+  ]);
+  if (following === null || !directory.ok || (move !== 'up' && move !== 'down')) return null;
+  const stated = directory.data.competitions.map(({ id }) => id);
+  const ids = orderedLeagues(following, stated).map(({ entity_id }) => entity_id);
+  const at = ids.indexOf(league);
+  return moved(ids, at, move === 'up' ? at - 1 : at + 1);
 }

@@ -6,13 +6,15 @@ import { formatNumber } from '@/i18n/format';
 import { DEFAULT_LOCALE, type Locale, isLocale } from '@/i18n/locales';
 import { interpolate, t } from '@/i18n/messages';
 import { orderLeaguesAction } from '@/lib/auth-actions';
-import { moved, orderedLeagues } from '@/lib/league-order';
+import { orderedLeagues } from '@/lib/league-order';
 
 /**
  * The member's own order of the leagues they follow (T-2424, D-653), in
- * Settings, Following. Each button is a form that posts the whole new order, as
- * the API takes it, so it works without a script and a press gives the order
- * the page then shows. One league has no order, so it is drawn from two on.
+ * Settings, Following. Each button is a form that says which league goes which
+ * way, so it works without a script and quick presses add up. A button at an
+ * end stays in reach (`aria-disabled`): a press that brings a league to the top
+ * keeps the keyboard where it was. One league has no order, so it is drawn from
+ * two on, or while the member has an order to give up.
  */
 export function LeagueOrder({
   locale,
@@ -26,24 +28,25 @@ export function LeagueOrder({
 }) {
   const lang: Locale = isLocale(locale) ? locale : DEFAULT_LOCALE;
   const leagues = orderedLeagues(following, stated);
-  if (leagues.length < 2) return null;
+  const own = leagues.some((league) => league.place !== undefined);
+  if (leagues.length < 2 && !own) return null;
   const save = orderLeaguesAction.bind(null, locale);
-  const ids = leagues.map((league) => league.entity_id);
 
-  const move = (at: number, to: number, icon: 'up' | 'down') => {
-    const order = moved(ids, at, to);
+  const move = (at: number, icon: 'up' | 'down') => {
+    const atEnd = at === (icon === 'up' ? 0 : leagues.length - 1);
     return (
       <form action={save} className="contents">
-        <input type="hidden" name="order" value={order?.join(',') ?? ''} />
+        <input type="hidden" name="league" value={leagues[at]!.entity_id} />
+        <input type="hidden" name="move" value={icon} />
         <Button
           type="submit"
           variant="secondary"
           size="sm"
-          disabled={order === null}
+          aria-disabled={atEnd || undefined}
           aria-label={interpolate(t(lang, icon === 'up' ? 'leagueOrder.up' : 'leagueOrder.down'), {
             name: leagues[at]!.name,
           })}
-          className="grid size-11 shrink-0 place-items-center disabled:opacity-40"
+          className="grid size-11 shrink-0 place-items-center aria-disabled:opacity-50"
           data-testid={`league-order-${icon}`}
         >
           <Icon name={icon} size={20} />
@@ -73,14 +76,14 @@ export function LeagueOrder({
             <span className="min-w-0 flex-1">
               <bdi>{league.name}</bdi>
             </span>
-            {move(at, at - 1, 'up')}
-            {move(at, at + 1, 'down')}
+            {move(at, 'up')}
+            {move(at, 'down')}
           </li>
         ))}
       </ol>
-      {leagues.some((league) => league.place !== undefined) && (
+      {own && (
         <form action={save}>
-          <input type="hidden" name="order" value="" />
+          <input type="hidden" name="reset" value="1" />
           <Button type="submit" variant="ghost" size="md" data-testid="league-order-reset">
             <Translated locale={locale} message="leagueOrder.reset" />
           </Button>
