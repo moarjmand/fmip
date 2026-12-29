@@ -612,6 +612,7 @@ export class CatalogService {
               t.code AS team_code, t.kind AS team_kind, t.country_id AS team_country_id,
               pl.stage_kinds,
               (SELECT count(*) FROM followed_entity fe
+                  JOIN person_account pa ON pa.id = fe.user_id
                 WHERE fe.entity_type = 'team' AND fe.entity_id = t.id)::int AS followers
          FROM competition c
          LEFT JOIN picked pk ON pk.competition_id = c.id

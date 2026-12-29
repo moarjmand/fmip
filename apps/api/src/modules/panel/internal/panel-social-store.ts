@@ -158,16 +158,18 @@ export class PostgresPanelSocialStore {
    *
    * The count is public either way: it is a fact about a contributor that
    * anybody reading the panel can see, and hiding it from a guest would make
-   * the number change when somebody signs in.
+   * the number change when somebody signs in. It counts people: a robot that
+   * follows sees its own follow and is not in the number (D-658).
    */
   async followState(
     followedId: string,
     viewer: string | null,
   ): Promise<{ followers: number; following: boolean }> {
     const { rows } = await this.pool.query<{ followers: string; following: boolean }>(
-      `SELECT count(*)::text AS followers,
-              bool_or(follower_id = $2::uuid) AS following
-         FROM member_follow WHERE followed_id = $1`,
+      `SELECT count(u.id)::text AS followers,
+              bool_or(f.follower_id = $2::uuid) AS following
+         FROM member_follow f LEFT JOIN person_account u ON u.id = f.follower_id
+        WHERE f.followed_id = $1`,
       [followedId, viewer],
     );
     return {

@@ -1,6 +1,7 @@
-import { readFileSync, readdirSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import * as raw from './testing/raw-reads';
+import { PLACES, ROOT, after } from './testing/raw-reads';
 
 /**
  * A read that does not say which kind of account it wants fails here (T-2355,
@@ -19,19 +20,6 @@ import { describe, expect, it } from 'vitest';
  * someone a row already chosen is about. Those are the two worlds' to find
  * (`two-worlds.http.spec.ts`), in what a route answers.
  */
-
-const ROOT = join(__dirname, '..', '..', '..');
-/** Where a query on the live database may be written: the API, its deploy, the agents' measures, the operator's tools and jobs. */
-const PLACES = [
-  'apps/api/src',
-  'apps/api/scripts',
-  'deploy',
-  '.claude/skills',
-  'packages/db/scripts',
-  'scripts',
-];
-const WRITTEN_IN = /\.(ts|mjs|js|sql|sh|py)$/;
-const NOT_READ = new Set(['node_modules', 'dist', 'data', 'testing']);
 
 type Table =
   | 'user_account'
@@ -166,8 +154,8 @@ const READS: [file: string, table: Table, count: number, why: string][] = [
   [
     `${MODULES}/predictions/internal/prediction-store.ts`,
     'user_account',
-    2,
-    'those of the ids given whom the match concerns: the caller’s members; and whether one account is a robot',
+    1,
+    'whether one account is a robot',
   ],
   [
     `${MODULES}/predictions/internal/prediction-store.ts`,
@@ -374,16 +362,6 @@ const READS: [file: string, table: Table, count: number, why: string][] = [
 ];
 
 /**
- * A table read after one of `words`, or after a comma where it has a letter or
- * two for a name. A `DELETE FROM` is a write.
- */
-const after = (words: string, table: string): RegExp =>
-  new RegExp(
-    `(?:(?<!DELETE\\s+)\\b(?:${words})\\s+\\(?(?:ONLY\\s+)?|,\\s*(?=\\S+\\s+(?:AS\\s+)?[a-z]{1,2}\\b))` +
-      `(?:public\\.)?"?${table}\\b`,
-    'gi',
-  );
-/**
  * Only the start of a read counts for `user_account` and `prediction_version`:
  * a join of one is about a row already chosen.
  */
@@ -395,73 +373,19 @@ const READ_OF: Record<Table, RegExp> = {
   'a quoted name': /(['"`])(?:user_account|user_prediction|settlement|prediction_version)\1/g,
 };
 
-const blank = (text: string): string => text.replace(/[^\n]/g, ' ');
-
-/** The code alone, every line where it was: a comment may quote a query. */
-function code(file: string, source: string): string {
-  if (file.endsWith('.sql')) return source.replace(/--[^\n]*/g, blank);
-  if (/\.(sh|py)$/.test(file)) return source.replace(/^\s*#[^\n]*/gm, blank);
-  return source.replace(/\/\*[\s\S]*?\*\//g, blank).replace(/^\s*\/\/[^\n]*/gm, blank);
-}
-
-interface Read {
-  file: string;
-  table: Table;
-  line: number;
-}
-
-function readsOf(file: string, source: string): Read[] {
-  const text = code(file, source);
-  return (Object.keys(READ_OF) as Table[]).flatMap((table) =>
-    [...text.matchAll(READ_OF[table])].map((found) => ({
-      file,
-      table,
-      line: text.slice(0, found.index).split('\n').length,
-    })),
+const readsOf = (file: string, source: string) => raw.readsOf(file, source, READ_OF);
+const complaints = (reads: raw.Read[], listed: typeof READS): string[] =>
+  raw.complaints(
+    reads,
+    listed,
+    'Read person_account, person_prediction or person_settlement, or list it with why a robot belongs in it.',
   );
-}
-
-function files(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    if (entry.isDirectory()) return NOT_READ.has(entry.name) ? [] : files(join(dir, entry.name));
-    return WRITTEN_IN.test(entry.name) && !/\.(?:spec|test)\.\w+$/.test(entry.name)
-      ? [join(dir, entry.name)]
-      : [];
-  });
-}
-
-/** What differs from the list, in words: the file, and the lines to look at. */
-function complaints(reads: Read[], listed: typeof READS): string[] {
-  const key = (file: string, table: string) => `${file} ${table}`;
-  const found = new Map<string, number[]>();
-  for (const read of reads) {
-    const at = key(read.file, read.table);
-    found.set(at, [...(found.get(at) ?? []), read.line]);
-  }
-  const wrong: string[] = [];
-  for (const [at, lines] of found) {
-    const row = listed.find(([file, table]) => key(file, table) === at);
-    if (row?.[2] === lines.length) continue;
-    wrong.push(
-      `${at}: ${String(lines.length)} raw reads (lines ${lines.join(', ')}), ${String(row?.[2] ?? 0)} listed. ` +
-        'Read person_account, person_prediction or person_settlement, or list it with why a robot belongs in it.',
-    );
-  }
-  for (const [file, table] of listed) {
-    if (!found.has(key(file, table)))
-      wrong.push(`${key(file, table)}: listed, and no longer there.`);
-  }
-  return wrong.sort();
-}
 
 describe('a raw read of accounts or predictions says why', () => {
-  const paths = PLACES.flatMap((place) => files(join(ROOT, place)));
+  const paths = raw.queryFiles();
 
   it('has every one of them in the list, and nothing else there', () => {
-    const reads = paths.flatMap((path) =>
-      readsOf(relative(ROOT, path).split(sep).join('/'), readFileSync(path, 'utf8')),
-    );
-    expect(complaints(reads, READS)).toEqual([]);
+    expect(complaints(raw.allReads(READ_OF), READS)).toEqual([]);
   });
 
   it('gives a reason to each, and names none twice', () => {

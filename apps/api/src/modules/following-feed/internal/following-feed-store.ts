@@ -129,6 +129,8 @@ export class PostgresFollowingFeedStore {
                          FROM panel_reaction r
                          JOIN panel_post p ON p.id = r.post_id
                         WHERE p.fixture_id = f.id AND p.removed_at IS NULL) u
+                 -- People: twenty robots would make any match the most discussed (D-658).
+                 JOIN person_account pa ON pa.id = u.user_id
                 WHERE u.created_at >= now() - interval '48 hours') AS participants
          FROM fixture f ${MATCH_SIDES}
          LEFT JOIN fixture_score sc ON sc.fixture_id = f.id AND sc.kind = 'current'

@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3513), grouped by folder, with one line on
+Every file in the repository (3518), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -48,7 +48,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api`](#appsapi) — 6
 - [`apps/api/backtest`](#appsapibacktest) — 22
 - [`apps/api/scripts`](#appsapiscripts) — 3
-- [`apps/api/src`](#appsapisrc) — 18
+- [`apps/api/src`](#appsapisrc) — 20
 - [`apps/api/src/cli`](#appsapisrccli) — 16
 - [`apps/api/src/database`](#appsapisrcdatabase) — 12
 - [`apps/api/src/modules/activity`](#appsapisrcmodulesactivity) — 4
@@ -169,7 +169,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/observability`](#appsapisrcobservability) — 6
 - [`apps/api/src/pictures`](#appsapisrcpictures) — 6
 - [`apps/api/src/security`](#appsapisrcsecurity) — 4
-- [`apps/api/src/testing`](#appsapisrctesting) — 6
+- [`apps/api/src/testing`](#appsapisrctesting) — 9
 - [`apps/api/src/text`](#appsapisrctext) — 6
 - [`apps/model`](#appsmodel) — 3
 - [`apps/model/contract`](#appsmodelcontract) — 3
@@ -794,6 +794,8 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `app.module.ts` | The remaining modules from `docs/02-architecture.md` are registered here as they are built. |
 | `backup-scripts.spec.ts` | The restore drill's readiness wait (T-2084). |
+| `crew-reads.spec.ts` | What the crew does, read (T-2442, D-658). |
+| `crew-world.http.spec.ts` | The crew's world (T-2442, D-658). Six people follow, write, join, vote and save. Every route that says something about them is asked. Then three of the crew do everything a member can, more of it than the people did, an… |
 | `data-jobs-script.spec.ts` | scripts/data-jobs/data-job.sh (T-2123, D-517): the data jobs that ran only from the maintainer's PC, now on the server from systemd timers. |
 | `deploy-app-role.spec.ts` | deploy/app-role.sh (T-2270, D-563), run with the real bash against a stub `docker` that logs its arguments and the SQL it is given. |
 | `deploy-console-gate-verdict.spec.ts` | The Console gate line of `deploy/check-setup.sh` (T-2117, arc-2026-11-27-04): the installed gate against the repository's copy, by sha256. |
@@ -2508,8 +2510,11 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `cleanup.spec.ts` | The cleanup convention, made enforceable (`docs/03-project-map.md`). |
 | `cleanup.ts` | Deleting the rows a cascade cannot reach, without turning a guard off for everybody else. **The bug this exists to stop happening a third time.** Immutable tables are guarded by `refuse_change()` triggers, so a spec's o… |
+| `closed-to-robots.ts` | The `GET` routes about what people wrote, follow or belong to: the database refuses one of the twelve robots there (T-2351), and lets the crew in (T-2441). |
 | `console-owner.spec.ts` | Tests for `console-owner`. |
 | `console-owner.ts` | How long a hook may wait for its turn: the other file holds the owner for all of its tests, on a slow machine too. |
+| `one-pool.ts` | A pool that is one connection, whose own transactions are steps inside ours. |
+| `raw-reads.ts` | The raw reads of a table in the code, by file and line (T-2355, T-2442). |
 | `robot.ts` | One robot account for a spec (T-2352, D-610): the only shape the database takes, with no e-mail address, country or accepted rules. |
 | `settled-pick.ts` | Settled picks for a database spec, each on a fixture of its own in a season only this spec uses (T-2061). |
 
