@@ -528,6 +528,41 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew’s
     expect(await q('SELECT id FROM user_prediction WHERE user_id = $1', [b.id])).toHaveLength(1);
   });
 
+  it('one after another leaves no more than both at once', async () => {
+    const accounts = async (names: string[]): Promise<void> => {
+      const preview = (await removal.preview('accounts', names))!;
+      await start({ scope: 'accounts', names, total: preview.total, ...why });
+      expect(await removal.run(1)).toMatchObject({ held: null });
+    };
+    // Between the two alone: each answered the other in the group nobody else is in.
+    const [a, b] = site.crew;
+    const [room] = await q<{ id: string }>('SELECT id FROM conversation WHERE group_id = $1', [
+      seen.bare,
+    ]);
+    let last: string | null = null;
+    for (const who of [a.id, b.id, a.id, b.id]) last = await say(room!.id, who, 'Us two.', last);
+    await accounts([a.name]);
+    expect(await q('SELECT status FROM user_account WHERE id = $1', [a.id])).toEqual([
+      { status: 'deleted' },
+    ]);
+    await accounts([b.name]);
+    expect(await q('SELECT id FROM user_group WHERE id = $1', [seen.bare])).toEqual([]);
+    expect(await q('SELECT id FROM message WHERE conversation_id = $1', [room!.id])).toEqual([]);
+    expect(await q('SELECT id FROM conversation WHERE id = $1', [seen.between])).toEqual([]);
+  });
+
+  it('leaves a robot whose account stays in the private rooms a person wrote in', async () => {
+    const of = [seen.spoken, site.crew[0].id];
+    const left =
+      'SELECT left_at FROM conversation_participant WHERE conversation_id = $1 AND user_id = $2';
+    await begin('activity');
+    await removal.run(1);
+    expect(await q(left, of)).toEqual([{ left_at: null }]);
+    await begin('accounts');
+    await removal.run(1);
+    expect(await q(left, of)).toEqual([{ left_at: expect.any(Date) as Date }]);
+  });
+
   it('goes on from where it was cut off', async () => {
     const preview = (await removal.preview('accounts', both))!;
     const which = await begin('accounts');
@@ -563,6 +598,13 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew’s
     expect(await q('SELECT status FROM user_account WHERE id = $1', [a.id])).toEqual([
       { status: 'active' },
     ]);
+    // It looks again every ten minutes, and tells of a group it closed once.
+    await removal.run(1);
+    expect(
+      await q(`SELECT id FROM audit_log WHERE action = 'crew.removal_groups' AND target_id = $1`, [
+        which,
+      ]),
+    ).toHaveLength(1);
     const decision = await id(
       `INSERT INTO moderation_decision (moderator_id, subject_type, subject_id, outcome, reason)
        VALUES ($1, 'member', $2, 'no_action', 'A robot.') RETURNING id`,

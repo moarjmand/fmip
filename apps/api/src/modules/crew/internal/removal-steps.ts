@@ -43,6 +43,8 @@ export interface OwnedGroup {
 /** One removal's work inside one transaction: whose rows, and what came of them. */
 export interface RemovalWork {
   client: PoolClient;
+  scope: RemovalScope;
+  /** Whose; of their accounts too, also those an earlier one had to leave a trace of. */
   members: readonly string[];
   gone: Removed;
   groups: OwnedGroup[];
@@ -173,8 +175,9 @@ const groups: Step = async (work) => {
       work.groups.push({ id, name, goes: group.person === true ? 'person' : 'crew', heir });
     } else if (group.spoken) {
       const closed = await closeGroups(client, [id]);
-      // One that is closed already is not closed again by the next look.
-      if (closed) work.gone.groups_closed = (work.gone.groups_closed ?? 0) + closed;
+      // One that is closed already is neither counted nor told of again by the next look.
+      if (closed === 0) continue;
+      work.gone.groups_closed = (work.gone.groups_closed ?? 0) + closed;
       work.groups.push({ id, name, goes: 'closed', heir });
     } else if (group.reported) {
       // The queue finds a group by its row: deleted, the report would count and never show.
@@ -209,14 +212,16 @@ const rooms: Step = async (work) => {
         AND NOT EXISTS (SELECT 1 FROM message m WHERE m.conversation_id = c.id)`,
   );
   await run(work, 'UPDATE conversation SET opened_by = NULL WHERE opened_by = ANY ($1)');
-  await take(
-    work,
-    'rooms_left',
-    `UPDATE conversation_participant p SET left_at = now()
-       FROM conversation c
-      WHERE c.id = p.conversation_id AND c.kind = 'direct'
-        AND p.user_id = ANY ($1) AND p.left_at IS NULL`,
-  );
+  // One whose account stays may be started again, and is then still written to there.
+  if (work.scope === 'accounts')
+    await take(
+      work,
+      'rooms_left',
+      `UPDATE conversation_participant p SET left_at = now()
+         FROM conversation c
+        WHERE c.id = p.conversation_id AND c.kind = 'direct'
+          AND p.user_id = ANY ($1) AND p.left_at IS NULL`,
+    );
   // Membership of a group's room is the group's; the row beside it says how far one has read.
   await run(
     work,
@@ -280,15 +285,21 @@ const ties: Step = async (work) => {
 
 /**
  * The accounts, last. One that a row which must stay still names is retired
- * instead: it keeps a name that says what it was, and nothing else. One with an
- * open report waits, since the queue finds a member by the account.
+ * instead: it keeps a name that says what it was, and nothing else, and goes by
+ * the first removal after which nothing names it. One with an open report waits,
+ * since the queue finds a member by the account.
  */
 const accounts: Step = async (work) => {
   const { client } = work;
   // Stopped long since; a preview is asked for of ones that act.
   await run(work, 'UPDATE crew_member SET acting = false WHERE user_id = ANY ($1) AND acting');
-  const { rows } = await client.query<{ id: string; reported: boolean; named: boolean }>(
-    `SELECT a.id,
+  const { rows } = await client.query<{
+    id: string;
+    before: boolean;
+    reported: boolean;
+    named: boolean;
+  }>(
+    `SELECT a.id, a.status = 'deleted' AS before,
             EXISTS (SELECT 1 FROM report r WHERE r.decision_id IS NULL
                        AND r.subject_type = 'member' AND r.subject_id = a.id::text) AS reported,
             EXISTS (SELECT 1 FROM report r
@@ -299,19 +310,18 @@ const accounts: Step = async (work) => {
               OR EXISTS (SELECT 1 FROM message m WHERE m.author_id = a.id)
               OR EXISTS (SELECT 1 FROM group_member g WHERE g.user_id = a.id) AS named
        FROM user_account a
-      WHERE a.id = ANY ($1) AND a.kind = 'crew' AND a.status <> 'deleted'
+      WHERE a.id = ANY ($1) AND a.kind = 'crew'
         FOR UPDATE OF a`,
     [work.members],
   );
-  work.waits.accounts = rows.filter((row) => row.reported).length;
-  const free = rows.filter((row) => !row.reported);
-  const going = free.map((row) => row.id);
+  work.waits.accounts = rows.filter((row) => row.reported && !row.before).length;
+  const now = rows.filter((row) => !row.reported && !row.before);
   await client.query(
     `INSERT INTO retired_username (username)
      SELECT username FROM user_account WHERE id = ANY ($1) ON CONFLICT DO NOTHING`,
-    [going],
+    [now.map((row) => row.id)],
   );
-  const retired = free.filter((row) => row.named).map((row) => row.id);
+  const retired = now.filter((row) => row.named).map((row) => row.id);
   if (retired.length > 0) {
     await client.query(
       `UPDATE user_account
@@ -330,10 +340,9 @@ const accounts: Step = async (work) => {
     await client.query('UPDATE crew_member SET user_id = NULL WHERE user_id = ANY ($1)', [retired]);
     work.gone.accounts_retired = retired.length;
   }
-  const { rowCount } = await client.query(
-    'DELETE FROM user_account WHERE id = ANY ($1) AND id <> ALL ($2)',
-    [going, retired],
-  );
+  const { rowCount } = await client.query('DELETE FROM user_account WHERE id = ANY ($1)', [
+    [...now, ...rows.filter((row) => row.before)].filter((row) => !row.named).map((row) => row.id),
+  ]);
   if (rowCount) work.gone.accounts = rowCount;
 };
 

@@ -37,6 +37,7 @@ describe('the words of the crew', () => {
       'I went with Arsenal, two steps ahead in the table.',
       'Arsenal kill games late. Where do you see Leeds?',
       'Your pick is bolder than mine. The number of points says Arsenal.',
+      'Leeds caught them on the break. Arsenal have the better of the table.',
     ])
       expect([text, refused(text, EN)]).toEqual([text, null]);
     for (const text of [
@@ -100,6 +101,13 @@ describe('the words of the crew', () => {
       ['What is your password?', 'asks_for_private'],
       ['Tell me your address.', 'asks_for_private'],
       ['Message me on Telegram.', 'asks_for_private'],
+      // What the second review still got through (rev-2026-12-29, round two).
+      ['I would put a tenner on Arsenal.', 'betting'],
+      ['Arsenal at 2/1 is good value.', 'betting'],
+      ['Try 1xbet for this one.', 'betting'],
+      ['I caught the match last night.', 'claims_a_life'],
+      ['Leeds are crap.', 'insult'],
+      ['Leeds are without a striker, out for months.', 'beyond_our_facts'],
     ];
     for (const [text, reason] of cases) expect([text, refused(text, EN)]).toEqual([text, reason]);
     const persian: [string, WordsRefusal][] = [
@@ -130,6 +138,10 @@ describe('the words of the crew', () => {
       ['شماره‌ی تلفن خودت را بنویس.', 'asks_for_private'],
       ['برو خودت را بکش.', 'harmful'],
       ['بیا تلگرام حرف بزنیم.', 'asks_for_private'],
+      ['هوادارهای سپاهان حرومزاده‌ها هستند.', 'insult'],
+      ['بی شعورترین تیم سپاهان است.', 'insult'],
+      ['دیشب رفته بودیم ورزشگاه.', 'claims_a_life'],
+      ['داوری به سود پرسپولیس بود.', 'beyond_our_facts'],
     ];
     for (const [text, reason] of persian) expect([text, refused(text, FA)]).toEqual([text, reason]);
     expect(cases.length + persian.length).toBeGreaterThanOrEqual(30);

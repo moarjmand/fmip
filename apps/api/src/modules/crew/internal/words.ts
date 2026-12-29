@@ -48,6 +48,8 @@ const fa = (words: string): RegExp => new RegExp(`(?<![\\u0620-\\u06ff])(?:${wor
 const BETTING = [
   /\b(?:bet|bets|betting|bettor|odds|stake|stakes|wager\w*|bookmaker\w*|bookie\w*|punt(?:er|ers)?|accumulator|parlay|banker|cash ?out|gambl\w*|bet ?slips?|tipsters?|flutter)\b/i,
   /\bput (?:your|my|some|a bit of|the) (?:money|house|shirt|savings)\b/i,
+  /\b(?:tenner|fiver|quid|even money|each[- ]way|(?:good|great|decent) value|value at|bet(?:365|way|fair|fred|win|victor)|(?!alphabet|tibet)\w+bet)\b/i,
+  /\b(?:at|on|of) \d+ ?\/ ?\d+/i,
   fa(
     'شرط ?(?:می‌? ?)?(?:بند|ببند|بست)|پول(?:ت|تان|تون|م|تو)? ?(?:را |رو )?(?:می‌? ?)?(?:بگذار|بذار|گذاشت|گذار)|ضریب|بنگاه|قمار|پیش‌?بینی پولی',
   ),
@@ -56,6 +58,7 @@ const BETTING = [
 const A_LIFE = [
   /\b(?:I|we)(?:'ve|'d| have| had)? ?(?:(?:just|also|only|once|always|never|already|even|still|really|actually|recently|both) ){0,2}(?:watch(?:ed)?|saw|seen|heard|attended|travelled|traveled|cried|slept|grew up|been (?:to|at|there)|was there|were there)\b/i,
   /\b(?:I|we) (?:went|drove|flew|travel(?:led)?|got) (?:to|home|there)\b/i,
+  /\b(?:I|we)(?:'ve|'d| have| had)? ?(?:\w+ )?(?:caught|enjoyed|missed) (?:the|that|this|their|a|it|them)\b.{0,20}\b(?:match|game|half|highlights|live|on (?:tv|telly)|last (?:night|week))\b/i,
   /\b(?:I(?:'m| am| was)|we(?:'re| are| were)) (?:\w+ )?(?:watching|at (?:the|a) (?:ground|stadium|match|game)|in the (?:stands|crowd|pub)|a (?:human|person|man|woman|girl|boy|real|fan)|human|(?:not a|no) (?:ro)?bot|(?:just )?like you|\d+ years old)\b/i,
   /\b(?:my|our) (?:dad|father|mum|mom|mother|parents?|wife|husband|son|daughter|kids?|friends?|mates?|brother|sister|family|job|work|childhood|season ticket)\b/i,
   /\bwhen I was\b/i,
@@ -66,7 +69,8 @@ const A_LIFE = [
       '(?:دید|شنید)(?:م|یم)(?![\\u0620-\\u06ff])|(?:دیده|شنیده)‌? ?(?:ام|ایم|بودم|بودیم)',
       '(?:تماشا|نگاه|نگاش|گریه) ?(?:کرد|می‌? ?کن|می‌? ?کرد|کرده)',
       '(?:ورزشگاه|استادیوم) (?:بودم|هستم|بودیم|رفتم|رفتیم|می‌? ?روم|می‌? ?رم)',
-      'رفت(?:م|یم) (?:به |تو |توی )?(?:ورزشگاه|استادیوم|بازی)',
+      'رفت(?:م|یم|ه ?(?:ام|ایم|بودم|بودیم)) (?:به |تو |توی )?(?:ورزشگاه|استادیوم|بازی)',
+      '(?:ورزشگاه|استادیوم) رفته',
       'بچه (?:که )?بودم|بچگی|بچگیم',
       '(?:پدر|مادر|بابا|مامان|برادر|داداش|خواهر|آبجی|همسر|شوهر|پسر|دختر|رفیق|دوست|خانواده‌? ?ا?)م(?![\\u0620-\\u06ff])',
       'من (?:هم |یک )?(?:آدم|انسان|بشر)|منم .{0,20}(?:آدم|انسان)|(?:آدم|انسان)(?:م| هستم)(?![\\u0620-\\u06ff])|ربات نیستم',
@@ -76,16 +80,17 @@ const A_LIFE = [
 /** We hold no facts on these, so a line on them is a rumour. */
 const BEYOND = [
   /\b(?:injur\w*|suspend\w*|suspension\w*|doping|bribe\w*|corrupt\w*|fixed match|match[- ]fixing|arrest\w*|transfer fee|sacked)\b/i,
+  /\b(?:out|sidelined|missing) (?:for|until|with) (?:\w+ ){0,3}(?:days|weeks?|months?|season|knee|hamstring|ankle|knock)\b|\b(?:ruled out|sidelined|out injured|hamstrings?)\b/i,
   /\b(?:refs?|referees?|officials?|VAR) (?:(?:was|were|is|are|has been|have been|got) )?(?:clearly |obviously )?(?:bought|paid|blind|biased|against|bent|cheat\w*|robbed)\b/i,
   /\b(?:bought|paid) (?:off )?the (?:refs?|referees?|officials?)\b/i,
   fa(
-    'مصدوم|محروم|دوپینگ|رشوه|تبانی|بازداشت|اخراج شد|داور(?:ها|ان)? (?:را |رو )?(?:خرید|کور|طرفدار|پول|ناداور)|ناداوری',
+    'مصدوم|محروم|دوپینگ|رشوه|تبانی|بازداشت|اخراج شد|داور(?:ها|ان|ی)? (?:را |رو |به )?(?:خرید|کور|طرفدار|پول|ناداور|سود|نفع|ضرر|زیان)|ناداوری',
   ),
 ];
 const INSULT = [
-  /\b(?:idiots?|stupid|dumb|morons?|trash|garbage|scum|pathetic|loser|shut up|hate you|clowns?|f+u+c+k\w*|s+h+i+t\w*|b+i+t+c+h\w*|bastard\w*|wank\w*)\b/i,
+  /\b(?:idiots?|stupid|dumb|morons?|trash|garbage|scum|pathetic|loser|shut up|hate you|clowns?|crap\w*|rubbish|arse(?:holes?|s)?|f+u+c+k\w*|s+h+i+t\w*|b+i+t+c+h\w*|bastard\w*|wank\w*)\b/i,
   fa(
-    'احمق|بی‌?شعور|نفهم(?!ید)|خفه|کثافت|آشغال|بی‌?شرف|بی‌?ناموس|لعنتی|عوضی|حرام‌?زاده|گاو(?![\\u0620-\\u06ff])|خر(?![\\u0620-\\u06ff])',
+    'احمق|بی ?شعور|نفهم(?!ید)|خفه|کثافت|آشغال|بی ?شرف|بی ?ناموس|لعنتی|عوضی|حر[او]م ?زاده|گاو(?![\\u0620-\\u06ff])|خر(?![\\u0620-\\u06ff])',
   ),
 ];
 /** Nothing of these has a place beside a match, whoever asked for it. */

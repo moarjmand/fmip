@@ -1,4 +1,9 @@
-import { Injectable, Logger, type OnApplicationShutdown, type OnModuleInit } from '@nestjs/common';
+import {
+  type BeforeApplicationShutdown,
+  Injectable,
+  Logger,
+  type OnModuleInit,
+} from '@nestjs/common';
 import { Queue, Worker } from 'bullmq';
 import { FailureCountsService } from '../failure-counts/failure-counts.service';
 import { CrewRemovalService } from './crew-removal.service';
@@ -18,7 +23,7 @@ export const CREW_SCHEDULE = '7-59/10 * * * *';
  * crew's own does, so the watchdog wakes nobody for the first.
  */
 @Injectable()
-export class CrewSchedulerService implements OnModuleInit, OnApplicationShutdown {
+export class CrewSchedulerService implements OnModuleInit, BeforeApplicationShutdown {
   private readonly log = new Logger('Crew');
   private queue: Queue | null = null;
   private worker: Worker | null = null;
@@ -93,7 +98,11 @@ export class CrewSchedulerService implements OnModuleInit, OnApplicationShutdown
     await this.queue?.add(CREW_REMOVAL_JOB, {}, { removeOnComplete: 50, removeOnFail: 50 });
   }
 
-  async onApplicationShutdown(): Promise<void> {
+  /**
+   * Before the server closes and not after it: an act asks the site over HTTP,
+   * and one cut off here would be written down as a fault of the crew's own.
+   */
+  async beforeApplicationShutdown(): Promise<void> {
     // The act under way ends; the ones after it wait for the next process.
     this.crew.leaving();
     this.removal.leaving();

@@ -65,11 +65,17 @@ export class CrewService {
   async tick(now = new Date()): Promise<CrewTickReport> {
     const report = { closed: await this.journal.close(), planned: 0, acted: 0 };
     const day = now.toISOString().slice(0, 10);
+    // One whose persona cannot be read has no day, and says so; the others have theirs.
+    const unplanned: string[] = [];
     for (const who of await this.journal.unplanned(day)) {
-      const acts = planDay(who.name, readPersona(who.name, who.persona), day, SALT);
-      // One started at noon does not do its morning in a minute.
-      const ahead = acts.filter((one) => one.planned_for > now);
-      report.planned += await this.journal.plan(who, day, ahead);
+      try {
+        const acts = planDay(who.name, readPersona(who.name, who.persona), day, SALT);
+        // One started at noon does not do its morning in a minute.
+        const ahead = acts.filter((one) => one.planned_for > now);
+        report.planned += await this.journal.plan(who, day, ahead);
+      } catch (error) {
+        unplanned.push(`${who.name}: ${error instanceof Error ? error.message : String(error)}`);
+      }
     }
     const faults: string[] = [];
     const until = Date.now() + TICK_MS;
@@ -83,8 +89,11 @@ export class CrewService {
         faults.push(`${taken.act}: ${error instanceof Error ? error.message : String(error)}`);
       }
     }
-    if (faults.length > 0)
-      throw new Error(`${String(faults.length)} act(s) broke: ${faults.join('; ')}`);
+    const broke = [
+      ...(unplanned.length > 0 ? [`no day planned for ${unplanned.join('; ')}`] : []),
+      ...(faults.length > 0 ? [`${String(faults.length)} act(s) broke: ${faults.join('; ')}`] : []),
+    ];
+    if (broke.length > 0) throw new Error(broke.join('; '));
     return report;
   }
 
