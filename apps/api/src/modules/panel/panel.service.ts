@@ -179,7 +179,11 @@ export class PanelService {
     // a 400: a stale or mangled link should show the panel from the start, not
     // an error page about pagination.
     const state = await this.store.panelState(fixtureId);
-    const { rows, total } = await this.store.page(fixtureId, decodeCursor(cursor), size);
+    const { rows, total, robotTotal } = await this.store.page(
+      fixtureId,
+      decodeCursor(cursor),
+      size,
+    );
     // One query for the whole page. One per post would cost fifty round trips
     // to draw the cheapest thing on the screen.
     const reactions = await this.social.talliesFor(rows.map((row) => row.id));
@@ -198,6 +202,7 @@ export class PanelService {
           ? encodeCursor(last.created_text, last.id)
           : null,
       total,
+      robot_total: robotTotal,
     };
   }
 
@@ -220,7 +225,8 @@ export class PanelService {
         posts: rows
           .filter((row) => row.fixture_id === id)
           .map((row) => postOf(row, reactions.get(row.id) ?? [], cards.get(row.id) ?? null)),
-        total: totals.get(id) ?? 0,
+        total: totals.get(id)?.people ?? 0,
+        robot_total: totals.get(id)?.robots ?? 0,
       }));
   }
 

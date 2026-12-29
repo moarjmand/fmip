@@ -145,6 +145,7 @@ describe("the homepage's panels", () => {
     fixture_id: 'f1',
     state: 'open',
     total: 5,
+    robot_total: 0,
     posts: [
       {
         id: 'p1',

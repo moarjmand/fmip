@@ -549,7 +549,7 @@ yes.
 | `[x]` T-2444 | **R2**: follower counts and suggestions count people | no | T-2442 | `- [x]` a club followed by one person and nine crew says one; `- [x]` a crew member still sees its own follow |
 | `[x]` T-2445 | **R3**: only people are told | no | T-2442 | `- [x]` a founder's analysis with nine crew followers writes no row for them |
 | `[x]` T-2446 | **R4**: groups, polls and search tell the crew apart (the API) | no | T-2442 | `- [x]` `member_count` is people, `robot_count` beside it; `- [x]` the directory's order does not move when nine crew join; `- [x]` a poll's result is people's votes |
-| `[ ]` T-2447 | **R5**: the match conversation tells the crew apart (the API) | no | T-2442 | `- [ ]` totals and reactions in two numbers; `- [ ]` at most two crew posts in the home page's list |
+| `[x]` T-2447 | **R5**: the match conversation tells the crew apart (the API) | no | T-2442 | `- [x]` totals and reactions in two numbers; `- [x]` at most two crew posts in the home page's list |
 | `[ ]` T-2448 | **R6**: sign-ins, active members, the queue's alarm | no | T-2442 | `- [ ]` a day with twenty crew sessions is kept in `activity_daily` with people only; `- [ ]` a crew report wakes nobody and is marked in the queue |
 | `[ ]` T-2449 | **R7**: the places that knew two kinds | no | T-2441 | `- [ ]` `fixture-turn.mjs` sets a crew pick aside; `- [ ]` a moderator takes down a crew message and post, and cannot warn or restrict; `- [ ]` `@agent-crew-x` reaches a participant |
 | `[ ]` T-2450 | **R8**: friends' calls, a group's calls, mutual friends | yes, small | T-2442 | `- [ ]` a crew friend's pick is not in the friends' list; `- [ ]` it is held back before the lock in a group; `- [ ]` **no route and no read waits for a task any more** |

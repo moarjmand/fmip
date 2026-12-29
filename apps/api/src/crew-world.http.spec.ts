@@ -130,12 +130,10 @@ const ASKED: Record<string, Asked> = {
   'GET /fixtures/:id/panel': {
     url: () => `/fixtures/${world.match}/panel`,
     people: ['total'],
-    waits: 'T-2447',
   },
   'GET /panels/latest': {
     url: () => `/panels/latest?fixture=${world.match}`,
-    people: (answer) => persons(pick(answer, 'panels.0.posts'), 'author.username').length,
-    waits: 'T-2447',
+    people: ['panels.*.total'],
   },
   'GET /group-invite-links/:token': {
     url: () => `/group-invite-links/${world.token}`,
@@ -145,9 +143,8 @@ const ASKED: Record<string, Asked> = {
     url: () => '/admin/analysis-reviews',
     // The editors read people's first.
     people: (answer) => pick(answer, 'authors.0'),
-    waits: 'T-2447',
   },
-  'GET /admin/panels': { url: () => '/admin/panels', people: [''], waits: 'T-2447' },
+  'GET /admin/panels': { url: () => '/admin/panels', people: ['panels.*.posts'] },
   'GET /admin/activity': { url: () => '/admin/activity?days=30', people: [''], waits: 'T-2448' },
   'GET /admin/moderation/queue': {
     url: () => '/admin/moderation/queue',
@@ -624,6 +621,23 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew’s
         total_robot_votes: 1,
       },
     ]);
+  });
+
+  it('lets in two of the crew at most among a match’s newest posts, one each', async () => {
+    const app = open.at(-1)!;
+    const ask = async (url: string) => (await app.inject({ method: 'GET', url })).json() as Answer;
+    // The crew wrote last, as much as the people: without the rule the
+    // three newest would be theirs.
+    const latest = await ask(`/panels/latest?fixture=${world.match}`);
+    const authors = pick(latest, 'panels.0.posts.*.author.username') as string[];
+    expect(authors).toHaveLength(3);
+    expect(authors.filter((name) => isCrewMember(name))).toHaveLength(2);
+    expect(new Set(authors).size).toBe(3);
+    expect(pick(latest, 'panels.0')).toMatchObject({ total: 3, robot_total: 3 });
+
+    const page = await ask(`/fixtures/${world.other}/panel`);
+    expect(page).toMatchObject({ total: 1, robot_total: 3 });
+    expect(pick(page, 'posts.0.reactions')).toEqual([{ reaction: 'agree', count: 0, robots: 3 }]);
   });
 
   it('shows one of the crew its own follow, which is not in the number', async () => {

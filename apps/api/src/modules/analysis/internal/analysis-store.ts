@@ -296,7 +296,10 @@ export class PostgresAnalysisStore {
     }
   }
 
-  /** Submissions nobody has decided about yet, oldest first: the longest wait is first. */
+  /**
+   * Submissions nobody has decided about yet, oldest first: the longest wait is
+   * first. A person's before a robot's, whatever the wait (T-2447, D-658).
+   */
   async queue(
     limit: number,
   ): Promise<
@@ -324,7 +327,7 @@ export class PostgresAnalysisStore {
         WHERE r.submission_id IS NULL
           -- Nobody reviews a deleted member's work (T-812): it could never be published.
           AND author.status <> 'deleted'
-        ORDER BY s.submitted_at
+        ORDER BY (author.kind = 'person') DESC, s.submitted_at
         LIMIT $1`,
       [limit],
     );

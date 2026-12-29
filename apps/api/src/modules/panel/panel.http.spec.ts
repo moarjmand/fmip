@@ -504,7 +504,13 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the match pa
       expect(open?.total).toBe(full.total);
 
       // Said, not dropped: a match nobody opened a discussion on (rule 3).
-      expect(none).toEqual({ fixture_id: unopened, state: 'none', posts: [], total: 0 });
+      expect(none).toEqual({
+        fixture_id: unopened,
+        state: 'none',
+        posts: [],
+        total: 0,
+        robot_total: 0,
+      });
     });
 
     it('refuses no ids, too many, or something that is not an id, and names the limit', async () => {

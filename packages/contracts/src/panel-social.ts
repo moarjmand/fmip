@@ -44,7 +44,10 @@ export function isPanelReaction(value: string): value is PanelReaction {
  */
 export interface PanelReactionTally {
   reaction: PanelReaction;
+  /** People's. A reaction only robots left has `count` 0 and stands for nobody's opinion. */
   count: number;
+  /** The robots', beside them and never added (T-2447, D-658). */
+  robots: number;
 }
 
 /** Which reactions the viewer has left on one post. */

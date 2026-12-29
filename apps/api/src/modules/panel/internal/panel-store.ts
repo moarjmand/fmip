@@ -77,8 +77,9 @@ export interface PanelLinkRow {
 
 export interface PanelPage {
   rows: PanelPostRow[];
-  /** Every post on this panel, removed ones included. */
+  /** Every post by people on this panel, removed ones included, and beside it the robots'. */
   total: number;
+  robotTotal: number;
 }
 
 /**
@@ -107,6 +108,13 @@ export function decodeCursor(raw: string | undefined): PanelCursor | null {
   if (!/^[0-9a-f-]{36}$/.test(id)) return null;
   return { at, id };
 }
+
+/** The posts of `pp` by `ua`: people's, and beside them the robots' (T-2447, D-658). */
+const POSTS_IN_TWO_NUMBERS = `count(*) FILTER (WHERE ua.kind = 'person')::int AS people,
+              count(*) FILTER (WHERE ua.kind <> 'person')::int AS robots`;
+
+/** Of the newest posts shown for a match, how many may be robots'. */
+const LATEST_BY_ROBOTS = 2;
 
 @Injectable()
 export class PostgresPanelStore {
@@ -146,17 +154,26 @@ export class PostgresPanelStore {
         LIMIT $4`,
       [fixtureId, after?.at ?? null, after?.id ?? null, limit],
     );
-    const counted = await this.pool.query<{ total: string }>(
-      `SELECT count(*)::text AS total FROM panel_post WHERE fixture_id = $1`,
+    const counted = await this.pool.query<{ people: number; robots: number }>(
+      `SELECT ${POSTS_IN_TWO_NUMBERS}
+         FROM panel_post pp JOIN user_account ua ON ua.id = pp.author_id
+        WHERE pp.fixture_id = $1`,
       [fixtureId],
     );
-    return { rows, total: Number(counted.rows[0]?.total ?? '0') };
+    return {
+      rows,
+      total: counted.rows[0]?.people ?? 0,
+      robotTotal: counted.rows[0]?.robots ?? 0,
+    };
   }
 
   /**
    * The newest `perFixture` posts that still stand on each of `fixtureIds`'
    * panels, newest first, with every panel's state and total (T-942). Three
    * queries for the whole list, never one per match.
+   *
+   * Of robots at most one post each and `LATEST_BY_ROBOTS` in all, or a crew
+   * that writes last would be the whole list (T-2447, D-658).
    */
   async latest(
     fixtureIds: string[],
@@ -164,17 +181,21 @@ export class PostgresPanelStore {
   ): Promise<{
     known: Set<string>;
     states: Map<string, 'open' | 'closed'>;
-    totals: Map<string, number>;
+    totals: Map<string, { people: number; robots: number }>;
     rows: (PanelPostRow & { fixture_id: string })[];
   }> {
     const [fixtures, panels, posts] = await Promise.all([
       this.pool.query<{ id: string }>(`SELECT id FROM fixture WHERE id = ANY($1::uuid[])`, [
         fixtureIds,
       ]),
-      this.pool.query<{ fixture_id: string; closed: boolean; total: string }>(
-        `SELECT mp.fixture_id, (mp.closed_at IS NOT NULL) AS closed,
-                (SELECT count(*) FROM panel_post pp WHERE pp.fixture_id = mp.fixture_id)::text AS total
+      this.pool.query<{ fixture_id: string; closed: boolean; people: number; robots: number }>(
+        `SELECT mp.fixture_id, (mp.closed_at IS NOT NULL) AS closed, counted.people, counted.robots
            FROM match_panel mp
+          CROSS JOIN LATERAL (
+            SELECT ${POSTS_IN_TWO_NUMBERS}
+              FROM panel_post pp JOIN user_account ua ON ua.id = pp.author_id
+             WHERE pp.fixture_id = mp.fixture_id
+          ) counted
           WHERE mp.fixture_id = ANY($1::uuid[])`,
         [fixtureIds],
       ),
@@ -190,10 +211,22 @@ export class PostgresPanelStore {
                 p.removed_kind,
                 member_may_contribute(p.author_id) AS approved
            FROM (
-             SELECT pp.*, row_number() OVER (
-                      PARTITION BY pp.fixture_id ORDER BY pp.created_at DESC, pp.id DESC) AS n
-               FROM panel_post pp
-              WHERE pp.fixture_id = ANY($1::uuid[]) AND pp.removed_kind IS NULL
+             SELECT said.*, row_number() OVER (
+                      PARTITION BY said.fixture_id ORDER BY said.created_at DESC, said.id DESC) AS n
+               FROM (
+                 SELECT own.*, row_number() OVER (
+                          PARTITION BY own.fixture_id, own.robot
+                          ORDER BY own.created_at DESC, own.id DESC) AS of_kind
+                   FROM (
+                     SELECT pp.*, ua.kind <> 'person' AS robot, row_number() OVER (
+                              PARTITION BY pp.fixture_id, pp.author_id
+                              ORDER BY pp.created_at DESC, pp.id DESC) AS of_author
+                       FROM panel_post pp JOIN user_account ua ON ua.id = pp.author_id
+                      WHERE pp.fixture_id = ANY($1::uuid[]) AND pp.removed_kind IS NULL
+                   ) own
+                  WHERE NOT own.robot OR own.of_author = 1
+               ) said
+              WHERE NOT said.robot OR said.of_kind <= $3
            ) p
            JOIN user_account u ON u.id = p.author_id
            LEFT JOIN LATERAL (
@@ -204,13 +237,15 @@ export class PostgresPanelStore {
            ) r ON true
           WHERE p.n <= $2
           ORDER BY p.fixture_id, p.created_at DESC, p.id DESC`,
-        [fixtureIds, perFixture],
+        [fixtureIds, perFixture, LATEST_BY_ROBOTS],
       ),
     ]);
     return {
       known: new Set(fixtures.rows.map((row) => row.id)),
       states: new Map(panels.rows.map((row) => [row.fixture_id, row.closed ? 'closed' : 'open'])),
-      totals: new Map(panels.rows.map((row) => [row.fixture_id, Number(row.total)])),
+      totals: new Map(
+        panels.rows.map((row) => [row.fixture_id, { people: row.people, robots: row.robots }]),
+      ),
       rows: posts.rows,
     };
   }

@@ -25,13 +25,15 @@ export interface PanelRecord {
   closed_by: string | null;
   close_reason: string | null;
   /**
-   * How many posts it holds, removed ones included.
+   * How many posts by people it holds, removed ones included.
    *
    * Counted rather than implied, because it is the number an operator weighs
    * before closing one: a panel with forty posts on it is a different decision
    * from a panel with none.
    */
   posts: number;
+  /** The robots' posts, beside them (T-2447). */
+  robot_posts: number;
 }
 
 /** `GET /admin/panels?state=`. */

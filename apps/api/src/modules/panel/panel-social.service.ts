@@ -58,7 +58,8 @@ export class PanelSocialService {
     for (const row of await this.store.tallies(postIds)) {
       byPost.get(row.post_id)?.push({
         reaction: row.reaction as PanelReaction,
-        count: Number(row.count),
+        count: row.count,
+        robots: row.robots,
       });
     }
     return byPost;

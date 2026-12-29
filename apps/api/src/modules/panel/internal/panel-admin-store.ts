@@ -23,7 +23,8 @@ export interface PanelRow {
   closed_at: Date | null;
   closed_by: string | null;
   close_reason: string | null;
-  posts: string;
+  posts: number;
+  robot_posts: number;
 }
 
 export type PanelFilter = 'open' | 'closed' | 'all';
@@ -51,10 +52,16 @@ export class PostgresPanelAdminStore {
               p.closed_at,
               closer.username AS closed_by,
               p.close_reason,
-              (SELECT count(*)::text FROM panel_post pp WHERE pp.fixture_id = p.fixture_id) AS posts
+              counted.posts, counted.robot_posts
          FROM match_panel p
          JOIN fixture f ON f.id = p.fixture_id
          JOIN user_account opener ON opener.id = p.opened_by
+         CROSS JOIN LATERAL (
+           SELECT count(*) FILTER (WHERE ua.kind = 'person')::int AS posts,
+                  count(*) FILTER (WHERE ua.kind <> 'person')::int AS robot_posts
+             FROM panel_post pp JOIN user_account ua ON ua.id = pp.author_id
+            WHERE pp.fixture_id = p.fixture_id
+         ) counted
          LEFT JOIN user_account closer ON closer.id = p.closed_by
          -- The two teams, by side. A panel an operator cannot recognise is one
          -- they cannot decide about.

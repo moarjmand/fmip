@@ -80,7 +80,6 @@ const READS: Listed[] = [
       community_analysis_version: 3,
     },
     why: 'one analysis by its id; the published ones carry the author’s name and its label; the editors’ queue has people’s first',
-    waits: 'T-2447',
   },
   {
     file: `${MODULES}/campaigns/internal/campaign-store.ts`,
@@ -251,7 +250,6 @@ const READS: Listed[] = [
     file: `${MODULES}/panel/internal/panel-admin-store.ts`,
     reads: { panel_post: 1 },
     why: 'the desk’s list: posts by people, and the crew’s beside them',
-    waits: 'T-2447',
   },
   {
     file: `${MODULES}/panel/internal/panel-social-store.ts`,
@@ -262,7 +260,6 @@ const READS: Listed[] = [
     file: `${MODULES}/panel/internal/panel-store.ts`,
     reads: { panel_post: 6 },
     why: 'posts with their author’s label; the total in two numbers; the home page’s list lets in two of the crew at most',
-    waits: 'T-2447',
   },
   {
     file: `${MODULES}/predictions/internal/prediction-store.ts`,
