@@ -7,6 +7,7 @@ import type {
   FollowRequest,
   FollowingResponse,
   LoginRequest,
+  OwnOrderRequest,
   OwnProfile,
   RegisterRequest,
   SessionResponse,
@@ -458,4 +459,20 @@ export async function unfollowAction(locale: string, formData: FormData): Promis
   if (type === 'competition') revalidatePath(`/${locale}/competition/${id}`);
   if (type === 'team') revalidatePath(`/${locale}/team/${id}`);
   if (type === 'person') revalidatePath(`/${locale}/player/${id}`);
+}
+
+/**
+ * The member's own order of leagues (T-2424, D-653): the whole of it, ids apart
+ * by commas; nothing gives it up. An order that names a league unfollowed in
+ * another tab is refused by the API, and the page then shows what is kept.
+ */
+export async function orderLeaguesAction(locale: string, formData: FormData): Promise<void> {
+  await apiRequest<FollowingResponse>('/me/competition-order', {
+    method: 'PUT',
+    body: {
+      competition_ids: text(formData, 'order').split(',').filter(Boolean),
+    } satisfies OwnOrderRequest,
+    cookie: await sessionCookieHeader(),
+  });
+  revalidatePath(`/${locale}/settings`);
 }
