@@ -1,5 +1,5 @@
 import type { FavouriteIds, ScoreCard, ScoresGroup } from '@fmip/contracts';
-import { compareByFavourites, favouriteRank } from '../../profile/profile.service';
+import { compareByFavourites, favouriteRank, ownPlace } from '../../profile/profile.service';
 import type { ScoredRow } from './scores-store';
 
 /**
@@ -9,7 +9,9 @@ import type { ScoredRow } from './scores-store';
  *
  * Ranks come from the profile boundary's `favouriteRank`: 0 favourite team,
  * 1 favourite competition, 2 followed team, 3 followed competition, 4 rest.
- * Ranks 0 and 1 are pinned; ranks 2 and 3 lift their group up the list.
+ * Ranks 0 and 1 are pinned; ranks 2 and 3 lift their group up the list. A
+ * competition the member has put in their own order stands before every one
+ * they have not, in that order, whatever its rank (T-2423, D-653).
  * Within a rank, a competition's stated place comes first (T-504), then the
  * country and the name for every competition without one.
  */
@@ -83,6 +85,7 @@ export function arrange(rows: ScoredRow[], prefs: FavouriteIds | null): Arranged
   const ordered = [...groups.values()]
     .sort(
       (a, b) =>
+        ownPlace(a.competition.id, prefs) - ownPlace(b.competition.id, prefs) ||
         a.rank - b.rank ||
         byStatedOrder(a.order, b.order) ||
         (a.country?.name ?? '').localeCompare(b.country?.name ?? '') ||

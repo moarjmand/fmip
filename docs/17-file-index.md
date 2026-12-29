@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3485), grouped by folder, with one line on
+Every file in the repository (3486), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -366,7 +366,7 @@ machine, `docs/18-handover.md`.
 - [`packages/contracts/src`](#packagescontractssrc) — 97
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 262
+- [`packages/db/migrations`](#packagesdbmigrations) — 263
 - [`packages/db/scripts`](#packagesdbscripts) — 15
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 3
 - [`packages/db/seed`](#packagesdbseed) — 7
@@ -5405,6 +5405,7 @@ machine, `docs/18-handover.md`.
 | `1765902000000_competitors.sql` | The agents console's page of the site's competitors (T-2371, D-620): who they are, their pages and accounts, pictures of those that a person took, what was noted on a picture, and saved comparisons. |
 | `1765902001000_competitor-seed.sql` | The first competitors of the console's page, their pages and their accounts (T-2371, D-620), as the product strategist found and opened them on 2026-12-27; our own site is the first. |
 | `1765903000000_settlement-sides-turned.sql` | A pick set aside because its match was turned round (T-2392, D-645). |
+| `1765904000000_own-competition-order.sql` | A member's own order of the competitions they follow (T-2423, D-653). |
 
 ## packages/db/scripts
 

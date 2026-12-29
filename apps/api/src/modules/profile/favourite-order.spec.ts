@@ -34,6 +34,7 @@ const prefs: FavouriteIds = {
   person_ids: [],
   followed_team_ids: [LIV, MUN],
   followed_competition_ids: [UCL, PL],
+  competition_order: [],
 };
 
 describe('favouriteRank', () => {
@@ -79,5 +80,18 @@ describe('compareByFavourites', () => {
       fixture('a', PL, MUN, RMA, '2026-01-01T12:00Z'),
     ];
     expect([...list].sort(compareByFavourites(NO_FAVOURITES)).map((f) => f.id)).toEqual(['a', 'b']);
+  });
+
+  it('puts two favourite competitions in the member’s own order, before kick-off (T-2423)', () => {
+    const both = { ...NO_FAVOURITES, competition_ids: [UCL, PL] };
+    const list = [
+      fixture('early-pl', PL, 'x', 'y', '2026-01-01T12:00Z'),
+      fixture('late-ucl', UCL, 'x', 'y', '2026-01-01T20:00Z'),
+    ];
+    const ids = (competition_order: string[]) =>
+      [...list].sort(compareByFavourites({ ...both, competition_order })).map((f) => f.id);
+    expect(ids([])).toEqual(['early-pl', 'late-ucl']);
+    expect(ids([UCL, PL])).toEqual(['late-ucl', 'early-pl']);
+    expect(ids([UCL])).toEqual(['late-ucl', 'early-pl']);
   });
 });
