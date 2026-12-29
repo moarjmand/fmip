@@ -40,18 +40,19 @@ const PANEL = 'GET /fixtures/:id/panel';
 /** The most of one conversation it reads, in pages of a hundred. */
 const PAGES = 20;
 
+const pageOf = (
+  moment: Moment,
+  id: string,
+  after: { cursor?: string } = {},
+): Promise<MatchPanelPage> =>
+  moment.see<MatchPanelPage>({ route: PANEL, params: { id }, query: { limit: '100', ...after } });
+
 /** A conversation is given oldest first, and what counts here is its end: it is read to there. */
 async function panelOf(moment: Moment, id: string): Promise<MatchPanelPage> {
-  const read = (after: { cursor?: string }): Promise<MatchPanelPage> =>
-    moment.see<MatchPanelPage>({
-      route: PANEL,
-      params: { id },
-      query: { limit: '100', ...after },
-    });
-  let page = await read({});
+  let page = await pageOf(moment, id);
   const posts = [...page.posts];
   for (let n = 1; n < PAGES && page.cursor !== null; n += 1) {
-    page = await read({ cursor: page.cursor });
+    page = await pageOf(moment, id, { cursor: page.cursor });
     posts.push(...page.posts);
   }
   return { ...page, posts };
@@ -79,10 +80,11 @@ async function rooms(moment: Moment): Promise<ScoreCard[]> {
   return matches.filter((match) => open.has(match.id));
 }
 
-async function openRoom(moment: Moment, match: ScoreCard): Promise<Room | null> {
+/** One so long that its end was not reached is left to people. */
+async function openRoom(moment: Moment, match: ScoreCard): Promise<Room | 'too_long' | null> {
   const page = await panelOf(moment, match.id);
-  // One so long that its end was not reached is left to people.
-  if (page.state !== 'open' || page.cursor !== null) return null;
+  if (page.state !== 'open') return null;
+  if (page.cursor !== null) return 'too_long';
   const all = [...page.posts].sort((a, b) => b.created_at.localeCompare(a.created_at));
   return {
     match,
@@ -136,7 +138,7 @@ const KNOCKS = 0.5;
 /** A match whose conversation nobody opened, or that is over: writing there has to be refused. */
 async function shutRoom(moment: Moment): Promise<Found | null> {
   for (const match of inItsOrder(moment, await matchesFrom(moment, 1)).slice(0, 5)) {
-    if ((await panelOf(moment, match.id)).state === 'open') continue;
+    if ((await pageOf(moment, match.id)).state === 'open') continue;
     return {
       target: { fixture: match.id, door: 'shut' },
       act: {
@@ -158,6 +160,10 @@ export const postPanel: Doer = async (moment) => {
   for (const match of (await rooms(moment)).slice(0, 4)) {
     const room = await openRoom(moment, match);
     if (room === null) continue;
+    if (room === 'too_long') {
+      skip = 'conversation_too_long';
+      continue;
+    }
     const refusal = turn(moment, room);
     if (refusal !== null) {
       skip = refusal;
@@ -190,8 +196,13 @@ export const replyPanel: Doer = async (moment) => {
   let skip = 'nobody_to_answer';
   for (const match of (await rooms(moment)).slice(0, 4)) {
     const room = await openRoom(moment, match);
-    const last = room?.posts[0];
-    if (room === null || last === undefined) continue;
+    if (room === null) continue;
+    if (room === 'too_long') {
+      skip = 'conversation_too_long';
+      continue;
+    }
+    const last = room.posts[0];
+    if (last === undefined) continue;
     const refusal = turn(moment, room);
     if (refusal !== null) {
       skip = refusal;
@@ -237,6 +248,10 @@ export const reactPanel: Doer = async (moment) => {
   for (const match of (await rooms(moment)).slice(0, 4)) {
     const room = await openRoom(moment, match);
     if (room === null) continue;
+    if (room === 'too_long') {
+      skip = 'conversation_too_long';
+      continue;
+    }
     const mine = async (): Promise<PanelPermission['my_reactions']> =>
       (
         await moment.see<PanelPermission>({

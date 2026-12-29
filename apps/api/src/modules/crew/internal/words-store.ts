@@ -1,7 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Pool } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
-import { blocked } from './blocked';
 import type { ModelUse } from './rules';
 
 /** How many of its own texts, and of the whole crew's, a new one is held against. */
@@ -57,7 +56,7 @@ export class CrewWordsStore {
        SELECT c.member_id, false FROM crew_contact c
          JOIN person_account p ON p.id = c.member_id AND p.status = 'active'
         WHERE NOT EXISTS (SELECT 1 FROM crew_member m
-                           WHERE m.name = $1 AND ${blocked('c.member_id', 'm.user_id')})`,
+                           WHERE m.name = $1 AND users_blocked(c.member_id, m.user_id))`,
       [name],
     );
     const of = (crew: boolean) =>
