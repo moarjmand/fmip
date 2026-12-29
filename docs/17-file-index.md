@@ -2149,7 +2149,7 @@ machine, `docs/18-handover.md`.
 | `reputation.controller.ts` | Ratings over HTTP (T-053). A rating is public (blueprint 9.3: profiles and leaderboards show it); recomputing one's own is a member action; the pass over everyone is an operator action until the job runner (T-026) calls… |
 | `reputation.http.spec.ts` | A model that always favours the home side heavily (80 / 12 / 8). |
 | `reputation.module.ts` | The reputation boundary (02-architecture.md): Performance Rating (T-053), Career Points (T-054), leaderboards (T-055), contributor approval (T-250). |
-| `reputation.service.ts` | The reputation boundary (T-053): Performance Rating from settled predictions and the stored forecasts, under a versioned formula. |
+| `reputation.service.ts` | Postgres: a row names another that is not there. |
 | `settlement-scheduler.service.ts` | The settlement tick's BullMQ queue and worker (T-1380). |
 | `settlement-scheduler.spec.ts` | Tests for `settlement-scheduler`. |
 | `threshold-rules.spec.ts` | The rating and eligibility under a threshold version (T-1160, D-152, D-164): version 1 moves nothing, and a later one moves only what it names. |

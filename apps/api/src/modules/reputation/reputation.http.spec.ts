@@ -9,7 +9,12 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 vi.setConfig({ testTimeout: 40_000, hookTimeout: 40_000 });
 import { DatabaseModule } from '../../database/database.module';
 import { MODEL_CLIENT, ModelClient } from '../forecast/forecast.service';
-import { DEFAULT_IDENTITY_OPTIONS, IDENTITY_OPTIONS } from '../identity/identity.service';
+import {
+  DEFAULT_IDENTITY_OPTIONS,
+  IDENTITY_OPTIONS,
+  IdentityService,
+} from '../identity/identity.service';
+import { CareerPointsService } from './career-points.service';
 import { ReputationModule } from './reputation.module';
 import { ReputationService } from './reputation.service';
 import { LEADERBOARD_RULES_V1 } from './internal/leaderboard';
@@ -375,6 +380,24 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('Performance 
     expect(body.users).toBeGreaterThanOrEqual(2);
     // fav is back on 2.0.0 (a change), ups is unchanged.
     expect(body.snapshots).toBeGreaterThanOrEqual(1);
+  });
+
+  it('passes over a member whose account went while the pass ran, and hides no other refusal (T-2434)', async () => {
+    const [fav] = users;
+    const refusal = Object.assign(new Error('refused'), { code: '23503' });
+    const identity = app.get(IdentityService);
+    const known = await identity.userById(fav!.id);
+    const points = vi.spyOn(app.get(CareerPointsService), 'award').mockRejectedValue(refusal);
+    const reads = vi.spyOn(identity, 'userById');
+    try {
+      reads.mockResolvedValueOnce(known).mockResolvedValueOnce(null);
+      expect(await service.recompute(fav!.id)).toEqual({ kind: 'unknown_user' });
+      // The member is there: the same refusal is a real failure.
+      await expect(service.recompute(fav!.id)).rejects.toBe(refusal);
+    } finally {
+      points.mockRestore();
+      reads.mockRestore();
+    }
   });
 
   it('the recompute CLI previews without writing, then the pass writes only what it previewed (T-2127)', async () => {

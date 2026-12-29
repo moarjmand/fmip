@@ -39,6 +39,9 @@ import {
 } from './internal/leaderboard';
 import { PostgresRatingStore, type SnapshotRow } from './internal/rating-store';
 
+/** Postgres: a row names another that is not there. */
+const FOREIGN_KEY = '23503';
+
 // The module's public surface. Other modules import from this file only.
 export {
   RATING_FORMULA,
@@ -408,7 +411,23 @@ export class ReputationService {
     }
   }
 
+  /**
+   * A pass reads its members first and rates them one by one, so an account can
+   * be gone by its turn. A row refused because the member no longer exists is
+   * the same answer as no such member, not a failure of the whole pass (T-2434).
+   */
   private async recomputeRating(userId: string): Promise<RecomputeOutcome> {
+    try {
+      return await this.rate(userId);
+    } catch (error) {
+      const refused = (error as { code?: string } | null)?.code === FOREIGN_KEY;
+      if (refused && (await this.identity.userById(userId)) === null)
+        return { kind: 'unknown_user' };
+      throw error;
+    }
+  }
+
+  private async rate(userId: string): Promise<RecomputeOutcome> {
     const user = await this.identity.userById(userId);
     if (user === null) return { kind: 'unknown_user' };
     // Points ride along: the same settlements feed both, and the ledger is idempotent.
