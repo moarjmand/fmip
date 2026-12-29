@@ -22,6 +22,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew’s
     removal = site.app.get(CrewRemovalService);
     both = site.crew.map((one) => one.name);
     why.by = site.people.fay.id;
+    await site.client.query(
+      `INSERT INTO user_role (user_id, role, granted_by, reason) VALUES ($1, 'admin', $1, 'spec')`,
+      [why.by],
+    );
     await everything();
   }, 120_000);
   afterAll(async () => {
@@ -297,25 +301,28 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew’s
   const open = async (): Promise<string[]> =>
     (await q<{ open: string[] }>('SELECT crew_open_columns() AS open'))[0]!.open;
 
-  /** Every row of these tables that is a person's, byte for byte. */
+  /** Every row of these tables that is one of this run's people's, byte for byte. */
   async function theirs(): Promise<Record<string, string>> {
-    const pick = 'SELECT p.id FROM user_prediction p JOIN person_account a ON a.id = p.user_id';
-    const analysis =
-      'SELECT c.id FROM community_analysis c JOIN person_account a ON a.id = c.author_id';
+    // Not everybody's: another spec's people come and go meanwhile.
+    const people = Object.values(site.people)
+      .map((one) => `'${one.id}'`)
+      .join(', ');
+    const pick = `SELECT id FROM user_prediction WHERE user_id IN (${people})`;
+    const analysis = `SELECT id FROM community_analysis WHERE author_id IN (${people})`;
     const whose: Record<string, string> = {
-      message: 'author_id IN (SELECT id FROM person_account)',
-      panel_post: 'author_id IN (SELECT id FROM person_account)',
-      user_prediction: 'user_id IN (SELECT id FROM person_account)',
+      message: `author_id IN (${people})`,
+      panel_post: `author_id IN (${people})`,
+      user_prediction: `user_id IN (${people})`,
       prediction_version: `prediction_id IN (${pick})`,
       settlement: `prediction_id IN (${pick})`,
-      community_analysis: 'author_id IN (SELECT id FROM person_account)',
+      community_analysis: `author_id IN (${people})`,
       community_analysis_submission: `analysis_id IN (${analysis})`,
       community_analysis_version: `analysis_id IN (${analysis})`,
       community_analysis_draft: `analysis_id IN (${analysis})`,
-      group_poll: 'created_by IN (SELECT id FROM person_account)',
-      group_member: "user_id IN (SELECT id FROM person_account) AND role <> 'owner'",
-      user_account: "kind = 'person'",
-      report: 'reporter_id IN (SELECT id FROM person_account)',
+      group_poll: `created_by IN (${people})`,
+      group_member: `user_id IN (${people}) AND role <> 'owner'`,
+      user_account: `id IN (${people})`,
+      report: `reporter_id IN (${people})`,
     };
     const found: Record<string, string> = {};
     for (const [table, where] of Object.entries(whose)) {
@@ -391,6 +398,13 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew’s
         both,
       ]);
     expect(await acting()).toEqual([{ acting: true }]);
+    // Nobody but an administrator, whoever calls this.
+    const { ada } = site.people;
+    for (const asked of [
+      () => removal.start({ ...ask, total: preview.total, by: ada.id }),
+      () => removal.giveUp({ reason: 'no', by: ada.id }),
+    ])
+      await expect(asked()).rejects.toThrow('only an administrator');
     const started = await removal.start({ ...ask, total: preview.total });
     expect(started.status).toBe('started');
     expect(await acting()).toEqual([{ acting: false }]);
@@ -457,6 +471,25 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew’s
       { visibility: 'invite_only' },
     ]);
     expect(await q('SELECT id FROM user_group WHERE id = $1', [seen.bare])).toEqual([]);
+    // Closed is closed: no link into it is left.
+    expect(await q('SELECT 1 FROM group_invite_link WHERE group_id = $1', [seen.quiet])).toEqual(
+      [],
+    );
+    // The end is on the record as the start is, and who was given which group.
+    const told = await q<{ action: string; next: { groups?: { id: string }[]; gone?: object } }>(
+      `SELECT action, next FROM audit_log
+        WHERE target_type = 'crew_removal' AND target_id = $1 AND actor_id = $2 AND reason = $3`,
+      [which, why.by, why.reason],
+    );
+    const line = (action: string) => told.find((row) => row.action === action)?.next;
+    expect(told).toHaveLength(3);
+    expect(line('crew.removal_done')?.gone).toEqual((await record(which)).gone);
+    expect(line('crew.removal_groups')?.groups).toContainEqual({
+      id: seen.club,
+      name: expect.any(String) as string,
+      goes: 'person',
+      heir: site.people.bo.id,
+    });
     const rooms = await q('SELECT id FROM conversation WHERE id = ANY ($1)', [
       [seen.spoken, seen.unanswered, seen.between],
     ]);
@@ -565,21 +598,27 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew’s
     expect(await removal.run(1)).toBeNull();
     expect(await record(which)).toMatchObject({ state: 'given_up' });
     expect(await removal.forget()).toBe(0);
-    const act = (days: number): Promise<string> =>
+    const act = (days: number, said: string | null = 'My words.'): Promise<string> =>
       id(
         `INSERT INTO crew_action (name, persona_version, day, number, planned_for, act, seed, status,
            started_at, finished_at, http_status, said, target)
-         SELECT $1, 1, t::date, 1, t, 'message', 's', 'done', t, t, 201, 'My words.', '{"group":"g"}'
+         SELECT $1, 1, t::date, 1, t, 'message', 's', 'done', t, t, 201, $3, '{"group":"g"}'
            FROM (SELECT now() - $2 * interval '1 day' AS t) AS past RETURNING id`,
-        [both[0], days],
+        [both[0], days, said],
       );
     const [old, recent] = [await act(120), await act(80)];
+    // One without words names somebody too.
+    const wordless = await act(110, null);
     await q('SET LOCAL session_replication_role = replica');
     await q("UPDATE crew_removal SET finished_at = now() - interval '91 days' WHERE id = $1", [
       which,
     ]);
     await q('SET LOCAL session_replication_role = origin');
-    expect(await removal.forget()).toBe(1);
+    expect(await removal.forget()).toBe(2);
+    expect(await removal.forget()).toBe(0);
+    expect(await q('SELECT target FROM crew_action WHERE id = $1', [wordless])).toEqual([
+      { target: {} },
+    ]);
     expect(
       await q('SELECT id, said, target FROM crew_action WHERE id = ANY ($1) ORDER BY day', [
         [old, recent],

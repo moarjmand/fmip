@@ -49,6 +49,9 @@ interface Running {
   scope: RemovalScope;
   members: string[];
   names: string[];
+  reason: string;
+  /** Null when the administrator's own account went meanwhile. */
+  by: string | null;
 }
 
 /** How long a removal waits for an act that was under way when its member was stopped. */
@@ -148,6 +151,7 @@ export class CrewRemovalService {
       await client.query('BEGIN');
       // The command's lock too: one who starts them and one who removes take turns.
       await client.query(`SELECT pg_advisory_xact_lock(hashtext('crew'))`);
+      await administrator(client, asked.by);
       const { rows } = await client.query<{ id: string }>(
         `INSERT INTO crew_removal (scope, members, names, reason, asked_by, preview)
          SELECT $1, array_agg(m.user_id ORDER BY m.name), array_agg(m.name ORDER BY m.name),
@@ -214,11 +218,7 @@ export class CrewRemovalService {
       if (waits.groups + waits.accounts > 0) held = 'open_report';
     }
     if (held !== null) return this.hold(removal.id, held);
-    await this.jobs.query(
-      `UPDATE crew_removal SET state = 'done', held = NULL, finished_at = now()
-        WHERE id = $1 AND state = 'running'`,
-      [removal.id],
-    );
+    await this.end(removal);
     this.log.log('a removal of the crew is over', { event: 'crew.removal_done', id: removal.id });
     return { id: removal.id, held: null };
   }
@@ -228,6 +228,7 @@ export class CrewRemovalService {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
+      await administrator(client, asked.by);
       const { rows } = await client.query<{ id: string; gone: Removed }>(
         `UPDATE crew_removal SET state = 'given_up', held = NULL, finished_at = now()
           WHERE state = 'running' RETURNING id, gone`,
@@ -245,13 +246,18 @@ export class CrewRemovalService {
     }
   }
 
-  /** The crew's own words, some time after what they said was taken away; how many went. */
+  /**
+   * The crew's own words, some time after what they said was taken away, and with
+   * whom each act was, of an act without words too; how many went. After one that
+   * was given up as well: part of what they said is gone by then.
+   */
   async forget(): Promise<number> {
     const { rowCount } = await this.jobs.query(
       `UPDATE crew_action a SET said = NULL, said_gone_at = now(), target = '{}', made = NULL
          FROM crew_removal r
         WHERE r.finished_at < now() - $1::interval
-          AND a.name = ANY (r.names) AND a.finished_at < r.finished_at AND a.said IS NOT NULL`,
+          AND a.name = ANY (r.names) AND a.finished_at < r.finished_at AND a.said_gone_at IS NULL
+          AND (a.said IS NOT NULL OR a.target <> '{}' OR a.made IS NOT NULL)`,
       [WORDS_KEPT],
     );
     return rowCount ?? 0;
@@ -268,7 +274,8 @@ export class CrewRemovalService {
 
   private async running(): Promise<Running | null> {
     const { rows } = await this.pool.query<Running>(
-      "SELECT id, scope, members, names FROM crew_removal WHERE state = 'running'",
+      `SELECT id, scope, members, names, reason, asked_by AS by
+         FROM crew_removal WHERE state = 'running'`,
     );
     return rows[0] ?? null;
   }
@@ -281,9 +288,30 @@ export class CrewRemovalService {
     return { id, held };
   }
 
+  /** The end of it, with what went, under the administrator who asked. */
+  private async end({ id, reason, by }: Running): Promise<void> {
+    const client = await this.jobs.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows } = await client.query<{ gone: Removed }>(
+        `UPDATE crew_removal SET state = 'done', held = NULL, finished_at = now()
+          WHERE id = $1 AND state = 'running' RETURNING gone`,
+        [id],
+      );
+      if (rows[0] !== undefined && by !== null)
+        await audit(client, 'crew.removal_done', id, { by, reason }, { gone: rows[0].gone });
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
   /** One step, whole or not at all; null when the removal was ended meanwhile. */
   private async step(
-    { id, members }: Running,
+    { id, members, reason, by }: Running,
     step: (work: RemovalWork) => Promise<void>,
   ): Promise<RemovalWork['waits'] | null> {
     for (let attempt = 1; ; attempt += 1) {
@@ -315,6 +343,9 @@ export class CrewRemovalService {
           id,
           JSON.stringify(gone),
         ]);
+        // What became of each group is nowhere else once it is done.
+        if (work.groups.length > 0 && by !== null)
+          await audit(client, 'crew.removal_groups', id, { by, reason }, { groups: work.groups });
         await client.query('COMMIT');
         return work.waits;
       } catch (error) {
@@ -362,6 +393,16 @@ async function share(
     [members, scope === 'accounts'],
   );
   return rows[0]!;
+}
+
+/** Whoever asks is one of the site's administrators now; the caller has said so in words before. */
+async function administrator(client: PoolClient, id: string): Promise<void> {
+  const { rowCount } = await client.query(
+    `SELECT 1 FROM user_account u JOIN user_role r ON r.user_id = u.id AND r.role = 'admin'
+      WHERE u.id = $1 AND u.status = 'active'`,
+    [id],
+  );
+  if (rowCount !== 1) throw new Error('only an administrator takes away what the crew did');
 }
 
 async function audit(

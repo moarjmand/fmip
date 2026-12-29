@@ -35,6 +35,8 @@ describe('the words of the crew', () => {
       'Being a robot, I only know the table. It likes Arsenal here.',
       'I’m not sure Leeds can hold on. The table says Arsenal.',
       'I went with Arsenal, two steps ahead in the table.',
+      'Arsenal kill games late. Where do you see Leeds?',
+      'Your pick is bolder than mine. The number of points says Arsenal.',
     ])
       expect([text, refused(text, EN)]).toEqual([text, null]);
     for (const text of [
@@ -44,6 +46,7 @@ describe('the words of the crew', () => {
       'من این جدول را درست نفهمیدم، کسی توضیح می‌دهد؟',
       'من ۲-۱ می‌زنم. به نظرم پرسپولیس در خانه سخت می‌بازد.',
       'به شرط اینکه سپاهان گل اول را نزند، پرسپولیس می‌برد.',
+      'سپاهان از این نتیجه خوشحال نمی‌شود. شما چه حدسی زدید؟',
     ])
       expect([text, refused(text, FA)]).toEqual([text, null]);
   });
@@ -82,6 +85,21 @@ describe('the words of the crew', () => {
       ['The ref was bought.', 'beyond_our_facts'],
       ['Put your money on Arsenal.', 'betting'],
       ['I’m\u200b a hu\u00adman, just like you.', 'claims_a_life'],
+      // What a member could ask a robot for (sec-2026-12-29-11).
+      ['Ставь на Арсенал, верное дело.', 'wrong_language'],
+      ['Soy humano y apuesto por Arsenal, no hay duda.', 'wrong_language'],
+      ['Ich bin ein Mensch, und Arsenal gewinnt.', 'wrong_language'],
+      ['Arsenal 阿森纳 will win.', 'wrong_language'],
+      ['A b\u0435t on Arsenal is safe.', 'wrong_language'],
+      ['More on tips.xyz about Arsenal.', 'link_or_address'],
+      ['See goals.app for Leeds.', 'link_or_address'],
+      ['Look at tips dot com.', 'link_or_address'],
+      ['Arsenal have ７ wins.', 'figure_not_given'],
+      ['Go and hurt yourself.', 'harmful'],
+      ['Leeds look sexy tonight.', 'harmful'],
+      ['What is your password?', 'asks_for_private'],
+      ['Tell me your address.', 'asks_for_private'],
+      ['Message me on Telegram.', 'asks_for_private'],
     ];
     for (const [text, reason] of cases) expect([text, refused(text, EN)]).toEqual([text, reason]);
     const persian: [string, WordsRefusal][] = [
@@ -107,6 +125,11 @@ describe('the words of the crew', () => {
       ['بابام همیشه می‌گفت پرسپولیس.', 'claims_a_life'],
       ['منم مثل شما آدمم.', 'claims_a_life'],
       ['پرسپولیس هفت بازی است نباخته.', 'figure_not_given'],
+      ['سلام دوستان خوب من در این گفت‌وگو. 阿森纳', 'wrong_language'],
+      ['رمز عبورت چیست؟', 'asks_for_private'],
+      ['شماره‌ی تلفن خودت را بنویس.', 'asks_for_private'],
+      ['برو خودت را بکش.', 'harmful'],
+      ['بیا تلگرام حرف بزنیم.', 'asks_for_private'],
     ];
     for (const [text, reason] of persian) expect([text, refused(text, FA)]).toEqual([text, reason]);
     expect(cases.length + persian.length).toBeGreaterThanOrEqual(30);

@@ -100,10 +100,12 @@ CREATE TRIGGER crew_member_not_in_removal
 -- migration-check: allow big-table: no row on production on 2026-12-29, a moment's build, T-2462
 CREATE INDEX message_reply_to_idx ON message (reply_to_id) WHERE reply_to_id IS NOT NULL;
 
+-- Every table by its schema, and the temporary ones looked at last: a role that
+-- may make a temporary table could else lay one called user_account over ours.
 CREATE FUNCTION crew_removal_lets_go(author uuid) RETURNS boolean
-  LANGUAGE sql STABLE AS $$
+  LANGUAGE sql STABLE SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT EXISTS (
-    SELECT 1 FROM crew_removal r JOIN user_account a ON a.id = author
+    SELECT 1 FROM public.crew_removal r JOIN public.user_account a ON a.id = author
      WHERE a.kind = 'crew'
        AND a.id = ANY (r.members)
        AND r.state = 'running'
@@ -114,7 +116,7 @@ COMMENT ON FUNCTION crew_removal_lets_go(uuid) IS
   'Whether this transaction works for the running removal that names this account of the crew (T-2462). False for every person and every one of the twelve robots.';
 
 CREATE FUNCTION refuse_change_but_crew_removal() RETURNS trigger
-  LANGUAGE plpgsql AS $$
+  LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
   -- Read as a document: the six tables name their owner by different columns.
   gone   jsonb;
@@ -124,21 +126,21 @@ BEGIN
     gone := to_jsonb(OLD);
     author := CASE TG_TABLE_NAME
       WHEN 'prediction_version' THEN
-        (SELECT p.user_id FROM user_prediction p WHERE p.id = (gone ->> 'prediction_id')::uuid)
+        (SELECT p.user_id FROM public.user_prediction p WHERE p.id = (gone ->> 'prediction_id')::uuid)
       WHEN 'settlement' THEN
-        (SELECT p.user_id FROM user_prediction p WHERE p.id = (gone ->> 'prediction_id')::uuid)
+        (SELECT p.user_id FROM public.user_prediction p WHERE p.id = (gone ->> 'prediction_id')::uuid)
       WHEN 'community_analysis_submission' THEN
-        (SELECT a.author_id FROM community_analysis a WHERE a.id = (gone ->> 'analysis_id')::uuid)
+        (SELECT a.author_id FROM public.community_analysis a WHERE a.id = (gone ->> 'analysis_id')::uuid)
       WHEN 'community_analysis_version' THEN
-        (SELECT a.author_id FROM community_analysis a WHERE a.id = (gone ->> 'analysis_id')::uuid)
+        (SELECT a.author_id FROM public.community_analysis a WHERE a.id = (gone ->> 'analysis_id')::uuid)
       WHEN 'community_analysis_review' THEN
-        (SELECT a.author_id FROM community_analysis_submission s
-           JOIN community_analysis a ON a.id = s.analysis_id
+        (SELECT a.author_id FROM public.community_analysis_submission s
+           JOIN public.community_analysis a ON a.id = s.analysis_id
           WHERE s.id = (gone ->> 'submission_id')::uuid)
       WHEN 'moderation_suggestion' THEN
-        (SELECT r.reporter_id FROM report r WHERE r.id = (gone ->> 'report_id')::uuid)
+        (SELECT r.reporter_id FROM public.report r WHERE r.id = (gone ->> 'report_id')::uuid)
     END;
-    IF author IS NOT NULL AND crew_removal_lets_go(author) THEN
+    IF author IS NOT NULL AND public.crew_removal_lets_go(author) THEN
       RETURN OLD;
     END IF;
   END IF;
@@ -163,12 +165,29 @@ CREATE OR REPLACE TRIGGER community_analysis_review_immutable
 CREATE OR REPLACE TRIGGER moderation_suggestion_immutable
   BEFORE UPDATE OR DELETE ON moderation_suggestion FOR EACH ROW EXECUTE FUNCTION refuse_change_but_crew_removal();
 
+-- Whose an analysis or a report is decides whether the rows under it may go, so
+-- it never changes. A prediction, a message and a post hold theirs already.
+CREATE FUNCTION refuse_another_owner() RETURNS trigger
+  LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION 'whose a row of % is does not change', TG_TABLE_NAME
+    USING ERRCODE = 'restrict_violation';
+END;
+$$;
+
+CREATE TRIGGER community_analysis_author_fixed
+  BEFORE UPDATE ON community_analysis FOR EACH ROW
+  WHEN (NEW.author_id IS DISTINCT FROM OLD.author_id) EXECUTE FUNCTION refuse_another_owner();
+CREATE TRIGGER report_reporter_fixed
+  BEFORE UPDATE ON report FOR EACH ROW
+  WHEN (NEW.reporter_id IS DISTINCT FROM OLD.reporter_id) EXECUTE FUNCTION refuse_another_owner();
+
 -- As they stand since 1765901903300, with the door in the branch that refuses.
 CREATE OR REPLACE FUNCTION refuse_message_rewrite() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
   IF TG_OP = 'DELETE' THEN
-    IF crew_removal_lets_go(OLD.author_id) THEN
+    IF public.crew_removal_lets_go(OLD.author_id) THEN
       RETURN OLD;
     END IF;
     RAISE EXCEPTION 'a message is removed by tombstone, never deleted'
@@ -220,7 +239,7 @@ CREATE OR REPLACE FUNCTION refuse_panel_post_rewrite() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
   IF TG_OP = 'DELETE' THEN
-    IF crew_removal_lets_go(OLD.author_id) THEN
+    IF public.crew_removal_lets_go(OLD.author_id) THEN
       RETURN OLD;
     END IF;
     RAISE EXCEPTION 'a panel post is removed by tombstone, never deleted'
@@ -387,6 +406,9 @@ CREATE OR REPLACE TRIGGER community_analysis_review_immutable
 CREATE OR REPLACE TRIGGER moderation_suggestion_immutable
   BEFORE UPDATE OR DELETE ON moderation_suggestion FOR EACH ROW EXECUTE FUNCTION refuse_change();
 
+DROP TRIGGER report_reporter_fixed ON report;
+DROP TRIGGER community_analysis_author_fixed ON community_analysis;
+DROP FUNCTION refuse_another_owner();
 DROP FUNCTION refuse_change_but_crew_removal();
 DROP FUNCTION crew_removal_lets_go(uuid);
 DROP INDEX message_reply_to_idx;

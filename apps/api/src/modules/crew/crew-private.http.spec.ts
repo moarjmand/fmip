@@ -66,6 +66,21 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew in 
     );
     const invited = await site.as(eve, 'POST', `/groups/spec-eves/invites/${one.username}`);
     expect([invited.statusCode, invited.json<ApiError>().error]).toEqual([403, 'robot_not_open']);
+    // And the other way round: none of them brings somebody in who is not on the list.
+    const [theirs] = await site.ids(
+      `INSERT INTO user_group (slug, name, visibility, created_by) VALUES ('spec-ones', 'Ones', 'public', $1)
+       RETURNING id`,
+      [one.id],
+    );
+    await site.client.query(
+      `INSERT INTO group_member (group_id, user_id, role) VALUES ($1, $2, 'owner')`,
+      [theirs, one.id],
+    );
+    const asks = await site.as(one, 'POST', `/groups/spec-ones/invites/${eve.username}`);
+    expect([asks.statusCode, asks.json<ApiError>().error]).toEqual([403, 'robot_not_open']);
+    expect(
+      await site.ids('SELECT invitee_id AS id FROM group_invite WHERE group_id = $1', [theirs]),
+    ).toEqual([]);
     // Nothing stands of it, and a person is asked as before.
     expect(await status(eve, one)).toBe('robot_not_open');
     const { fay } = site.people;

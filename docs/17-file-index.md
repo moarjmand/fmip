@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3566), grouped by folder, with one line on
+Every file in the repository (3567), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -50,7 +50,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/scripts`](#appsapiscripts) — 3
 - [`apps/api/src`](#appsapisrc) — 20
 - [`apps/api/src/cli`](#appsapisrccli) — 16
-- [`apps/api/src/database`](#appsapisrcdatabase) — 14
+- [`apps/api/src/database`](#appsapisrcdatabase) — 15
 - [`apps/api/src/modules/activity`](#appsapisrcmodulesactivity) — 4
 - [`apps/api/src/modules/activity/internal`](#appsapisrcmodulesactivityinternal) — 3
 - [`apps/api/src/modules/admin`](#appsapisrcmodulesadmin) — 8
@@ -841,6 +841,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `closed-group.ts` | Closes groups nobody is left to look after (D-094, T-2463): invite-only, and with every way in that was already open taken away, for a link or an invitation outlives the one who made it. |
 | `crew-contact.ts` | With whom the site's crew of robots talks in private, and is asked into a group by (T-2460, D-658 point 6, D-659): only the members on `crew_contact`, until the privacy notice says more. |
 | `database.module.spec.ts` | Tests for `database.module`. |
 | `database.module.ts` | Injection token for the process's `pg.Pool`. |
