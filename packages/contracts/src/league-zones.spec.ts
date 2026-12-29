@@ -430,6 +430,28 @@ describe("a cup's league phase (T-1761, D-381)", () => {
     expect(zones.note_fa).toMatch(/[؀-ۿ]/);
   });
 
+  it('lists the Europa and Conference Leagues’ league phases, each with its own matches (T-2095, D-656)', () => {
+    for (const [key, matches, slug] of [
+      ['UEL', 8, 'Europa-League'],
+      ['UECL', 6, 'Conference-League'],
+    ] as const) {
+      const zones = leagueZonesFor(LIST, { ...ucl, key }, '2026/27');
+      expect(zones).toMatchObject({
+        state: 'listed',
+        teams: 36,
+        matches,
+        complete: true,
+        zones: phase().zones,
+        sources: [
+          `https://documents.uefa.com/r/Regulations-of-the-UEFA-${slug}-2026/27/Article-17-Match-system-league-phase-Online`,
+        ],
+      });
+      if (zones.state !== 'listed') throw new Error('listed');
+      expect(zones.note).toContain(matches === 8 ? 'eight matches' : 'six matches');
+      expect(zones.note_fa).toContain(matches === 8 ? 'هشت بازی' : 'شش بازی');
+    }
+  });
+
   it('finds the entry by the code alone, whatever the kind; another season is not listed', () => {
     expect(leagueZonesFor(LIST, { ...ucl, kind: 'league' }, '2026/27').state).toBe('listed');
     expect(leagueZonesFor(LIST, ucl, '2025/26')).toEqual({

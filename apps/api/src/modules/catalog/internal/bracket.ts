@@ -85,7 +85,7 @@ export function roundKeyOf(
 }
 
 /**
- * The UEFA Champions League's league phase, from 2024/25: thirty-six clubs,
+ * The league phase of UEFA's three club competitions, from 2024/25: thirty-six clubs,
  * then knockout play-offs of eight ties between the clubs ranked 9th to
  * 24th, then the round of 16.
  */
@@ -94,15 +94,17 @@ const LEAGUE_PHASE_ERA = '2024-07-01';
 /**
  * The competitions whose "round of 32" in our records is the knockout
  * play-offs (T-1763, D-378), by our own code for them (`competition.zone_key`,
- * T-1761, D-381), never by a name: the Champions League.
+ * T-1761, D-381), never by a name: the Champions League, and since T-2095
+ * (D-656) the Europa and Conference Leagues, whose eight ties of 2025/26 the
+ * provider names the same way.
  */
-const PLAYOFFS_STORED_AS_ROUND_OF_32: ReadonlySet<string> = new Set(['UCL']);
+const PLAYOFFS_STORED_AS_ROUND_OF_32: ReadonlySet<string> = new Set(['UCL', 'UEL', 'UECL']);
 
 const pairOf = (f: BracketFixture): string => [f.home.id, f.away.id].sort().join(':');
 
 /**
  * Each fixture's knockout round (by fixture id), the words read by
- * `roundKeyOf`. A Champions League season of the league-phase era whose
+ * `roundKeyOf`. A season of one of those competitions in the league-phase era whose
  * records call a round the "round of 32" while it holds exactly the
  * play-offs' eight ties is the knockout play-offs under another name (T-1763,
  * D-378: the 2025/26 season's eight ties of sixteen clubs were drawn as
