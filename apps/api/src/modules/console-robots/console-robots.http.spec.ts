@@ -642,7 +642,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
           await match(at(23)),
           await match(at(23)),
         ];
-        await tick(at(0));
+        // A tick answers on three, and two that begin together come in no order of
+        // ours: the fourth takes a second look, whichever it is.
+        const looks = [await tick(at(0)), await tick(at(0))];
+        expect(looks.map((look) => look.matches)).toEqual([3, 1]);
         const pick = async (fixture: string, home: number | null, away: number | null) => {
           const { rows } = await pool.query<{ id: string }>(
             `INSERT INTO user_prediction (user_id, fixture_id) VALUES ($1, $2) RETURNING id`,
