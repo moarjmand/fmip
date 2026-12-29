@@ -50,6 +50,8 @@ const world = {
   big: `cw-${RUN}-big`,
   small: `cw-${RUN}-small`,
   ada: '',
+  /** The room of the bigger group, where people talk. */
+  chat: '',
   token: 'c'.repeat(43),
 };
 
@@ -76,7 +78,6 @@ const LEFT: Record<string, string> = {
   '/me/followed-members': 'whom the reader follows, by name and with the label',
   '/me/conversations/:id': 'one room the reader is in',
   '/me/conversations/:id/search': 'one room the reader is in',
-  '/me/group-discussions': 'the rooms of the reader’s own groups',
   '/me/group-invites': 'who invited the reader, by name',
   '/teams/popular': 'ordered by the news',
   '/groups/:slug/closure/appeal': 'one group’s own papers',
@@ -148,7 +149,8 @@ const ASKED: Record<string, Asked> = {
   'GET /admin/activity': { url: () => '/admin/activity?days=30', people: [''] },
   'GET /admin/moderation/queue': {
     url: () => '/admin/moderation/queue',
-    people: ['open_total'],
+    // Whom people reported comes first, however long a robot's report has waited.
+    people: ['open_total', 'subjects.0.username'],
   },
   'GET /me/friends/predictions': {
     url: () => '/me/friends/predictions',
@@ -168,6 +170,15 @@ const ASKED: Record<string, Asked> = {
   'GET /console/members/:id': {
     url: () => `/console/members/${world.ada}`,
     people: [''],
+  },
+  'GET /console/members': {
+    url: () => `/console/members?filter=review`,
+    people: [''],
+  },
+  // Five rooms are shown: the crew's own must not push out the one people talk in.
+  'GET /me/group-discussions': {
+    url: () => '/me/group-discussions',
+    people: (a) => (a['discussions'] as Answer[]).some((room) => room['id'] === world.chat),
   },
   // Right already: the reads behind them ask for people.
   'GET /fixtures/:fixtureId/consensus': {
@@ -422,7 +433,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew’s
       `INSERT INTO conversation (kind, group_id) VALUES ('group', $1) RETURNING id`,
       [groups[0]],
     );
-    await say(chat!, bo);
+    world.chat = chat!;
+    await say(world.chat, bo);
     // Enough of them for the community's split of a match, whose floor is five.
     await client.query(
       `WITH p AS (INSERT INTO user_prediction (user_id, fixture_id) SELECT id, $2 FROM ${each} RETURNING id)
@@ -544,6 +556,33 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew’s
     ]);
     await vote([crew[0]!], 2);
     await analyse(crew, '1 hour');
+    // As many rooms as the reader's page shows, each with a newer word than people's.
+    const rooms = await ids(
+      `WITH played AS (
+         INSERT INTO fixture (season_id, kickoff_at, status)
+         SELECT f.season_id, now() - interval '300 days' + n * interval '1 day', 'cancelled'
+           FROM fixture f, generate_series(1, 5) AS n WHERE f.id = $1 RETURNING id)
+       INSERT INTO conversation (kind, group_id, fixture_id, opened_by)
+       SELECT 'group_thread', $2, played.id, $3 FROM played RETURNING id`,
+      [world.match, groups[0], crew[0]],
+    );
+    for (const room of rooms) await say(room, crew[0]!);
+    await say(world.chat, crew[0]!);
+    await client.query(
+      `INSERT INTO group_poll (group_id, created_by, question, closes_at)
+       VALUES ($1, $2, 'And who loses?', now() + interval '1 day')`,
+      [groups[1], crew[0]],
+    );
+    // A second word of one of them beside a match people talk about.
+    await client.query(
+      `INSERT INTO panel_post (fixture_id, author_id, body) VALUES ($1, $2, 'And another.')`,
+      [world.match, crew[0]],
+    );
+    // Their reports are older than people's, and still behind them in the queue.
+    await client.query(
+      `UPDATE report SET created_at = now() - interval '9 days' WHERE reporter_id = ANY ($1::uuid[])`,
+      [crew],
+    );
     const [direct] = await ids(
       `INSERT INTO conversation (kind, pair_low, pair_high)
        VALUES ('direct', LEAST($1::uuid, $2::uuid), GREATEST($1::uuid, $2::uuid)) RETURNING id`,
@@ -623,7 +662,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew’s
     expect(authors).toHaveLength(3);
     expect(authors.filter((name) => isCrewMember(name))).toHaveLength(2);
     expect(new Set(authors).size).toBe(3);
-    expect(pick(latest, 'panels.0')).toMatchObject({ total: 3, robot_total: 3 });
+    expect(pick(latest, 'panels.0')).toMatchObject({ total: 3, robot_total: 4 });
 
     const page = await ask(`/fixtures/${world.other}/panel`);
     expect(page).toMatchObject({ total: 1, robot_total: 3 });
@@ -734,6 +773,31 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew’s
     ]);
     expect(await comparison()).toMatchObject({ silent: 1, robot_calls: [], robots_withheld: 1 });
     await client.query('ROLLBACK TO SAVEPOINT uncalled');
+  });
+
+  it('shows them to a reader who called the match, in a public group they are not in', async () => {
+    const answer = await open.at(-1)!.inject({
+      method: 'GET',
+      url: `/groups/${world.small}/fixtures/${world.match}/predictions`,
+    });
+    const { comparison } = answer.json<{ comparison: Answer }>();
+    expect(comparison).toMatchObject({ locked: false, robots_withheld: 0 });
+    expect(comparison['robot_calls']).toHaveLength(3);
+  });
+
+  it('finds the person first among names that begin alike', async () => {
+    await client.query('SAVEPOINT alike');
+    await client.query(`UPDATE user_account SET display_name = 'Agent Spec' WHERE id = $1`, [
+      people[5],
+    ]);
+    const answer = await open.at(-1)!.inject({
+      method: 'GET',
+      url: '/search?q=agent%20spec&types=member',
+    });
+    const { members } = answer.json<{ members: { username: string }[] }>();
+    expect(members[0]!.username).toBe(PEOPLE[5]);
+    expect(members.filter((one) => isCrewMember(one.username)).length).toBeGreaterThan(2);
+    await client.query('ROLLBACK TO SAVEPOINT alike');
   });
 
   it('shows one of the crew its own follow, which is not in the number', async () => {

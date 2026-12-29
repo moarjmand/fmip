@@ -1,6 +1,8 @@
+import { MemberHandle, MemberName } from '@/components/member-name';
 import { MemberWords } from '@/components/member-words';
 import {
   isDeletedMember,
+  isRobotMember,
   type MatchPanelPage,
   type PanelLinkedPrediction,
   type PanelPermission,
@@ -96,6 +98,21 @@ function Standing({
     return (
       <span className="text-xs text-muted" data-testid="panel-author-deleted">
         <span className="font-medium text-fg">{deletedMemberLabel}</span>
+      </span>
+    );
+  }
+  if (isRobotMember(author.username)) {
+    // Its name and the label say what it is, as everywhere. It is never rated and
+    // was never approved, so neither "not rated yet" nor "formerly approved" is
+    // true of it (T-2473).
+    return (
+      <span
+        className="flex flex-wrap items-center gap-2 text-xs text-muted"
+        data-testid="panel-author-robot"
+      >
+        <MemberName locale={locale} member={author} className="font-medium text-fg" />
+        <MemberHandle username={author.username} />
+        {follow}
       </span>
     );
   }

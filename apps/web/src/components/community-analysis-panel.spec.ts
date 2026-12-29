@@ -102,7 +102,7 @@ describe('what each analysis carries', () => {
   it('shows a formerly approved analyst as former, and keeps their work', () => {
     // Taking it down would rewrite the record; still calling them approved
     // would be false.
-    expect(PANEL).toContain("'community-analysis-approved' : 'community-analysis-former'");
+    expect(PANEL).toMatch(/'community-analysis-approved'\s+: 'community-analysis-former'/);
   });
 
   it('says when an analysis was revised', () => {

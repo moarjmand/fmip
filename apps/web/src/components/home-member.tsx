@@ -1,6 +1,7 @@
 import Link from '@/components/ui/link';
 import {
   isDeletedMember,
+  isRobotMember,
   type ConversationSummary,
   type FriendPrediction,
   type PanelLatest,
@@ -309,29 +310,30 @@ export function PanelsSection({
                     <li key={post.id} className="text-sm">
                       <MemberName locale={locale} member={post.author} className="font-medium" />
                       {/* A deleted author keeps the post and loses the name and the standing (D-094). */}
-                      {!isDeletedMember(post.author.username) && (
-                        <>
-                          {' '}
-                          <MessageText
-                            className="text-xs text-muted"
-                            message={filled(
-                              lang,
-                              post.author.approved
-                                ? 'home.panels.standing'
-                                : 'home.panels.standingFormer',
-                              {
-                                standing:
-                                  post.author.tier === null || post.author.rating === null
-                                    ? message(lang, 'home.panels.notRated').text
-                                    : filled(lang, 'home.panels.tierRating', {
-                                        tier: message(lang, TIER_LABEL[post.author.tier]).text,
-                                        rating: digits(lang, post.author.rating),
-                                      }).text,
-                              },
-                            )}
-                          />
-                        </>
-                      )}
+                      {!isDeletedMember(post.author.username) &&
+                        !isRobotMember(post.author.username) && (
+                          <>
+                            {' '}
+                            <MessageText
+                              className="text-xs text-muted"
+                              message={filled(
+                                lang,
+                                post.author.approved
+                                  ? 'home.panels.standing'
+                                  : 'home.panels.standingFormer',
+                                {
+                                  standing:
+                                    post.author.tier === null || post.author.rating === null
+                                      ? message(lang, 'home.panels.notRated').text
+                                      : filled(lang, 'home.panels.tierRating', {
+                                          tier: message(lang, TIER_LABEL[post.author.tier]).text,
+                                          rating: digits(lang, post.author.rating),
+                                        }).text,
+                                },
+                              )}
+                            />
+                          </>
+                        )}
                       : <MemberWords as="bdi" text={excerpt(post.body ?? '')} />
                     </li>
                   ))}

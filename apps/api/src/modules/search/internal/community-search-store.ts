@@ -188,7 +188,7 @@ export class PostgresCommunitySearchStore {
     }>(
       `WITH q AS (SELECT search_key($1) AS key),
        hits AS (
-         SELECT u.username, u.display_name,
+         SELECT u.username, u.display_name, u.kind = 'person' AS person,
                 GREATEST(
                   word_similarity(q.key, search_key(u.display_name)),
                   CASE WHEN search_key(u.display_name) LIKE ${prefixOf('q.key')} THEN 1 ELSE 0 END,
@@ -204,7 +204,8 @@ export class PostgresCommunitySearchStore {
        SELECT username, display_name, round(score::numeric, 3)::text AS score
          FROM hits
         WHERE score >= $3
-        ORDER BY score DESC, username
+        -- Twenty names that begin alike must not push out the person looked for (T-2473).
+        ORDER BY score DESC, person DESC, username
         LIMIT $2`,
       [q, limit, MIN_SIMILARITY, viewerId],
     );

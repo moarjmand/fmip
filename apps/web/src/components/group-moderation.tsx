@@ -3,7 +3,12 @@
 import { MemberWords } from '@/components/member-words';
 import { type ReactNode, useActionState } from 'react';
 import Link from '@/components/ui/link';
-import type { GroupAppealNote, GroupQueueSubject, QueuedReport } from '@fmip/contracts';
+import {
+  isRobotMember,
+  type GroupAppealNote,
+  type GroupQueueSubject,
+  type QueuedReport,
+} from '@fmip/contracts';
 import type { ActionState } from '@/lib/auth-actions';
 import { type GroupDecisionKind, groupDecisionAction } from '@/lib/moderation-actions';
 import { Button, Card, Checkbox, FormStatus, TextArea } from '@/components/ui';
@@ -51,7 +56,7 @@ export function GroupModerationQueue({
               )}
             </span>
             <span className="text-xs text-muted">
-              {group.reports.length} report{group.reports.length === 1 ? '' : 's'} · waiting since{' '}
+              {reportCount(group.reports)} · waiting since{' '}
               <time dateTime={group.waiting_since}>{group.waiting_since}</time>
             </span>
           </div>
@@ -59,6 +64,14 @@ export function GroupModerationQueue({
       ))}
     </ul>
   );
+}
+
+/** People's reports and the robots' beside them: never one sum (T-2473). */
+function reportCount(reports: readonly QueuedReport[]): string {
+  const robots = reports.filter((report) => isRobotMember(report.reporter)).length;
+  const people = reports.length - robots;
+  const said = `${String(people)} report${people === 1 ? '' : 's'}`;
+  return robots === 0 ? said : `${said}, ${String(robots)} by the site’s robots`;
 }
 
 const DECISION_LABELS: Record<GroupDecisionKind, { title: string; button: string }> = {
