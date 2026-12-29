@@ -30,6 +30,8 @@ export interface CrewSaying {
   readonly facts: readonly string[];
   /** What was said before, oldest first; the last line is the one answered. A person's name stays here. */
   readonly talk: readonly {
+    /** Whose line it is: two members may show the same name. It stays here, as the name does. */
+    readonly who: string;
     readonly name: string;
     readonly robot: boolean;
     readonly text: string;
@@ -127,11 +129,11 @@ function speakers(
   talk: CrewSaying['talk'],
   language: CrewVoice['language'],
 ): (line: CrewSaying['talk'][number]) => string {
-  const people = [...new Set(talk.filter((line) => !line.robot).map((line) => line.name))];
-  return ({ name, robot }) =>
+  const people = [...new Set(talk.filter((line) => !line.robot).map((line) => line.who))];
+  return ({ who, name, robot }) =>
     robot
       ? name
-      : `${language === 'fa' ? 'عضو' : 'member'} ${WHO[language][people.indexOf(name)] ?? ''}`.trim();
+      : `${language === 'fa' ? 'عضو' : 'member'} ${WHO[language][people.indexOf(who)] ?? ''}`.trim();
 }
 
 export function crewPrompt(saying: CrewSaying): CrewPrompt {
