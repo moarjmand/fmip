@@ -179,6 +179,10 @@ export const CREW_REASONS: Record<string, Words> = {
   no_open_poll: { fa: 'نظرسنجی بازی نبود', en: 'No poll was open' },
   no_open_pick: { fa: 'پیش‌بینی بازی نداشت', en: 'It had no pick still open' },
   no_open_conversation: { fa: 'گفت‌وگوی بازی باز نبود', en: 'No match talk was open' },
+  conversation_too_long: {
+    fa: 'گفت‌وگو آن‌قدر بلند است که به آدم‌ها واگذار شد',
+    en: 'The talk is so long that it was left to people',
+  },
   no_request: { fa: 'درخواستی نبود', en: 'There was no request' },
   request_sent: { fa: 'درخواست پیش‌تر فرستاده شده', en: 'It had asked already' },
   request_received: {
