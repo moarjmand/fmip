@@ -892,7 +892,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('competition 
     expect([row('Test Alpha')?.played, row('Test Alpha')?.points]).toEqual([1, 0]);
     expect([row('Test Delta')?.played, row('Test Delta')?.points]).toEqual([1, 3]);
     expect([row('Test Epsilon')?.played, row('Test Epsilon')?.points]).toEqual([1, 0]);
-    expect(row('Test Gamma')?.played ?? 0).toBe(0);
+    // Known from ties alone: not a club of this league, so no row (T-2432).
+    expect(page.table.data!.map((r) => r.team.name)).not.toContain(`Test Gamma ${RUN}`);
     // The results list still shows every match played.
     expect(page.results.length).toBeGreaterThanOrEqual(6);
   });

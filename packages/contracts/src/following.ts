@@ -21,6 +21,11 @@ export interface FollowedEntity {
   /** The entity's current display name, joined at read time; a match is "Home v Away". */
   name: string;
   favourite: boolean;
+  /**
+   * Where the member put this competition in their own order (T-2423), 1 first.
+   * Absent for one they have not placed, and for everything but a competition.
+   */
+  place?: number;
   /** ISO 8601. */
   followed_at: string;
 }
@@ -46,4 +51,18 @@ export interface FavouriteIds {
   /** Everything followed, favourite or not. */
   followed_team_ids: string[];
   followed_competition_ids: string[];
+  /** The followed competitions the member has put in order, first to last (T-2423). */
+  competition_order: string[];
+}
+
+/** The most competitions a member can put in order. */
+export const OWN_ORDER_MAX = 200;
+
+/**
+ * `PUT /me/competition-order` (T-2423, D-653): the whole order, replacing the
+ * one before it. Every id is a competition the member follows; one left out has
+ * no place, and an empty list clears the order. Answers with the follows.
+ */
+export interface OwnOrderRequest {
+  competition_ids: string[];
 }

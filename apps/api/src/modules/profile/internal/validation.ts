@@ -1,5 +1,7 @@
 import { TERRITORY_CODE, type SetViewingTerritoryRequest } from '@fmip/contracts';
 import {
+  OWN_ORDER_MAX,
+  type OwnOrderRequest,
   CONTRAST_PREFERENCES,
   type FollowRequest,
   MOTION_PREFERENCES,
@@ -180,4 +182,26 @@ export function validateFollow(body: unknown): Validated<FollowRequest> {
     ok: true,
     value: typeof body.favourite === 'boolean' ? { favourite: body.favourite } : {},
   };
+}
+
+const ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/** `PUT /me/competition-order` (T-2423): the whole order, each competition once. */
+export function validateCompetitionOrder(body: unknown): Validated<OwnOrderRequest> {
+  if (!isRecord(body)) return { ok: false, fields: { body: 'must be a JSON object' } };
+  const raw = body.competition_ids;
+  if (
+    !Array.isArray(raw) ||
+    !raw.every((id): id is string => typeof id === 'string' && ID.test(id))
+  ) {
+    return { ok: false, fields: { competition_ids: 'must be a list of competition ids' } };
+  }
+  const ids = raw.map((id) => id.toLowerCase());
+  if (ids.length > OWN_ORDER_MAX) {
+    return { ok: false, fields: { competition_ids: `must be at most ${OWN_ORDER_MAX}` } };
+  }
+  if (new Set(ids).size !== ids.length) {
+    return { ok: false, fields: { competition_ids: 'must name each competition once' } };
+  }
+  return { ok: true, value: { competition_ids: ids } };
 }

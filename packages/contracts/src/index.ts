@@ -289,6 +289,9 @@ export type {
   TeamFixture,
   TeamPage,
   TeamManager,
+  OpponentLevel,
+  OpponentLevelModule,
+  OpponentLevelReason,
   TeamPageFixture,
   TeamScorer,
   TeamTopScorers,
@@ -344,10 +347,11 @@ export type {
   FollowingFeed,
   FollowingFeedReason,
 } from './following-feed';
-export { FOLLOWED_ENTITY_TYPES } from './following';
+export { FOLLOWED_ENTITY_TYPES, OWN_ORDER_MAX } from './following';
 export type {
   FavouriteIds,
   FollowRequest,
+  OwnOrderRequest,
   FollowedEntity,
   FollowedEntityType,
   FollowingResponse,
