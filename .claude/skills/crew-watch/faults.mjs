@@ -14,6 +14,8 @@ import { OPS, readFindings } from '../team-charter/bin/read-findings.mjs';
 const AGENT = 'crew-watch';
 /** A known fault is called gone only when its route was used this often without it. */
 const ENOUGH = 10;
+/** Yesterday's output read as today's would call yesterday's faults the only ones. */
+const FRESH_HOURS = 12;
 /** What a person said of it, or what is known and explained: seeing it again does not open it. */
 const DECIDED = ['planned', 'snoozed', 'accepted', 'rejected'];
 const KEY = /\[(?:door|broke|refused|lost|slow); [^\]]+\]/;
@@ -42,6 +44,9 @@ function rows(name) {
     .map((line) => line.split(' | '));
 }
 
+const taken = Date.parse(rows('taken')[0]?.[0] ?? '');
+if (!(Date.now() - taken < FRESH_HOURS * 3_600_000))
+  fail(`${file} is not of the last ${FRESH_HOURS} hours: run crew-watch.sql again`);
 const faults = rows('faults').map(([key, times, of, robots, acts, first, last, days, slowest]) => ({
   key,
   says:
@@ -105,10 +110,16 @@ const gone = [...named].filter(
 if (gone.length > 0) {
   out.push('', '### Known and not met in two days');
   for (const [key, id] of gone) {
-    const times = used.get(key.slice(1, -1).split('; ')[1]) ?? 0;
+    const [kind, route] = key.slice(1, -1).split('; ');
+    const times = used.get(route) ?? 0;
+    // A slow answer or two is printed as no fault, so "without it" would not be true of it.
+    const without = kind === 'slow' ? 'and was slow in fewer than three' : 'without it';
+    const close = id.startsWith('sec-')
+      ? 'the security agent closes it, so name it in the report'
+      : `\`seen ${id} --status resolved\` with this`;
     out.push(
       times >= ENOUGH
-        ? `- ${id} ${key}: its route was used ${times} times without it: \`seen ${id} --status resolved\` with this`
+        ? `- ${id} ${key}: its route was used ${times} times ${without}: ${close}`
         : `- ${id} ${key}: its route was used ${times} times, too few to say (${ENOUGH}): leave it`,
     );
   }

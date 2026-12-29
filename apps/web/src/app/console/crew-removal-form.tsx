@@ -30,7 +30,7 @@ import { Card } from './ui';
 const NONE: CrewPreviewState = { error: null, asked: null, preview: null };
 const START: CrewRemovalAct = 'crew-removal-start';
 const CHOICE = 'flex items-start gap-3 rounded-tile border border-default p-3 text-sm';
-const TICK = 'mt-0.5 size-5 shrink-0 accent-current';
+const TICK = 'mt-0.5 size-5 shrink-0 accent-brand';
 
 /**
  * Taking away what the crew did (T-2466): what goes, the preview, and the
@@ -66,6 +66,18 @@ export function CrewRemovalForm({
   };
   const said = useId();
   const error = seen.gone || making || !worded ? null : made.error;
+  const why = useRef<HTMLDivElement>(null);
+  const again = useRef<HTMLButtonElement>(null);
+  // The button that was pressed is shut while it counts, or is gone: the keyboard
+  // is brought to the answer, and after a cancel back to where the next one starts.
+  useEffect(() => {
+    if (error !== null) why.current?.focus();
+  }, [error, made]);
+  const cancel = () => {
+    drop();
+    again.current?.focus();
+  };
+  const nobody = who === 'some' && picked.length === 0;
   return (
     <>
       <Card title={t('۱. چه چیزی برود', '1. What goes')}>
@@ -114,7 +126,7 @@ export function CrewRemovalForm({
                       setWho(one);
                       drop();
                     }}
-                    className="size-5 accent-current"
+                    className="size-5 accent-brand"
                   />
                   {one === 'all'
                     ? t(`همه‌ی ${t.n(robots.length)} ربات`, `All ${plural(robots.length, 'robot')}`)
@@ -139,7 +151,7 @@ export function CrewRemovalForm({
                         );
                         drop();
                       }}
-                      className="size-5 shrink-0 accent-current"
+                      className="size-5 shrink-0 accent-brand"
                     />
                     <Own>{one.label}</Own>
                   </label>
@@ -147,28 +159,31 @@ export function CrewRemovalForm({
               </div>
             )}
           </fieldset>
-          <div role="alert" id={said}>
+          <div role="alert" id={said} ref={why} tabIndex={-1} className="outline-none">
             {error !== null && (
               <p className="rounded-tile border border-danger p-3 text-sm text-danger">{error}</p>
             )}
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <button
+              ref={again}
               type="submit"
-              disabled={busy || making || (who === 'some' && picked.length === 0)}
+              disabled={busy || making || nobody}
               aria-describedby={said}
               className={SECONDARY}
             >
               {making ? t('در حال شمردن…', 'Counting…') : t('ساختن پیش‌نمایش', 'Make the preview')}
             </button>
             <p className="text-xs text-muted">
-              {t('پیش‌نمایش چیزی را پاک نمی‌کند.', 'The preview removes nothing.')}
+              {nobody
+                ? t('دست‌کم یک ربات را انتخاب کنید.', 'Choose one robot at least.')
+                : t('پیش‌نمایش چیزی را پاک نمی‌کند.', 'The preview removes nothing.')}
             </p>
           </div>
         </form>
       </Card>
       {made.preview !== null && made.asked !== null && !seen.gone && !making && (
-        <Preview asked={made.asked} preview={made.preview} drop={drop} />
+        <Preview asked={made.asked} preview={made.preview} cancel={cancel} />
       )}
     </>
   );
@@ -177,11 +192,11 @@ export function CrewRemovalForm({
 function Preview({
   asked,
   preview,
-  drop,
+  cancel,
 }: {
   asked: NonNullable<CrewPreviewState['asked']>;
   preview: ConsoleCrewRemovalPreview;
-  drop: () => void;
+  cancel: () => void;
 }) {
   const t = useT();
   const head = useRef<HTMLDivElement>(null);
@@ -254,7 +269,7 @@ function Preview({
           )}
         </Card>
       </div>
-      {total > 0 && <Confirm asked={asked} total={total} drop={drop} />}
+      {total > 0 && <Confirm asked={asked} total={total} cancel={cancel} />}
     </>
   );
 }
@@ -262,11 +277,11 @@ function Preview({
 function Confirm({
   asked,
   total,
-  drop,
+  cancel,
 }: {
   asked: NonNullable<CrewPreviewState['asked']>;
   total: number;
-  drop: () => void;
+  cancel: () => void;
 }) {
   const t = useT();
   const { state, run, busy } = useForms();
@@ -278,6 +293,10 @@ function Confirm({
   const [before] = useState(state);
   const worded = useWordedNow(state);
   const refused = state === before || !worded ? null : state.error;
+  const why = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (refused !== null) why.current?.focus();
+  }, [refused, state]);
   const ready =
     typedNumber(typed) === total && reason.trim().length >= CONSOLE_SITE_REASON_MIN && !busy;
   return (
@@ -329,7 +348,7 @@ function Confirm({
             className={`${FIELD} py-2`}
           />
         </label>
-        <div role="alert" id={said}>
+        <div role="alert" id={said} ref={why} tabIndex={-1} className="outline-none">
           {refused !== null && (
             <p className="rounded-tile border border-danger p-3 text-sm text-danger">{refused}</p>
           )}
@@ -344,7 +363,7 @@ function Confirm({
           <button type="submit" disabled={!ready} aria-describedby={hint} className={DANGER}>
             {busy ? t('در حال ثبت…', 'Recording…') : t('برچیدن، بدون برگشت', 'Remove, for good')}
           </button>
-          <button type="button" disabled={busy} onClick={drop} className={SECONDARY}>
+          <button type="button" disabled={busy} onClick={cancel} className={SECONDARY}>
             {t('انصراف', 'Cancel')}
           </button>
         </div>
