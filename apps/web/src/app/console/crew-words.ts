@@ -288,8 +288,8 @@ export function crewOffer(
         seen,
         button: all ? t('همه را روشن کن…', 'Start them all…') : t('روشن کن…', 'Start…'),
         confirm: t(
-          `${all ? 'همه‌ی ربات‌های متوقف گروه روشن شوند' : `«${name}» روشن شود`}؟ تا ده دقیقه‌ی دیگر کارهای امروز شروع می‌شود و از همین حالا بازدیدکننده‌های سایت ${all ? 'آن‌ها' : 'آن'} را با برچسب ربات می‌بینند.`,
-          `Start ${all ? 'all of the crew that are stopped' : name}? The day’s acts begin within ten minutes, and from now on visitors of the site see ${all ? 'them' : 'it'}, labelled as ${all ? 'robots' : 'a robot'}.`,
+          `${all ? 'همه‌ی ربات‌های متوقف گروه روشن شوند' : `«${name}» روشن شود`}؟ تا ده دقیقه‌ی دیگر برنامه‌ی امروز چیده می‌شود و هر کار در ساعت خودش انجام می‌شود. از همین حالا بازدیدکننده‌های سایت ${all ? 'آن‌ها' : 'آن'} را با برچسب ربات می‌بینند.`,
+          `Start ${all ? 'all of the crew that are stopped' : name}? The day is planned within ten minutes, and each act is done at its own hour. From now on visitors of the site see ${all ? 'them' : 'it'}, labelled as ${all ? 'robots' : 'a robot'}.`,
         ),
         submit: all ? t('همه را روشن کن', 'Start them all') : t('روشن کن', 'Start'),
       };
@@ -311,6 +311,12 @@ export const contactOffer = (username: string, t: ConsoleT): SiteOffer => ({
   submit: t('از فهرست بردار', 'Take off the list'),
 });
 
+/** After a start the first thing is a plan; the first act may be hours away. */
+const CREW_PLANNED: Words = {
+  fa: 'تا ده دقیقه‌ی دیگر برنامه‌ی امروز چیده می‌شود و هر کار در ساعت خودش انجام می‌شود؛ اولین کار شاید چند ساعت دیگر باشد.',
+  en: 'The day is planned within ten minutes, and each act is done at its own hour; the first may be hours away.',
+};
+
 /** What is said once a switch was made; the acts still under way after a stop are named. */
 export function crewDone(
   act: CrewSwitch,
@@ -322,10 +328,10 @@ export function crewDone(
   if (act === 'crew-start')
     return all
       ? t(
-          `${t.n(changed)} ربات روشن شد. تا ده دقیقه‌ی دیگر شروع می‌کنند.`,
-          `${plural(changed, 'robot')} started. They begin within ten minutes.`,
+          `${t.n(changed)} ربات روشن شد. ${t(CREW_PLANNED)}`,
+          `${plural(changed, 'robot')} started. ${t(CREW_PLANNED)}`,
         )
-      : t('روشن شد. تا ده دقیقه‌ی دیگر شروع می‌کند.', 'Started. It begins within ten minutes.');
+      : t(`روشن شد. ${t(CREW_PLANNED)}`, `Started. ${t(CREW_PLANNED)}`);
   const stopped = all
     ? t(`${t.n(changed)} ربات متوقف شد.`, `${plural(changed, 'robot')} stopped.`)
     : t('متوقف شد.', 'Stopped.');

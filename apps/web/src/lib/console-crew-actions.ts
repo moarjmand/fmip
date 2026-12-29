@@ -40,8 +40,8 @@ export async function changeCrew(_: SiteChangeState, form: FormData): Promise<Si
   const t = await consoleT();
   const act = field(form, 'do') as CrewAct;
   const section = field(form, 'section');
-  // A username is typed as it is read, with its sign.
-  const target = field(form, 'target').trim().replace(/^@/, '');
+  // A username is typed as it is read, with its sign; the site keeps them all in small letters.
+  const target = field(form, 'target').trim().replace(/^@/, '').toLowerCase();
   const refused = (error: string, conflict = false): SiteChangeState => ({
     error,
     done: null,
