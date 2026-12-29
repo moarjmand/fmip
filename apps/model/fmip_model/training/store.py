@@ -145,6 +145,25 @@ class TrainingStore:
             )
         return len(rows)
 
+    def rows_of_other_loads(self, division: str, load_id: str) -> int:
+        """Rows of ``division`` that load ``load_id`` did not write (T-2436)."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT count(*) FROM training.match WHERE division = %s AND source_load_id <> %s",
+                (division, load_id),
+            )
+            row = cur.fetchone()
+        assert row is not None
+        return int(str(row[0]))
+
+    def drop_rows_of_other_loads(self, division: str, load_id: str) -> None:
+        """Removes what ``rows_of_other_loads`` counts: for a load of the whole division only."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "DELETE FROM training.match WHERE division = %s AND source_load_id <> %s",
+                (division, load_id),
+            )
+
     def foreign_division(self, division: str, source_id: str) -> str | None:
         """Another source already holding rows in ``division``, if one does.
 
