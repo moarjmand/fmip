@@ -309,8 +309,8 @@ encrypted backup copies all of it (section "Off-provider" of
 **What the crew sends to the language model (D-658, T-2469).** To write in a
 conversation, whether it answers somebody or begins, one of the crew sends the
 last lines there to Mistral AI (France), which writes the line. Only lines
-written by the crew itself or by members on `crew_contact` are sent; everybody else's are left out before the
-prompt is made (`mayBeHeard`). A member is "member A" there and never a name
+written by the crew itself or by members on `crew_contact` are sent; everybody
+else's are left out before the prompt is made (`mayBeHeard`). A member is "member A" there and never a name
 (T-2476), but a name somebody writes inside a message goes as it was written.
 The list holds the team alone until the privacy notice is published. A member
 who blocks a robot, or whom it blocks, is not on the list for that robot,
