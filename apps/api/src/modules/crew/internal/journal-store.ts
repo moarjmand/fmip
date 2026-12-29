@@ -1,7 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Pool } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
-import { blocked } from './blocked';
 import type { Known } from './moment';
 import { type ActName, ANSWERS, type PlannedAct, TOUCHES } from './plan';
 import type { Person } from './rules';
@@ -209,7 +208,7 @@ export class CrewJournalStore {
     >(
       `SELECT a.username, a.id, a.kind = 'crew' AS crew,
               a.status = 'active' AND EXISTS (SELECT 1 FROM crew_contact c WHERE c.member_id = a.id)
-                AND NOT ${blocked('a.id', '$4')} AS listed,
+                AND NOT users_blocked(a.id, $4) AS listed,
               today.touched, today.answered
          FROM user_account a
          LEFT JOIN LATERAL (
@@ -271,7 +270,7 @@ export class CrewJournalStore {
          FROM group_member g JOIN person_account p ON p.id = g.user_id
         WHERE g.group_id = $1
           AND (NOT EXISTS (SELECT 1 FROM crew_contact c WHERE c.member_id = g.user_id)
-               OR ${blocked('g.user_id', '$2')})`,
+               OR users_blocked(g.user_id, $2))`,
       [groupId, me],
     );
     return rows[0]!.strangers;
