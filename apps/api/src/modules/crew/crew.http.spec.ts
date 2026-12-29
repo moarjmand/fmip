@@ -535,6 +535,30 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('one of the c
       expect(scheduler).not.toHaveProperty('onApplicationShutdown');
     });
 
+    it('is not waited for longer than a release can wait, and is no fault then', async () => {
+      const dropped = vi.fn();
+      const scheduler = new CrewSchedulerService(
+        { leaving: vi.fn(), dropped } as never,
+        { leaving: vi.fn() } as never,
+        {} as never,
+      );
+      const close = vi.fn(() => new Promise<void>(() => undefined));
+      Object.assign(scheduler, { worker: { close }, leaves: 20 });
+      await scheduler.beforeApplicationShutdown();
+      expect([close.mock.calls.length, dropped.mock.calls.length]).toEqual([1, 1]);
+      close.mockResolvedValueOnce();
+      Object.assign(scheduler, { worker: { close }, leaves: 60_000 });
+      await scheduler.beforeApplicationShutdown();
+      expect(dropped).toHaveBeenCalledOnce();
+
+      const id = await plan();
+      const taken = (await journal.take())!;
+      const other = Object.assign(Object.create(crew) as CrewService, {});
+      other.dropped();
+      await other.perform(taken, () => Promise.reject(new Error('the server is closed')));
+      expect(await row(id)).toMatchObject({ status: 'failed', reason: 'cut_off' });
+    });
+
     it('says whether anything of a stopped one is still under way', async () => {
       const id = await plan();
       await journal.take();

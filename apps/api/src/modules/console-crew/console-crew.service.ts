@@ -37,7 +37,17 @@ const ALREADY = { stopped: 'It is stopped already.', started: 'It acts already.'
 const CHANGED_SINCE = 'It was changed since this page was read.';
 const REMOVING = 'What it did is being removed now.';
 const RUNS = 'A removal runs already.';
-const BUSY = 'It cannot be counted at this moment; ask again.';
+/** The code of each is what the page has words for. */
+const NOT_COUNTED = {
+  busy: 'It cannot be counted at this moment; ask again.',
+  too_much: 'It is too much to count at once; ask for fewer of them.',
+};
+/** A queue whose server is away does not refuse, it waits: a page does not. */
+const tooLong = (): Promise<never> =>
+  new Promise((_, reject) => {
+    setTimeout(() => reject(new Error('the queue did not answer')), QUEUE_ANSWERS_MS).unref();
+  });
+const QUEUE_ANSWERS_MS = 2_000;
 const conflict = (message: string): { kind: 'conflict'; message: string } => ({
   kind: 'conflict',
   message,
@@ -91,7 +101,9 @@ export class ConsoleCrewService {
       switched(await this.crew.stopWithin(client, which, as), 'stopped'),
     );
     if (outcome.kind !== 'done') return outcome;
-    return { kind: 'done', value: { ...outcome.value, under_way: await this.crew.quiet(which) } };
+    // It is stopped whatever this says.
+    const under_way = await this.crew.quiet(which).catch(this.afterwards('quiet', null));
+    return { kind: 'done', value: { ...outcome.value, under_way } };
   }
 
   start(
@@ -138,7 +150,7 @@ export class ConsoleCrewService {
     const right = await this.console.right(by);
     if (right.kind !== 'ready') return { kind: 'refused', why: right.kind };
     const preview = await this.crew.removalPreview(scope, names);
-    if (preview === 'busy') return conflict(BUSY);
+    if (typeof preview === 'string') return conflict(NOT_COUNTED[preview]);
     if (preview !== null) return { kind: 'done', value: preview };
     const { removal } = await this.crew.overview();
     return removal?.state === 'running' ? conflict(RUNS) : { kind: 'missing' };
@@ -153,7 +165,8 @@ export class ConsoleCrewService {
     const checked = await this.crew.removalCheck({ scope, names, total });
     if (checked.status === 'nobody') return { kind: 'missing' };
     if (checked.status === 'running') return conflict(RUNS);
-    if (checked.status === 'busy') return conflict(BUSY);
+    if (checked.status === 'busy' || checked.status === 'too_much')
+      return conflict(NOT_COUNTED[checked.status]);
     if (checked.status === 'changed')
       return conflict('That is not the number of what would go now.');
     const outcome = await this.act(
@@ -169,19 +182,16 @@ export class ConsoleCrewService {
         return {
           kind: 'done',
           value: { id: made.id },
-          previous: null,
-          next: { scope, names: checked.preview.names, total },
+          previous: { acting: made.stopped },
+          next: { scope, names: checked.preview.names, total, acting: [] },
         };
       },
     );
     // Begun either way: without the queue it goes at the crew's next turn.
     if (outcome.kind === 'done')
-      await this.crew.removeSoon().catch((error: unknown) => {
-        this.log.error('a removal of the crew waits for the next turn', {
-          event: 'console_crew.remove_soon_failed',
-          error: error instanceof Error ? error.message : String(error),
-        });
-      });
+      await Promise.race([this.crew.removeSoon(), tooLong()]).catch(
+        this.afterwards('remove_soon', undefined),
+      );
     return outcome;
   }
 
@@ -195,6 +205,18 @@ export class ConsoleCrewService {
       const { id, gone } = ended;
       return { kind: 'done', value: { id }, previous: { removal: id }, next: { gone } };
     });
+  }
+
+  /** What a change is followed by may fail, and the change still stands: it is logged, and not said to have failed. */
+  private afterwards<T>(step: string, or: T): (error: unknown) => T {
+    return (error) => {
+      this.log.error('a change of the crew was made, and what follows it failed', {
+        event: 'console_crew.after_change_failed',
+        step,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return or;
+    };
   }
 
   private async read(by: ConsoleMe): Promise<Pick<ConsoleCrewResponse, 'generated_at' | 'acting'>> {

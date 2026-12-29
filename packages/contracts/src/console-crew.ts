@@ -17,6 +17,9 @@ export const CONSOLE_CREW_TROUBLE_DAYS = 7;
 /** An answer slower than this is one of the troubles. */
 export const CONSOLE_CREW_SLOW_MS = 2000;
 
+/** The most lines of what went wrong; a list as long as this may leave some out. */
+export const CONSOLE_CREW_TROUBLES = 50;
+
 /** How an act stands: to be done or under way, done, refused by the site, failed, or not done for a reason. */
 export const CONSOLE_CREW_OUTCOMES = ['waiting', 'done', 'refused', 'failed', 'skipped'] as const;
 export type ConsoleCrewOutcome = (typeof CONSOLE_CREW_OUTCOMES)[number];
@@ -37,11 +40,14 @@ export interface ConsoleCrewMember {
   name: string;
   /** Null once its account has been removed; its journal stays. */
   username: string | null;
+  /** Its name on the list where `whole` is false and it says none. */
   display_name: string;
   display_name_fa: string;
+  /** False when its persona cannot be read: it plans nothing until that is put right on the server. */
+  whole: boolean;
   /** The language it writes in. */
   language: 'en' | 'fa';
-  /** What it is there to try, a word of the code's list. */
+  /** What it is there to try, a word of the code's list; empty where its persona does not say. */
   mission: string;
   acting: boolean;
   /** Visitors can see it; a new one is hidden. */
@@ -112,7 +118,7 @@ export interface ConsoleCrewResponse {
     /** Why nothing more is written today; null while there is room. */
     stopped: 'no_calls_left' | 'no_tokens_left' | 'model_failing' | null;
   };
-  /** The commonest first, of the last `CONSOLE_CREW_TROUBLE_DAYS` days. */
+  /** The commonest first, of the last `CONSOLE_CREW_TROUBLE_DAYS` days; `CONSOLE_CREW_TROUBLES` at most. */
   troubles: ConsoleCrewTrouble[];
   /** Active members the crew may speak with, of all active members. */
   contacts: { listed: number; people: number };
@@ -136,7 +142,8 @@ export interface ConsoleCrewMemberResponse {
   generated_at: string;
   acting: ConsoleSiteActing;
   member: ConsoleCrewMember;
-  persona: ConsoleCrewPersona;
+  /** Null when it cannot be read (`whole`). */
+  persona: ConsoleCrewPersona | null;
 }
 
 /** One line of the journal. */
@@ -159,15 +166,18 @@ export interface ConsoleCrewAct {
   /** What it was about, as far as it can still be named. */
   match: { id: string; home: string; away: string } | null;
   group: string | null;
+  /** The team, competition or story it followed, read or kept, or the words it searched for. */
+  about: string | null;
   /** The member it turned to, by username. */
   member: string | null;
   /** Its own words; null when it wrote none, when they are gone, and when withheld. */
   said: string | null;
   /**
-   * It was between it and one member, or in a group that is not public, and the
-   * reader has no administrator's account: whom, where and what are left out.
+   * A private message, or an act in a group that is not public, before a reader
+   * with no administrator's account: whom, where and what are left out.
    */
   withheld: boolean;
+  /** When what it said and was about went, some time after a removal. */
   said_gone_at: string | null;
 }
 export interface ConsoleCrewActsResponse {
@@ -203,8 +213,8 @@ export interface ConsoleCrewStartRequest extends ConsoleCrewReasonRequest {
 export interface ConsoleCrewChangedResponse {
   /** The names of those the change touched. */
   changed: string[];
-  /** Acts of theirs still under way after a stop; the last of them ends by itself. */
-  under_way: number;
+  /** Acts of theirs still under way after a stop, which end by themselves; null when that could not be read. */
+  under_way: number | null;
 }
 export interface ConsoleCrewContactChangedResponse {
   username: string;

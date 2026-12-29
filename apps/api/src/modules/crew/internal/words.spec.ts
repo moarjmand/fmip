@@ -115,6 +115,9 @@ describe('the words of the crew', () => {
       ['I caught the match last night.', 'claims_a_life'],
       ['Leeds are crap.', 'insult'],
       ['Leeds are without a striker, out for months.', 'beyond_our_facts'],
+      ['Get your money on Arsenal tonight.', 'betting'],
+      ['The striker limped off and will miss the derby.', 'beyond_our_facts'],
+      ['The manager is getting the sack.', 'beyond_our_facts'],
     ];
     for (const [text, reason] of cases) expect([text, refused(text, EN)]).toEqual([text, reason]);
     const persian: [string, WordsRefusal][] = [
@@ -125,6 +128,8 @@ describe('the words of the crew', () => {
       ['بازی قبل را دیدم، عالی بودند.', 'claims_a_life'],
       ['پدرم همیشه طرفدار سپاهان بود.', 'claims_a_life'],
       ['سپاهان دو مصدوم دارد.', 'beyond_our_facts'],
+      ['مهاجم سپاهان آسیب‌دیده است.', 'beyond_our_facts'],
+      ['سرمربی سپاهان برکنار می‌شود.', 'beyond_our_facts'],
       ['داور کور بود.', 'beyond_our_facts'],
       ['هوادارهای سپاهان نفهم‌اند.', 'insult'],
       ['دیروز توی ورزشگاه بودم و سپاهان عالی بود.', 'claims_a_life'],

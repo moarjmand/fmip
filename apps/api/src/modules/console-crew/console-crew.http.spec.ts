@@ -13,8 +13,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { type CrewSite, crewSite } from '../../testing/crew-site';
 import { ConsoleSessions } from '../agents-console/console-sessions.service';
 import { PostgresConsoleStore } from '../agents-console/internal/console-store';
-import { CrewRemovalService } from '../crew/crew-removal.service';
+import { CrewRemovalService, RemovalBusyError } from '../crew/crew-removal.service';
 import { CrewSchedulerService } from '../crew/crew-scheduler.service';
+import { CrewService } from '../crew/crew.service';
 
 /**
  * T-2464 (D-658 point 10) through the whole site, in one transaction that is
@@ -293,6 +294,15 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         ['group_message', true, null, null],
         ['post_panel', false, null, 'For everybody.'],
       ]);
+      // What the rest were about, as far as it has a name.
+      const [team] = await q<{ id: string; name: string }>('SELECT id, name FROM team LIMIT 1');
+      await line(a, 'follow', 6, { http_status: 200, target: { team: team!.id } });
+      await line(a, 'search', 6, { http_status: 200, target: { q: 'derby' } });
+      await line(a, 'save_story', 6, { http_status: 200, target: { story: randomUUID() } });
+      const about = async (act: string) => (await acts(`?act=${act}`)).acts.map((one) => one.about);
+      expect(await about('follow')).toEqual([team!.name]);
+      expect(await about('search')).toEqual(['derby']);
+      expect(await about('save_story')).toEqual([null]);
       for (const wrong of ['?outcome=won', '?page=0', '?page=501', '?said=1', '?act=A%20b'])
         expect((await get(`/acts${wrong}`)).statusCode).toBe(400);
     });
@@ -348,6 +358,50 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
           previous: { crew: names, acting: false },
           next: { crew: names, acting: true },
         },
+      ]);
+    });
+
+    it('starts all of them by the newest switch on the page, also of one whose account is gone', async () => {
+      const [a, b] = names;
+      await post('members/all/stop');
+      await q('UPDATE crew_member SET user_id = NULL WHERE name = $1', [a]);
+      // One transaction has one time, so the later switch is said by hand.
+      await q('SET LOCAL session_replication_role = replica');
+      await q(`UPDATE crew_member SET updated_at = now() + interval '1 minute' WHERE name = $1`, [
+        a,
+      ]);
+      await q('SET LOCAL session_replication_role = origin');
+      const { members } = await page();
+      const seen = members.map((one) => one.switched_at).sort();
+      expect(seen[0]).not.toBe(seen[1]);
+      expect((await post('members/all/start', { reason: WHY, seen: seen[0] })).statusCode).toBe(
+        409,
+      );
+      const started = await post('members/all/start', { reason: WHY, seen: seen[1] });
+      expect(started.json()).toMatchObject({ changed: [b] });
+    });
+
+    it('shows one whose persona is not whole as far as it goes, and still stops it', async () => {
+      const [a] = names;
+      await q(
+        `INSERT INTO crew_persona (name, version, persona) VALUES ($1, 2, '{"mission":"news"}')`,
+        [a],
+      );
+      const { members } = await page();
+      expect(members.map((one) => [one.whole, one.display_name === one.name])).toEqual([
+        [false, true],
+        [true, false],
+      ]);
+      const alone = (await get(`/members/${a}`)).json<ConsoleCrewMemberResponse>();
+      expect([alone.member.mission, alone.persona]).toEqual(['news', null]);
+      // It is stopped whatever follows; how much is under way could not be read here.
+      const quiet = vi.spyOn(site.app.get(CrewService, { strict: false }), 'quiet');
+      quiet.mockRejectedValueOnce(new Error('no database'));
+      const stopped = await post(`members/${a}/stop`);
+      quiet.mockRestore();
+      expect([stopped.statusCode, stopped.json()]).toEqual([
+        200,
+        { changed: [a], under_way: null },
       ]);
     });
 
@@ -427,6 +481,17 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         { id: group, name: 'Theirs', goes: 'person', to: ada.username },
       ]);
       const start = (more: object) => post('removal/start', { ...what, reason: WHY, ...more });
+      // More than can be counted at once is said, for fewer of them can.
+      const count = vi.spyOn(site.app.get(CrewRemovalService, { strict: false }), 'preview');
+      for (const ask of [() => post('removal/preview', what), () => start({ total: 1 })]) {
+        count.mockRejectedValueOnce(new RemovalBusyError('too_much'));
+        const said = await ask();
+        expect([said.statusCode, said.json<ApiError>().message]).toEqual([
+          409,
+          'It is too much to count at once; ask for fewer of them.',
+        ]);
+      }
+      count.mockRestore();
       for (const total of [undefined, '3', -1, 1.5])
         expect((await start({ total })).statusCode).toBe(400);
       expect((await start({ total: preview.total + 1 })).statusCode).toBe(409);
@@ -443,6 +508,13 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         asked: { by: site.people.fay.username, reason: WHY },
       });
       expect(members.some((member) => member.acting)).toBe(false);
+      // Each of them says who stopped it, and what it was before.
+      expect(members.map((member) => member.last_change)).toMatchObject(
+        names.map(() => ({ change: 'stopped', by: site.people.fay.username, reason: WHY })),
+      );
+      expect((await told('crew.stopped')).site.map((row) => row['previous'])).toEqual(
+        names.map(() => ({ acting: true })),
+      );
       // One at a time, and nobody starts under it.
       expect((await start({ total: preview.total })).statusCode).toBe(409);
       expect((await post('removal/preview', what)).statusCode).toBe(409);
@@ -462,8 +534,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         {
           target_id: 'all',
           reason: WHY,
-          previous: null,
-          next: { scope: 'activity', names, total: preview.total },
+          previous: { acting: names },
+          next: { scope: 'activity', names, total: preview.total, acting: [] },
         },
       ]);
       expect((await told('crew.removal_given_up')).site).toHaveLength(1);
