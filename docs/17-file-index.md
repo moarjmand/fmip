@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3602), grouped by folder, with one line on
+Every file in the repository (3604), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -348,7 +348,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/sitemaps`](#appswebsrcappsitemaps) — 1
 - [`apps/web/src/app/social-card/[id]/card.png`](#appswebsrcappsocial-cardidcardpng) — 1
 - [`apps/web/src/app/social-videos/[id]/[file]`](#appswebsrcappsocial-videosidfile) — 1
-- [`apps/web/src/components`](#appswebsrccomponents) — 380
+- [`apps/web/src/components`](#appswebsrccomponents) — 382
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
@@ -4404,6 +4404,7 @@ machine, `docs/18-handover.md`.
 | `robot-parts.tsx` | A score inside a robot's sentence stays on one line. |
 | `robot-profile.tsx` | One of the site's robots (T-2367, D-610) at `/u/agent-…`: its rule, its record, its picks and what it said of each. |
 | `robot-standing.spec.tsx` | A robot is never rated and was never an approved contributor (D-658), so no page says of one that it is "not rated yet" or "formerly approved" (T-2473). |
+| `robots-beside.tsx` | The robots beside a count of people (T-2472, D-658 point 3): ", 3 robots". |
 | `rules-prompt.tsx` | The ask (T-931, D-113): a newer version of the platform rules is published and the member has not accepted it. |
 | `save-article.spec.tsx` | Saved articles on the web (T-842): a save control on the news cards and the story page, and a Saved list under Following that shows the publisher's headline and link only (D-061), says so when a publisher was dropped, a… |
 | `save-article.tsx` | The save control on a news card and the story page (T-842): a plain form over a server action, so it works without script. |
@@ -4459,6 +4460,7 @@ machine, `docs/18-handover.md`.
 | `translated.tsx` | One message, rendered with the truth about where it came from (T-151). |
 | `translation-desk.spec.tsx` | The translator's desk (T-1013): the form in Arabic, right to left (rule 7); the headline alone for a headline-only source (PL016); no review form for the author; each check beside its field; and the glossary shown, neve… |
 | `translation-desk.tsx` | The translator's desk for one article (T-1013): the publisher's words, the glossary terms they use, the write form and the review form over T-304's API, with each automatic check (T-1012) beside the field it concerns. *… |
+| `two-numbers.spec.tsx` | People and robots are two numbers wherever a page counts members, votes, reactions or posts (T-2472, D-658 point 3): never one sum, and nothing about robots where there is none. |
 | `use-hydrated.ts` | False on the server and while the page hydrates, true from the render right after: React reads the server snapshot while hydrating and the client one once it has. |
 | `venue-card.spec.tsx` | The ground's card on the match page (T-1438, D-229): what the source says about the ground, a fact it did not give left out rather than drawn as zero, and one sentence when it gave none -- not yet fetched, or not descri… |
 | `venue-card.tsx` | The ground's card on the match page (T-1438, D-229): its picture from our own origin, name and city, capacity, surface and address, with the coverage of those facts beside the title. |

@@ -19,7 +19,7 @@ import { ComposeRulesLink } from '@/components/compose-rules-link';
 import { Translated } from '@/components/translated';
 import { formatDateTime, formatNumber } from '@/i18n/format';
 import { DEFAULT_LOCALE, isLocale } from '@/i18n/locales';
-import { type MessageKey, resolveMessages, t } from '@/i18n/messages';
+import { type MessageKey, message, plural, resolveMessages, t } from '@/i18n/messages';
 import { Card, Notice, Select, TextArea } from '@/components/ui';
 
 /*
@@ -277,6 +277,7 @@ function Post({
         signedIn={me !== null}
         labels={reactionLabels(locale)}
         yours={t(here(locale), 'panel.reaction.yours')}
+        fromRobots={message(here(locale), 'panel.reaction.robots')}
       />
       <time className="text-xs text-muted" dateTime={post.created_at}>
         {formatDateTime(locale, post.created_at, timeZone)}
@@ -475,14 +476,26 @@ export function MatchPanel({
             // The count, so a first page never implies the whole discussion is
             // this short.
             <p className="text-sm text-muted" data-testid="panel-more">
-              <Said
-                locale={locale}
-                message="panel.more"
-                params={{
-                  shown: formatNumber(locale, page.posts.length),
-                  total: formatNumber(locale, page.total + page.robot_total),
-                }}
-              />
+              {page.robot_total === 0 ? (
+                <Said
+                  locale={locale}
+                  message="panel.more"
+                  params={{
+                    shown: formatNumber(locale, page.posts.length),
+                    total: formatNumber(locale, page.total),
+                  }}
+                />
+              ) : (
+                <Said
+                  locale={locale}
+                  message="panel.moreBeside"
+                  params={{
+                    shown: plural(here(locale), 'counts.postsShown', page.posts.length).text,
+                    people: plural(here(locale), 'counts.memberPosts', page.total).text,
+                    robots: plural(here(locale), 'counts.robotPosts', page.robot_total).text,
+                  }}
+                />
+              )}
             </p>
           )}
         </>

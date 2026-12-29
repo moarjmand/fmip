@@ -1004,6 +1004,11 @@
     "forms": {},
     "status": "untranslated"
   },
+  "home.panels.totalBeside": {
+    "source": "On the match page: {people}, {robots}.",
+    "text": "",
+    "status": "untranslated"
+  },
   "home.tier.bronze": {
     "source": "Bronze",
     "text": "",
@@ -1942,6 +1947,51 @@
   "crew.removed": {
     "source": "Removed agent",
     "text": "",
+    "status": "untranslated"
+  },
+  "counts.comma": {
+    "source": ", ",
+    "text": "",
+    "status": "untranslated"
+  },
+  "counts.robots": {
+    "source": {
+      "one": "{count} robot",
+      "other": "{count} robots"
+    },
+    "forms": {},
+    "status": "untranslated"
+  },
+  "counts.robotVotes": {
+    "source": {
+      "one": "{count} robot vote",
+      "other": "{count} robot votes"
+    },
+    "forms": {},
+    "status": "untranslated"
+  },
+  "counts.memberPosts": {
+    "source": {
+      "one": "{count} post by a member",
+      "other": "{count} posts by members"
+    },
+    "forms": {},
+    "status": "untranslated"
+  },
+  "counts.robotPosts": {
+    "source": {
+      "one": "{count} by a robot",
+      "other": "{count} by robots"
+    },
+    "forms": {},
+    "status": "untranslated"
+  },
+  "counts.postsShown": {
+    "source": {
+      "one": "{count} post",
+      "other": "{count} posts"
+    },
+    "forms": {},
     "status": "untranslated"
   },
   "crewProfile.what": {
@@ -7075,6 +7125,11 @@
     "text": "",
     "status": "untranslated"
   },
+  "panel.moreBeside": {
+    "source": "Showing {shown}. In all: {people}, {robots}.",
+    "text": "",
+    "status": "untranslated"
+  },
   "panel.more": {
     "source": "Showing {shown} of {total} posts.",
     "text": "",
@@ -7217,6 +7272,11 @@
   },
   "panel.reaction.celebrate": {
     "source": "Celebrate",
+    "text": "",
+    "status": "untranslated"
+  },
+  "panel.reaction.robots": {
+    "source": "From robots:",
     "text": "",
     "status": "untranslated"
   },

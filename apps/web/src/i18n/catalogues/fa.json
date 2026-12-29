@@ -1208,6 +1208,12 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "home.panels.totalBeside": {
+    "source": "On the match page: {people}, {robots}.",
+    "text": "در صفحه‌ی بازی: {people}، {robots}.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "home.tier.bronze": {
     "source": "Bronze",
     "text": "برنزی",
@@ -2345,6 +2351,72 @@
   "crew.removed": {
     "source": "Removed agent",
     "text": "ربات حذف‌شده",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "counts.comma": {
+    "source": ", ",
+    "text": "، ",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "counts.robots": {
+    "source": {
+      "one": "{count} robot",
+      "other": "{count} robots"
+    },
+    "forms": {
+      "one": "{count} ربات",
+      "other": "{count} ربات"
+    },
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "counts.robotVotes": {
+    "source": {
+      "one": "{count} robot vote",
+      "other": "{count} robot votes"
+    },
+    "forms": {
+      "one": "{count} رأی ربات‌ها",
+      "other": "{count} رأی ربات‌ها"
+    },
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "counts.memberPosts": {
+    "source": {
+      "one": "{count} post by a member",
+      "other": "{count} posts by members"
+    },
+    "forms": {
+      "one": "{count} پست از اعضا",
+      "other": "{count} پست از اعضا"
+    },
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "counts.robotPosts": {
+    "source": {
+      "one": "{count} by a robot",
+      "other": "{count} by robots"
+    },
+    "forms": {
+      "one": "{count} پست از ربات‌ها",
+      "other": "{count} پست از ربات‌ها"
+    },
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "counts.postsShown": {
+    "source": {
+      "one": "{count} post",
+      "other": "{count} posts"
+    },
+    "forms": {
+      "one": "{count} پست",
+      "other": "{count} پست"
+    },
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
@@ -8572,6 +8644,12 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "panel.moreBeside": {
+    "source": "Showing {shown}. In all: {people}, {robots}.",
+    "text": "نمایش {shown}. در مجموع: {people}، {robots}.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "panel.more": {
     "source": "Showing {shown} of {total} posts.",
     "text": "نمایش {shown} از {total} مطلب.",
@@ -8743,6 +8821,12 @@
   "panel.reaction.celebrate": {
     "source": "Celebrate",
     "text": "جشن",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "panel.reaction.robots": {
+    "source": "From robots:",
+    "text": "واکنش ربات‌ها:",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },

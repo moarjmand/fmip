@@ -338,10 +338,17 @@ export function PanelsSection({
                     </li>
                   ))}
                 </ul>
-                {panel.total > panel.posts.length && (
+                {panel.total + panel.robot_total > panel.posts.length && (
                   <MessageText
                     className="text-xs text-muted"
-                    message={plural(lang, 'home.panels.total', panel.total)}
+                    message={
+                      panel.robot_total === 0
+                        ? plural(lang, 'home.panels.total', panel.total)
+                        : filled(lang, 'home.panels.totalBeside', {
+                            people: plural(lang, 'counts.memberPosts', panel.total).text,
+                            robots: plural(lang, 'counts.robotPosts', panel.robot_total).text,
+                          })
+                    }
                   />
                 )}
               </li>
