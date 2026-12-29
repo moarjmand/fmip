@@ -2,7 +2,8 @@
 
 import { MemberWords } from '@/components/member-words';
 import { useActionState } from 'react';
-import type { MemberModerationHistory, Sanction } from '@fmip/contracts';
+import { type MemberModerationHistory, type Sanction, isRobotMember } from '@fmip/contracts';
+import { ROBOT_OUTCOME_LABELS } from '@/components/moderation-queue';
 import { liftSanctionAction } from '@/lib/moderation-actions';
 import { adminTime } from '@/lib/admin-time';
 import { Button, FormStatus, TextArea } from '@/components/ui';
@@ -69,6 +70,12 @@ export function MemberModerationHistoryView({
 }) {
   return (
     <div className="flex flex-col gap-8">
+      {isRobotMember(history.username) && (
+        <p className="text-sm" data-testid="moderation-history-robot">
+          Robot of the site, not a member: it is hidden on the agents console, never warned or
+          restricted here.
+        </p>
+      )}
       <section className="flex flex-col gap-2" data-testid="moderation-history-sanctions">
         <h2 className="text-lg font-semibold">Restrictions</h2>
         {history.sanctions.length === 0 ? (
@@ -108,7 +115,11 @@ export function MemberModerationHistoryView({
           <ul className="flex flex-col gap-2 text-sm">
             {history.decisions.map((decision) => (
               <li key={decision.id}>
-                <span className="font-medium">{decision.outcome}</span>
+                <span className="font-medium">
+                  {isRobotMember(history.username) && decision.outcome === 'content_removed'
+                    ? ROBOT_OUTCOME_LABELS.content_removed
+                    : decision.outcome}
+                </span>
                 <span className="ms-2 text-muted">
                   by {decision.moderator},{' '}
                   <time dateTime={decision.created_at}>{adminTime(decision.created_at)}</time>
