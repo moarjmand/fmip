@@ -370,10 +370,13 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       const [a] = names;
       const [one] = site.crew;
       const { ada } = site.people;
+      // Whether the match's talk is open is asked elsewhere.
+      await q('SET LOCAL session_replication_role = replica');
       await q(`INSERT INTO panel_post (fixture_id, author_id, body) VALUES ($1, $2, 'A post.')`, [
         site.match.live,
         one.id,
       ]);
+      await q('SET LOCAL session_replication_role = origin');
       const [group] = await site.ids(
         `INSERT INTO user_group (slug, name, visibility, created_by) VALUES ('spec-crew', 'Theirs', 'public', $1)
        RETURNING id`,
