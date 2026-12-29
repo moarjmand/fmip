@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3510), grouped by folder, with one line on
+Every file in the repository (3511), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -368,7 +368,7 @@ machine, `docs/18-handover.md`.
 - [`packages/contracts/src`](#packagescontractssrc) — 97
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 265
+- [`packages/db/migrations`](#packagesdbmigrations) — 266
 - [`packages/db/scripts`](#packagesdbscripts) — 15
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 3
 - [`packages/db/seed`](#packagesdbseed) — 7
@@ -5442,6 +5442,7 @@ machine, `docs/18-handover.md`.
 | `1765904000000_own-competition-order.sql` | A member's own order of the competitions they follow (T-2423, D-653). |
 | `1765904500000_news-summary-lead-ends.sql` | T-2439 (rev-2026-12-01-03, extending D-476): a summary's first sentence also ends after a score ("... won 2-1.") and after a year ("... in 2025."). |
 | `1765905000000_uefa-league-phase-keys.sql` | T-2095 (D-656, extending D-381): the Europa League's and the Conference League's league phases are in the committed league-zone list (`packages/contracts/zones/league-zones.json`) under our own codes, `UEL` and `UECL`,… |
+| `1765905500000_fixture-player-stat-check.sql` | T-2094: when a fixture's player statistics were last confirmed by an answer that carried them, as `fixture_stat_check` says for the teams' (T-1782, D-382). |
 
 ## packages/db/scripts
 

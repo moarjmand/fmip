@@ -1585,7 +1585,8 @@ export class IngestionJobsService {
    *
    * Any answer that carried team statistics moves `fixture_stat_check`, the
    * page's "Stats updated" time; one without them leaves it, so frozen
-   * figures go on to read as "may be behind" (rule 4).
+   * figures go on to read as "may be behind" (rule 4). The players' own list
+   * moves `fixture_player_stat_check` the same way (T-2094).
    */
   private async ingestDetail(
     source: JobSource,
@@ -1632,6 +1633,9 @@ export class IngestionJobsService {
           detail.playerStatistics,
         ),
       );
+      if (detail.playerStatistics.length > 0) {
+        await this.store.markPlayerStatisticsAnswered(candidate.fixtureId);
+      }
     }
     let written = 0;
     const unresolved: string[] = [];

@@ -235,7 +235,7 @@ describe('what was forecast, what happened (the Summary card)', () => {
     // The `@` set apart: no "name@x.y.z" run for Cloudflare to rewrite (T-1580).
     expect(html).not.toMatch(/\S+@\d+\.\d+\.\d+/);
     expect(html.replace(/<[^>]+>/g, '')).toContain(
-      'dixon-coles-elo@0.6.0 · v3 computed 24 Oct, 12:03 UK time, 27 min before kick-off · Confirmed line-ups · fitted 23 Oct on 1,120 matches since Oct 2023 · Elo prior on · inputs complete',
+      'dixon-coles-elo@0.6.0 · v3 computed 24 Oct, 12:03 UK time, 27 min before kick-off · After the line-ups were confirmed · fitted 23 Oct on 1,120 matches since Oct 2023 · Elo prior on · inputs complete',
     );
   });
 
@@ -579,7 +579,7 @@ describe('the forecast is drawn once: headline, details, and why (T-1744)', () =
     expect(html).toContain('data-testid="reality-scorelines"');
     expect([...html.matchAll(/data-version="(\d)"/g)].map((m) => m[1])).toEqual(['1', '2', '3']);
     expect(html.replace(/<[^>]+>/g, '')).toContain(
-      'dixon-coles-elo@0.6.0 · v3 computed 24 Oct, 12:03 UK time, 27 min before kick-off · Confirmed line-ups',
+      'dixon-coles-elo@0.6.0 · v3 computed 24 Oct, 12:03 UK time, 27 min before kick-off · After the line-ups were confirmed',
     );
     expect(html).toMatch(/href="#forecast"[^>]*data-testid="forecast-why-link"/);
     // The bar is the headline's: drawn once.

@@ -87,6 +87,34 @@ export function ratingsOf(centre: MatchCentre): Map<string, number> {
   return ratings;
 }
 
+/**
+ * Whether the goals of the player table and of the match's events disagree for
+ * a side (T-2094): the feed answers the two separately, so in play the table
+ * can be a goal behind, and now and then it never catches up. An own goal is
+ * nobody's in the table, and a kick of a shoot-out is no goal of the match.
+ * Neither is put right from the other (rule 3): the page says they differ.
+ */
+export function playerGoalsDiffer(
+  centre: Pick<MatchCentre, 'player_statistics' | 'timeline'>,
+): boolean {
+  const players = centre.player_statistics.data ?? [];
+  const events = centre.timeline.data;
+  if (events === null || players.length === 0) return false;
+  return SIDES.some((side) => {
+    const own = players.filter((p) => p.side === side);
+    // No player of the side has a figure: the table claims no goals to compare (rule 3).
+    if (own.every((p) => p.stats.goals === undefined)) return false;
+    const scored = own.reduce((sum, p) => sum + (p.stats.goals ?? 0), 0);
+    const recorded = events.filter(
+      (e) =>
+        e.side === side &&
+        (e.kind === 'goal' || e.kind === 'penalty_goal') &&
+        e.in_shootout !== true,
+    ).length;
+    return scored !== recorded;
+  });
+}
+
 /** A postponed or cancelled match had no play to record (T-1550). */
 const unplayed = (centre: MatchCentre): 'unplayed' | null =>
   centre.fixture.status === 'postponed' || centre.fixture.status === 'cancelled'
@@ -105,6 +133,9 @@ const SERVER_KEYS = [
   'matchCentre.statGroup.passing',
   'matchCentre.statGroup.discipline',
   'matchCentre.table.legend',
+  'matchCentre.playerStatistics.updated',
+  'matchCentre.playerStatistics.behind',
+  'matchCentre.playerStatistics.differs',
   'matchCentre.expectedGoals.teamOnly',
   'matchCentre.lineups.mark.goal',
   'matchCentre.lineups.mark.penaltyGoal',
@@ -119,6 +150,7 @@ const SERVER_KEYS = [
 
 type Words = MatchWords['m'] & ResolvedMessages<(typeof SERVER_KEYS)[number]>;
 type Side = 'home' | 'away';
+const SIDES = ['home', 'away'] as const;
 
 /** The page's words and this module's own, in the page's locale. */
 function wordsOf(locale: string, words: MatchWords): Words {
@@ -383,11 +415,11 @@ function headCells(columns: readonly (readonly [string, keyof Words])[], m: Word
   ));
 }
 
-const SIDES = ['home', 'away'] as const;
-
 function PlayerStatistics({ centre, locale, words }: Props) {
   const m = wordsOf(locale, words);
   const f = centre.fixture;
+  const live = f.status === 'live';
+  const checkedAt = centre.player_statistics.last_updated_at;
   return (
     <Module
       title={m['matchCentre.playerStatistics']}
@@ -398,6 +430,32 @@ function PlayerStatistics({ centre, locale, words }: Props) {
     >
       {(players) => (
         <div className="flex flex-col gap-3 text-sm">
+          {live && checkedAt !== null && (
+            <LiveAge
+              checkedAt={checkedAt}
+              staleAfterMs={LIVE_STATS_STALE_AFTER_MS}
+              locale={locale}
+              words={{
+                'freshness.checked': m['matchCentre.playerStatistics.updated'],
+                'freshness.behind': m['freshness.behind'],
+              }}
+              testId="player-statistics-freshness"
+              followsModules="stats"
+            />
+          )}
+          {playerGoalsDiffer(centre) && (
+            <p className="text-xs text-fg" data-testid="player-statistics-differs">
+              <MessageText
+                message={
+                  m[
+                    live
+                      ? 'matchCentre.playerStatistics.behind'
+                      : 'matchCentre.playerStatistics.differs'
+                  ]
+                }
+              />
+            </p>
+          )}
           <p className="text-xs text-caption md:hidden" data-testid="player-statistics-scroll-hint">
             <span aria-hidden="true">↔ </span>
             <MessageText message={m['matchCentre.playerStatistics.scroll']} />

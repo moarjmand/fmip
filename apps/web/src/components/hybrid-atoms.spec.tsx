@@ -170,6 +170,15 @@ describe('NextMatchCard', () => {
     expect(html).toMatch(/data-testid="next-match-watch" data-state="unreachable"/);
   });
 
+  it('sends nobody to a chooser that is not there when no territory has a broadcaster (T-2098)', () => {
+    const asks: MatchViewing = { ...VIEWING, territory: { state: 'not_chosen' } };
+    expect(card(AVAILABLE, asks)).toContain('#watch"');
+    const html = card(AVAILABLE, { ...asks, anywhere: { options: false, highlights: false } });
+    expect(html).toContain('data-state="none"');
+    expect(html).toContain('No broadcaster is listed for this match in our records.');
+    expect(html).not.toContain('#watch"');
+  });
+
   it('offers no pick on a match ever in play, though it is back on the calendar (T-2047)', () => {
     const before = Date.parse('2026-10-12T09:00:00.000Z');
     const at = (fixture: TeamFixture) =>

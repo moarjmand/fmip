@@ -169,6 +169,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('viewing', ()
       data: null,
     });
 
+    // Nothing is listed for it in any territory (T-2098), said to a guest too.
+    expect(guest.anywhere).toEqual({ options: false, highlights: false });
+
     const asked = await viewing(fixture, '?territory=ir');
     expect(asked.territory).toEqual({ state: 'chosen', territory: { code: 'IR', name: 'Iran' } });
 
@@ -326,6 +329,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('viewing', ()
     // Iran's listing says nothing about Spain.
     const spain = await viewing(fixture, `?territory=${SPAIN}`, member);
     expect(spain.options.coverage).toBe('not_supplied');
+    // But somebody somewhere shows it, so a guest is still worth asking (T-2098).
+    expect(spain.anywhere?.options).toBe(true);
+    expect((await viewing(fixture)).anywhere?.options).toBe(true);
 
     const audit = await pool.query<{ action: string; actor_id: string }>(
       `SELECT action, actor_id FROM audit_log WHERE target_type = 'fixture' AND target_id = $1`,

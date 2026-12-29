@@ -368,6 +368,29 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('GET /fixture
     }
   });
 
+  it('says when an answer last carried the players’ figures, not when one last moved (T-2094)', async () => {
+    const stamp = async () =>
+      ((await get(MATCH)).json() as MatchCentre).player_statistics.last_updated_at;
+    const changed = await stamp();
+    const later = new Date(Date.parse(changed!) + 60_000).toISOString();
+    try {
+      // The teams' answer is not theirs.
+      await pool.query(`INSERT INTO fixture_stat_check (fixture_id, checked_at) VALUES ($1, $2)`, [
+        MATCH,
+        later,
+      ]);
+      expect(await stamp()).toBe(changed);
+      await pool.query(
+        `INSERT INTO fixture_player_stat_check (fixture_id, checked_at) VALUES ($1, $2)`,
+        [MATCH, later],
+      );
+      expect(await stamp()).toBe(later);
+    } finally {
+      await pool.query(`DELETE FROM fixture_stat_check WHERE fixture_id = $1`, [MATCH]);
+      await pool.query(`DELETE FROM fixture_player_stat_check WHERE fixture_id = $1`, [MATCH]);
+    }
+  });
+
   /**
    * A season backfill writes finished matches with nothing after the whistle,
    * and the post-match job asks about each of them in turn (T-102). Until it

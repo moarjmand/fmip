@@ -301,7 +301,7 @@ function Table({
         )}
       </p>
       <p dir="auto" className="text-xs text-muted" data-testid="competition-context-places">
-        {placesNote(locale)}
+        {placesNote(table.scope, locale)}
       </p>
     </div>
   );

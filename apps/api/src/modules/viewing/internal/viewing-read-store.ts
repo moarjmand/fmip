@@ -9,6 +9,12 @@ import type {
 import { Pool } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
 
+export interface AnywhereRow {
+  fixture_id: string;
+  options: boolean;
+  highlights: boolean;
+}
+
 export interface FixtureSeasonRow {
   id: string;
   season_id: string;
@@ -160,6 +166,22 @@ export class PostgresViewingReadStore {
         WHERE o.fixture_id = ANY($1::uuid[]) AND o.territory = $2
         ORDER BY b.name, b.id`,
       [fixtureIds, territory],
+    );
+    return rows;
+  }
+
+  /** Whether any territory has something listed for each match (T-2098); clips as `feedHighlights` reads them. */
+  async anywhere(fixtureIds: string[]): Promise<AnywhereRow[]> {
+    const { rows } = await this.pool.query<AnywhereRow>(
+      `SELECT f.id AS fixture_id,
+              EXISTS (SELECT 1 FROM viewing_option o WHERE o.fixture_id = f.id) AS options,
+              EXISTS (SELECT 1 FROM highlight h WHERE h.fixture_id = f.id)
+              OR EXISTS (SELECT 1 FROM highlight_feed h
+                           JOIN viewing_source s ON s.id = h.source_id
+                          WHERE h.fixture_id = f.id
+                            AND h.withdrawn_at IS NULL AND s.dropped_at IS NULL) AS highlights
+         FROM unnest($1::uuid[]) AS f (id)`,
+      [fixtureIds],
     );
     return rows;
   }

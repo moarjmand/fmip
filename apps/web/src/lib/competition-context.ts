@@ -100,11 +100,15 @@ export function countedLine(table: CompetitionContextTable, locale = 'en'): stri
 }
 
 /**
- * Said under every table: the places are not in our records, so no gap to
- * them is given (rule 3).
+ * Said under every table, since no gap to a place is given here (rule 3). A
+ * league's own table marks the places our records have (T-2097); which places
+ * of a group go through is in none of them.
  */
-export function placesNote(locale = 'en'): string {
-  return t(asLocale(locale), 'matchCentre.context.places');
+export function placesNote(scope: CompetitionContextTable['scope'], locale = 'en'): string {
+  return t(
+    asLocale(locale),
+    scope === 'group' ? 'matchCentre.context.placesGroup' : 'matchCentre.context.places',
+  );
 }
 
 /**

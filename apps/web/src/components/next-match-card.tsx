@@ -10,7 +10,7 @@ import { pickCardPath, pickOpen } from '@/lib/pick';
 import type { CardForecast } from '@/lib/score-card-products';
 import { formatKickoff } from '@/lib/scores';
 import { territoryName } from '@/lib/territory';
-import { optionsState } from '@/lib/viewing';
+import { noneAnywhere, optionsState } from '@/lib/viewing';
 import { zoneWords } from '@/lib/reader-time-zone';
 import { forecastBarWords } from '@/lib/words-server';
 import { NAME_WRAP, PHONE_STEPS, nameFit } from '@/lib/word-fit';
@@ -183,7 +183,8 @@ function Broadcasters({
   fixtureId: string;
   locale: Locale;
 }) {
-  const state = viewing === null ? 'unreachable' : optionsState(viewing);
+  const state =
+    viewing === null ? 'unreachable' : noneAnywhere(viewing) ? 'none' : optionsState(viewing);
   const territory =
     viewing !== null && viewing.territory.state === 'chosen'
       ? territoryName(locale, viewing.territory.territory)
@@ -209,6 +210,8 @@ function Broadcasters({
             <LinkOut href={option.url} host={option.broadcaster.name} />
           </span>
         ))
+      ) : state === 'none' ? (
+        <Translated locale={locale} message="viewing.none" />
       ) : state === 'ask' ? (
         <Link
           href={`/${locale}/match/${fixtureId}#watch`}

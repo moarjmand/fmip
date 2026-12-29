@@ -4240,6 +4240,18 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "viewing.askHighlight": {
+    "source": "An official highlight is listed for this match. Choose your territory to see whether it is offered there.",
+    "text": "برای این بازی خلاصه‌ی رسمی ثبت شده است. کشور خود را انتخاب کنید تا ببینید آنجا در دسترس است یا نه.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "viewing.none": {
+    "source": "No broadcaster is listed for this match in our records.",
+    "text": "هیچ شبکه یا سرویس پخشی برای این بازی در داده‌های ما ثبت نشده است.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "viewing.askLabel": {
     "source": "Territory",
     "text": "کشور محل تماشا",
@@ -10888,6 +10900,24 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "matchCentre.playerStatistics.updated": {
+    "source": "Player table updated {ago}",
+    "text": "به‌روزرسانی جدول بازیکنان: {ago}",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "matchCentre.playerStatistics.behind": {
+    "source": "The goals in this table and in the match events do not agree yet: the two are supplied separately.",
+    "text": "گل‌های این جدول هنوز با رویدادهای بازی یکی نیست؛ این دو جداگانه به ما می‌رسند.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "matchCentre.playerStatistics.differs": {
+    "source": "The goals in this table and in the match events do not agree: the two are supplied separately.",
+    "text": "گل‌های این جدول با رویدادهای بازی یکی نیست؛ این دو جداگانه به ما می‌رسند.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "matchCentre.playerStatistics.scroll": {
     "source": "Scroll sideways to see every column.",
     "text": "برای دیدن همه‌ی ستون‌ها، جدول را به پهلو بکشید.",
@@ -11609,8 +11639,14 @@
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
   "matchCentre.context.places": {
-    "source": "Where the qualification, promotion and relegation places fall is not in our records, so no gap to them is shown.",
-    "text": "جای رده‌های سهمیه، صعود و سقوط در سوابق ما نیست، بنابراین فاصله‌ای تا آن‌ها نشان داده نمی‌شود.",
+    "source": "The gap to the qualification, promotion and relegation places is not shown here; the league table marks those our records have.",
+    "text": "فاصله تا جایگاه‌های سهمیه، صعود و سقوط اینجا نشان داده نمی‌شود؛ جایگاه‌هایی که در داده‌های ما هست در جدول لیگ مشخص است.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "matchCentre.context.placesGroup": {
+    "source": "Which places of this group go through is not in our records, so no gap to them is shown.",
+    "text": "این که کدام جایگاه‌های این گروه بالا می‌روند در داده‌های ما نیست، بنابراین فاصله‌ای تا آن‌ها نشان داده نمی‌شود.",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
@@ -12983,14 +13019,14 @@
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
   "forecast.kind.lineupsPredicted": {
-    "source": "Predicted line-ups",
-    "text": "ترکیب‌های پیش‌بینی‌شده",
+    "source": "After line-ups were predicted",
+    "text": "پس از پیش‌بینی ترکیب‌ها",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
   "forecast.kind.lineupsConfirmed": {
-    "source": "Confirmed line-ups",
-    "text": "ترکیب‌های قطعی",
+    "source": "After the line-ups were confirmed",
+    "text": "پس از قطعی شدن ترکیب‌ها",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
@@ -13169,7 +13205,7 @@
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
   "forecast.attribution.noInputs": {
-    "source": "The {kind} version reported no inputs, so nothing can be attributed.",
+    "source": "This version ({kind}) reported no inputs, so nothing can be attributed.",
     "text": "نسخه‌ی {kind} هیچ ورودی‌ای گزارش نکرد، بنابراین تغییر را به چیزی نمی‌توان نسبت داد.",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."

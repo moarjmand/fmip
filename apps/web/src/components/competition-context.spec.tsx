@@ -171,7 +171,7 @@ describe('the competition context panel', () => {
     expect(html).toContain('Recent form counts the last five in every competition.');
     expect(html).toContain('<bdi>Alpha</bdi>, 6 pts');
     expect(html).toContain('From the 4 finished matches of this table played before kick-off.');
-    expect(html).toContain('no gap to them is shown');
+    expect(html).toContain('the league table marks those our records have');
     expect(html).toContain('href="/en/team/b"');
     // The table scrolls in its own box where a column is too narrow for it.
     expect(html).toMatch(/class="scroll-cue overflow-x-auto"><table/);
@@ -236,6 +236,9 @@ describe('the competition context panel', () => {
         }}
       />,
     );
+    // A group's places are in no table of ours, so the league's words are not said (T-2097).
+    expect(html).toContain('Which places of this group go through is not in our records');
+    expect(html).not.toContain('the league table marks');
     expect(html).toContain('Group A, before kick-off');
     expect(html).toContain('so there are no positions yet');
     expect(html).not.toContain('competition-context-side');

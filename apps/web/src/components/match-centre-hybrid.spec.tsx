@@ -28,6 +28,7 @@ import {
   MatchLineups,
   MatchStats,
   PlayerStats,
+  playerGoalsDiffer,
   STAT_GROUPS,
   statGroups,
 } from './match-stats-panels';
@@ -1521,5 +1522,51 @@ describe('a finished match’s line-ups and player table (D-399, D-400)', () => 
     expect(table).toMatch(/text-caption">0</);
     expect(table).toMatch(/data-rating-band="high"[^>]*>7\.2</);
     expect(table).toContain('– no figure supplied for this player');
+  });
+
+  /** Gakpo with this many goals in the player table (T-2094). */
+  const table = (goals: number | undefined): MatchCentre['player_statistics'] => ({
+    coverage: 'available',
+    last_updated_at: '2026-10-08T15:55:00.000Z',
+    data: [
+      {
+        id: 'x1',
+        name: 'Cody Gakpo',
+        side: 'home',
+        stats: { minutes: 90, ...(goals === undefined ? {} : { goals }) },
+      },
+    ],
+  });
+  const with94 = (events: MatchIncident[] | null, goals: number | undefined) =>
+    finished(eleven(4, 4, 2), events, { player_statistics: table(goals) });
+
+  it('knows when the player table and the match events count different goals', () => {
+    const goal = incident('goal', 20, null, { side: 'home' });
+    const penalty = incident('penalty_goal', 50, null, { side: 'home' });
+    expect(playerGoalsDiffer(with94([goal], 1))).toBe(false);
+    expect(playerGoalsDiffer(with94([goal, penalty], 1))).toBe(true);
+    expect(playerGoalsDiffer(with94([goal], 0))).toBe(true);
+    // No figure at all is no claim of none.
+    expect(playerGoalsDiffer(with94([goal], undefined))).toBe(false);
+    // An own goal is nobody's, a shoot-out kick is no goal, and a side without a table is not judged.
+    const own = incident('own_goal', 60, null, { side: 'home' });
+    const kick = { ...penalty, in_shootout: true };
+    const away = incident('goal', 70, null, { side: 'away' });
+    expect(playerGoalsDiffer(with94([goal, own, kick, away], 1))).toBe(false);
+    // No events in our records: nothing to compare with.
+    expect(playerGoalsDiffer(with94(null, 1))).toBe(false);
+  });
+
+  it('says so over the table, puts neither right from the other, and in play says the table’s own age', () => {
+    const draw = (c: MatchCentre, locale = 'en') =>
+      renderToStaticMarkup(<PlayerStats centre={c} locale={locale} words={matchWords(locale)} />);
+    const goal = incident('goal', 20, null, { side: 'home' });
+    const behind = with94([goal], 0);
+    expect(draw(with94([goal], 1))).not.toContain('player-statistics-differs');
+    expect(draw(behind)).toContain('do not agree: the two are supplied separately');
+    expect(draw(behind, 'fa')).toContain('با رویدادهای بازی یکی نیست');
+    const live = { ...behind, fixture: { ...behind.fixture, status: 'live' as const } };
+    expect(draw(live)).toContain('do not agree yet');
+    expect(draw(live)).toMatch(/text-caption">0</);
   });
 });
