@@ -47,8 +47,8 @@ export interface Moment {
   strangersIn: (groupId: string) => Promise<number>;
   /** Whether the crew has ever done this about the same: nobody is asked the same twice. */
   before: (act: ActName, about: Record<string, string>) => Promise<boolean>;
-  /** How often the whole crew has done this. */
-  done: (act: ActName, when: 'today' | 'ever') => Promise<number>;
+  /** How often the whole crew has done this, or done it about the same. */
+  done: (act: ActName, when: 'today' | 'ever', about?: Record<string, string>) => Promise<number>;
   /** Its words on this, checked; or why it has none. */
   say: (what: Omit<ToSay, 'name' | 'persona'>) => Promise<Written>;
 }

@@ -6,6 +6,7 @@ import {
   type TeamPage,
 } from '@fmip/contracts';
 import type { CrewAct, Known, Moment } from '../moment';
+import { languageOf } from '../persona';
 import type { ToSay } from '../writer';
 
 /** What the acts in groups and in private messages share (T-2459, T-2460, D-658). */
@@ -32,6 +33,8 @@ export interface Room {
   page: ConversationPage;
   /** What stands, newest first. */
   lines: Message[];
+  /** Everything that was written, newest first, with what was taken down: that gives nobody another turn. */
+  all: Message[];
   known: Map<string, Known>;
 }
 
@@ -42,11 +45,10 @@ export async function roomOf(moment: Moment, id: string): Promise<Room> {
     params: { id },
     query: { locale: moment.persona.language },
   });
-  const lines = page.messages
-    .filter((message) => message.removed === null && message.body !== null)
-    .sort((a, b) => b.seq - a.seq);
+  const all = [...page.messages].sort((a, b) => b.seq - a.seq);
+  const lines = all.filter((message) => message.removed === null && message.body !== null);
   const names = [...new Set([...lines.map((line) => line.author), ...namesOf(page)])];
-  return { page, lines, known: await moment.know(names) };
+  return { page, lines, all, known: await moment.know(names) };
 }
 
 const namesOf = (page: ConversationPage): string[] =>
@@ -74,8 +76,14 @@ export function talkOf({ page, lines, known }: Room): NonNullable<ToSay['talk']>
     });
 }
 
-export const voicesOf = ({ lines }: Room): ('crew' | 'person')[] =>
-  lines.map((line) => (isCrewMember(line.author) ? 'crew' : 'person'));
+export const voicesOf = ({ all }: Room): ('crew' | 'person')[] =>
+  all.map((line) => (isCrewMember(line.author) ? 'crew' : 'person'));
+
+/** A person is answered in the language they wrote, so by one of the crew that writes it. */
+export function otherTongue(moment: Moment, body: string | null): 'another_language' | null {
+  const spoken = languageOf(body ?? '');
+  return spoken === null || spoken === moment.persona.language ? null : 'another_language';
+}
 
 /** One message, and a second look for it in the room. */
 export const message = (moment: Moment, id: string, said: string): Omit<CrewAct, 'words'> => ({

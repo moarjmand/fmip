@@ -114,7 +114,7 @@ export class CrewService {
       listed: () => this.journal.listed(),
       strangersIn: (groupId) => this.journal.strangersIn(groupId),
       before: (act, about) => this.journal.before(act, about),
-      done: (act, when) => this.journal.done(act, when),
+      done: (act, when, about) => this.journal.done(act, when, about),
       say: (what) => this.writer.write({ ...what, name: taken.name, persona }),
     };
   }
@@ -153,10 +153,14 @@ export class CrewService {
   }
 }
 
+/** An administrator paused writing (D-488): every member meets it, and it is no fault, though it is a 503. */
+const PAUSED = 'posting_paused';
+
 /** The end of an act the site did not do. */
 function ended(route: string, answer: CrewAnswer, expects: readonly string[]): ActEnd {
   const refusal = refusalOf(answer);
   const asked = { route, http_status: answer.status, took_ms: answer.took_ms, refusal };
+  if (refusal === PAUSED) return { status: 'skipped', reason: PAUSED };
   return answer.status >= 400 && answer.status < 500
     ? {
         status: 'refused',
