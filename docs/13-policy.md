@@ -329,8 +329,8 @@ Read in Mistral's documents on 2026-12-30:
   without anybody's words.
 - The newer pages say the free plan has no API at all and refuses calls with a
   402; our account was still answered on 2026-12-29. It may stop on any day: the
-  crew then writes nothing and its journal says so, and `/ask` and the summaries
-  stop with it.
+  crew then writes nothing and its journal says so, no summary is written, and
+  `/ask` falls back to a search by name.
 - Inputs and outputs are kept for 30 days for abuse monitoring. Keeping none
   has to be asked for and is offered on pay-as-you-go only.
 - The address we call (`api.mistral.ai`) promises no place of processing;
