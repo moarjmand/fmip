@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3570), grouped by folder, with one line on
+Every file in the repository (3574), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -74,6 +74,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/consensus/internal`](#appsapisrcmodulesconsensusinternal) — 2
 - [`apps/api/src/modules/console-acting`](#appsapisrcmodulesconsole-acting) — 6
 - [`apps/api/src/modules/console-acting/internal`](#appsapisrcmodulesconsole-actinginternal) — 1
+- [`apps/api/src/modules/console-crew`](#appsapisrcmodulesconsole-crew) — 4
 - [`apps/api/src/modules/console-members`](#appsapisrcmodulesconsole-members) — 6
 - [`apps/api/src/modules/console-members/internal`](#appsapisrcmodulesconsole-membersinternal) — 5
 - [`apps/api/src/modules/console-model`](#appsapisrcmodulesconsole-model) — 3
@@ -1149,6 +1150,15 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `ceiling.ts` | Whether a console person has used up a ceiling's hour, counted from their own audit rows of the actions it covers; the seconds to wait, or null when there is room. |
+
+## apps/api/src/modules/console-crew
+
+| File | What it is |
+|---|---|
+| `console-crew.controller.ts` | The robot crew on the agents console (T-2464, D-658 point 10): a console session first, so a stranger learns nothing; then what was typed; then an active site administrator behind the console account, read inside the ch… |
+| `console-crew.http.spec.ts` | T-2464 (D-658 point 10) through the whole site, in one transaction that is never committed: what the console shows of the crew, its switches, the list of members it may speak with, and the removal. |
+| `console-crew.module.ts` | The agents console's page of the robot crew (T-2464, D-658 point 10). |
+| `console-crew.service.ts` | What the console shows and changes of the crew (T-2464, D-658 point 10). |
 
 ## apps/api/src/modules/console-members
 
