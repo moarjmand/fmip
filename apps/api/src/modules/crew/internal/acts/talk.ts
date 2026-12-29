@@ -37,8 +37,25 @@ import { me, otherTongue } from './rooms';
 export const POST = 280;
 
 const PANEL = 'GET /fixtures/:id/panel';
-const panelOf = (moment: Moment, id: string): Promise<MatchPanelPage> =>
-  moment.see<MatchPanelPage>({ route: PANEL, params: { id }, query: { limit: '30' } });
+/** The most of one conversation it reads, in pages of a hundred. */
+const PAGES = 20;
+
+/** A conversation is given oldest first, and what counts here is its end: it is read to there. */
+async function panelOf(moment: Moment, id: string): Promise<MatchPanelPage> {
+  const read = (after: { cursor?: string }): Promise<MatchPanelPage> =>
+    moment.see<MatchPanelPage>({
+      route: PANEL,
+      params: { id },
+      query: { limit: '100', ...after },
+    });
+  let page = await read({});
+  const posts = [...page.posts];
+  for (let n = 1; n < PAGES && page.cursor !== null; n += 1) {
+    page = await read({ cursor: page.cursor });
+    posts.push(...page.posts);
+  }
+  return { ...page, posts };
+}
 
 interface Room {
   match: ScoreCard;
@@ -64,7 +81,8 @@ async function rooms(moment: Moment): Promise<ScoreCard[]> {
 
 async function openRoom(moment: Moment, match: ScoreCard): Promise<Room | null> {
   const page = await panelOf(moment, match.id);
-  if (page.state !== 'open') return null;
+  // One so long that its end was not reached is left to people.
+  if (page.state !== 'open' || page.cursor !== null) return null;
   const all = [...page.posts].sort((a, b) => b.created_at.localeCompare(a.created_at));
   return {
     match,

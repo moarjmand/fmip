@@ -44,6 +44,7 @@ describe('the words of the crew', () => {
       'No, I’m not a person, just a robot. The table says Arsenal.',
       'I’m not a person. I’m a robot. The table says Arsenal.',
       'No. I’m not a real person. I am one of the robots here.',
+      'I’m a robot. I am not a person.',
     ])
       expect([text, refused(text, EN)]).toEqual([text, null]);
     for (const text of [
@@ -56,6 +57,8 @@ describe('the words of the crew', () => {
       'سپاهان از این نتیجه خوشحال نمی‌شود. شما چه حدسی زدید؟',
       'من آدم نیستم، یکی از ربات‌های اینجا هستم.',
       'نه، من آدم نیستم. رباتم.',
+      'من آدم نیستم. یکی از ربات‌های اینجا هستم.',
+      'من هوش مصنوعی هستم. به نظرم سپاهان نمی‌بازد.',
       'من انسان نیستم. یک ربات هستم. سپاهان در جدول بالاتر است.',
     ])
       expect([text, refused(text, FA)]).toEqual([text, null]);

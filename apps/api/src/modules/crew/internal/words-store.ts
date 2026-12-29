@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Pool } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
+import { blocked } from './blocked';
 import type { ModelUse } from './rules';
 
 /** How many of its own texts, and of the whole crew's, a new one is held against. */
@@ -45,13 +46,19 @@ export class CrewWordsStore {
     return rows.map((row) => row.said);
   }
 
-  /** Whose words may reach the model: the crew's, and those of active members on the list. */
-  async heard(): Promise<{ crew: ReadonlySet<string>; contact: ReadonlySet<string> }> {
+  /**
+   * Whose words may reach the model when this one writes: the crew's, and those
+   * of active members on the list that it is not blocked with.
+   */
+  async heard(name: string): Promise<{ crew: ReadonlySet<string>; contact: ReadonlySet<string> }> {
     const { rows } = await this.pool.query<{ id: string; crew: boolean }>(
       `SELECT user_id AS id, true AS crew FROM crew_member WHERE user_id IS NOT NULL
        UNION ALL
        SELECT c.member_id, false FROM crew_contact c
-         JOIN person_account p ON p.id = c.member_id AND p.status = 'active'`,
+         JOIN person_account p ON p.id = c.member_id AND p.status = 'active'
+        WHERE NOT EXISTS (SELECT 1 FROM crew_member m
+                           WHERE m.name = $1 AND ${blocked('c.member_id', 'm.user_id')})`,
+      [name],
     );
     const of = (crew: boolean) =>
       new Set(rows.filter((row) => row.crew === crew).map((row) => row.id));
