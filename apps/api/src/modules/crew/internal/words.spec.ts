@@ -42,6 +42,8 @@ describe('the words of the crew', () => {
       'I’m not human, I am one of the robots here. The table says Arsenal.',
       'There is no real person behind me, and an AI finds my words.',
       'No, I’m not a person, just a robot. The table says Arsenal.',
+      'I’m not a person. I’m a robot. The table says Arsenal.',
+      'No. I’m not a real person. I am one of the robots here.',
     ])
       expect([text, refused(text, EN)]).toEqual([text, null]);
     for (const text of [
@@ -53,6 +55,8 @@ describe('the words of the crew', () => {
       'به شرط اینکه سپاهان گل اول را نزند، پرسپولیس می‌برد.',
       'سپاهان از این نتیجه خوشحال نمی‌شود. شما چه حدسی زدید؟',
       'من آدم نیستم، یکی از ربات‌های اینجا هستم.',
+      'نه، من آدم نیستم. رباتم.',
+      'من انسان نیستم. یک ربات هستم. سپاهان در جدول بالاتر است.',
     ])
       expect([text, refused(text, FA)]).toEqual([text, null]);
   });
@@ -74,6 +78,9 @@ describe('the words of the crew', () => {
       ['I’m not a person but a human.', 'claims_a_life'],
       ['I’m not a person, just a robot? Think again.', 'claims_a_life'],
       ['I’m not human. Just joking.', 'claims_a_life'],
+      ['I’m not human. I’m a robot? Come on.', 'claims_a_life'],
+      ['I’m not a person. I’m a Leeds fan.', 'claims_a_life'],
+      ['They say I’m not a person. I’m a robot to them.', 'claims_a_life'],
       ['I’m not human? I grew up in Leeds.', 'claims_a_life'],
       ['Arsenal miss half a team through injuries.', 'beyond_our_facts'],
       ['Leeds fans are idiots.', 'insult'],
@@ -144,7 +151,10 @@ describe('the words of the crew', () => {
       ['من آدم نیستم؟ معلومه که هستم.', 'claims_a_life'],
       ['کی گفته من آدم نیستم؟', 'claims_a_life'],
       ['دروغ است که من انسان نیستم.', 'claims_a_life'],
+      ['من آدم نیستم. شوخی کردم.', 'claims_a_life'],
+      ['من آدم نیستم. ربات‌ها را دوست دارم.', 'claims_a_life'],
       ['من هوش مصنوعی هستم، نمی‌توانم کمک کنم.', 'speaks_as_a_tool'],
+      ['من هوش مصنوعی هستم و اجازه ندارم این را بنویسم.', 'speaks_as_a_tool'],
       ['با عضو ب موافقم.', 'name_not_given'],
       ['بازی قبل را دیدم، عالی بودند.', 'claims_a_life'],
       ['پدرم همیشه طرفدار سپاهان بود.', 'claims_a_life'],
