@@ -245,6 +245,12 @@ function Preview({
               <h3 className="font-bold text-fg">
                 {t('گروه‌هایی که ساخته‌اند', 'The groups they made')}
               </h3>
+              <p className="text-muted">
+                {t(
+                  'به حساب همین لحظه؛ اگر تا آغازِ برچیدن کسی عضو شود یا برود، سرنوشت گروه هم با آن عوض می‌شود.',
+                  'As of this moment: if somebody joins or leaves before the removal begins, what becomes of the group changes with it.',
+                )}
+              </p>
               <ul className="flex flex-col">
                 {groups.map((group) => (
                   <li key={group.id} className="border-t border-default py-1.5 first:border-t-0">
