@@ -127,6 +127,7 @@ async function robotPage(
       locale={locale}
       view={result.data}
       following={following}
+      reportable={me !== null}
       timeZone={timeZone}
       now={new Date()}
     />

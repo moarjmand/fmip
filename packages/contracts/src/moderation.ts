@@ -42,6 +42,15 @@ export const MODERATION_OUTCOMES = [
 export type ModerationOutcome = (typeof MODERATION_OUTCOMES)[number];
 
 /**
+ * What can be decided about a robot of the site (D-650). It reads no warning and
+ * sends nothing a restriction could stop: the report holds or it does not.
+ */
+export const ROBOT_OUTCOMES = [
+  'no_action',
+  'content_removed',
+] as const satisfies readonly ModerationOutcome[];
+
+/**
  * What a sanction restricts.
  *
  * `contact` is friend requests; `messaging` arrived with the conversations of

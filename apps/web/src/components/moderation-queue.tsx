@@ -5,7 +5,9 @@ import { useActionState, useState } from 'react';
 import Link from '@/components/ui/link';
 import {
   MODERATION_OUTCOMES,
+  ROBOT_OUTCOMES,
   SANCTION_SCOPES,
+  isRobotMember,
   type LanguageModelState,
   type ModerationOutcome,
   type QueueSubject,
@@ -42,6 +44,12 @@ const OUTCOME_LABELS: Record<ModerationOutcome, string> = {
   warned: 'Warn the member',
   content_removed: 'Remove the content',
   sanctioned: 'Restrict the member',
+};
+
+/** The two answers about a robot of the site (D-650), which reads neither. */
+export const ROBOT_OUTCOME_LABELS: Record<(typeof ROBOT_OUTCOMES)[number], string> = {
+  no_action: OUTCOME_LABELS.no_action,
+  content_removed: 'The report holds: this robot should be hidden',
 };
 
 const SCOPE_LABELS: Record<(typeof SANCTION_SCOPES)[number], string> = {
@@ -124,6 +132,10 @@ function Decide({ locale, subject }: { locale: string; subject: QueueSubject }) 
   );
   const [outcome, setOutcome] = useState<ModerationOutcome>('no_action');
   const [permanent, setPermanent] = useState(false);
+  const robot = isRobotMember(subject.username);
+  const outcomes: [ModerationOutcome, string][] = robot
+    ? ROBOT_OUTCOMES.map((value) => [value, ROBOT_OUTCOME_LABELS[value]])
+    : MODERATION_OUTCOMES.map((value) => [value, OUTCOME_LABELS[value]]);
 
   return (
     <form action={formAction} className="flex flex-col gap-2" data-testid="moderation-decide">
@@ -132,10 +144,10 @@ function Decide({ locale, subject }: { locale: string; subject: QueueSubject }) 
       ))}
       <fieldset className="flex flex-col gap-1 text-sm">
         <legend className="font-medium">Decision</legend>
-        {MODERATION_OUTCOMES.map((value) => (
+        {outcomes.map(([value, label]) => (
           <Radio
             key={value}
-            label={OUTCOME_LABELS[value]}
+            label={label}
             name="outcome"
             value={value}
             checked={outcome === value}
@@ -179,12 +191,16 @@ function Decide({ locale, subject }: { locale: string; subject: QueueSubject }) 
       {/* T-1973: the member reads this reason on their account (Settings →
           Restrictions on your account). Said here, where it is written. */}
       <TextArea
-        label="Why (the member reads this)"
+        label={robot ? 'Why (kept in the record)' : 'Why (the member reads this)'}
         name="reason"
         rows={2}
         required
         placeholder="Say why. This is recorded with your name."
-        hint="Shown to the member on their account; your name is not. Do not name or hint at who reported them."
+        hint={
+          robot
+            ? 'This records your answer and changes nothing on the site. A robot is hidden on the agents console; what it has already said cannot be rewritten.'
+            : 'Shown to the member on their account; your name is not. Do not name or hint at who reported them.'
+        }
       />
       <Button
         type="submit"
@@ -272,6 +288,11 @@ export function ModerationQueue({
                 <span className="ms-2 text-sm text-muted">
                   <bdi dir="ltr">@{subject.username}</bdi>
                 </span>
+                {isRobotMember(subject.username) && (
+                  <span className="ms-2 text-sm font-medium" data-testid="moderation-robot">
+                    Robot of the site, not a member
+                  </span>
+                )}
                 <Link
                   href={`/${locale}/admin/moderation/${encodeURIComponent(subject.username)}`}
                   className="ms-2 text-sm underline"
