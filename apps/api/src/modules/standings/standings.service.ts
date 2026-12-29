@@ -27,7 +27,7 @@ import { rankGroup, rankTable, type Result } from './internal/table';
 
 // The module's public surface. Other modules import from this file only.
 export { FORM_WINDOW, rankGroup, rankTable, type Result } from './internal/table';
-export { NO_SHARED_TABLE, type OpponentLevels } from './internal/opponent-level';
+export { OUTSIDE_TABLE, type OpponentLevels } from './internal/opponent-level';
 export type { BoardRow, IncidentTally, Scorer, StageSpan } from './internal/standings-store';
 
 /** The boards beyond goals as the standings boundary knows them (T-943): no minutes yet. */
@@ -81,6 +81,11 @@ export class StandingsService {
   ): Promise<{ table: Covered<TableRow[]>; levels: OpponentLevels }> {
     const { results, table } = await this.counted(seasonId, 'all');
     return { table, levels: opponentLevels(results, table) };
+  }
+
+  /** Which of these matches a league's table counts, or will: a play-off or a tie is not one (T-2426). */
+  matchesOfTable(fixtureIds: readonly string[]): Promise<Set<string>> {
+    return this.store.matchesOfTable(fixtureIds);
   }
 
   private async counted(

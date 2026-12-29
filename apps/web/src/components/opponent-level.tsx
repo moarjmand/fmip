@@ -16,6 +16,8 @@ const WORD: Record<OpponentLevel['level'], MessageKey> = {
   easier: 'opponentLevel.easier',
 };
 const FILLED: Record<OpponentLevel['level'], number> = { harder: 3, middle: 2, easier: 1 };
+/** Matches from which the API no longer calls a level `limited` for the club's own sake (D-654). */
+const SETTLED = 10;
 
 export function OpponentLevelMark({
   level,
@@ -69,15 +71,16 @@ export function OpponentLevelNote({
   const lines: MessageKey[] = [
     ...(marked.length > 0 ? (['opponentLevel.note'] as const) : []),
     ...(marked.some((l) => l!.coverage === 'delayed') ? (['opponentLevel.behind'] as const) : []),
-    ...(marked.some((l) => l!.data!.played < 10) ? (['opponentLevel.early'] as const) : []),
-    ...(without('few_matches') ? (['opponentLevel.few'] as const) : []),
-    ...(marked.length > 0 && without('no_shared_table')
-      ? (['opponentLevel.noTable'] as const)
+    ...(marked.some((l) => l!.data!.played < SETTLED) ? (['opponentLevel.early'] as const) : []),
+    ...(marked.some((l) => l!.coverage === 'limited' && l!.data!.played >= SETTLED)
+      ? (['opponentLevel.partial'] as const)
       : []),
+    ...(without('few_matches') ? (['opponentLevel.few'] as const) : []),
+    ...(marked.length > 0 && without('outside_table') ? (['opponentLevel.outside'] as const) : []),
   ];
   if (lines.length === 0) return null;
   return (
-    <p className="px-4 pt-2 text-xs text-muted" data-testid="opponent-level-note">
+    <p className="px-4 pt-2 text-xs text-muted last:pb-4" data-testid="opponent-level-note">
       {lines.map((key, i) => (
         <span key={key}>
           {i > 0 && ' '}

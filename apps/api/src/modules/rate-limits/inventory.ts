@@ -476,6 +476,7 @@ export const EXEMPT: Readonly<Record<string, string>> = {
   'DELETE /me/push-subscriptions': REMOVAL,
   'POST /me/notifications/read': OWN_STATE,
   'POST /me/notifications/:id/read': OWN_STATE,
+  'PUT /me/competition-order': OWN_SETTING,
   'PUT /me/following/:type/:id':
     'One row per member and followed team, competition or player (a primary key); bounded by the catalogue, and reaches nobody.',
   'DELETE /me/following/:type/:id': REMOVAL,

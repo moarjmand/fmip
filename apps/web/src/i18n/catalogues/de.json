@@ -13461,13 +13461,18 @@
     "text": "",
     "status": "untranslated"
   },
-  "opponentLevel.few": {
-    "source": "There is no mark until a club has played five matches in the league.",
+  "opponentLevel.partial": {
+    "source": "Some of this league’s results are missing, so a mark can be off.",
     "text": "",
     "status": "untranslated"
   },
-  "opponentLevel.noTable": {
-    "source": "A match outside the league has no mark: the two clubs share no table there.",
+  "opponentLevel.few": {
+    "source": "There is no mark while a club, or its league, has played too few matches.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "opponentLevel.outside": {
+    "source": "Cup, continental and play-off matches have no mark.",
     "text": "",
     "status": "untranslated"
   },

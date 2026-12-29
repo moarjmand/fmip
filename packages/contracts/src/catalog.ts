@@ -643,11 +643,12 @@ export interface OpponentLevel {
 }
 
 /**
- * Why a coming match has no level: `no_shared_table` for a cup, a match
- * between leagues or a league played in groups; `few_matches` while the
- * opponent, or the league, has too few finished ones.
+ * Why a coming match has no level: `outside_table` where the match is not one
+ * of a league's one table (a cup, its league phase included, a play-off, a
+ * league played in groups); `few_matches` while the opponent, or the league,
+ * has too few finished ones.
  */
-export type OpponentLevelReason = 'no_shared_table' | 'few_matches';
+export type OpponentLevelReason = 'outside_table' | 'few_matches';
 
 /** The level under its coverage: `limited` while the opponent has played five to nine. */
 export interface OpponentLevelModule extends Covered<OpponentLevel> {
@@ -656,7 +657,7 @@ export interface OpponentLevelModule extends Covered<OpponentLevel> {
 
 /** A fixture on the team page's own lists (T-632): the extra time and the shoot-out said. */
 export interface TeamPageFixture extends TeamFixture {
-  /** The opponent's level (T-2426), on `TeamPage.fixtures` only; absent from an older API. */
+  /** The opponent's level (T-2426), on a match to come only; absent from an older API. */
   opponent_level?: OpponentLevelModule;
   /**
    * `score` is the latest we hold: after extra time where it was played, as

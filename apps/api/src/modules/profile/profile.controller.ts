@@ -30,6 +30,7 @@ import { NAME_IS_KEPT } from '../../text/robot-name';
 import { IdentityService, SESSION_COOKIE, parseCookies } from '../identity/identity.service';
 import {
   type Validated,
+  validateCompetitionOrder,
   validateFollow,
   validateSetTerritory,
   validateUpdatePreferences,
@@ -52,6 +53,11 @@ const FAVOURITE_MATCH: ApiError = {
 const FOLLOW_ENDED: ApiError = {
   error: 'conflict',
   message: 'This match ended more than three hours ago, so it can no longer be followed.',
+};
+const NOT_FOLLOWED: ApiError = {
+  error: 'validation',
+  message: 'Only competitions you follow can be put in order.',
+  fields: { competition_ids: 'must be competitions you follow' },
 };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -211,6 +217,20 @@ export class ProfileController {
   @Get('me/favourites')
   async favourites(@Req() request: FastifyRequest): Promise<FavouriteIds> {
     return this.profiles.favouriteIds(await this.requireViewer(request));
+  }
+
+  /** The member's own order of leagues on the matches page (T-2423, D-653). */
+  @Put('me/competition-order')
+  async competitionOrder(
+    @Body() body: unknown,
+    @Req() request: FastifyRequest,
+  ): Promise<FollowingResponse> {
+    const userId = await this.requireViewer(request);
+    const { competition_ids } = unwrap(validateCompetitionOrder(body));
+    if (!(await this.profiles.setCompetitionOrder(userId, competition_ids))) {
+      throw new BadRequestException(NOT_FOLLOWED);
+    }
+    return { items: await this.profiles.listFollowing(userId) };
   }
 
   @Put('me/following/:type/:id')

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Covered, TableRow } from '@fmip/contracts';
-import { NO_SHARED_TABLE, opponentLevels } from './internal/opponent-level';
+import { OUTSIDE_TABLE, opponentLevels } from './internal/opponent-level';
 import { rankTable, type Result } from './internal/table';
 
 /** The opponent's level (T-2426, D-654): counted from the league's results, a chance of nothing. */
@@ -100,6 +100,33 @@ describe('how strong an opponent is, by the table', () => {
     expect(levelsOf([...base, ...extra(5)])('a', 'home').coverage).toBe('available');
   });
 
+  it('cuts the thirds among the whole league while only two clubs have played their fifth', () => {
+    // Twenty clubs, four rounds: 0 to 3 win all of theirs, 13 to 16 none.
+    const name = (n: number) => `t${String(n).padStart(2, '0')}`;
+    const results: Result[] = [];
+    const play = (winner: number, loser: number, atHome: boolean) =>
+      results.push({
+        fixtureId: `r${results.length}`,
+        kickoffAt: new Date(Date.UTC(2026, 7, 1 + results.length)).toISOString(),
+        home: club(name(atHome ? winner : loser)),
+        away: club(name(atHome ? loser : winner)),
+        homeGoals: atHome ? 1 : 0,
+        awayGoals: atHome ? 0 : 1,
+      });
+    for (let round = 0; round < 4; round++)
+      for (let i = 0; i < 10; i++) {
+        const other = 10 + ((i + round) % 10);
+        const wins = i < 10 - 2 * round;
+        play(wins ? i : other, wins ? other : i, (i + round) % 2 === 0);
+      }
+    // Then the first match of round five, between a leader and a club at the foot.
+    play(0, 13, true);
+    const levels = levelsOf(results);
+    expect(levels(name(0), 'away').data).toMatchObject({ level: 'harder', played: 5 });
+    expect(levels(name(13), 'home').data).toMatchObject({ level: 'easier', played: 5 });
+    expect(levels(name(1), 'away')).toMatchObject({ data: null, reason: 'few_matches' });
+  });
+
   it('says nothing of a league that has hardly begun, nor of a club it does not hold', () => {
     expect(levelsOf(season(1).slice(0, 29))('a', 'home')).toMatchObject({
       data: null,
@@ -117,8 +144,10 @@ describe('how strong an opponent is, by the table', () => {
     expect(levelsOf(season(1), 'not_supplied')('a', 'home')).toMatchObject({
       coverage: 'not_supplied',
       data: null,
-      reason: 'no_shared_table',
+      reason: 'outside_table',
     });
-    expect(NO_SHARED_TABLE).toMatchObject({ coverage: 'not_supplied', data: null });
+    // A league that has not begun has no table yet: too few matches, not another competition.
+    expect(levelsOf([], 'not_supplied')('a', 'home').reason).toBe('few_matches');
+    expect(OUTSIDE_TABLE).toMatchObject({ coverage: 'not_supplied', data: null });
   });
 });

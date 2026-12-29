@@ -17,6 +17,8 @@ const ENGLAND = '00000000-0000-4000-8000-000000000101';
 const LIVERPOOL = '00000000-0000-4000-8000-000000000602';
 const MAN_UNITED = '00000000-0000-4000-8000-000000000601';
 const PREMIER_LEAGUE = '00000000-0000-4000-8000-000000000201';
+const SECOND = '00000000-0000-4000-8000-000000000202';
+const THIRD = '00000000-0000-4000-8000-000000000203';
 const SALAH = '00000000-0000-4000-8000-000000000701';
 const NOBODY = '00000000-0000-4000-8000-00000000ffff';
 const SEASON_2025 = '00000000-0000-4000-8000-000000000302';
@@ -173,6 +175,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         person_ids: [],
         followed_team_ids: expect.arrayContaining([LIVERPOOL, MAN_UNITED]),
         followed_competition_ids: [PREMIER_LEAGUE],
+        competition_order: [],
       });
 
       const profile = await request('GET', `/profiles/${username}`, undefined, false);
@@ -247,6 +250,65 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect(unfollowed.json().items.map((i: { entity_id: string }) => i.entity_id)).not.toContain(
         upcoming,
       );
+    });
+
+    it("keeps the member's own order of leagues, whole or not at all (T-2423)", async () => {
+      for (const id of [PREMIER_LEAGUE, SECOND, THIRD]) {
+        expect((await request('PUT', `/me/following/competition/${id}`, {})).statusCode).toBe(200);
+      }
+      const order = async () => (await request('GET', '/me/favourites')).json().competition_order;
+      const put = (competition_ids: unknown) =>
+        request('PUT', '/me/competition-order', { competition_ids });
+
+      const saved = await put([THIRD, PREMIER_LEAGUE, SECOND]);
+      expect(saved.statusCode).toBe(200);
+      const places = new Map(
+        (saved.json().items as { entity_id: string; place?: number }[]).map((i) => [
+          i.entity_id,
+          i.place,
+        ]),
+      );
+      expect([THIRD, PREMIER_LEAGUE, SECOND].map((id) => places.get(id))).toEqual([1, 2, 3]);
+      expect(places.get(LIVERPOOL)).toBeUndefined();
+      expect(await order()).toEqual([THIRD, PREMIER_LEAGUE, SECOND]);
+
+      // Turned round in one call, though the places meet half-way.
+      expect((await put([SECOND, PREMIER_LEAGUE, THIRD])).statusCode).toBe(200);
+      expect(await order()).toEqual([SECOND, PREMIER_LEAGUE, THIRD]);
+      // One left out has no place; the others close up.
+      expect((await put([THIRD, SECOND])).statusCode).toBe(200);
+      expect(await order()).toEqual([THIRD, SECOND]);
+
+      // Refused, and the order stays: one not followed, one twice, no list, not an id.
+      for (const bad of [[THIRD, NOBODY], [THIRD, THIRD], 'all', ['x']]) {
+        const refused = await put(bad);
+        expect(refused.statusCode).toBe(400);
+        expect(Object.keys(refused.json().fields)).toEqual(['competition_ids']);
+      }
+      expect(await order()).toEqual([THIRD, SECOND]);
+      const guest = await request('PUT', '/me/competition-order', { competition_ids: [] }, false);
+      expect(guest.statusCode).toBe(401);
+
+      // Two tabs at once: one whole order is left, whichever came last, never a mix.
+      const [one, other] = [
+        [PREMIER_LEAGUE, SECOND, THIRD],
+        [THIRD, SECOND, PREMIER_LEAGUE],
+      ];
+      for (let round = 0; round < 10; round += 1) {
+        // From no order: with one, clearing it would already put the two in a queue.
+        await put([]);
+        const both = await Promise.all([put(one), put(other)]);
+        expect(both.map((answer) => answer.statusCode)).toEqual([200, 200]);
+        expect([one, other]).toContainEqual(await order());
+      }
+      expect((await put([THIRD, SECOND])).statusCode).toBe(200);
+
+      // Unfollowed and followed again, it starts without a place; an empty list clears the rest.
+      await request('DELETE', `/me/following/competition/${THIRD}`);
+      await request('PUT', `/me/following/competition/${THIRD}`, {});
+      expect(await order()).toEqual([SECOND]);
+      expect((await put([])).statusCode).toBe(200);
+      expect(await order()).toEqual([]);
     });
 
     it('rejects an unknown entity, an unknown type, a bad id and a bad flag', async () => {

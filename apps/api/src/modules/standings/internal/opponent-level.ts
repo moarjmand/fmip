@@ -37,14 +37,16 @@ const none = (reason: OpponentLevelReason, lastUpdatedAt: string | null): Oppone
   reason,
 });
 
-/** For a match no single league table covers: a cup, two leagues, a league in groups. */
-export const NO_SHARED_TABLE: OpponentLevelModule = none('no_shared_table', null);
+/** For a match that is not one of a league's one table: a cup, a play-off, a league in groups. */
+export const OUTSIDE_TABLE: OpponentLevelModule = none('outside_table', null);
 
 /**
- * Every club that has played enough stands twice, at home and away: its
- * points a match, plus half the league's own gap between home and away points
- * at home, less it away. The lot is ranked and cut in thirds; level values
- * share their middle rank, so equal clubs always get the same level.
+ * Every club of the league stands twice, at home and away: its points a match,
+ * plus half the league's own gap between home and away points at home, less it
+ * away. The lot is ranked and cut in thirds; level values share their middle
+ * rank, so equal clubs always get the same level. A club with fewer than five
+ * matches is ranked too, though its own level is not said: without it a third
+ * of the league would be a third of the few who have played their fifth.
  */
 export function opponentLevels(
   results: readonly Result[],
@@ -68,14 +70,13 @@ export function opponentLevels(
   const edge = results.length === 0 ? 0 : (atHome - away) / results.length / 2;
   const strength = (id: string, side: Side): number => {
     const { points, played } = clubs.get(id)!;
-    return points / played + (side === 'home' ? edge : -edge);
+    // Rounded, so that two equal values reached by different sums stay equal.
+    return Math.round((points / played + (side === 'home' ? edge : -edge)) * 1e9);
   };
-  const known = [...clubs].filter(([, c]) => c.played >= LEVEL_FROM).map(([id]) => id);
-  const all = known.flatMap((id) => [strength(id, 'home'), strength(id, 'away')]);
+  const all = [...clubs.keys()].flatMap((id) => [strength(id, 'home'), strength(id, 'away')]);
   const position = new Map((table.data ?? []).map((row) => [row.team.id, row.position]));
 
   return (opponentId, side) => {
-    if (table.data === null) return none('no_shared_table', table.last_updated_at);
     const club = clubs.get(opponentId);
     const place = position.get(opponentId);
     if (
@@ -84,7 +85,11 @@ export function opponentLevels(
       place === undefined ||
       club.played < LEVEL_FROM
     )
-      return none('few_matches', table.last_updated_at);
+      return none(
+        // Results enough and still no table: it is withheld, not young.
+        results.length >= LEAGUE_FROM && table.data === null ? 'outside_table' : 'few_matches',
+        table.last_updated_at,
+      );
     const own = strength(opponentId, side);
     const below = all.filter((v) => v < own).length;
     const level = all.filter((v) => v === own).length;

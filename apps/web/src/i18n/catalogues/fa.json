@@ -16393,7 +16393,7 @@
   },
   "opponentLevel.note": {
     "source": "Harder, average or easier is counted from the opponent’s points a match in the league table and from who plays at home. It is not a forecast.",
-    "text": "سخت‌تر، متوسط و آسان‌تر از روی جدول لیگ حساب شده است: امتیاز حریف در هر بازی و اینکه چه تیمی میزبان است. این پیش‌بینی نتیجه نیست.",
+    "text": "سخت‌تر، متوسط و آسان‌تر از روی جدول لیگ حساب شده است: امتیاز حریف در هر بازی و اینکه چه تیمی میزبان است. این نشانه‌ها نتیجه‌ی بازی را پیش‌بینی نمی‌کنند.",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
@@ -16403,15 +16403,21 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
-  "opponentLevel.few": {
-    "source": "There is no mark until a club has played five matches in the league.",
-    "text": "تا تیمی پنج بازی در لیگ انجام ندهد، نشانه‌ای ندارد.",
+  "opponentLevel.partial": {
+    "source": "Some of this league’s results are missing, so a mark can be off.",
+    "text": "برخی نتیجه‌های این لیگ را نداریم و نشانه‌ها شاید دقیق نباشند.",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
-  "opponentLevel.noTable": {
-    "source": "A match outside the league has no mark: the two clubs share no table there.",
-    "text": "بازی بیرون از لیگ نشانه ندارد، چون دو تیم آنجا جدول مشترکی ندارند.",
+  "opponentLevel.few": {
+    "source": "There is no mark while a club, or its league, has played too few matches.",
+    "text": "تا وقتی تیمی یا لیگش بازی کافی انجام نداده، نشانه‌ای نیست.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "opponentLevel.outside": {
+    "source": "Cup, continental and play-off matches have no mark.",
+    "text": "بازی‌های جام، رقابت‌های قاره‌ای و پلی‌آف نشانه ندارند.",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },

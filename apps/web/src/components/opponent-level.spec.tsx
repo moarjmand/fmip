@@ -54,24 +54,29 @@ describe('the opponent’s level', () => {
 
   it('draws nothing where there is none, or for an older API', () => {
     expect(mark(undefined)).toBe('');
-    expect(mark(without('no_shared_table'))).toBe('');
+    expect(mark(without('outside_table'))).toBe('');
     expect(note([undefined, undefined])).toBe('');
     // A national team, or a club with cup matches alone, is told nothing of marks it never sees.
-    expect(note([without('no_shared_table')])).toBe('');
+    expect(note([without('outside_table')])).toBe('');
   });
 
   it('says once under the list where it comes from, that it is no forecast, and why one is missing', () => {
     expect(note([level()])).toMatch(
       /league table and from who plays at home\. It is not a forecast\.$/,
     );
-    expect(note([level(), without('no_shared_table')])).toContain('share no table there.');
+    expect(note([level(), without('outside_table')])).toMatch(
+      /continental and play-off matches have no mark\.$/,
+    );
     expect(note([without('few_matches')])).toBe(
-      'There is no mark until a club has played five matches in the league.',
+      'There is no mark while a club, or its league, has played too few matches.',
     );
     expect(note([level({ played: 9 }, 'limited')])).toContain('fewer than ten matches');
     expect(note([level()])).not.toContain('fewer than ten matches');
+    // Eighteen matches and still limited: the league's own results are not whole.
+    expect(note([level({}, 'limited')])).toContain('results are missing');
+    expect(note([level({ played: 9 }, 'limited')])).not.toContain('results are missing');
     expect(note([level({}, 'delayed')])).toContain('waiting for results');
-    expect(note([level()], 'fa')).toContain('پیش‌بینی نتیجه نیست');
+    expect(note([level()], 'fa')).toContain('نتیجه‌ی بازی را پیش‌بینی نمی‌کنند');
   });
 
   it('never wears the model’s colour nor a percentage (rule 6)', () => {
