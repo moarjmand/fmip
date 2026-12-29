@@ -1687,6 +1687,23 @@ Accepted · 2026-12-28 · T-2364 · Carries out D-610 point 1
 
 **Rejected.** *Only the twelve names*: "Agent Forms" would pass, and a thirteenth robot would find its name taken. *Refusing the word anywhere in a name*: it takes "Real estate agent" from people and stops no confusion. *A rule in the database*: it cannot read look-alike letters without a table of them, and no other way in writes these two fields.
 
+## D-647 — The founder's call and the members' picks are read at ninety minutes too, and say so
+
+Accepted · 2026-12-28 · T-2415 · Carries out what D-317 and D-479 left; the settlement rules and rule 6 stand
+
+**Context.** D-317 says that all three products are set against the ninety minutes, and members' picks are settled by them. D-479 made the model's card say so and left the other two. They were still handed the score after extra time when the ninety minutes' is not stored, and named no minute when it is: under a score band reading 1–0 after extra time, the founder's draw "matched the result".
+
+**Decision.**
+1. The founder's analysis and the community's panel take the score the model's card takes (`modelResult`): after ninety minutes, or none. Neither takes the score after extra time.
+2. When the match went past ninety minutes each says so in its own words, with that score. When the score after ninety is not supplied, each says that, and shows no verdict and no share (rule 3).
+3. "How the forecast was reached" names the ninety minutes in its evaluation line as well.
+
+**Rejected.** *Reading the founder's call as who goes through*: it has a draw among its answers, and a tie has none. *One sentence over the three*: each product speaks for itself (rule 6).
+
+**Consequences.** Six catalogue keys, English and Persian; the other languages show the English, marked untranslated. Nothing stored changes, and no rating.
+
+---
+
 ## D-648 — A headline that names nothing, and the darts, stay out of the news lists
 
 Accepted · 2026-12-29 · T-2416 · Beside D-561 and D-641 (headlines cut at a hyphen) and T-2273 (cricket)

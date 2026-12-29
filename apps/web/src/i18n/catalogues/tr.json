@@ -9902,6 +9902,11 @@
     "text": "",
     "status": "untranslated"
   },
+  "forecast.evaluation.resultNinety": {
+    "source": "Result after 90 minutes, {score}: {outcome}.",
+    "text": "",
+    "status": "untranslated"
+  },
   "forecast.evaluation.correct": {
     "source": "Version {version} ({kind}) gave that outcome {probability}, its most probable outcome.",
     "text": "",
@@ -16458,6 +16463,21 @@
     "text": "",
     "status": "untranslated"
   },
+  "analysis.founder.verdict.rightNinety": {
+    "source": "After 90 minutes it was {score}, and that matched the pick.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "analysis.founder.verdict.wrongNinety": {
+    "source": "After 90 minutes it was {score}, and that did not match the pick.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "analysis.founder.verdict.noNinety": {
+    "source": "This match went past 90 minutes and its score after 90 minutes is not supplied, so the pick is not set against a result here.",
+    "text": "",
+    "status": "untranslated"
+  },
   "matchCentre.community.verdict.draw": {
     "source": "{share} picked a draw",
     "text": "",
@@ -16465,6 +16485,16 @@
   },
   "matchCentre.community.verdict.win": {
     "source": "{share} picked {team} to win",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.community.ninety": {
+    "source": "After 90 minutes it was {score}: the picks are read against that result.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.community.noNinety": {
+    "source": "This match went past 90 minutes and its score after 90 minutes is not supplied, so the picks are not set against a result here.",
     "text": "",
     "status": "untranslated"
   },
