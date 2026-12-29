@@ -325,7 +325,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('match summar
       text: `${home} and ${away} drew. Neither side scored.`,
       language: 'en',
       model: 'scripted-1',
-      prompt_version: 'match-summary@3',
+      prompt_version: 'match-summary@4',
       version_number: 1,
       grounded_on: { timeline: 'not_supplied', statistics: 'limited' },
     });
