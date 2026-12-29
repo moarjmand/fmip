@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3532), grouped by folder, with one line on
+Every file in the repository (3539), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -85,7 +85,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/conversations`](#appsapisrcmodulesconversations) — 11
 - [`apps/api/src/modules/conversations/internal`](#appsapisrcmodulesconversationsinternal) — 2
 - [`apps/api/src/modules/crew`](#appsapisrcmodulescrew) — 3
-- [`apps/api/src/modules/crew/internal`](#appsapisrcmodulescrewinternal) — 6
+- [`apps/api/src/modules/crew/internal`](#appsapisrcmodulescrewinternal) — 13
 - [`apps/api/src/modules/data-quality`](#appsapisrcmodulesdata-quality) — 6
 - [`apps/api/src/modules/data-quality/internal`](#appsapisrcmodulesdata-qualityinternal) — 3
 - [`apps/api/src/modules/delivery`](#appsapisrcmodulesdelivery) — 5
@@ -1266,7 +1266,14 @@ machine, `docs/18-handover.md`.
 | `persona.ts` | Who one of the crew is (T-2451, D-658), as `crew_persona` keeps it: written by hand in `packages/db/scripts/data/crew.json`, a new version for a change. |
 | `plan.spec.ts` | The plan and the ceilings (T-2455, D-658): a day follows from persona, date and seed alone, and no plan can put the crew where a rule says no. |
 | `plan.ts` | What one of the crew sets out to do in a day (T-2455, D-658 point 5): which acts, in which order and when, from its persona, the date and a seed, and from nothing else. |
+| `prompt.spec.ts` | What the model is told for the crew (T-2456, D-658). |
+| `prompt.ts` | What the language model is told when one of the crew has something to say (T-2456, D-658). |
 | `rules.ts` | What the crew may not do however its day was planned (T-2455, D-658): with whom it may speak, how much of a conversation may be its own, and how much of the language model it may use. |
+| `words-store.ts` | How many of its own texts, and of the whole crew's, a new one is held against. |
+| `words.spec.ts` | The gate of the crew's words (T-2456, D-658). |
+| `words.ts` | The gate every word of the crew passes before it is posted (T-2456, D-658). |
+| `writer.spec.ts` | Where the crew's words are made (T-2456, D-658): what reaches the model, how often it is asked, and what of its answers is let out. |
+| `writer.ts` | What one of the crew has to say, before it has words. |
 
 ## apps/api/src/modules/data-quality
 

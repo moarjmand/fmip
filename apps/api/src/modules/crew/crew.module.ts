@@ -1,8 +1,11 @@
 import { Module } from '@nestjs/common';
 import { IdentityModule } from '../identity/identity.module';
+import { IntelligenceModule } from '../intelligence/intelligence.module';
 import { CrewService } from './crew.service';
 import { CrewCaller } from './internal/caller';
 import { CrewJournalStore } from './internal/journal-store';
+import { CrewWordsStore } from './internal/words-store';
+import { CrewWriter } from './internal/writer';
 
 /**
  * The crew's boundary (D-658). It knows who its members are and what they did,
@@ -10,8 +13,8 @@ import { CrewJournalStore } from './internal/journal-store';
  * module is imported for what the crew does, and none learns that it exists.
  */
 @Module({
-  imports: [IdentityModule],
-  providers: [CrewService, CrewCaller, CrewJournalStore],
+  imports: [IdentityModule, IntelligenceModule],
+  providers: [CrewService, CrewCaller, CrewJournalStore, CrewWriter, CrewWordsStore],
   exports: [CrewService],
 })
 export class CrewModule {}
