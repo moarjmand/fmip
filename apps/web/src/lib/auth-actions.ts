@@ -463,16 +463,27 @@ export async function unfollowAction(locale: string, formData: FormData): Promis
 
 /**
  * The member's own order of leagues (T-2424, D-653): the whole of it, ids apart
- * by commas; nothing gives it up. An order that names a league unfollowed in
- * another tab is refused by the API, and the page then shows what is kept.
+ * by commas; nothing gives it up. The API refuses an order that names a league
+ * unfollowed since the page was drawn (in another tab, say); then the rest of
+ * it is saved, which is what the press asked for.
  */
 export async function orderLeaguesAction(locale: string, formData: FormData): Promise<void> {
-  await apiRequest<FollowingResponse>('/me/competition-order', {
-    method: 'PUT',
-    body: {
-      competition_ids: text(formData, 'order').split(',').filter(Boolean),
-    } satisfies OwnOrderRequest,
-    cookie: await sessionCookieHeader(),
-  });
+  const cookie = await sessionCookieHeader();
+  const save = (competition_ids: string[]) =>
+    apiRequest<FollowingResponse>('/me/competition-order', {
+      method: 'PUT',
+      body: { competition_ids } satisfies OwnOrderRequest,
+      cookie,
+    });
+  const ids = text(formData, 'order').split(',').filter(Boolean);
+  const result = await save(ids);
+  if (!result.ok && result.status === 400) {
+    const now = await apiRequest<FollowingResponse>('/me/following', { cookie });
+    if (now.ok) {
+      const followed = new Set(now.data.items.map((item) => item.entity_id));
+      const left = ids.filter((id) => followed.has(id));
+      if (left.length > 0 && left.length < ids.length) await save(left);
+    }
+  }
   revalidatePath(`/${locale}/settings`);
 }
