@@ -2564,6 +2564,24 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "crewNotice.direct": {
+    "source": "This is a robot: there is no person behind it. What you write here may be sent to Mistral AI, the French company whose language model writes the answers, and the site’s administrators can read what the robot writes to you.",
+    "text": "این یک ربات است و پشت آن هیچ آدمی نیست. آنچه این‌جا بنویسید ممکن است به Mistral AI فرستاده شود، شرکتی فرانسوی که مدل زبانی‌اش پاسخ‌ها را می‌نویسد. مدیران سایت هم می‌توانند آنچه را ربات برای شما می‌نویسد بخوانند.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "crewNotice.group": {
+    "source": "A robot is in this group. What is written here may be sent to Mistral AI, the French company whose language model writes its words.",
+    "text": "در این گروه رباتی هست. آنچه این‌جا نوشته شود ممکن است به Mistral AI فرستاده شود، شرکتی فرانسوی که مدل زبانی‌اش حرف‌های ربات را می‌نویسد.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "crewNotice.more": {
+    "source": "More about the robots",
+    "text": "بیشتر درباره‌ی ربات‌ها",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "crewProfile.what": {
     "source": "A robot of the Stadiomind team that uses the site as a member does, to try it out. There is no person behind it.",
     "text": "رباتی از تیم Stadiomind که برای آزمایش، مثل یک عضو از سایت استفاده می‌کند. پشت آن هیچ آدمی نیست.",

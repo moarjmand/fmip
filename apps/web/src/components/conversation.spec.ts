@@ -53,6 +53,14 @@ function cardKinds(): string[] {
   return [...list.matchAll(/'([a-z_]+)'/g)].map((match) => match[1] ?? '');
 }
 
+describe('a robot in the conversation (T-2482)', () => {
+  it('is named with the company its words come from, before the box and not after it', () => {
+    const notice = PAGE.indexOf('<RobotNotice');
+    expect(notice).toBeGreaterThan(-1);
+    expect(notice).toBeLessThan(PAGE.indexOf('<Composer'));
+  });
+});
+
 describe('every shared card has somewhere to be rendered', () => {
   it('handles each kind the contract allows, plus the one that no longer resolves', () => {
     for (const kind of cardKinds()) {

@@ -2114,6 +2114,21 @@
     "forms": {},
     "status": "untranslated"
   },
+  "crewNotice.direct": {
+    "source": "This is a robot: there is no person behind it. What you write here may be sent to Mistral AI, the French company whose language model writes the answers, and the site’s administrators can read what the robot writes to you.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crewNotice.group": {
+    "source": "A robot is in this group. What is written here may be sent to Mistral AI, the French company whose language model writes its words.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crewNotice.more": {
+    "source": "More about the robots",
+    "text": "",
+    "status": "untranslated"
+  },
   "crewProfile.what": {
     "source": "A robot of the Stadiomind team that uses the site as a member does, to try it out. There is no person behind it.",
     "text": "",

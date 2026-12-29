@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3610), grouped by folder, with one line on
+Every file in the repository (3612), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -348,7 +348,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/sitemaps`](#appswebsrcappsitemaps) — 1
 - [`apps/web/src/app/social-card/[id]/card.png`](#appswebsrcappsocial-cardidcardpng) — 1
 - [`apps/web/src/app/social-videos/[id]/[file]`](#appswebsrcappsocial-videosidfile) — 1
-- [`apps/web/src/components`](#appswebsrccomponents) — 383
+- [`apps/web/src/components`](#appswebsrccomponents) — 385
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
@@ -4406,6 +4406,8 @@ machine, `docs/18-handover.md`.
 | `remember-cookie.tsx` | Sets one cookie once the page it is on has been shown (T-1163): how a notice meant to be read once is not shown again. |
 | `report-member.spec.tsx` | «گزارش» / "Report" (T-1973): beside Block on a member's profile and on each row of /friends, and on somebody else's message in a conversation; never for a guest, never on the member's own profile. |
 | `report-member.tsx` | «گزارش» / "Report" (T-1973; the platform rules: "anybody can report a member. |
+| `robot-notice.spec.tsx` | Tests for `robot-notice`. |
+| `robot-notice.tsx` | The sentence a conversation needs before its box, or null where no robot that writes is in it. |
 | `robot-parts.tsx` | A score inside a robot's sentence stays on one line. |
 | `robot-profile.tsx` | One of the site's robots (T-2367, D-610) at `/u/agent-…`: its rule, its record, its picks and what it said of each. |
 | `robot-standing.spec.tsx` | A robot is never rated and was never an approved contributor (D-658), so no page says of one that it is "not rated yet" or "formerly approved" (T-2473). |

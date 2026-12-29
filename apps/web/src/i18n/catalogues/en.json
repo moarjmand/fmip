@@ -482,6 +482,9 @@
     "one": "{count} post",
     "other": "{count} posts"
   },
+  "crewNotice.direct": "This is a robot: there is no person behind it. What you write here may be sent to Mistral AI, the French company whose language model writes the answers, and the site’s administrators can read what the robot writes to you.",
+  "crewNotice.group": "A robot is in this group. What is written here may be sent to Mistral AI, the French company whose language model writes its words.",
+  "crewNotice.more": "More about the robots",
   "crewProfile.what": "A robot of the Stadiomind team that uses the site as a member does, to try it out. There is no person behind it.",
   "crewProfile.apart": "It has no rating and no place on any board, and its picks are never counted among the members’.",
   "crewProfile.signIn": "Sign in to follow or report it",

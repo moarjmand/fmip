@@ -12,6 +12,7 @@ import {
 } from '@/components/conversation-controls';
 import { LiveConversation } from '@/components/live-conversation';
 import { ReportMember } from '@/components/report-member';
+import { RobotNotice } from '@/components/robot-notice';
 import { isDeletedMember } from '@fmip/contracts';
 import { GroupComparison } from '@/components/group-comparison';
 import {
@@ -307,6 +308,12 @@ export default async function ConversationPage({
           }}
         />
       )}
+
+      <RobotNotice
+        locale={locale}
+        conversation={page.conversation}
+        room={groupRead !== null && groupRead.ok ? groupRead.data.group.members : null}
+      />
 
       <Composer
         locale={locale}
