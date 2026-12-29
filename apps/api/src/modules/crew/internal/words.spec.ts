@@ -38,6 +38,9 @@ describe('the words of the crew', () => {
       'Arsenal kill games late. Where do you see Leeds?',
       'Your pick is bolder than mine. The number of points says Arsenal.',
       'Leeds caught them on the break. Arsenal have the better of the table.',
+      // Asked whether it is a person, it may say so (biz-2026-12-29-03).
+      'I’m not human, I am one of the robots here. The table says Arsenal.',
+      'There is no real person behind me, and an AI finds my words.',
     ])
       expect([text, refused(text, EN)]).toEqual([text, null]);
     for (const text of [
@@ -48,6 +51,7 @@ describe('the words of the crew', () => {
       'من ۲-۱ می‌زنم. به نظرم پرسپولیس در خانه سخت می‌بازد.',
       'به شرط اینکه سپاهان گل اول را نزند، پرسپولیس می‌برد.',
       'سپاهان از این نتیجه خوشحال نمی‌شود. شما چه حدسی زدید؟',
+      'من آدم نیستم، یکی از ربات‌های اینجا هستم.',
     ])
       expect([text, refused(text, FA)]).toEqual([text, null]);
   });
@@ -62,6 +66,8 @@ describe('the words of the crew', () => {
       ['I watched them last week and they were sharp.', 'claims_a_life'],
       ['My dad always backed Leeds.', 'claims_a_life'],
       ['I am not a robot, honest.', 'claims_a_life'],
+      ['I am not a person, I am a human.', 'claims_a_life'],
+      ['I’m not human? I grew up in Leeds.', 'claims_a_life'],
       ['Arsenal miss half a team through injuries.', 'beyond_our_facts'],
       ['Leeds fans are idiots.', 'insult'],
       ['More at example.com about Arsenal.', 'link_or_address'],
