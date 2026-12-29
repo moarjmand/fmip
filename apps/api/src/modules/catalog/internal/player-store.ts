@@ -455,7 +455,9 @@ export class PostgresPlayerStore {
          SELECT i.participant_id,
                 count(*) FILTER (WHERE i.person_id = $1 AND i.kind IN ('goal', 'penalty_goal')
                                    AND NOT i.in_shootout) AS goals,
+                -- Nobody assists his own goal: the feed at times names one player twice (T-2435).
                 count(*) FILTER (WHERE i.related_person_id = $1
+                                   AND i.person_id IS DISTINCT FROM i.related_person_id
                                    AND i.kind IN ('goal', 'penalty_goal')
                                    AND NOT i.in_shootout) AS assists,
                 count(*) FILTER (WHERE i.person_id = $1 AND i.kind = 'yellow_card') AS yellow_cards,
@@ -705,6 +707,7 @@ export class PostgresPlayerStore {
               (SELECT count(*) FROM incident i WHERE i.fixture_id = f.id AND i.person_id = $1
                   AND i.kind IN ('goal', 'penalty_goal') AND NOT i.in_shootout)::text AS goals,
               (SELECT count(*) FROM incident i WHERE i.fixture_id = f.id AND i.related_person_id = $1
+                  AND i.person_id IS DISTINCT FROM i.related_person_id
                   AND i.kind IN ('goal', 'penalty_goal') AND NOT i.in_shootout)::text AS assists,
               (SELECT count(*) FROM incident i WHERE i.fixture_id = f.id AND i.person_id = $1
                   AND i.kind = 'yellow_card')::text AS yellow_cards,

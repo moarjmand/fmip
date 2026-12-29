@@ -471,13 +471,17 @@ export class PostgresStandingsStore {
           WHERE f.season_id = $1 AND ${MAIN_PHASE}
             AND i.kind IN ('goal', 'penalty_goal') AND NOT i.in_shootout
             AND i.related_person_id IS NOT NULL
+            -- Nobody assists his own goal: the feed at times names one player twice (T-2435).
+            AND i.person_id IS DISTINCT FROM i.related_person_id
           GROUP BY i.related_person_id, person_name, p.team_id, t.name
           ORDER BY count(*) DESC, person_name ASC`,
         [seasonId],
       ),
       this.pool.query<{ goals: string; assisted: string; updated_at: Date | null }>(
         `SELECT count(*)::text AS goals,
-                count(*) FILTER (WHERE i.related_person_id IS NOT NULL)::text AS assisted,
+                count(*) FILTER (WHERE i.related_person_id IS NOT NULL
+                                   AND i.person_id IS DISTINCT FROM i.related_person_id)::text
+                  AS assisted,
                 max(i.updated_at) AS updated_at
            FROM incident i
            JOIN fixture f ON f.id = i.fixture_id

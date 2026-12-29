@@ -11,7 +11,7 @@ import { formatNumber } from '@/i18n/format';
 import { attribute } from '@/i18n/messages';
 import { fetchAsk, fetchSearch } from '@/lib/api';
 import { pageLocale, say } from '@/lib/competition';
-import { storyHref } from '@/lib/news';
+import { storyHref, wordsDir } from '@/lib/news';
 import { readerTimeZone } from '@/lib/reader-time-zone';
 import {
   GROUP_VISIBILITY_KEY,
@@ -420,7 +420,7 @@ export default async function SearchPage({
                         href={storyHref(locale, story.story_id, story.language)}
                         className={RESULT_LINK}
                         lang={story.language}
-                        dir="auto"
+                        dir={wordsDir(story.language, story.headline)}
                       >
                         {story.headline}
                       </Link>

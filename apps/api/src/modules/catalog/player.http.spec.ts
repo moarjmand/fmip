@@ -5,6 +5,7 @@ import type { PlayerPage } from '@fmip/contracts';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DatabaseModule } from '../../database/database.module';
+import { PostgresStandingsStore } from '../standings/internal/standings-store';
 import { CatalogModule } from './catalog.module';
 
 // The player page against the real schema: a player with a closed spell and
@@ -242,6 +243,38 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('player page'
       await app.inject({ method: 'GET', url: `/players/${PROVIDER}` })
     ).json() as PlayerPage;
     expect(provider.record.data![0]).toMatchObject({ starts: 2, goals: 0, assists: 1 });
+  });
+
+  it('counts no assist for a goal the feed gives him twice (T-2435)', async () => {
+    const match = await fixture('2025-09-20T15:00:00Z', [1, 0]);
+    await pool.query(
+      `INSERT INTO lineup (participant_id, person_id, role, shirt_number, position)
+       VALUES ($1, $2, 'starter', 7, 'forward')`,
+      [match.alpha, PROVIDER],
+    );
+    await pool.query(
+      `INSERT INTO incident (fixture_id, participant_id, person_id, related_person_id, kind, minute, sequence)
+       VALUES ($1, $2, $3, $3, 'goal', 12, 1)`,
+      [match.id, match.alpha, PROVIDER],
+    );
+    const page = (
+      await app.inject({ method: 'GET', url: `/players/${PROVIDER}` })
+    ).json() as PlayerPage;
+    // One goal, and still only the assist of match one.
+    expect(page.record.data![0]).toMatchObject({ starts: 3, goals: 1, assists: 1 });
+    expect(page.recent_matches.data!.map((m) => [m.goals, m.assists])).toEqual([
+      [1, 0],
+      [0, 0],
+      [0, 1],
+    ]);
+    const season = await pool.query<{ season_id: string }>(
+      `SELECT season_id FROM fixture WHERE id = $1`,
+      [match.id],
+    );
+    const boards = await new PostgresStandingsStore(pool).assisters(season.rows[0]!.season_id);
+    expect(boards.rows.map((r) => [r.person.id, r.assists])).toEqual([[PROVIDER, 1]]);
+    expect([boards.goals, boards.assisted]).toEqual([2, 1]);
+    await pool.query(`DELETE FROM fixture WHERE id = $1`, [match.id]);
   });
 
   it('counts a match only its events prove, apart from the line-ups (T-2220, D-537)', async () => {
