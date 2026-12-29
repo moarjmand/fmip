@@ -268,11 +268,24 @@ const PERSIAN_OTHER_SPORT_HEADLINE = new RegExp(
     'کبدی ایران',
     'پاراآسیایی',
     'پارالمپیک',
-    'کشتی[‌ ]?(آزاد|فرنگی|گیر|گیران)',
+    // Not a scorer who celebrated "in the wrestlers' way" (T-2438).
+    '(?<!(به سبک|مثل|مانند|شبیه|همچون) )کشتی[‌ ]?(آزاد|فرنگی|گیر|گیران)',
     'فرنگی[‌ ]?کاران?',
     'آزادکاران?',
     'قهرمانی کشتی',
     'کشتی ایران',
+    // T-2438: the clubs' weightlifting and athletics leagues came filed to the
+    // football clubs ("... با صدرنشینی سپاهان اصفهان"), a player by his sport.
+    'وزنه[‌ ]?بردار(ی|ان)?',
+    // Not the running track around a football pitch.
+    '(?<!پیست )(پارا)?دوو[‌ ]?میدانی([‌ ]?کار(ان)?)?',
+    '(پارا)?شمشیر[‌ ]?باز(ی|ان)?',
+    // Not a footballer's family ("his volleyballer father").
+    '(?<!(پدر|مادر|برادر|خواهر|همسر) )(والیبالیست|بسکتبالیست|هندبالیست)([‌ ]?ها)?',
+    // Hockey by its bodies only: a television show joked of it to Esteghlal.
+    '(لیگ|لیگ برتر|فدراسیون|مسابقات|تیم ملی|فینال) هاکی',
+    // Not where football's own president or federation stands in them.
+    '(?<!(تاج|فوتبال).*)(انتخابات|مجمع|هیئت اجرایی|هیات اجرایی) کمیته ملی المپیک(?!.*(تاج|فوتبال))',
   ].join('|')})${END}`,
   'u',
 );

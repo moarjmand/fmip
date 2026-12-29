@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PROMPT_VERSION } from './internal/match-facts';
+import { FACTS_VERSION, PROMPT_VERSION } from './internal/match-facts';
 import { SYSTEM } from './summaries.service';
 
 /**
@@ -18,8 +18,8 @@ describe('the match summary prompt', () => {
     expect(SYSTEM).toContain('separate paragraphs with a blank line');
   });
 
-  it('is version 3, past the version the stored summaries were written under', () => {
-    expect(PROMPT_VERSION).toBe('match-summary@3');
-    expect(PROMPT_VERSION).not.toBe('match-summary@2');
+  it('is past every version whose texts were written from facts@1 (T-2437)', () => {
+    expect(FACTS_VERSION).toBe('facts@2');
+    expect(['match-summary@1', 'match-summary@2', 'match-summary@3']).not.toContain(PROMPT_VERSION);
   });
 });
