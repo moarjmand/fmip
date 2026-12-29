@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3597), grouped by folder, with one line on
+Every file in the repository (3598), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -337,7 +337,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/console/(open)/login`](#appswebsrcappconsoleopenlogin) — 1
 - [`apps/web/src/app/console/competitor-pages/[id]/pictures`](#appswebsrcappconsolecompetitor-pagesidpictures) — 1
 - [`apps/web/src/app/console/competitor-pictures/[id]`](#appswebsrcappconsolecompetitor-picturesid) — 1
-- [`apps/web/src/app/console/portraits`](#appswebsrcappconsoleportraits) — 16
+- [`apps/web/src/app/console/portraits`](#appswebsrcappconsoleportraits) — 17
 - [`apps/web/src/app/console/reminders-worker`](#appswebsrcappconsolereminders-worker) — 1
 - [`apps/web/src/app/console/request-images`](#appswebsrcappconsolerequest-images) — 1
 - [`apps/web/src/app/console/request-images/[requestId]`](#appswebsrcappconsolerequest-imagesrequestid) — 1
@@ -4011,6 +4011,7 @@ machine, `docs/18-handover.md`.
 | `chief-of-staff.svg` | Image asset. |
 | `code-reviewer.svg` | Image asset. |
 | `content-community.svg` | Image asset. |
+| `crew-watch.svg` | Image asset. |
 | `data-auditor.svg` | Image asset. |
 | `designer.svg` | Image asset. |
 | `growth-analyst.svg` | Image asset. |
