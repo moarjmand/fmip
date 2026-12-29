@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3592), grouped by folder, with one line on
+Every file in the repository (3597), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -22,10 +22,11 @@ machine, `docs/18-handover.md`.
 - [`.claude/agent-memory/qa-engineer`](#claudeagent-memoryqa-engineer) — 2
 - [`.claude/agent-memory/security`](#claudeagent-memorysecurity) — 3
 - [`.claude/agent-memory/seo-search`](#claudeagent-memoryseo-search) — 2
-- [`.claude/agents`](#claudeagents) — 16
+- [`.claude/agents`](#claudeagents) — 17
 - [`.claude/hooks`](#claudehooks) — 5
 - [`.claude/skills/business-advice`](#claudeskillsbusiness-advice) — 1
 - [`.claude/skills/content-watch`](#claudeskillscontent-watch) — 2
+- [`.claude/skills/crew-watch`](#claudeskillscrew-watch) — 3
 - [`.claude/skills/daily-brief`](#claudeskillsdaily-brief) — 2
 - [`.claude/skills/data-audit`](#claudeskillsdata-audit) — 5
 - [`.claude/skills/fmip-architecture`](#claudeskillsfmip-architecture) — 3
@@ -48,7 +49,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api`](#appsapi) — 6
 - [`apps/api/backtest`](#appsapibacktest) — 22
 - [`apps/api/scripts`](#appsapiscripts) — 3
-- [`apps/api/src`](#appsapisrc) — 20
+- [`apps/api/src`](#appsapisrc) — 21
 - [`apps/api/src/cli`](#appsapisrccli) — 16
 - [`apps/api/src/database`](#appsapisrcdatabase) — 15
 - [`apps/api/src/modules/activity`](#appsapisrcmodulesactivity) — 4
@@ -571,6 +572,7 @@ machine, `docs/18-handover.md`.
 | `chief-of-staff.md` | The FMIP / Stadiomind chief of staff and project manager - reads every team agent's findings and reports, the open pull requests, the task tables and the pending decisions, and writes the maintainer's one-page Persian b… |
 | `code-reviewer.md` | Reviews an FMIP / Stadiomind branch or pull request, with fresh eyes, against CLAUDE.md's non-negotiable rules and the project's known failure modes, runs the cheap checks that prove it, and returns APPROVE or CHANGES R… |
 | `content-community.md` | The FMIP / Stadiomind news editor and community moderator's assistant - watches the news feeds (fetches, failing or silent sources, image licences, football only), the moderation queue and sanctions, and the Persian tex… |
+| `crew-watch.md` | The voice of the FMIP / Stadiomind robot crew - reads the journal of the robots that use the site as members do, groups what they ran into (a refusal nobody expected, an answer that broke or came late, something written… |
 | `data-auditor.md` | Audits the correctness of FMIP / Stadiomind production data and the live site (scores after extra time, shoot-outs, league and conference tables, stage names, line-ups, duplicate entities, stale jobs, forecasts, the new… |
 | `designer.md` | The FMIP / Stadiomind product designer - draws a visible change on real data in the Stadiomind design system (desktop and phone, English and Persian, light and dark) before it is built, and reviews pages and release scr… |
 | `growth-analyst.md` | The FMIP / Stadiomind growth analyst - measures sign-up and retention funnels, weekly cohorts, follows, push and community-prediction activity from the site's own database with read-only SQL, says what is not measured (… |
@@ -590,7 +592,7 @@ machine, `docs/18-handover.md`.
 | `guard.cases.json` | JSON data or settings. |
 | `guard.mjs` | Compose options that take a value, so the value is not mistaken for the subcommand. |
 | `team-guard.cases.json` | JSON data or settings. |
-| `team-guard.mjs` | PreToolUse guard for the sixteen team agents only (T-1885, D-457 point 1). |
+| `team-guard.mjs` | PreToolUse guard for the team's agents only (T-1885, D-457 point 1). |
 | `test-guard.mjs` | Where a folder really lands, or the path itself where it does not exist. |
 
 ## .claude/skills/business-advice
@@ -605,6 +607,14 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `SKILL.md` | Content and community for FMIP / Stadiomind - the news feeds' health (fetches, failing or silent sources, image licences, football only), the moderation queue and sanctions, and the Persian text and right-to-left displa… |
 | `content-watch.sql` | The content and community agent's weekly read (T-1694, D-339), read-only through the data auditor's runner: bash .claude/skills/data-audit/run.sh .claude/skills/content-watch/content-watch.sql |
+
+## .claude/skills/crew-watch
+
+| File | What it is |
+|---|---|
+| `SKILL.md` | What the robot crew of FMIP / Stadiomind met on the site - the acts the site refused without a reason a member would understand, the answers that broke, came late or were not there on a second look, what no robot found… |
+| `crew-watch.sql` | The crew's watch (T-2467, D-658): what the robots met on the site in the last two days, read-only. |
+| `faults.mjs` | A known fault is called gone only when its route was used this often without it. |
 
 ## .claude/skills/daily-brief
 
@@ -804,6 +814,7 @@ machine, `docs/18-handover.md`.
 | `app.module.ts` | The remaining modules from `docs/02-architecture.md` are registered here as they are built. |
 | `backup-scripts.spec.ts` | The restore drill's readiness wait (T-2084). |
 | `crew-reads.spec.ts` | What the crew does, read (T-2442, D-658). |
+| `crew-watch.spec.ts` | The crew watch's queries and its matcher (T-2467, D-658) on a planted journal: `.claude/skills/crew-watch/crew-watch.sql` as it is, on the migrated schema, so a renamed column fails CI and not the morning's read; and `f… |
 | `crew-world.http.spec.ts` | The crew's world (T-2442, D-658). Six people follow, write, join, vote and save. Every route that says something about them is asked. Then three of the crew do everything a member can, more of it than the people did, an… |
 | `data-jobs-script.spec.ts` | scripts/data-jobs/data-job.sh (T-2123, D-517): the data jobs that ran only from the maintainer's PC, now on the server from systemd timers. |
 | `deploy-app-role.spec.ts` | deploy/app-role.sh (T-2270, D-563), run with the real bash against a stub `docker` that logs its arguments and the SQL it is given. |
