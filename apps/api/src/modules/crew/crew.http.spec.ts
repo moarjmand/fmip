@@ -445,6 +445,17 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('one of the c
     );
   });
 
+  it('ends an act whose beginning is ahead of the clock, set back meanwhile (T-2478)', async () => {
+    const id = await plan("now() - interval '5 minutes'");
+    expect((await journal.take())?.id).toBe(id);
+    await client.query(
+      "UPDATE crew_action SET started_at = now() + interval '3 seconds' WHERE id = $1",
+      [id],
+    );
+    await journal.finish(id, { status: 'skipped', reason: 'no_request' });
+    expect(await row(id)).toMatchObject({ status: 'skipped', reason: 'no_request' });
+  });
+
   describe('its turn, every ten minutes (T-2461)', () => {
     const planned = async (): Promise<{ n: number; first: Date; days: number }> =>
       (
