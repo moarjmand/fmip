@@ -145,11 +145,6 @@ export const directMessage: Doer = async (moment) => {
       skip = enough;
       continue;
     }
-    // It has opened the conversation, and its page says so to the other, as a member's would.
-    const route = 'POST /me/conversations/:id/read';
-    const read = await moment.ask({ route, params: { id }, body: { seq: room.page.latest_seq } });
-    if (read.status >= 300)
-      throw new CrewSawError(route, read, { conversation: id, ...aimed(who) });
     const facts = await factsOf(moment);
     if (facts === null) return { skip: 'no_match' };
     const said = await moment.say({
@@ -159,6 +154,11 @@ export const directMessage: Doer = async (moment) => {
       talk: talkOf(room),
     });
     if (!said.ok) return { skip: said.reason };
+    // It has read the conversation, and its page says so to the other, as a member's would.
+    const route = 'POST /me/conversations/:id/read';
+    const read = await moment.ask({ route, params: { id }, body: { seq: room.page.latest_seq } });
+    if (read.status >= 300)
+      throw new CrewSawError(route, read, { conversation: id, ...aimed(who) });
     return {
       target: { conversation: id, ...aimed(who), reply: 'yes' },
       act: {

@@ -9,6 +9,7 @@ import { GNEWS_SOURCE_ID } from './internal/gnews-store';
 import { NEWS_TRANSPORT } from './internal/news-transport';
 import { type GNewsConfig, GNewsIngestionService } from './gnews-ingestion.service';
 import { NewsModule } from './news.module';
+import { deleteNewsSources } from '../../testing/news-sources';
 
 /**
  * The GNews job against the real schema (T-1367, D-185), every answer
@@ -116,13 +117,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('gnews ingest
   });
 
   afterAll(async () => {
-    if (created.length > 0) {
-      // Publishers go with their aggregator (ON DELETE CASCADE), articles with them.
-      await pool.query(`DELETE FROM news_source WHERE id = ANY($1::uuid[])`, [created]);
-    }
-    await pool.query(
-      `DELETE FROM story WHERE NOT EXISTS (SELECT 1 FROM article a WHERE a.story_id = story.id)`,
-    );
+    // Publishers go with their aggregator (ON DELETE CASCADE), articles with them.
+    await deleteNewsSources(pool, created);
     await pool.end();
     await app.close();
   });

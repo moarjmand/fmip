@@ -603,8 +603,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('one of the c
       const waiting = async (
         doer: Doer,
         turn: (mine: CrewService) => boolean | Promise<boolean>,
+        waits = 60_000,
       ) => {
-        const mine = Object.assign(Object.create(crew) as CrewService, { looksUp: 1 });
+        const mine = Object.assign(Object.create(crew) as CrewService, { looksUp: 1, waits });
         const asked = vi
           .spyOn(app.get(CrewWriter), 'itsTurn')
           .mockImplementation(() => Promise.resolve(turn(mine)));
@@ -643,17 +644,24 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('one of the c
           times: 1,
         });
         await client.query("UPDATE crew_member SET acting = true WHERE name = 'spec'");
+        // Even where its turn comes in the same moment.
         const leaves = waits();
         const leave = (mine: CrewService): boolean => {
           mine.leaving();
-          return false;
+          return true;
         };
         expect(await waiting(leaves.doer, leave)).toMatchObject({
           status: 'skipped',
           reason: 'too_soon',
           times: 1,
         });
-        expect([stopped.began(), leaves.began()]).toEqual([1, 1]);
+        // And with nobody's word at all, after a while.
+        const forever = waits();
+        expect(await waiting(forever.doer, () => false, 40)).toMatchObject({
+          status: 'skipped',
+          reason: 'too_soon',
+        });
+        expect([stopped.began(), leaves.began(), forever.began()]).toEqual([1, 1, 1]);
       });
     });
 

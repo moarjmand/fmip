@@ -24,8 +24,6 @@ import { CrewWriter, NotYetError } from './internal/writer';
 const SALT = 'crew';
 /** A tick takes no new act after this long, so that the next one finds it done. */
 const TICK_MS = 8 * 60_000;
-/** How long one with something to say waits for its turn with the model. */
-const TURN_MS = 4 * 60_000;
 /** So many faults of its own end a tick: the next act would meet the same. */
 const FAULTS = 3;
 
@@ -52,7 +50,11 @@ export class CrewService {
     private readonly writer: CrewWriter,
   ) {}
 
-  /** How often one that waits its turn looks up, in milliseconds; a spec makes it short. */
+  /**
+   * How long one with something to say waits for its turn with the model, and how
+   * often it looks up meanwhile, in milliseconds; a spec makes both short.
+   */
+  waits = 4 * 60_000;
   looksUp = 5_000;
 
   private left = false;
@@ -183,7 +185,8 @@ export class CrewService {
    * this process ends the wait.
    */
   private async inTurn(taken: TakenAct, doer: Doer): Promise<ActEnd> {
-    const until = Date.now() + TURN_MS;
+    const until = Date.now() + this.waits;
+    const late: ActEnd = { status: 'skipped', reason: 'too_soon' };
     for (;;) {
       try {
         return await this.caller.as(taken, (ask) => this.do(taken, doer, ask));
@@ -191,10 +194,11 @@ export class CrewService {
         if (!(error instanceof NotYetError)) throw error;
       }
       do {
-        if (this.left || Date.now() >= until) return { status: 'skipped', reason: 'too_soon' };
+        if (this.left || Date.now() >= until) return late;
         await wait(this.looksUp);
         if (!(await this.journal.acts(taken.name))) throw new CrewStoppedError(taken.name);
       } while (!(await this.writer.itsTurn()));
+      if (this.left) return late;
     }
   }
 
