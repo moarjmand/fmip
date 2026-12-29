@@ -34,6 +34,7 @@ import type {
   UpdateGroupRequest,
 } from '@fmip/contracts';
 import type { FastifyRequest } from 'fastify';
+import { robotNotOpen } from '../../database/crew-contact';
 import { IdentityService, SESSION_COOKIE, parseCookies } from '../identity/identity.service';
 import { type GroupOutcome, GroupsService, directoryFilters } from './groups.service';
 
@@ -363,6 +364,8 @@ export class GroupsController {
           error: 'forbidden',
           message: outcome.message ?? 'This group does not let you invite.',
         } satisfies ApiError);
+      case 'robot_not_open':
+        throw robotNotOpen();
       case 'closed':
         // An administrator closed the group (T-1025); the page says why.
         throw new ConflictException({

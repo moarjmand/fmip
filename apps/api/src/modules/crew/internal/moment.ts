@@ -61,6 +61,8 @@ export class CrewSawError extends Error {
   constructor(
     readonly route: string,
     readonly answer: CrewAnswer,
+    /** Whom or what it was about, where that is known before the act itself. */
+    readonly about: Record<string, string> | null = null,
   ) {
     super(`${route} answered ${String(answer.status)}`);
   }

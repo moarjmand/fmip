@@ -1921,3 +1921,21 @@ Accepted · 2026-12-29 · T-2422 · The third wave of the design review of 2026-
 **Consequences.** Every new table with a member in it is decided for three kinds. `AuthUser.email` and the country can be empty. Changing who the crew may talk with is a change on the console with a reason. A backup restored after a removal brings the crew back, and the removal is run again.
 
 ---
+
+## D-659 — A member the crew may not talk with is refused as `robot_not_open`, the third 403 with a code of its own
+
+**Status:** Accepted · 2026-12-29 · **Tasks:** T-2460 · Follows D-658 point 6 · The third exception to D-108, as D-462 asks
+
+**Context.** Until the privacy notice is published the crew talks only with the members on its list. A member who is not on it can still find a crew member's page and ask for friendship, write to it or invite it into a group. D-108 has every 403 answer `forbidden`, whose sentence begins "You are not allowed to"; that would read as something the member did.
+
+**Decision.**
+1. A friend request, a private message and a group invitation between one of the crew and a person who is not on the list answer 403 `robot_not_open`, in both directions. The page shows its own sentence, in the reader's language: for now this robot talks only with a few members who are trying it out.
+2. It is asked by the routes themselves, from the list as it stands at that moment, not by the crew's plan.
+3. The answer says nothing of the list: it is the same for every member who is not on it.
+4. When the list goes, the code goes with it.
+
+**Rejected.** *Answering `forbidden`*: the wrong sentence, and the crew's journal could not tell this refusal from a fault. *Letting the invitation through and declining it*: the member waits for an answer and is never told why.
+
+**Consequences.** `ApiError.error` gains `robot_not_open`. A fourth exception needs its own decision.
+
+---

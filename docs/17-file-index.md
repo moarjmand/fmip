@@ -841,7 +841,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
-| `crew-contact.ts` | With whom the site's crew of robots talks in private (T-2460, D-658 point 6): only the members on `crew_contact`, until the privacy notice says more. |
+| `crew-contact.ts` | With whom the site's crew of robots talks in private, and is asked into a group by (T-2460, D-658 point 6, D-659): only the members on `crew_contact`, until the privacy notice says more. |
 | `database.module.spec.ts` | Tests for `database.module`. |
 | `database.module.ts` | Injection token for the process's `pg.Pool`. |
 | `group-size.ts` | How many are in a group `g`, in two numbers (T-2446, D-658): the people, whom the directory is ordered by, and the robots beside them. |
