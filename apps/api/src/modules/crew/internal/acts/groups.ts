@@ -16,10 +16,18 @@ import {
   type ScoreCard,
 } from '@fmip/contracts';
 import { type Doer, type Found, type Moment, shuffled } from '../moment';
-import { CREW_IN_A_GROUP, mayAnswer, mayJoinGroup, mayTouch, mayWriteInRoom } from '../rules';
+import {
+  CREW_IN_A_GROUP,
+  CREW_POLLS_OPEN,
+  CREW_ROOMS_A_DAY,
+  mayAnswer,
+  mayJoinGroup,
+  mayTouch,
+  mayWriteInRoom,
+} from '../rules';
 import { matchFacts, tableOf } from './facts';
 import { inItsOrder, matchesFrom } from './matches';
-import { me, message, MESSAGE, nameOfTeam, roomOf, talkOf, voicesOf } from './rooms';
+import { me, message, MESSAGE, nameOfTeam, otherTongue, roomOf, talkOf, voicesOf } from './rooms';
 
 /**
  * What the crew does in groups (T-2459, D-658). It opens a few of its own,
@@ -100,7 +108,10 @@ const accepting = ({ rules }: Group): AcceptGroupRulesRequest =>
 const isIn = async (moment: Moment, slug: string): Promise<boolean> =>
   (await mine(moment)).some((group) => group.slug === slug);
 
-/** Its answer to an invitation: yes to the crew and to people on the list, no to the others. */
+/**
+ * Its answer to an invitation: yes to people on the list, and to the crew where
+ * nobody is who has not agreed to talk with it; no to the others.
+ */
 async function answerInvite(moment: Moment): Promise<Found | null> {
   const { invites } = await moment.see<GroupInvitesResponse>({ route: 'GET /me/group-invites' });
   const [invite] = invites;
@@ -108,7 +119,9 @@ async function answerInvite(moment: Moment): Promise<Found | null> {
   const { group, invited_by } = invite;
   const by = (await moment.know([invited_by])).get(invited_by);
   const welcome =
-    by !== undefined && (by.crew || by.listed) && mayJoinGroup(counts(group)) === null;
+    by !== undefined &&
+    (by.crew ? (await moment.strangersIn(group.id)) === 0 : by.listed) &&
+    mayJoinGroup(counts(group)) === null;
   const params = { slug: group.slug };
   return {
     target: { group: group.id, answer: welcome ? 'yes' : 'no' },
@@ -166,6 +179,8 @@ const TO_A_PERSON = 0.25;
 export const inviteToGroup: Doer = async (moment) => {
   for await (const group of itsGroups(moment)) {
     if (!group.may_invite) continue;
+    // Somebody it may not speak with is inside: it brings nobody else in, robot or person.
+    if ((await moment.strangersIn(group.id)) > 0) continue;
     const inside = new Set((group.members ?? []).map((member) => member.username));
     // A group that people come into has at most three of the crew.
     const person = moment.roll() < TO_A_PERSON && group.robot_count <= CREW_IN_A_GROUP;
@@ -233,20 +248,24 @@ export const groupMessage: Doer = async (moment) => {
     ]);
     const room = await roomOf(moment, place!.id);
     const last = room.lines[0];
-    if (last?.author === me(moment)) {
+    if (room.all[0]?.author === me(moment)) {
       skip = 'its_turn_is_over';
       continue;
     }
     const no = mayWriteInRoom({
       people: group.member_count,
       newestFirst: voicesOf(room),
-      crewToday: room.lines.filter(
+      crewToday: room.all.filter(
         (line) => isCrewMember(line.author) && line.created_at.startsWith(today),
       ).length,
     });
     // What stands last is what it would be answering.
     const to = last === undefined ? undefined : room.known.get(last.author);
-    const refused = no ?? (to !== undefined && !to.crew ? mayAnswer(to) : null);
+    const refused =
+      no ??
+      (to !== undefined && !to.crew
+        ? (mayAnswer(to) ?? otherTongue(moment, last?.body ?? null))
+        : null);
     if (refused !== null) {
       skip = refused;
       continue;
@@ -273,8 +292,14 @@ export const groupMessage: Doer = async (moment) => {
   return { skip };
 };
 
+/** Whether what it writes of its own accord there is in the group's language, where the group has one. */
+const speaksThere = ({ persona }: Moment, { language }: Group): boolean =>
+  language === null || language === persona.language;
+
 export const openThread: Doer = async (moment) => {
   for await (const group of itsGroups(moment)) {
+    if ((await moment.done('open_thread', 'today', { group: group.id })) >= CREW_ROOMS_A_DAY)
+      continue;
     const has = new Set((await threadsOf(moment, group.slug)).map((thread) => thread.fixture?.id));
     const match = (await matchesOf(moment, group)).find((one) => !has.has(one.id));
     if (match === undefined) continue;
@@ -306,8 +331,12 @@ const HOURS_AHEAD = 2;
 
 export const createPoll: Doer = async (moment) => {
   for await (const group of itsGroups(moment)) {
+    if (!speaksThere(moment, group)) continue;
     const polls = await pollsOf(moment, group.slug);
-    if (polls.filter((poll) => poll.status === 'open').length >= MAX_OPEN_POLLS) continue;
+    const open = polls.filter((poll) => poll.status === 'open');
+    if (open.length >= MAX_OPEN_POLLS) continue;
+    if (open.filter((poll) => isCrewMember(poll.created_by ?? '')).length >= CREW_POLLS_OPEN)
+      continue;
     const asked = new Set(polls.map((poll) => poll.question));
     for (const match of await matchesOf(moment, group)) {
       const hours = Math.floor((Date.parse(match.kickoff_at) - moment.now.getTime()) / 3_600_000);

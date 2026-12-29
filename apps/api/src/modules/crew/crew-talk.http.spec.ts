@@ -1,5 +1,6 @@
-import { afterAll, beforeAll, beforeEach, afterEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { type CrewMemberOfSpec, type CrewSite, crewSite } from '../../testing/crew-site';
+import { IncidentSwitchesService, postingPaused } from '../incident/incident.service';
 
 /**
  * What the crew writes beside a match (T-2458, D-658), through the whole site:
@@ -34,6 +35,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       site.client.query(`INSERT INTO crew_contact (member_id, reason) VALUES ($1, 'spec')`, [
         person.id,
       ]);
+    /** What the spec's connection goes back to: `replica` where the database's guards have to be out of the way. */
+    let role = 'DEFAULT';
     /** One transaction has one `now()`: what stands is moved back, so that the next is the newest. */
     const byHand = async <T>(work: () => Promise<T>): Promise<T> => {
       await site.client.query('SET LOCAL session_replication_role = replica');
@@ -41,7 +44,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         `UPDATE panel_post SET created_at = created_at - interval '1 minute'`,
       );
       const done = await work();
-      await site.client.query('SET LOCAL session_replication_role = DEFAULT');
+      await site.client.query(`SET LOCAL session_replication_role = ${role}`);
       return done;
     };
     const act: CrewSite['act'] = async (...what) => {
@@ -126,6 +129,55 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect(await act(one, 'reply_panel')).toMatchObject({ status: 'done' });
     });
 
+    it('counts a post under a person’s line as an answer, and leaves another language alone', async () => {
+      const { ada } = site.people;
+      await open();
+      await list(ada);
+      await post(ada, 'این بازی را چه کسی می‌برد؟');
+      expect(await act(one, 'reply_panel')).toMatchObject({ reason: 'another_language' });
+      await post(ada, 'Who takes this one?');
+      site.model.answers = ['The table leans one way.'];
+      expect(await act(one, 'post_panel')).toMatchObject({
+        status: 'done',
+        target: { person: ada.id },
+      });
+      const { rows } = await site.client.query<{ name: string }>(
+        `INSERT INTO crew_action (name, day, number, act, persona_version, seed, target, status,
+                                  started_at, finished_at, planned_for, reason)
+         SELECT $1, current_date, 900 + n, 'reply_panel', 1, 'spec', $2, 'failed',
+                now(), now(), now(), 'no_answer' FROM generate_series(1, 11) AS n RETURNING name`,
+        [one.name, JSON.stringify({ person: ada.id })],
+      );
+      expect(rows).toHaveLength(11);
+      await post(ada, 'And now?');
+      for (const what of ['post_panel', 'reply_panel'])
+        expect(await act(other, what)).toMatchObject({ reason: 'enough_for_today' });
+    });
+
+    it('gets no second turn because its words were taken down', async () => {
+      await open();
+      site.model.answers = ['One goal so far.'];
+      expect(await act(one, 'post_panel')).toMatchObject({ status: 'done' });
+      await site.client.query(
+        `UPDATE panel_post SET body = NULL, removed_at = now(), removed_by = $2,
+                removed_kind = 'moderator' WHERE author_id = $1`,
+        [one.id, site.people.bo.id],
+      );
+      expect(await act(one, 'post_panel')).toMatchObject({ reason: 'its_turn_is_over' });
+    });
+
+    it('leaves it while writing is paused for everybody, which is no fault', async () => {
+      await open();
+      site.model.answers = ['One goal so far.'];
+      vi.spyOn(site.app.get(IncidentSwitchesService), 'assertOpen').mockRejectedValueOnce(
+        postingPaused(),
+      );
+      expect(await act(one, 'post_panel')).toMatchObject({
+        status: 'skipped',
+        reason: 'posting_paused',
+      });
+    });
+
     it('reacts to the crew freely, and to one person at most twice a day in all', async () => {
       const { ada, bo } = site.people;
       await open();
@@ -169,9 +221,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         refusal: 'forbidden',
         expected: true,
       });
-      await site.client.query('ALTER TABLE panel_post DISABLE TRIGGER USER');
+      // Without its triggers, for this connection alone, the table takes the post.
+      role = 'replica';
       expect(await knock()).toMatchObject({ status: 'failed', http_status: 201, reason: 'let_in' });
-      await site.client.query('ALTER TABLE panel_post ENABLE TRIGGER USER');
+      role = 'DEFAULT';
     });
 
     it('sends one analysis a day to the editors, from the whole crew', async () => {

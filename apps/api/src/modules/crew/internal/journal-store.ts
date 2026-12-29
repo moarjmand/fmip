@@ -65,6 +65,12 @@ const CUT_OFF = '15 minutes';
 const TOO_LATE = '2 hours';
 
 /**
+ * An act that counts: done, or perhaps done. The site may have finished what it
+ * did not answer in time, or what a restart cut off, so a ceiling counts both.
+ */
+const COUNTS = `(status = 'done' OR reason IN ('no_answer', 'cut_off'))`;
+
+/**
  * What the journal says an act was about, or made: ids, and short words of the
  * code's own. Anything else is refused, so no member's words can come to stand
  * in it (D-658 point 6). `q` alone is words: what it searched for, which are the
@@ -152,7 +158,7 @@ export class CrewJournalStore {
            SELECT count(*) FILTER (WHERE act = ANY ($2::text[]))::int AS touched,
                   count(*) FILTER (WHERE act = ANY ($3::text[]))::int AS answered
              FROM crew_action
-            WHERE target ->> 'person' = a.id::text AND status = 'done'
+            WHERE target ->> 'person' = a.id::text AND ${COUNTS}
               AND finished_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'
          ) today ON true
         WHERE a.username = ANY ($1::text[]) AND a.kind <> 'robot'`,
@@ -166,13 +172,17 @@ export class CrewJournalStore {
     );
   }
 
-  /** How often the whole crew has done an act; today begins at midnight UTC. */
-  async done(act: ActName, when: 'today' | 'ever'): Promise<number> {
+  /** How often the whole crew has done an act, or done it about the same; today begins at midnight UTC. */
+  async done(
+    act: ActName,
+    when: 'today' | 'ever',
+    about: Record<string, string> = {},
+  ): Promise<number> {
     const { rows } = await this.pool.query<{ done: number }>(
       `SELECT count(*)::int AS done FROM crew_action
-        WHERE act = $1 AND status = 'done'
+        WHERE act = $1 AND ${COUNTS} AND target @> $3::jsonb
           AND ($2 OR finished_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')`,
-      [act, when === 'ever'],
+      [act, when === 'ever', JSON.stringify(about)],
     );
     return rows[0]!.done;
   }
@@ -181,7 +191,7 @@ export class CrewJournalStore {
   async before(act: ActName, about: Record<string, string>): Promise<boolean> {
     const { rows } = await this.pool.query<{ was: boolean }>(
       `SELECT EXISTS (SELECT 1 FROM crew_action
-                       WHERE act = $1 AND status = 'done' AND target @> $2::jsonb) AS was`,
+                       WHERE act = $1 AND ${COUNTS} AND target @> $2::jsonb) AS was`,
       [act, JSON.stringify(about)],
     );
     return rows[0]!.was;
