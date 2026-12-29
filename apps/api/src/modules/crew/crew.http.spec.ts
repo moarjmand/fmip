@@ -29,15 +29,28 @@ import { IdentityModule } from '../identity/identity.module';
 import { IdentityService, SESSION_COOKIE, parseCookies } from '../identity/identity.service';
 import { SocialStore } from '../social/internal/social-store';
 import { CrewModule } from './crew.module';
-import { type CrewAct, CrewService } from './crew.service';
+import { CrewService } from './crew.service';
 import { urlOf } from './internal/caller';
 import { CrewJournalStore } from './internal/journal-store';
+import type { CrewAct, Doer, Moment } from './internal/moment';
 
 /**
  * Acting as a member from inside the server (T-2454, D-658): a session only
  * for the crew, a request like any member's, and what came of it written once.
  */
 const DATABASE_URL = process.env['DATABASE_URL'];
+
+const PERSONA = {
+  display_name: 'Agent Spec',
+  display_name_fa: 'ربات آزمون',
+  language: 'en',
+  lean: 'form',
+  mission: 'match_talk',
+  voice: 'Dry.',
+  teams: [],
+  competitions: [],
+  habits: { read: 3, predict: 3, talk: 3, social: 3, groups: 3 },
+};
 
 /** What the probe saw of the last request, and what it does at the next. */
 const seen: { cookie: string; scope: boolean; agent: string; user: unknown; body: unknown }[] = [];
@@ -147,9 +160,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('one of the c
       `INSERT INTO crew_member (name, user_id, acting) VALUES ('spec', $1, true)`,
       [userId],
     );
-    await client.query(
-      `INSERT INTO crew_persona (name, version, persona) VALUES ('spec', 1, '{"voice":"Dry."}')`,
-    );
+    await client.query(`INSERT INTO crew_persona (name, version, persona) VALUES ('spec', 1, $1)`, [
+      JSON.stringify(PERSONA),
+    ]);
   });
   afterEach(async () => {
     vi.restoreAllMocks();
@@ -160,8 +173,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('one of the c
   const plan = async (when = "now() - interval '1 minute'"): Promise<string> => {
     number += 1;
     const { rows } = await client.query<{ id: string }>(
-      `INSERT INTO crew_action (name, persona_version, day, number, planned_for, act, target, seed)
-       VALUES ('spec', 1, '2026-12-30', $1, ${when}, 'post_panel', '{"fixture":"f"}', 's')
+      `INSERT INTO crew_action (name, persona_version, day, number, planned_for, act, seed)
+       VALUES ('spec', 1, '2026-12-30', $1, ${when}, 'post_panel', 's')
        RETURNING id`,
       [number],
     );
@@ -178,14 +191,19 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('one of the c
         [userId],
       )
     ).rows[0]!;
-  const act = (id: string, over: Partial<CrewAct> = {}): CrewAct => ({
-    request: { route: 'PUT /crew-probe/:id', params: { id }, body: { body: 'One goal.' } },
-    expects: ['panel_closed'],
-    made: (body) => ({ post: (body as { post: { id: string } }).post.id }),
-    ...over,
-  });
+  const act =
+    (id: string, over: (moment: Moment) => Partial<CrewAct> = () => ({})): Doer =>
+    async (moment) => ({
+      target: { fixture: 'f' },
+      act: {
+        request: { route: 'PUT /crew-probe/:id', params: { id }, body: { body: 'One goal.' } },
+        expects: ['panel_closed'],
+        made: (body) => ({ post: (body as { post: { id: string } }).post.id }),
+        ...over(moment),
+      },
+    });
   /** Plans one, takes it and does it; the row it left. */
-  const done = async (what: CrewAct): Promise<Record<string, unknown>> => {
+  const done = async (what: Doer): Promise<Record<string, unknown>> => {
     const id = await plan();
     const taken = await journal.take();
     expect(taken).toMatchObject({ id, name: 'spec', user_id: userId, persona: { voice: 'Dry.' } });
@@ -243,17 +261,16 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('one of the c
 
   it('asks as a member does, in the request pool, and writes what came of it', async () => {
     const left = await done(
-      act('open', {
-        look: async (ask, made) => {
-          const again = await ask({ route: 'GET /crew-probe' });
-          return (again.body as { found: string }).found === made?.['post'];
-        },
-      }),
+      act('open', ({ see }) => ({
+        look: async (made) =>
+          (await see<{ found: string }>({ route: 'GET /crew-probe' })).found === made?.['post'],
+      })),
     );
     expect(left).toMatchObject({
       status: 'done',
       route: 'PUT /crew-probe/:id',
       http_status: 200,
+      target: { fixture: 'f' },
       made: { post: 'post-1' },
       seen: true,
       refusal: null,
@@ -307,13 +324,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('one of the c
     });
     // What the site wrote to the member is not kept: it may name somebody.
     expect(JSON.stringify(known)).not.toContain('Sara');
-    expect(await done(act('closed', { expects: [] }))).toMatchObject({
+    expect(await done(act('closed', () => ({ expects: [] })))).toMatchObject({
       status: 'refused',
       expected: false,
     });
-    const missing = await done(
-      act('x', { request: { route: 'GET /crew-nowhere' }, expects: ['panel_closed'] }),
-    );
+    const missing = await done(act('x', () => ({ request: { route: 'GET /crew-nowhere' } })));
     expect(missing).toMatchObject({ status: 'refused', http_status: 404, expected: false });
   });
 
@@ -328,7 +343,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('one of the c
     vi.spyOn(process.stdout, 'write').mockReturnValue(true);
     vi.spyOn(process.stderr, 'write').mockReturnValue(true);
     await expect(
-      crew.perform(taken!, act('open', { request: { route: 'PUT /crew-probe/:id' } })),
+      crew.perform(
+        taken!,
+        act('open', () => ({ request: { route: 'PUT /crew-probe/:id' } })),
+      ),
     ).rejects.toThrow('without its id');
     expect(await row(id)).toMatchObject({ status: 'failed', reason: 'own_fault' });
     expect(await sessions()).toMatchObject({ open: 0 });
@@ -354,12 +372,46 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('one of the c
     stop = halt;
     await crew.perform(
       next!,
-      act('open', {
-        look: async (ask) => (await ask({ route: 'GET /crew-probe' })).status === 200,
-      }),
+      act('open', ({ see }) => ({
+        look: async () => (await see({ route: 'GET /crew-probe' })) !== null,
+      })),
     );
     expect(seen).toHaveLength(1);
     expect(await row(next!.id)).toMatchObject({ status: 'done', seen: null });
+  });
+
+  it('writes down what it could not see before the act, and what it has nothing to do with', async () => {
+    const blind: Doer = async ({ see }) => {
+      await see({ route: 'GET /crew-nowhere' });
+      return { skip: 'never' };
+    };
+    expect(await done(blind)).toMatchObject({
+      status: 'refused',
+      route: 'GET /crew-nowhere',
+      http_status: 404,
+      expected: false,
+      target: {},
+    });
+    expect(await done(async () => ({ skip: 'no_match' }))).toMatchObject({
+      status: 'skipped',
+      reason: 'no_match',
+      http_status: null,
+    });
+  });
+
+  it('ends what a restart cut off, and what is long past its hour', async () => {
+    const cut = await plan();
+    await client.query(
+      `UPDATE crew_action SET status = 'running', started_at = now() - interval '16 minutes'
+        WHERE id = $1`,
+      [cut],
+    );
+    const late = await plan("now() - interval '3 hours'");
+    const due = await plan();
+    expect(await journal.close()).toBe(2);
+    expect(await row(cut)).toMatchObject({ status: 'failed', reason: 'cut_off' });
+    expect(await row(late)).toMatchObject({ status: 'skipped', reason: 'too_late' });
+    expect(await row(due)).toMatchObject({ status: 'planned' });
   });
 
   it('takes what is due, the oldest first, each once', async () => {

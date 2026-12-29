@@ -1,9 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { DOERS } from './internal/acts';
 import {
   type Ask,
   type CrewAnswer,
   CrewCaller,
-  type CrewRequest,
   CrewStoppedError,
   CrewUnansweredError,
 } from './internal/caller';
@@ -13,23 +13,16 @@ import {
   type CrewWords,
   type TakenAct,
 } from './internal/journal-store';
-
-/** One thing a member does: what it asks, and what it makes of the answer. */
-export interface CrewAct {
-  request: CrewRequest;
-  /** The refusals it may meet and knows of, by the site's own word for each. */
-  expects: readonly string[];
-  /** The ids of what it made, from the answer. */
-  made?: (body: unknown) => Record<string, string>;
-  /** Looks for it again as any member would; whether it is there. */
-  look?: (ask: Ask, made: Record<string, string> | null) => Promise<boolean>;
-  words?: CrewWords;
-}
+import { type CrewAct, CrewSawError, type Doer, type Moment } from './internal/moment';
+import { readPersona } from './internal/persona';
+import { type ActName, dice } from './internal/plan';
+import { CrewWriter } from './internal/writer';
 
 /**
  * The crew (D-658): twenty accounts without a person that use the site as its
  * members do, through its own routes, one act at a time, each act in a journal
- * with what came of it (T-2454). What they do and say is not decided here.
+ * with what came of it (T-2454). What they do is planned (`internal/plan.ts`),
+ * how each act is done is in `internal/acts/`.
  */
 @Injectable()
 export class CrewService {
@@ -38,6 +31,7 @@ export class CrewService {
   constructor(
     private readonly journal: CrewJournalStore,
     private readonly caller: CrewCaller,
+    private readonly writer: CrewWriter,
   ) {}
 
   /**
@@ -45,73 +39,83 @@ export class CrewService {
    * fault of the site are ends like any other: they are what the crew is there
    * to find. Only a fault of its own is thrown, after it is written down.
    */
-  async perform(taken: TakenAct, act: CrewAct): Promise<ActEnd> {
-    let end: ActEnd;
-    let broken: unknown;
+  async perform(taken: TakenAct, doer = DOERS[taken.act as ActName]): Promise<ActEnd> {
+    if (doer === undefined) return this.end(taken, { status: 'skipped', reason: 'not_built_yet' });
     try {
-      end = await this.caller.as(taken, (ask) => this.do(ask, act));
+      return await this.end(taken, await this.caller.as(taken, (ask) => this.do(taken, doer, ask)));
     } catch (error) {
-      if (error instanceof CrewStoppedError) end = { status: 'skipped', reason: 'stopped' };
-      else {
-        const late = error instanceof CrewUnansweredError;
-        end = {
-          status: 'failed',
-          route: act.request.route,
-          http_status: null,
-          took_ms: null,
-          refusal: null,
-          reason: late ? 'no_answer' : 'own_fault',
-        };
-        if (!late) broken = error;
-      }
-    }
-    await this.journal.finish(taken.id, {
-      ...end,
-      ...(act.words === undefined ? {} : { words: act.words }),
-    });
-    if (broken !== undefined) {
+      if (error instanceof CrewStoppedError)
+        return this.end(taken, { status: 'skipped', reason: 'stopped' });
+      if (error instanceof CrewSawError)
+        return this.end(taken, ended(error.route, error.answer, []));
+      const route = error instanceof CrewUnansweredError ? error.route : null;
+      const nothing = { route, http_status: null, took_ms: null, refusal: null };
+      if (route !== null)
+        return this.end(taken, { status: 'failed', ...nothing, reason: 'no_answer' });
+      await this.end(taken, { status: 'failed', ...nothing, reason: 'own_fault' });
       this.log.error('an act of the crew broke', {
         event: 'crew.act_broke',
         act: taken.act,
         id: taken.id,
-        error: broken instanceof Error ? broken.message : String(broken),
+        error: error instanceof Error ? error.message : String(error),
       });
-      throw broken;
+      throw error;
     }
+  }
+
+  private async end(taken: TakenAct, end: ActEnd): Promise<ActEnd> {
+    await this.journal.finish(taken.id, end);
     return end;
   }
 
-  private async do(ask: Ask, act: CrewAct): Promise<ActEnd> {
+  private async do(taken: TakenAct, doer: Doer, ask: Ask): Promise<ActEnd> {
+    const found = await doer(this.moment(taken, ask));
+    if ('skip' in found) return { status: 'skipped', reason: found.skip };
+    if (Object.keys(found.target).length > 0) await this.journal.aim(taken.id, found.target);
+    const { act } = found;
     const answer = await ask(act.request);
-    const asked = {
+    const words: { words?: CrewWords } = act.words === undefined ? {} : { words: act.words };
+    if (answer.status < 200 || answer.status > 299)
+      return { ...ended(act.request.route, answer, act.expects ?? []), ...words };
+    if (act.shut === true) return letIn(act.request.route, answer);
+    const made = act.made?.(answer.body) ?? null;
+    return {
+      status: 'done',
       route: act.request.route,
       http_status: answer.status,
       took_ms: answer.took_ms,
+      made,
+      seen: await this.look(act, made),
+      ...words,
     };
-    if (answer.status >= 200 && answer.status < 300) {
-      const made = act.made?.(answer.body) ?? null;
-      return { status: 'done', ...asked, made, seen: await this.look(ask, act, made) };
-    }
-    const refusal = refusalOf(answer);
-    if (answer.status >= 400 && answer.status < 500)
-      return {
-        status: 'refused',
-        ...asked,
-        refusal,
-        expected: refusal !== null && act.expects.includes(refusal),
-      };
-    return { status: 'failed', ...asked, refusal, reason: 'site_fault' };
+  }
+
+  private moment(taken: TakenAct, ask: Ask): Moment {
+    const persona = readPersona(taken.name, taken.persona);
+    return {
+      name: taken.name,
+      user_id: taken.user_id,
+      persona,
+      now: new Date(),
+      roll: dice(taken.seed),
+      ask,
+      see: async <T>(request: Parameters<Ask>[0]): Promise<T> => {
+        const answer = await ask(request);
+        if (answer.status !== 200) throw new CrewSawError(request.route, answer);
+        return answer.body as T;
+      },
+      others: () => this.journal.others(taken.name),
+      know: (usernames) => this.journal.know(usernames),
+      doneToday: (act) => this.journal.doneToday(act),
+      say: (what) => this.writer.write({ ...what, name: taken.name, persona }),
+    };
   }
 
   /** The second look; null when there is none, or when it could not be made. */
-  private async look(
-    ask: Ask,
-    act: CrewAct,
-    made: Record<string, string> | null,
-  ): Promise<boolean | null> {
+  private async look(act: CrewAct, made: Record<string, string> | null): Promise<boolean | null> {
     if (act.look === undefined) return null;
     try {
-      return await act.look(ask, made);
+      return await act.look(made);
     } catch (error) {
       // What it did stands either way: stopped in between, not answered, or a fault of ours.
       if (!(error instanceof CrewStoppedError || error instanceof CrewUnansweredError))
@@ -124,6 +128,29 @@ export class CrewService {
     }
   }
 }
+
+/** The end of an act the site did not do. */
+function ended(route: string, answer: CrewAnswer, expects: readonly string[]): ActEnd {
+  const refusal = refusalOf(answer);
+  const asked = { route, http_status: answer.status, took_ms: answer.took_ms, refusal };
+  return answer.status >= 400 && answer.status < 500
+    ? {
+        status: 'refused',
+        ...asked,
+        expected: refusal !== null && expects.includes(refusal),
+      }
+    : { status: 'failed', ...asked, reason: 'site_fault' };
+}
+
+/** A door that had to be shut and was not. */
+const letIn = (route: string, { status, took_ms }: CrewAnswer): ActEnd => ({
+  status: 'failed',
+  route,
+  http_status: status,
+  took_ms,
+  refusal: null,
+  reason: 'let_in',
+});
 
 /** The site's own word for why (`ApiError.error`), and nothing else of what it wrote. */
 export function refusalOf({ body }: CrewAnswer): string | null {

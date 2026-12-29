@@ -1,0 +1,37 @@
+import type { Doer } from '../moment';
+import type { ActName } from '../plan';
+import { editProfile, follow, followMember, saveStory } from './follow';
+import { changePrediction, predict } from './predict';
+import {
+  readHome,
+  readMatch,
+  readNotifications,
+  readPlayer,
+  readStory,
+  readTable,
+  readTeam,
+  search,
+} from './read';
+import { postPanel, reactPanel, replyPanel, writeAnalysis } from './talk';
+
+/** How each act is done. One that is not here yet is skipped, and the journal says so. */
+export const DOERS: Partial<Record<ActName, Doer>> = {
+  read_home: readHome,
+  read_match: readMatch,
+  read_story: readStory,
+  read_table: readTable,
+  read_team: readTeam,
+  read_player: readPlayer,
+  read_notifications: readNotifications,
+  search,
+  follow,
+  follow_member: followMember,
+  save_story: saveStory,
+  edit_profile: editProfile,
+  predict,
+  change_prediction: changePrediction,
+  post_panel: postPanel,
+  reply_panel: replyPanel,
+  react_panel: reactPanel,
+  write_analysis: writeAnalysis,
+};
