@@ -4436,6 +4436,31 @@
     "text": "",
     "status": "untranslated"
   },
+  "leagueOrder.title": {
+    "source": "Order of leagues",
+    "text": "",
+    "status": "untranslated"
+  },
+  "leagueOrder.intro": {
+    "source": "Move a league up or down, and the matches page keeps your order. Favourites stay pinned above it.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "leagueOrder.up": {
+    "source": "Move {name} up",
+    "text": "",
+    "status": "untranslated"
+  },
+  "leagueOrder.down": {
+    "source": "Move {name} down",
+    "text": "",
+    "status": "untranslated"
+  },
+  "leagueOrder.reset": {
+    "source": "Back to the site's order",
+    "text": "",
+    "status": "untranslated"
+  },
   "notificationsPage.title": {
     "source": "Notifications",
     "text": "",

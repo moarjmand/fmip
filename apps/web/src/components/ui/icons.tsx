@@ -19,6 +19,8 @@ export type IconName =
   | 'dash'
   | 'clock'
   | 'forward'
+  | 'up'
+  | 'down'
   | 'external'
   | 'model'
   | 'founder'
@@ -60,6 +62,8 @@ const PATHS: Record<IconName, ReactNode> = {
     </>
   ),
   forward: <path d="m9.5 6 6 6-6 6" />,
+  up: <path d="m6 14.5 6-6 6 6" />,
+  down: <path d="m6 9.5 6 6 6-6" />,
   external: (
     <>
       <path d="M14 4h6v6M20 4l-9 9" />

@@ -5386,6 +5386,36 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "leagueOrder.title": {
+    "source": "Order of leagues",
+    "text": "ترتیب لیگ‌ها",
+    "status": "translated",
+    "note": "Written by the agent (T-2424); not yet reviewed by a translator."
+  },
+  "leagueOrder.intro": {
+    "source": "Move a league up or down, and the matches page keeps your order. Favourites stay pinned above it.",
+    "text": "لیگی را بالا یا پایین ببرید تا صفحه‌ی بازی‌ها همین ترتیب را نگه دارد. محبوب‌ها همچنان بالای آن سنجاق می‌مانند.",
+    "status": "translated",
+    "note": "Written by the agent (T-2424); not yet reviewed by a translator."
+  },
+  "leagueOrder.up": {
+    "source": "Move {name} up",
+    "text": "بالا بردن {name}",
+    "status": "translated",
+    "note": "Written by the agent (T-2424); not yet reviewed by a translator."
+  },
+  "leagueOrder.down": {
+    "source": "Move {name} down",
+    "text": "پایین بردن {name}",
+    "status": "translated",
+    "note": "Written by the agent (T-2424); not yet reviewed by a translator."
+  },
+  "leagueOrder.reset": {
+    "source": "Back to the site's order",
+    "text": "بازگشت به ترتیب سایت",
+    "status": "translated",
+    "note": "Written by the agent (T-2424); not yet reviewed by a translator."
+  },
   "notificationsPage.title": {
     "source": "Notifications",
     "text": "اعلان‌ها",
