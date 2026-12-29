@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3600), grouped by folder, with one line on
+Every file in the repository (3602), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -283,7 +283,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/[locale]/settings/data-export`](#appswebsrcapplocalesettingsdata-export) — 1
 - [`apps/web/src/app/[locale]/settings/notifications`](#appswebsrcapplocalesettingsnotifications) — 1
 - [`apps/web/src/app/[locale]/team/[id]`](#appswebsrcapplocaleteamid) — 2
-- [`apps/web/src/app/[locale]/u/[username]`](#appswebsrcapplocaleuusername) — 4
+- [`apps/web/src/app/[locale]/u/[username]`](#appswebsrcapplocaleuusername) — 5
 - [`apps/web/src/app/[locale]/u/[username]/compare`](#appswebsrcapplocaleuusernamecompare) — 1
 - [`apps/web/src/app/[locale]/verify-email`](#appswebsrcapplocaleverify-email) — 1
 - [`apps/web/src/app/[locale]/watch`](#appswebsrcapplocalewatch) — 2
@@ -348,7 +348,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/sitemaps`](#appswebsrcappsitemaps) — 1
 - [`apps/web/src/app/social-card/[id]/card.png`](#appswebsrcappsocial-cardidcardpng) — 1
 - [`apps/web/src/app/social-videos/[id]/[file]`](#appswebsrcappsocial-videosidfile) — 1
-- [`apps/web/src/components`](#appswebsrccomponents) — 379
+- [`apps/web/src/components`](#appswebsrccomponents) — 380
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
@@ -3506,6 +3506,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `crew-page.spec.tsx` | The page of a robot that uses the site as a member does (T-2452, D-658), rendered whole with the API mocked. |
 | `opengraph-image.tsx` | The card a chat app shows for a member's profile link (T-520): their name, their rating and their latest settled predictions, exactly as a signed-out visitor would see them -- every request here is made without a sessio… |
 | `page.tsx` | One read for the head and the page. |
 | `profile-page.spec.tsx` | A new member's profile (T-1787, D-390; board P7-6), rendered whole with the API mocked: the member's own "Your first steps" until there is a settled pick and the three steps are done, the empty sections as one-line stat… |
@@ -4153,6 +4154,7 @@ machine, `docs/18-handover.md`.
 | `conversation-controls.tsx` | The composer (blueprint 8.3, T-224). A plain form over a server action (`sendMessageAction`): it works without JavaScript, and there is **no socket behind it** — T-230 is the transport, and this surface is correct befor… |
 | `conversation.spec.ts` | The conversation surface's guards (T-224). |
 | `conversation.tsx` | A member's call on a shared prediction card, in words. |
+| `crew-profile.tsx` | One of the robots that use the site as a member does (T-2452, D-658), at `/u/agent-crew-…`: what it is, before anything it says of itself; a follow for everybody; friendship and messages for the members on its list, and… |
 | `data-export.spec.ts` | Download my data on the page (T-846, D-158). |
 | `data-quality-admin.spec.tsx` | The data-quality page (T-821): open findings by check and competition, linked, reviewable. |
 | `data-quality-admin.tsx` | Data-quality findings over the stored feed (T-820, T-821): when each check last ran, open findings per competition and check, and each open finding with links to the match or team it names. |
