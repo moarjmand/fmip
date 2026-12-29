@@ -9,6 +9,7 @@ import type {
 import type { PoolClient } from 'pg';
 import {
   CrewRemovalService,
+  RemovalBusyError,
   type RemovalCheck,
   type RemovalPreview,
   type RemovalStart,
@@ -102,22 +103,29 @@ export class CrewDeskService {
     return this.store.startWithin(client, which, by, seen);
   }
 
+  personOf(username: string): Promise<string | null> {
+    return this.store.personOf(username);
+  }
+
   contactWithin(
     client: PoolClient,
-    username: string,
+    member: string,
     listed: boolean,
     by: By,
   ): Promise<ContactChange> {
-    return this.store.contactWithin(client, username, listed, by);
+    return this.store.contactWithin(client, member, listed, by);
   }
 
   /** What a removal would take, for a page: with the names of whom a group is handed to. Null when there is nobody, or one runs. */
   async removalPreview(
     scope: RemovalPreview['scope'],
     names: readonly string[] | null,
-  ): Promise<ConsoleCrewRemovalPreview | null> {
-    const preview = await this.removal.preview(scope, names);
-    if (preview === null) return null;
+  ): Promise<ConsoleCrewRemovalPreview | 'busy' | null> {
+    const preview = await this.removal.preview(scope, names).catch((error: unknown) => {
+      if (error instanceof RemovalBusyError) return 'busy' as const;
+      throw error;
+    });
+    if (preview === null || preview === 'busy') return preview;
     const heirs = await this.store.usernames(
       preview.groups.flatMap(({ heir }) => (heir === null ? [] : [heir])),
     );

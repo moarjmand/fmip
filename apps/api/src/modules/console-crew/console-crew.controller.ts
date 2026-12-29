@@ -45,7 +45,8 @@ const NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const NAME_MAX = 40;
 /** An act of the plan, or a member's name: compared, never put into words. */
 const ACT = /^[a-z]+(?:_[a-z]+)*$/;
-const USERNAME_MAX = 60;
+/** As a person's is made (`identity`); no other is anybody's. */
+const USERNAME = /^[a-z0-9_]{3,20}$/i;
 /** Far more than there are. */
 const NAMES_MAX = 100;
 
@@ -72,9 +73,9 @@ export class ConsoleCrewController {
     @Query() query: Record<string, unknown>,
     @Req() request: FastifyRequest,
   ): Promise<ConsoleCrewActsResponse> {
-    await consolePerson(this.sessions, request);
+    const by = await consolePerson(this.sessions, request);
     const { name, act, outcome, said, page } = query;
-    return this.crew.acts({
+    return this.crew.acts(by, {
       name: name === undefined ? null : nameOf(name),
       act: act === undefined ? null : actOf(act),
       outcome: outcome === undefined ? null : oneOf('outcome', CONSOLE_CREW_OUTCOMES, outcome),
@@ -195,7 +196,7 @@ export class ConsoleCrewController {
   ): Promise<ConsoleCrewContactChangedResponse> {
     const by = await consolePerson(this.sessions, request);
     const reason = checked(checkReason(body));
-    if (username.length > USERNAME_MAX) throw nobody();
+    if (!USERNAME.test(username)) throw nobody();
     return answer(reply, await this.crew.contact(by, username, listed, reason));
   }
 }

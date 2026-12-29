@@ -92,11 +92,20 @@ function forgiving(client: PoolClient): Pool {
 
 const NAMES = ['ada', 'bo', 'cyd', 'dan', 'eve', 'fay'] as const;
 
-export async function crewSite(databaseUrl: string): Promise<CrewSite> {
+/**
+ * `removals`: this file starts removals of the crew. One runs at a time on a
+ * database, so files that do so take turns, this one to the end of its transaction.
+ */
+export async function crewSite(
+  databaseUrl: string,
+  { removals = false }: { removals?: boolean } = {},
+): Promise<CrewSite> {
   const run = `${Date.now().toString(36)}${process.pid.toString(36)}`.slice(-7);
   const real = new Pool({ connectionString: databaseUrl, max: 1 });
   const client = await real.connect();
   await client.query('BEGIN');
+  if (removals)
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('specs that remove the crew'))");
   const ids = async (sql: string, values: unknown[] = []): Promise<string[]> =>
     (await client.query<{ id: string }>(sql, values)).rows.map((row) => row.id);
 
