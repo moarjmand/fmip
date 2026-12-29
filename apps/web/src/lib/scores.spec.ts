@@ -150,6 +150,13 @@ describe('card labels', () => {
     expect(
       statusLabel(card({ status: 'live', minute: 67, freshness: 'stale' }), 'en', 'UTC', 0),
     ).toBe('Behind');
+    // At the interval the feed's minute stands at 45: the list says so (T-2435)...
+    const interval = card({ status: 'live', minute: 45, at_half_time: true });
+    expect(statusLabel(interval, 'en', 'UTC')).toBe('HT');
+    expect(statusLabel(interval, 'fa', 'UTC', undefined, scoresWords('fa').m)).toBe('بین دو نیمه');
+    // ...but not once nothing has been heard of the match (rule 4), nor of one not live.
+    expect(statusLabel({ ...interval, freshness: 'stale' }, 'en', 'UTC', 0)).toBe('Behind');
+    expect(statusLabel(card({ status: 'finished', at_half_time: false }), 'en', 'UTC')).toBe('FT');
     expect(statusLabel(card({ status: 'finished' }), 'en', 'UTC')).toBe('FT');
     expect(
       statusLabel(

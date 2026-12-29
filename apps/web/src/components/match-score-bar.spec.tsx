@@ -135,6 +135,8 @@ describe('the compact score bar (T-1742)', () => {
     expect(text(bar(centre({ minute: 45, at_half_time: true })))).toBe(
       'Palmeiras 2–0 Remo Live · HT',
     );
+    // In Persian the interval, not the first half (T-2435).
+    expect(text(bar(centre({ minute: 45, at_half_time: true }), 'fa'))).toContain('بین دو نیمه');
   });
 
   it('finished: the result and the status word, a shoot-out beside it', () => {

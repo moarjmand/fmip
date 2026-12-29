@@ -1685,6 +1685,7 @@
   "status.afterExtraTime": "AET",
   "status.penalties": "Pens",
   "status.halfTime": "HT",
+  "status.interval": "HT",
   "status.regularTime": "90′",
   "status.onPitch": "On the pitch",
   "status.aggregate": "Agg",

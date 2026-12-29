@@ -373,7 +373,9 @@ export class PostgresMatchCentreStore {
               ? 'home'
               : 'away',
         player: ref(r.person_id, r.person_name),
-        related_player: ref(r.related_id, r.related_name),
+        // The feed at times names one player twice: nobody assists his own goal
+        // or comes on for himself, so the second name is left out (T-2435).
+        related_player: r.related_id === r.person_id ? null : ref(r.related_id, r.related_name),
         // The provider's text in a row stored before T-1378 is mapped to our
         // words here and never passed on (rule 2, D-196); our code maps to itself.
         detail: incidentDetail(r.kind, r.detail),

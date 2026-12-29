@@ -276,6 +276,12 @@ export interface ScoreCard {
   /** Live display minute; `null` unless live. */
   minute: number | null;
   /**
+   * The live match is at the half-time interval, as the feed last said
+   * (T-1551, T-2435); `false` for every match that is not live. Optional: a
+   * builder that does not read it says nothing.
+   */
+  at_half_time?: boolean;
+  /**
    * The database has held this match in play or over (`fixture.first_live_at`
    * set, T-2026, D-493): predictions on it are locked whatever its kick-off
    * and status read now (T-2043, sec-2026-12-06-01). Optional: a builder that

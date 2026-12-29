@@ -84,6 +84,7 @@ const STATUS_KEYS: readonly StatusKey[] = [
   'status.cancelled',
   'status.abandoned',
   'status.awarded',
+  'status.interval',
   'status.awaitingUpdate',
 ];
 

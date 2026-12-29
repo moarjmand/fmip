@@ -310,3 +310,20 @@ export function recentAge(publishedAt: string, now: Date): number | null {
   if (Number.isNaN(age) || age >= RECENT_MS) return null;
   return Math.max(0, age);
 }
+
+/** Languages written from the right, by primary subtag: those a source of ours could write in. */
+const FROM_THE_RIGHT = new Set(['ar', 'ckb', 'fa', 'he', 'ps', 'ur']);
+
+/**
+ * The direction a publisher's words are laid out in (T-2435). `dir="auto"`
+ * asks the first strong letter, so a Persian headline that opens with "AFC"
+ * was laid out from the left with its words in the wrong order. The story's
+ * own language says it where that language is written from the right and the
+ * text has such letters; every other text still answers for itself.
+ */
+export function wordsDir(language: string | null | undefined, text: string): 'rtl' | 'auto' {
+  const primary = language?.toLowerCase().split('-')[0] ?? '';
+  return FROM_THE_RIGHT.has(primary) && /[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(text)
+    ? 'rtl'
+    : 'auto';
+}

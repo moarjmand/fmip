@@ -8,7 +8,7 @@ import { NewsVisual, type NewsVisualSize } from '@/components/news-visual';
 import { Translated } from '@/components/translated';
 import { cx } from '@/components/ui/cx';
 import { inlineTargetClasses } from '@/components/ui';
-import { VERSION_STATUS_KEY, storyHref, versionStatus } from '@/lib/news';
+import { VERSION_STATUS_KEY, storyHref, versionStatus, wordsDir } from '@/lib/news';
 
 /**
  * The home page's news (blueprint 2.3 and 3; T-1613, D-284): the newest
@@ -129,7 +129,7 @@ function HomeStory({
         <StoryKicker card={card} locale={locale} />
         {/* The direction is the heading's alone, as on the news page (T-2297). */}
         <h3
-          dir="auto"
+          dir={wordsDir(card.language, card.headline)}
           className={cx(
             // The interface face, as on the news page (T-1805, D-403).
             lead && 'text-[1.375rem] leading-tight font-bold sm:text-display-1',
@@ -150,7 +150,7 @@ function HomeStory({
           <p
             className="line-clamp-3 text-muted"
             lang={card.language}
-            dir="auto"
+            dir={wordsDir(card.language, card.summary)}
             data-testid="home-story-summary"
           >
             {card.summary}

@@ -314,10 +314,12 @@ export type StatusKey =
   | 'status.cancelled'
   | 'status.abandoned'
   | 'status.awarded'
+  | 'status.interval'
   | 'status.awaitingUpdate';
 
 const ENGLISH_STATUS: Record<StatusKey, string> = {
   'status.awaitingUpdate': 'Awaiting update',
+  'status.interval': 'HT',
   'status.live': 'Live',
   'status.behind': 'Behind',
   'status.fullTime': 'FT',
@@ -333,13 +335,14 @@ const ENGLISH_STATUS: Record<StatusKey, string> = {
 /**
  * The status cell: the clock while live, an abbreviation after, the time
  * before. A live match whose data is behind (T-083) shows "Behind" instead of
- * a minute that is no longer the current one, and a scheduled one long past
- * its kick-off "Awaiting update" (T-1708). `words` are the reader's
+ * a minute that is no longer the current one, one at the half-time interval
+ * "HT", where the feed's minute stands at 45 (T-1551, T-2435), and a scheduled
+ * one long past its kick-off "Awaiting update" (T-1708). `words` are the reader's
  * (T-1303); a caller that has none yet gets the English.
  */
 export function statusLabel(
   card: Pick<ScoreCard, 'status' | 'minute' | 'scores' | 'kickoff_at' | 'last_updated_at'> &
-    Partial<Pick<ScoreCard, 'freshness' | 'live_answered_at'>>,
+    Partial<Pick<ScoreCard, 'freshness' | 'live_answered_at' | 'at_half_time'>>,
   locale: string,
   timeZone: string,
   now?: number,
@@ -351,6 +354,7 @@ export function statusLabel(
       // Held live for hours with no answer about it (T-2022, D-491).
       if (awaitingUpdate(card)) return w('status.awaitingUpdate');
       if (now !== undefined && isBehind(card, now)) return w('status.behind');
+      if (card.at_half_time === true) return w('status.interval');
       return card.minute === null ? w('status.live') : formatMinute(locale, card.minute, null);
     case 'finished':
       return card.scores.penalties !== null
