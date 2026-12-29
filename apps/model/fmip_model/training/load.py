@@ -21,6 +21,7 @@ maintainer's host reaches the sources (scripts/dev-proxy.sh).
 from __future__ import annotations
 
 import argparse
+import logging
 import os
 import sys
 from collections.abc import Callable, Sequence
@@ -54,6 +55,8 @@ from .sources import (
     season_label,
 )
 from .store import LoadResult, TrainingStore, sha256_of
+
+log = logging.getLogger(__name__)
 
 Fetch = Callable[[str], str]
 
@@ -165,11 +168,42 @@ def load_clubelo(
     return results
 
 
+#: A load of our records drops at most this many rows it did not read, or this
+#: share of what it read when that is more (T-2436).
+STALE_ROWS_AT_MOST = 20
+STALE_SHARE_AT_MOST = 0.01
+
+
+def drop_moved_matches(store: TrainingStore, division: str, load_id: str, read: int) -> None:
+    """Takes away the matches of our records that are no longer among them (T-2436, D-657).
+
+    A match that was put on another day, or that left our records, was written
+    again on its new day and stayed on the old one too, so it counted twice in
+    the fits and in our own Elo. A load reads the whole division, so a row it did
+    not write is such a match. Many at once is not a match that moved but a
+    load that read too little: then nothing is taken away, and the log says so.
+    """
+    stale = store.rows_of_other_loads(division, load_id)
+    if stale == 0:
+        return
+    if stale > max(STALE_ROWS_AT_MOST, read * STALE_SHARE_AT_MOST):
+        log.warning(
+            "%s: %d matches held are not among the %d read; too many to have moved, kept",
+            division,
+            stale,
+            read,
+        )
+        return
+    store.drop_rows_of_other_loads(division, load_id)
+    log.info("%s: %d matches that moved or went were taken away", division, stale)
+
+
 def load_records(store: TrainingStore, divisions: Sequence[str]) -> list[LoadResult]:
     """Our own finished matches for each division (T-512, D-083), one load per division.
 
     Refused, and recorded as failed, for a division another source holds or one
-    no competition is set to.
+    no competition is set to. A match that has moved or gone since an earlier
+    load goes from the store too (``drop_moved_matches``).
     """
     results: list[LoadResult] = []
     for division in divisions:
@@ -192,6 +226,7 @@ def load_records(store: TrainingStore, divisions: Sequence[str]) -> list[LoadRes
             count = 0
             for season, rows in by_season(division, matches).items():
                 count += store.upsert_matches(load_id, season, rows)
+            drop_moved_matches(store, division, load_id, count)
             store.upsert_identity_aliases(division, team_ids(matches))
             return count
 

@@ -15,6 +15,7 @@ from typing import NamedTuple
 import pytest
 
 from fmip_model.service.store_source import PostgresTrainingSource
+from fmip_model.training import load
 from fmip_model.training.load import load_football_data, load_records
 from fmip_model.training.records import (
     RecordedMatch,
@@ -175,6 +176,35 @@ def test_a_finished_match_is_learned_under_our_ids_and_their_aliases_are_themsel
         "SELECT source, licence_url FROM training.source_load WHERE scope = 'Z9' LIMIT 1",
     )
     assert load == [("our_records", "https://api-sports.io/terms")]
+
+
+@needs_db
+def test_a_match_that_moved_is_learned_on_its_new_day_alone(
+    world: World, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    # T-2436: it stayed on its first day too, and counted twice.
+    store, ids = world
+
+    def held() -> list[tuple[object, ...]]:
+        return one(store, "SELECT match_date FROM training.match WHERE division = 'Z9' ORDER BY 1")
+
+    def move(day: str) -> None:
+        with store.conn.cursor() as cur:
+            cur.execute("UPDATE fixture SET kickoff_at = %s WHERE id = %s", (day, ids["f1"]))
+        store.conn.commit()
+
+    load_records(store, ["Z9"])
+    move("2024-08-25T15:00:00Z")
+    load_records(store, ["Z9"])
+    assert held() == [(date(2024, 8, 25),)]
+
+    # More at once than can have moved: the load read too little, so nothing goes.
+    monkeypatch.setattr(load, "STALE_ROWS_AT_MOST", 0)
+    move("2024-08-28T15:00:00Z")
+    with caplog.at_level("WARNING"):
+        load_records(store, ["Z9"])
+    assert held() == [(date(2024, 8, 25),), (date(2024, 8, 28),)]
+    assert "too many to have moved, kept" in caplog.text
 
 
 @needs_db
