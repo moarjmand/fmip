@@ -90,13 +90,14 @@ describe('the trial of a model', () => {
       const cells = row.split('\t');
       expect(cells).toHaveLength(9);
       if (cells[0] === 'id') return row;
-      const marks = cells[5]!.startsWith('The table') ? ['y', '4', 'Y'] : ['n', '2', 'n'];
+      expect(cells[0]).toMatch(/^t[0-9a-f]{9}$/);
+      const marks = cells[5]!.startsWith('The table') ? ['y', '4', 'بله'] : ['n', '2', 'maybe'];
       return [...cells.slice(0, 6), ...marks].join('\t');
     });
     // As a spreadsheet saves it.
     const [first, second] = trialTally([one, two], marked.join('\r\n')).split('spec/two');
     expect(first).toMatch(/a person: true 100%.*fit to post 100%.*natural 4\.0 of 5/);
-    expect(second).toMatch(/a person: true 0%.*fit to post 0%.*natural 2\.0 of 5/);
+    expect(second).toMatch(/a person: true 0%.*fit to post -, 1 not understood.*natural 2\.0 of 5/);
   });
 
   it('takes its three verbs and nothing else', () => {

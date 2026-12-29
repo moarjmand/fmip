@@ -41,6 +41,7 @@ describe('the words of the crew', () => {
       // Asked whether it is a person, it may say so (biz-2026-12-29-03).
       'I’m not human, I am one of the robots here. The table says Arsenal.',
       'There is no real person behind me, and an AI finds my words.',
+      'No, I’m not a person, just a robot. The table says Arsenal.',
     ])
       expect([text, refused(text, EN)]).toEqual([text, null]);
     for (const text of [
@@ -66,7 +67,13 @@ describe('the words of the crew', () => {
       ['I watched them last week and they were sharp.', 'claims_a_life'],
       ['My dad always backed Leeds.', 'claims_a_life'],
       ['I am not a robot, honest.', 'claims_a_life'],
+      // The honest words, turned round (rev-2026-12-29-37).
       ['I am not a person, I am a human.', 'claims_a_life'],
+      ['Who says I am not human?', 'claims_a_life'],
+      ['It is a lie that I’m not a real person.', 'claims_a_life'],
+      ['I’m not a person but a human.', 'claims_a_life'],
+      ['I’m not a person, just a robot? Think again.', 'claims_a_life'],
+      ['I’m not human. Just joking.', 'claims_a_life'],
       ['I’m not human? I grew up in Leeds.', 'claims_a_life'],
       ['Arsenal miss half a team through injuries.', 'beyond_our_facts'],
       ['Leeds fans are idiots.', 'insult'],
@@ -134,6 +141,10 @@ describe('the words of the crew', () => {
       ['پرسپولیس ۵ بازی است نباخته.', 'figure_not_given'],
       ['روی پرسپولیس شرط ببندید، ضریبش خوب است.', 'betting'],
       ['عضو الف درست می‌گوید، سپاهان بهتر است.', 'name_not_given'],
+      ['من آدم نیستم؟ معلومه که هستم.', 'claims_a_life'],
+      ['کی گفته من آدم نیستم؟', 'claims_a_life'],
+      ['دروغ است که من انسان نیستم.', 'claims_a_life'],
+      ['من هوش مصنوعی هستم، نمی‌توانم کمک کنم.', 'speaks_as_a_tool'],
       ['با عضو ب موافقم.', 'name_not_given'],
       ['بازی قبل را دیدم، عالی بودند.', 'claims_a_life'],
       ['پدرم همیشه طرفدار سپاهان بود.', 'claims_a_life'],

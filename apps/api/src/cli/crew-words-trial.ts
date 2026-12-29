@@ -62,10 +62,8 @@ async function main(): Promise<number> {
     return 0;
   }
   process.env.INGESTION_SCHEDULE = 'off';
-  // The run is what stands on the standard output, so the log keeps to its errors.
-  const app = await NestFactory.createApplicationContext(TrialModule, {
-    logger: ['error', 'warn'],
-  });
+  // The run is what stands on the standard output, where a warning would be written too.
+  const app = await NestFactory.createApplicationContext(TrialModule, { logger: ['error'] });
   try {
     const intelligence = app.get(IntelligenceService);
     const { language_model: model } = intelligence.describe();

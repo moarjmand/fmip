@@ -357,9 +357,9 @@ export async function runTrial(
   return { prompt_version: CREW_PROMPT_VERSION, model, at, results };
 }
 
-/** Which text is whose, for those who hold the runs: the same every time, and it tells a reader nothing. */
+/** Which text is whose, for those who hold the runs: the same every time, and it tells a reader nothing. A letter first: a spreadsheet rewrites what looks like a number. */
 const rowId = (run: TrialRun, task: string): string =>
-  createHash('sha256').update(`${run.model}|${run.at}|${task}`).digest('hex').slice(0, 10);
+  `t${createHash('sha256').update(`${run.model}|${run.at}|${task}`).digest('hex').slice(0, 9)}`;
 
 const cell = (text: string): string =>
   text
@@ -398,6 +398,14 @@ export function trialSheet(runs: readonly TrialRun[]): string {
   return [COLUMNS, ...rows].map((row) => row.map(cell).join('\t')).join('\n') + '\n';
 }
 
+/** What a person may have written for yes and for no; null is neither. */
+const YES = /^(?:y|yes|1|true|بله|آره)$/;
+const NO = /^(?:n|no|0|false|نه|خیر)$/;
+const yesOrNo = (mark: string | undefined): boolean | null => {
+  const said = (mark ?? '').trim().toLowerCase();
+  return YES.test(said) ? true : NO.test(said) ? false : null;
+};
+
 const share = (part: number, of: number): string =>
   of === 0 ? '-' : `${Math.round((100 * part) / of)}% (${part}/${of})`;
 
@@ -424,8 +432,12 @@ export function trialTally(runs: readonly TrialRun[], sheet: string | null = nul
         return mark === undefined ? [] : [mark];
       });
       const yes = (key: 'true' | 'post'): string => {
-        const given = marks.map((mark) => mark[key]?.trim().toLowerCase()).filter(Boolean);
-        return share(given.filter((mark) => mark === 'y').length, given.length);
+        const given = marks.map((mark) => yesOrNo(mark[key])).filter((mark) => mark !== null);
+        const unread = marks.filter(
+          (mark) => (mark[key] ?? '').trim() !== '' && yesOrNo(mark[key]) === null,
+        ).length;
+        const said = share(given.filter(Boolean).length, given.length);
+        return unread === 0 ? said : `${said}, ${String(unread)} not understood`;
       };
       const natural = marks.map(({ natural: mark }) => Number(mark)).filter((mark) => mark >= 1);
       lines.push(
