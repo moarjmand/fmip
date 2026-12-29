@@ -227,7 +227,9 @@ function List({ items }: { items: Item[] }) {
   const t = useT();
   const Tag = items[0] !== undefined && items[0].number !== null ? 'ol' : 'ul';
   return (
-    <Tag className={`flex flex-col gap-1.5 ps-5 ${Tag === 'ol' ? 'list-decimal' : 'list-disc'}`}>
+    <Tag
+      className={`flex flex-col gap-1.5 ps-5 ${Tag === 'ol' ? 'list-decimal [&:lang(fa)]:[list-style-type:persian]' : 'list-disc'}`}
+    >
       {items.map((item, i) => (
         <li
           key={i}
