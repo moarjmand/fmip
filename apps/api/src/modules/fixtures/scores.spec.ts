@@ -1,5 +1,6 @@
 import type { FavouriteIds, ScoreCard } from '@fmip/contracts';
 import { describe, expect, it } from 'vitest';
+import { NO_FAVOURITES } from '../profile/profile.service';
 import { arrange, onlyFollowed, rankOf } from './internal/arrange';
 import {
   MAX_RANGE_DAYS,
@@ -217,6 +218,7 @@ describe('arrange', () => {
       person_ids: [],
       followed_team_ids: [],
       followed_competition_ids: ['c-ll'],
+      competition_order: [],
     };
     const { pinned, groups } = arrange(rows, prefs);
     expect(pinned.map((c) => [c.id, c.pinned])).toEqual([['f-pl-late', true]]);
@@ -228,5 +230,21 @@ describe('arrange', () => {
     expect(groups[2]?.fixtures.map((f) => f.id)).toEqual(['f-pl-early']);
     expect(rankOf(rows[0]!.card, prefs)).toBe(3);
     expect(onlyFollowed(rows, prefs).map((r) => r.card.id)).toEqual(['f-laliga', 'f-pl-late']);
+  });
+
+  it("puts the member's own order first, above a league lifted by a followed team (T-2423)", () => {
+    const prefs: FavouriteIds = {
+      ...NO_FAVOURITES,
+      followed_team_ids: ['t-liv'],
+      followed_competition_ids: ['c-ll', 'c-ucl'],
+      competition_order: ['c-ll', 'c-ucl'],
+    };
+    const names = (order: string[]) =>
+      arrange(rows, { ...prefs, competition_order: order }).groups.map((g) => g.competition.name);
+    expect(names(['c-ll', 'c-ucl'])).toEqual(['La Liga', 'Champions League', 'Premier League']);
+    expect(names(['c-ucl', 'c-ll'])).toEqual(['Champions League', 'La Liga', 'Premier League']);
+    // One placed: it leads, and the rest keep the order they had.
+    expect(names(['c-ucl'])).toEqual(['Champions League', 'Premier League', 'La Liga']);
+    expect(names([])).toEqual(['Premier League', 'Champions League', 'La Liga']);
   });
 });

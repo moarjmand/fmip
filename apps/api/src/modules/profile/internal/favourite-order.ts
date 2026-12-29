@@ -12,7 +12,8 @@ import type { FavouriteIds } from '@fmip/contracts';
  *   2  a followed (not favourite) team is playing
  *   3  a followed competition
  *   4  everything else
- * Ties break on kick-off, earliest first, then on the id for stability.
+ * Ties between two favourite competitions break on the member's own order of
+ * them (T-2423); then on kick-off, earliest first, then on the id for stability.
  */
 export interface RankableFixture {
   id: string;
@@ -33,10 +34,20 @@ export function favouriteRank(fixture: RankableFixture, prefs: FavouriteIds): nu
   return 4;
 }
 
+/** The competition's place in the member's own order (T-2423, D-653), after every placed one without it. */
+export function ownPlace(competitionId: string, prefs: FavouriteIds | null): number {
+  const at = prefs === null ? -1 : prefs.competition_order.indexOf(competitionId);
+  return at === -1 ? Number.MAX_SAFE_INTEGER : at;
+}
+
 export function compareByFavourites(prefs: FavouriteIds) {
   return (a: RankableFixture, b: RankableFixture): number => {
-    const rank = favouriteRank(a, prefs) - favouriteRank(b, prefs);
-    if (rank !== 0) return rank;
+    const ranks = [favouriteRank(a, prefs), favouriteRank(b, prefs)] as const;
+    if (ranks[0] !== ranks[1]) return ranks[0] - ranks[1];
+    if (ranks[0] === 1) {
+      const place = ownPlace(a.competitionId, prefs) - ownPlace(b.competitionId, prefs);
+      if (place !== 0) return place;
+    }
 
     const time = Date.parse(a.kickoffAt) - Date.parse(b.kickoffAt);
     if (time !== 0) return time;
@@ -51,4 +62,5 @@ export const NO_FAVOURITES: FavouriteIds = {
   person_ids: [],
   followed_team_ids: [],
   followed_competition_ids: [],
+  competition_order: [],
 };
