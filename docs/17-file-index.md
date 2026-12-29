@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3511), grouped by folder, with one line on
+Every file in the repository (3513), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -365,10 +365,10 @@ machine, `docs/18-handover.md`.
 - [`packages/console-publisher/src`](#packagesconsole-publishersrc) — 22
 - [`packages/contracts`](#packagescontracts) — 6
 - [`packages/contracts/glossary`](#packagescontractsglossary) — 9
-- [`packages/contracts/src`](#packagescontractssrc) — 97
+- [`packages/contracts/src`](#packagescontractssrc) — 98
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 266
+- [`packages/db/migrations`](#packagesdbmigrations) — 267
 - [`packages/db/scripts`](#packagesdbscripts) — 15
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 3
 - [`packages/db/seed`](#packagesdbseed) — 7
@@ -5093,6 +5093,7 @@ machine, `docs/18-handover.md`.
 | `conversations.ts` | Conversations (blueprint 8.3, T-220). **Order is a sequence, not a time.** Every message carries `seq`, unique and increasing within its conversation, and every question a client asks about order is asked in those terms. |
 | `coverage.spec.ts` | Tests for `coverage`. |
 | `coverage.ts` | Coverage states. Not every competition has the same data depth. Rule 3 in `CLAUDE.md`: when data is missing the API says so explicitly. It never returns an empty module that looks populated, and never invents a value. |
+| `crew-member.spec.ts` | Who is a robot, and which of the two kinds, is read off the username (D-610, D-658). |
 | `data-quality.ts` | Data-quality checks over the stored feed (T-820, E82, D-097). |
 | `entry-points.spec.ts` | The browser gets ES modules, Node gets CommonJS (T-1730, D-356). |
 | `failure-counts.ts` | API errors and job failures, counted (T-803): 5xx responses per route template and failed or stalled BullMQ jobs per queue, in UTC-hour buckets, kept for thirty days. |
@@ -5443,6 +5444,7 @@ machine, `docs/18-handover.md`.
 | `1765904500000_news-summary-lead-ends.sql` | T-2439 (rev-2026-12-01-03, extending D-476): a summary's first sentence also ends after a score ("... won 2-1.") and after a year ("... in 2025."). |
 | `1765905000000_uefa-league-phase-keys.sql` | T-2095 (D-656, extending D-381): the Europa League's and the Conference League's league phases are in the committed league-zone list (`packages/contracts/zones/league-zones.json`) under our own codes, `UEL` and `UECL`,… |
 | `1765905500000_fixture-player-stat-check.sql` | T-2094: when a fixture's player statistics were last confirmed by an answer that carried them, as `fixture_stat_check` says for the teams' (T-1782, D-382). |
+| `1765906000000_crew-account.sql` | A third kind of account, the crew, closed by default (T-2441, D-658). |
 
 ## packages/db/scripts
 
@@ -5488,7 +5490,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
-| `account-kind.spec.ts` | An account is a person or a robot, and never half of each (T-2350, D-610). |
+| `account-kind.spec.ts` | An account is a person, a robot or one of the crew, and never half of each (T-2350, D-610; T-2441, D-658). |
 | `append-only-guards.spec.ts` | Every table whose rows refuse DELETE refuses TRUNCATE too (T-2262, after T-2059 and T-2069): a TRUNCATE fires no row trigger, so without its own guard one statement empties a record that is otherwise append-only. |
 | `catalog-club-country.spec.ts` | `catalog.mjs --derive-club-country` (T-2014, D-484): a club with no country takes the one country of the domestic competitions it plays in; the exception list by provider id overrides or holds it; two countries, or inte… |
 | `catalog-colour.spec.ts` | `catalog.mjs --set-colour` (T-1416, D-218): an editor's club colour, which the shirts' derivation never overwrites, and `none` to hand the club back to it -- audited with the reason and the colour before (rule 10). |

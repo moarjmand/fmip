@@ -4,7 +4,8 @@ import { Client } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 /**
- * An account is a person or a robot, and never half of each (T-2350, D-610).
+ * An account is a person, a robot or one of the crew, and never half of each
+ * (T-2350, D-610; T-2441, D-658).
  * The robots live in the people's tables, so what tells them apart is held by
  * the database and not by whoever writes the next query.
  */
@@ -39,7 +40,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the kind of 
     ).rows[0]!.id;
 
   /** An account row; `over` replaces a column, `null` leaves it empty. */
-  async function account(kind: 'person' | 'robot', over: Record<string, unknown> = {}) {
+  async function account(kind: 'person' | 'robot' | 'crew', over: Record<string, unknown> = {}) {
     made += 1;
     const base: Record<string, unknown> =
       kind === 'person'
@@ -51,7 +52,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the kind of 
             accepted_rules_version: 'platform-rules@1.0.0',
           }
         : {
-            username: `agent-kind-spec-${made}`,
+            username: `agent-${kind === 'crew' ? 'crew-' : ''}kind-spec-${made}`,
             email: null,
             country_id: null,
             accepted_rules_at: null,
@@ -124,7 +125,33 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the kind of 
     await account('robot', { status: 'suspended' });
   });
 
-  it('keeps the two kinds of username apart', async () => {
+  it('gives the crew nothing of a person either, and lets it be retired', async () => {
+    await account('crew');
+    const person: Record<string, unknown> = {
+      email: 'crew@example.test',
+      email_verified_at: new Date(),
+      country_id: await country(),
+      accepted_rules_at: new Date(),
+      accepted_rules_version: 'platform-rules@1.0.0',
+    };
+    for (const [column, value] of Object.entries(person))
+      expect(await refusedBy(() => account('crew', { [column]: value })), column).toBe(
+        'user_account_crew_bare',
+      );
+    for (const status of ['suspended', 'deleted']) await account('crew', { status });
+  });
+
+  it('keeps the kinds of username apart', async () => {
+    for (const username of ['agent-form', 'agent-crew', 'agent-crew-', 'crew_form', 'agent-Crew-x'])
+      expect(await refusedBy(() => account('crew', { username })), username).toBe(
+        'user_account_username_format',
+      );
+    for (const username of ['agent-crew', 'agent-crew-form'])
+      expect(await refusedBy(() => account('robot', { username })), username).toBe(
+        'user_account_username_format',
+      );
+    await account('robot', { username: 'agent-crewel' });
+    await account('crew', { username: 'agent-crew-naghsh-e-jahan' });
     for (const username of [
       'form',
       'agent',
@@ -149,6 +176,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the kind of 
     for (const [id, kind] of [
       [robot, 'person'],
       [person, 'robot'],
+      [person, 'crew'],
+      [robot, 'crew'],
+      [await account('crew'), 'person'],
     ])
       expect(
         await refusedBy(() =>
@@ -161,11 +191,15 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the kind of 
     ]);
   });
 
-  it('leaves the robots out of the three views of people, with every column', async () => {
-    const [person, robot] = [await account('person'), await account('robot')];
+  it('leaves the robots and the crew out of the three views of people, with every column', async () => {
+    const [person, robot, crew] = [
+      await account('person'),
+      await account('robot'),
+      await account('crew'),
+    ];
     const { rows } = await client.query<{ id: string }>(
       'SELECT id FROM person_account WHERE id = ANY ($1)',
-      [[person, robot]],
+      [[person, robot, crew]],
     );
     expect(rows).toEqual([{ id: person }]);
     const columns = async (name: string) =>

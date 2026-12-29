@@ -26,7 +26,7 @@ export interface FoundMember {
   id: string;
   username: string;
   display_name: string;
-  kind: 'person' | 'robot';
+  kind: 'person' | 'robot' | 'crew';
 }
 
 export interface NewUser {

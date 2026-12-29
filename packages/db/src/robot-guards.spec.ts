@@ -80,6 +80,36 @@ const GROUP = [
   'panel_post.removed_by',
 ];
 
+/**
+ * The guarded columns that stay closed to the crew too (T-2441, D-658), and why. Every other
+ * guarded column is one of `crew_open_columns()`.
+ */
+const CLOSED_TO_CREW: Record<string, string> = {
+  'credential.user_id': 'it has no password',
+  'email_token.user_id': 'it has no e-mail',
+  'user_role.user_id': 'it holds no role',
+  'console_user.member_id': 'nobody signs in to the console as it',
+  'platform_rules_acceptance.user_id': 'a robot accepts nothing',
+  'notification_preference.user_id': 'nothing is sent to it',
+  'notification_mute.user_id': 'nothing is sent to it',
+  'quiet_hours.user_id': 'nothing is sent to it',
+  'push_subscription.user_id': 'it has no phone',
+  'member_briefing.user_id': 'a briefing costs a call to the model and nobody reads it',
+  'campaign_send.user_id': 'campaigns are for people',
+  'user_block.blocker_id': 'a robot shuts nobody out',
+  'group_rules_version.created_by': 'it would be an actor in audit_log',
+  'founder_analysis.author_id': 'that is the founder’s',
+  'contributor_grant.user_id': 'a grant cannot be undone, and shows a badge',
+  'contributor_eligibility_state.user_id': 'it earns no right',
+  'contributor_flag.user_id': 'it earns no right',
+  'sanction.user_id': 'it is stopped from the console, not sanctioned',
+  'appeal_note.author_id': 'it is never sanctioned',
+  'rating_snapshot.user_id': 'rule 8: ratings are people’s',
+  'points_transaction.user_id': 'points are people’s',
+  'achievement_unlocked.user_id': 'achievements are people’s',
+  'pending_pick.user_id': 'only for a member who has not confirmed an e-mail',
+};
+
 /** Left out in silence instead of refused, since a whole audience is one statement. */
 const LEFT_OUT = ['notification.user_id', 'notification.source_id'];
 
@@ -137,14 +167,14 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('a robot’s 
     return (await columns(REFERENCES)).filter((column) => !decided.has(column));
   }
 
-  async function account(kind: 'person' | 'robot'): Promise<string> {
+  async function account(kind: 'person' | 'robot' | 'crew'): Promise<string> {
     made += 1;
-    if (kind === 'robot') {
+    if (kind !== 'person') {
       const { rows } = await client.query<{ id: string }>(
         `INSERT INTO user_account
            (kind, username, display_name, preferred_language, timezone, accepted_rules_version)
-         VALUES ('robot', $1, 'Guard Spec', 'en', 'UTC', NULL) RETURNING id`,
-        [`agent-guard-spec-${made}`],
+         VALUES ($1, $2, 'Guard Spec', 'en', 'UTC', NULL) RETURNING id`,
+        [kind, `agent-${kind === 'crew' ? 'crew-' : ''}guard-spec-${made}`],
       );
       return rows[0]!.id;
     }
@@ -208,6 +238,38 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('a robot’s 
     expect(await refusal('UPDATE guard_probe SET member_id = $1', [robot])).toBe('PL026');
   });
 
+  it('is refused in every guarded column, and the crew’s in all but the open ones', async () => {
+    const guarded = await columns(CLOSED);
+    const { rows } = await client.query<{ open: string[] }>('SELECT crew_open_columns() AS open');
+    const open = rows[0]!.open;
+    expect(open.filter((column) => !guarded.includes(column))).toEqual([]);
+    // One decision a column, written down here or in the function.
+    expect(guarded.filter((column) => !open.includes(column))).toEqual(
+      Object.keys(CLOSED_TO_CREW).sort(),
+    );
+    const [robot, crew] = [await account('robot'), await account('crew')];
+    const refusedAt = async (who: string): Promise<string[]> => {
+      const refused: string[] = [];
+      for (const column of guarded) {
+        const [table, member] = column.split('.');
+        // Asked on a table of the same name that has no other guard to speak first; that this
+        // one stands on the real table is what `CLOSED` reads.
+        await client.query('SAVEPOINT probe');
+        await client.query(`CREATE TEMP TABLE ${table} (${member} uuid)`);
+        await client.query(
+          `CREATE TRIGGER probe BEFORE INSERT ON pg_temp.${table}
+             FOR EACH ROW EXECUTE FUNCTION refuse_robot_row('${member}')`,
+        );
+        const insert = `INSERT INTO pg_temp.${table} (${member}) VALUES ($1)`;
+        if ((await refusal(insert, [who])) === 'PL026') refused.push(column);
+        await client.query('ROLLBACK TO SAVEPOINT probe');
+      }
+      return refused;
+    };
+    expect(await refusedAt(robot)).toEqual(guarded);
+    expect(await refusedAt(crew)).toEqual(Object.keys(CLOSED_TO_CREW).sort());
+  });
+
   it('is refused on either side of a friendship, and only as the one who follows or blocks', async () => {
     const [person, robot] = [await account('person'), await account('robot')];
     const ask = 'INSERT INTO friend_request (requester_id, addressee_id) VALUES ($1, $2)';
@@ -236,7 +298,30 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('a robot’s 
     expect(rows.map((row) => row.user_id).sort()).toEqual([...people].sort());
   });
 
-  it('is one version of a prediction, and never a second', async () => {
+  it('tells the crew nothing, and what the crew did inside the site only', async () => {
+    const [person, crew, friend] = [
+      await account('person'),
+      await account('crew'),
+      await account('person'),
+    ];
+    const write = `INSERT INTO notification (user_id, kind, subject_type, subject_id, source_id)
+                   VALUES ($1, 'friend_request', 'member', 'guard-crew', $2)`;
+    await client.query(write, [crew, person]);
+    await client.query(write, [person, crew]);
+    await client.query(write, [person, friend]);
+    const { rows } = await client.query(
+      `SELECT n.user_id, n.source_id, d.email, d.push, d.carried_at IS NOT NULL AS carried
+         FROM notification n LEFT JOIN notification_delivery d ON d.notification_id = n.id
+        WHERE n.subject_id = 'guard-crew' ORDER BY d.email NULLS LAST`,
+    );
+    expect(rows).toEqual([
+      { user_id: person, source_id: crew, email: 'skipped', push: 'skipped', carried: true },
+      { user_id: person, source_id: friend, email: null, push: null, carried: false },
+    ]);
+  });
+
+  /** A match in three days, of a league of its own. */
+  async function match(): Promise<string> {
     const { rows: fixtures } = await client.query<{ id: string }>(
       `WITH league AS (
          INSERT INTO competition (name, kind, scope, gender, age_group)
@@ -248,10 +333,15 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('a robot’s 
        INSERT INTO fixture (season_id, kickoff_at)
        SELECT id, now() + interval '3 days' FROM year RETURNING id`,
     );
+    return fixtures[0]!.id;
+  }
+
+  it('is one version of a prediction, and never a second', async () => {
+    const fixture = await match();
     const say = async (who: string) => {
       const { rows } = await client.query<{ id: string }>(
         'INSERT INTO user_prediction (user_id, fixture_id) VALUES ($1, $2) RETURNING id',
-        [who, fixtures[0]!.id],
+        [who, fixture],
       );
       const version = `INSERT INTO prediction_version (prediction_id, version_number, outcome, confidence)
                        VALUES ($1, $2, 'home', 3)`;
@@ -260,5 +350,38 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('a robot’s 
     };
     expect(await say(await account('robot'))).toBe('PL026');
     expect(await say(await account('person'))).toBeUndefined();
+    // The crew does what a member does, and a member may think again.
+    expect(await say(await account('crew'))).toBeUndefined();
+  });
+
+  it('writes an analysis or in a match conversation only as the crew, without a grant', async () => {
+    const fixture = await match();
+    const opener = await account('person');
+    await client.query(
+      `INSERT INTO match_panel (fixture_id, opened_by, reason) VALUES ($1, $2, 'guard spec')`,
+      [fixture, opener],
+    );
+    const post = 'INSERT INTO panel_post (fixture_id, author_id, body) VALUES ($1, $2, $3)';
+    const write = 'INSERT INTO community_analysis (fixture_id, author_id) VALUES ($1, $2)';
+    const [person, robot, crew] = [
+      await account('person'),
+      await account('robot'),
+      await account('crew'),
+    ];
+    expect(await refusal(post, [fixture, person, 'Hello.'])).toBe('PL014');
+    expect(await refusal(write, [fixture, person])).toBe('PL014');
+    for (const [who, code] of [
+      [robot, 'PL014'],
+      [crew, undefined],
+    ] as const) {
+      expect(await refusal(post, [fixture, who, 'Hello.'])).toBe(code);
+      expect(await refusal(write, [fixture, who])).toBe(code);
+    }
+    // The grant itself, and the badge that shows it, stay people's.
+    const { rows } = await client.query<{ may: boolean }>(
+      'SELECT member_may_contribute($1) AS may',
+      [crew],
+    );
+    expect(rows).toEqual([{ may: false }]);
   });
 });

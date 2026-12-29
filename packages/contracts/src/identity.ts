@@ -433,6 +433,17 @@ export function isRobotMember(username: string): boolean {
 }
 
 /**
+ * The username of one of the crew (D-658): `agent-crew-rabona`. The crew are robots too and are
+ * labelled as such wherever they are named, so `isRobotMember` is true of them; this tells them
+ * from the twelve that only predict. The database ties it to the kind of the account both ways.
+ */
+export const CREW_USERNAME_PATTERN = /^agent-crew(?:-[a-z0-9]+)+$/;
+
+export function isCrewMember(username: string): boolean {
+  return CREW_USERNAME_PATTERN.test(username);
+}
+
+/**
  * The error body every `apps/api` endpoint uses. `fields` names the offending
  * request fields for validation and conflict errors.
  */

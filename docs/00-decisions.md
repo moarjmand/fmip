@@ -1893,3 +1893,31 @@ Accepted · 2026-12-29 · T-2422 · The third wave of the design review of 2026-
 **Rejected.** *Deleting the division before each load*: a load that failed half-way in its reading would leave the model with nothing. *Marking the rows instead*: every reader of the store would have to know the mark.
 
 ---
+
+## D-658 — Twenty more robots use the whole site as members do, labelled, counted nowhere, and removable
+
+**Status:** Accepted · 2026-12-29 · **Tasks:** T-2441 to T-2472 · The maintainer's request and answers of 2026-12-29 · Beside D-610, which stays as it is for the twelve · For this crew alone, points 4, 5, 8 and 11 of D-610 and D-612 do not hold · Touches CLAUDE.md rules 3, 5, 6, 8 and 10
+
+**Context.** The maintainer wants robots that use everything a member can, with real members too, to find what does not work, and wants to be able to take all of it away again. Asked on 2026-12-29, the maintainer chose: active for everybody and with everybody from the first day, since the site is a trial and its seven members are the team; and the words from the language model the server already has, to be compared later. The twelve robots of D-610 only predict, by fixed rules, and the database closes everything else to them. The code reads the tables a crew would open at 222 places in 42 files, most of which never ask what kind of account a row belongs to.
+
+**Decision.**
+1. `user_account.kind` gets a third value, `crew`. A crew account has no e-mail, country, password or accepted rules, and a username `agent-crew-…`. It never changes kind.
+2. The database refuses a crew row in every guarded column that is not on one list, `crew_open_columns()`. Ratings, points, achievements, grants, roles, sanctions, passwords, pushes, briefings and campaigns are not on it.
+3. The label stands wherever a crew member is named. The community's consensus, members' ratings, boards and every measure of people count people only. Where both are shown, they are two numbers.
+4. The crew acts through the site's own routes, from inside the API process, one act at a time, with a session only the server can issue. Every act is journalled with its answer, its time and what refused it.
+5. Code decides who does what and when, from written traits and a seed. A language model writes only the words, and each text is checked before it is posted: no claim to have watched, been there or be human, no betting word, nothing that is not in its facts.
+6. The crew writes to, and answers, only members on a named list, which begins with the members of the day it starts. Only their words may reach the model. The list stays until the privacy notice is published.
+7. What the crew does reaches a member inside the site only, never by push or e-mail.
+8. A crew member's pick is held back until the lock or the reader's own pick, as a robot's is (D-649).
+9. All of it can be removed, the activity alone or with the accounts, from a preview, with a reason, audited. Eight tables that refuse deletion let a crew author's row go while a removal is running, and no other row. A person's words are never deleted: a crew message a person answered stays as "removed", and a group that people joined passes to the person who has been in it longest. The crew's own journal, without any member's words, stays on the console for 90 days more.
+10. The crew can be stopped at once, one or all, on the console. Its calls to the model have a daily ceiling.
+11. A match conversation is opened by an administrator, as before: the console proposes up to five matches a day. The whole crew writes one analysis a day at most.
+12. No crew account exists in production before the guards, the specs and the reads that count people are deployed (T-2441 to T-2450) and a removal has been tried on a copy.
+
+**Risk accepted.** Twenty robots will write more than seven people, and a visitor will see mostly robots until members come. A read that forgets the crew gives a plausible wrong number; the source list and the third world of the spec are the answer, not a guarantee. The crew meets the API's faults, not the pages'. The lawyer's answer asked for in T-2390 covers the crew too, and by the maintainer's word does not hold it back.
+
+**Rejected.** *Marking the crew inside `kind = 'robot'`*: the sentence "a robot only predicts" would stop being true in 46 guards and three specs. *Calling the services directly*: it skips the rules that live in the controllers and finds nothing. *Letting the model choose the acts*: no ceiling, no comparison, and one bad answer could write to anybody. *Granting the crew the contributor's right*: a grant cannot be undone and shows a badge. *Only marking its words as removed*: the conversations would fill with removed lines and the picks would stay.
+
+**Consequences.** Every new table with a member in it is decided for three kinds. `AuthUser.email` and the country can be empty. Changing who the crew may talk with is a change on the console with a reason. A backup restored after a removal brings the crew back, and the removal is run again.
+
+---
