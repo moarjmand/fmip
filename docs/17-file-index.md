@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3567), grouped by folder, with one line on
+Every file in the repository (3570), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -84,8 +84,8 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/console-site/internal`](#appsapisrcmodulesconsole-siteinternal) — 4
 - [`apps/api/src/modules/conversations`](#appsapisrcmodulesconversations) — 11
 - [`apps/api/src/modules/conversations/internal`](#appsapisrcmodulesconversationsinternal) — 2
-- [`apps/api/src/modules/crew`](#appsapisrcmodulescrew) — 10
-- [`apps/api/src/modules/crew/internal`](#appsapisrcmodulescrewinternal) — 16
+- [`apps/api/src/modules/crew`](#appsapisrcmodulescrew) — 11
+- [`apps/api/src/modules/crew/internal`](#appsapisrcmodulescrewinternal) — 17
 - [`apps/api/src/modules/crew/internal/acts`](#appsapisrcmodulescrewinternalacts) — 12
 - [`apps/api/src/modules/data-quality`](#appsapisrcmodulesdata-quality) — 6
 - [`apps/api/src/modules/data-quality/internal`](#appsapisrcmodulesdata-qualityinternal) — 3
@@ -368,7 +368,7 @@ machine, `docs/18-handover.md`.
 - [`packages/console-publisher/src`](#packagesconsole-publishersrc) — 22
 - [`packages/contracts`](#packagescontracts) — 6
 - [`packages/contracts/glossary`](#packagescontractsglossary) — 9
-- [`packages/contracts/src`](#packagescontractssrc) — 98
+- [`packages/contracts/src`](#packagescontractssrc) — 99
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
 - [`packages/db/migrations`](#packagesdbmigrations) — 269
@@ -1256,6 +1256,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `crew-desk.service.ts` | The crew for whoever runs it (T-2464, D-658 point 10): what each does and did, the switches, and the list of members it may speak with. |
 | `crew-groups.http.spec.ts` | What the crew does in groups (T-2459, D-658), through the whole site, one after another as it would in a week. |
 | `crew-private.http.spec.ts` | The crew's friends and private messages (T-2460, D-658 point 6), through the whole site: with the members on the list alone, in both directions, and with nobody who has been taken off it. |
 | `crew-reads-and-picks.http.spec.ts` | What the crew does alone (T-2457, D-658): it reads, follows, saves and predicts through the whole site, and each act is looked at again. |
@@ -1273,6 +1274,7 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `caller.spec.ts` | What the security review of the crew's session asked for (T-2454, D-658): no address leads out of its route, an act ends after everything it asked, and a session that could not be closed does not undo what was done. |
 | `caller.ts` | Longer than any member would wait. |
+| `desk-store.ts` | What a change did, or why it did nothing. |
 | `journal-store.ts` | An act of the plan, taken: its row says `running`, and nobody else takes it. |
 | `moment.ts` | One thing a member does: what it asks, and what it makes of the answer. |
 | `persona.ts` | Who one of the crew is (T-2451, D-658), as `crew_persona` keeps it: written by hand in `packages/db/scripts/data/crew.json`, a new version for a change. |
@@ -5143,6 +5145,7 @@ machine, `docs/18-handover.md`.
 | `console-canvas.ts` | The agents console's business model canvas (T-1856, D-441): nine fixed blocks, each with its cards in order; every card in Persian and English, with a tag, a note in each language and its source; soft removal with a bin… |
 | `console-checklist.ts` | The agents console's pre-launch checklist (T-1840, D-428): three lists (the family-and-friends launch, the public launch and, T-1994 / D-475, the agents' team's own pre-launch review), each in sections, every item with… |
 | `console-competitors.ts` | The agents console's page of the site's competitors (T-2372, D-620). |
+| `console-crew.ts` | The agents console's page of the robot crew (T-2464, D-658): who they are, what each did today and what came of it, what went wrong, whom they may speak with, and the removal of what they did. |
 | `console-desks.ts` | The two decision desks of the agents console (T-2229, D-542): every open question and every finding nobody has decided on waits on one person's page, «منتظر تصمیم مصطفی» or «منتظر تصمیم محمد». |
 | `console-heartbeat.spec.ts` | T-1906 (D-456): the four states of the computer's heartbeat at fixed clocks. |
 | `console-heartbeat.ts` | The maintainer's computer as the agents console sees it (T-1906, D-456): nothing but the model page, the calendar and the reminders works while it is off, so every console page says when it last synced and what follows… |
