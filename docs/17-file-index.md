@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3560), grouped by folder, with one line on
+Every file in the repository (3562), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -371,11 +371,11 @@ machine, `docs/18-handover.md`.
 - [`packages/contracts/src`](#packagescontractssrc) — 98
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 268
+- [`packages/db/migrations`](#packagesdbmigrations) — 269
 - [`packages/db/scripts`](#packagesdbscripts) — 16
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 4
 - [`packages/db/seed`](#packagesdbseed) — 7
-- [`packages/db/src`](#packagesdbsrc) — 35
+- [`packages/db/src`](#packagesdbsrc) — 36
 - [`packages/ingestion`](#packagesingestion) — 5
 - [`packages/ingestion/bakeoff`](#packagesingestionbakeoff) — 3
 - [`packages/ingestion/scripts`](#packagesingestionscripts) — 2
@@ -5507,6 +5507,7 @@ machine, `docs/18-handover.md`.
 | `1765905500000_fixture-player-stat-check.sql` | T-2094: when a fixture's player statistics were last confirmed by an answer that carried them, as `fixture_stat_check` says for the teams' (T-1782, D-382). |
 | `1765906000000_crew-account.sql` | A third kind of account, the crew, closed by default (T-2441, D-658). |
 | `1765906100000_crew.sql` | The crew, who it may speak with, and everything it does (T-2451, D-658). |
+| `1765906200000_crew-removal.sql` | The door by which the crew's own rows can go (T-2462, D-658 point 9). |
 
 ## packages/db/scripts
 
@@ -5566,6 +5567,7 @@ machine, `docs/18-handover.md`.
 | `catalog-venue.spec.ts` | An editor's ground for one match (T-1986, D-472; aud-2026-11-27-01, UEFA's move of Beşiktaş v Hapoel Be'er Sheva to Batumi): `fixture.venue_source` (`provider` \| `editor`), `catalog.mjs --set-venue` setting the ground,… |
 | `catalog.spec.ts` | The refusals in `scripts/catalog.mjs` (T-029). |
 | `competitors.spec.ts` | The page of competitors in the database (T-2371, D-620): what holds whoever writes the next query, and what the page starts with. |
+| `crew-removal.spec.ts` | The door in the eight tables that refuse a deletion (T-2462, D-658 point 9): it opens for a row of the crew's own while a removal that names its account runs, for the transaction that works for that removal, and for not… |
 | `crew.spec.ts` | The crew's tables and the command that makes them (T-2451, D-658): only from the list, only by an administrator with a reason, born stopped and hidden, speaking with nobody who is not on their list, and what they planne… |
 | `fixture-turn.spec.ts` | `fixture-turn.mjs` (T-2187, D-531): a match's sides turned round by an administrator, its forecasts set aside (never changed), the participant rows' ids and everything hanging off them kept, all audited. |
 | `founder-analysis.spec.ts` | What the founder-analysis migration guarantees (T-130). |

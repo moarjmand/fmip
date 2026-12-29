@@ -32,6 +32,7 @@ const STAFF = [
   'contributor_grant.granted_by',
   'contributor_grant_event.actor_id',
   'crew_contact.added_by',
+  'crew_removal.asked_by',
   'data_quality_finding.reviewed_by',
   'fixture_note.created_by',
   'fixture_note.updated_by',
