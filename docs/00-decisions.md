@@ -1739,3 +1739,19 @@ Accepted · 2026-12-29 · T-2390 · Builds on D-610 points 2, 8 and 10 · Leaves
 **Rejected.** *A block that also takes the robot out of the match page and the list for that member*: nobody has asked for it, and it is a setting of its own ("hide the robots"), for all twelve and not for one. It can be added later without undoing this. *A report on every sentence*: a report has no place for which sentence is meant, for members' messages either; the words of the reporter say it.
 
 **Consequences.** The rules' text and the risk assessment's paragraph about robots still wait for the lawyer (T-2390).
+
+---
+
+## D-653 — A member puts the leagues they follow in their own order, and the matches page keeps it
+
+Accepted · 2026-12-29 · T-2423, T-2424 · The third wave of the design review of 2026-12-26 · Beside D-207
+
+**Context.** The matches page lists leagues in the order the product states for a language, and lifts the ones a member follows. Among those it could not say which comes first, and each member wants their own league at the top.
+
+**Decision.**
+1. The order is of the competitions the member follows, kept on the follow itself (`followed_entity.place`, 1 first). Unfollowing takes the place with it.
+2. It is saved whole (`PUT /me/competition-order`) or not at all: an id the member does not follow refuses it. An empty list clears it.
+3. A league with a place comes before every one without, whatever lifted that one. The pinned block, of favourite teams and competitions, stays on top; two favourite competitions stand in the member's order there.
+4. A member who has said nothing sees what they saw before, and so does a guest.
+
+**Rejected.** *An order of every competition we hold*: forty-nine rows to sort for a reader who opens four. *Order by how often a league is opened*: it changes under the reader's hand, and it needs a record of what they read.

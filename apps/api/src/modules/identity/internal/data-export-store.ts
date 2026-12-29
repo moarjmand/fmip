@@ -68,7 +68,8 @@ SELECT json_build_object(
   'follows', json_build_object(
     'entities', coalesce((SELECT json_agg(json_build_object(
                                    'entity_type', f.entity_type, 'entity_id', f.entity_id,
-                                   'favourite', f.favourite, 'created_at', f.created_at)
+                                   'favourite', f.favourite, 'place', f.place,
+                                   'created_at', f.created_at)
                                    ORDER BY f.created_at, f.entity_type, f.entity_id)
                             FROM followed_entity f WHERE f.user_id = $1), '[]'::json),
     'members', coalesce((SELECT json_agg(json_build_object('member_id', mf.followed_id,
