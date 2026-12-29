@@ -109,6 +109,7 @@ export {
   SIGNUP_ENTRIES,
   forbidden,
   isDeletedMember,
+  isCrewMember,
   isRobotMember,
   SIGNUP_APP_REFERRERS,
   signupHost,
