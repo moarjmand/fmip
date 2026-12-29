@@ -65,6 +65,19 @@ const CUT_OFF = '15 minutes';
 const TOO_LATE = '2 hours';
 
 /** SQL for the crew's journal (T-2454, D-658). The rows are final once ended, by the database. */
+/**
+ * What the journal says an act was about, or made: ids, and short words of the
+ * code's own. Anything else is refused, so no member's words can come to stand
+ * in it (D-658 point 6). `q` alone is words: what it searched for, which are the
+ * code's or the names it likes.
+ */
+export function ids(of: Readonly<Record<string, string>>): string {
+  for (const [key, value] of Object.entries(of))
+    if (key !== 'q' && !/^[\w-]{1,64}$/.test(value))
+      throw new Error(`the crew's journal keeps no words: ${key}`);
+  return JSON.stringify(of);
+}
+
 @Injectable()
 export class CrewJournalStore {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
@@ -197,10 +210,7 @@ export class CrewJournalStore {
 
   /** What it turned out to be about: written once, before it is done. */
   async aim(id: string, target: Record<string, string>): Promise<void> {
-    await this.pool.query('UPDATE crew_action SET target = $2 WHERE id = $1', [
-      id,
-      JSON.stringify(target),
-    ]);
+    await this.pool.query('UPDATE crew_action SET target = $2 WHERE id = $1', [id, ids(target)]);
   }
 
   async finish(id: string, end: ActEnd): Promise<void> {
@@ -220,7 +230,7 @@ export class CrewJournalStore {
         asked?.took_ms ?? null,
         end.status === 'refused' || end.status === 'failed' ? end.refusal : null,
         end.status === 'refused' ? end.expected : null,
-        end.status === 'done' && end.made !== null ? JSON.stringify(end.made) : null,
+        end.status === 'done' && end.made !== null ? ids(end.made) : null,
         end.status === 'done' ? end.seen : null,
         end.words?.said ?? null,
         end.words?.model ?? null,

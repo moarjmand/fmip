@@ -75,7 +75,8 @@ describe('the arguments', () => {
     });
     expect(parseArgs([...asked, '--stop', 'all'])).toMatchObject({
       command: 'stop',
-      names: crew.map((one) => one.name),
+      // Whoever there is, by the database and not by the list.
+      names: 'all',
     });
     expect(parseArgs(['--no-contact', 'somebody', ...asked])).toEqual({
       command: 'no-contact',
@@ -91,6 +92,7 @@ describe('the arguments', () => {
     expect(wrong('--create', 'rabona', '--by', 'a@b.test', '--reason', ' ')).toContain('--reason');
     expect(wrong('--contact', 'somebody', '--reason', 'why')).toContain('--by is required');
     expect(wrong('--contact', ' ', ...asked)).toContain('needs a username');
+    expect(wrong('--stop', ' ', ...asked)).toContain('one of rabona');
     expect(wrong('--create', 'all', '--contact', 'everybody', ...asked)).toContain('Give one of');
     expect(wrong('--show', 'rabona', ...asked)).toContain('Unknown option');
     expect(wrong('--list', '--create', 'all')).toContain('takes no other');
@@ -119,7 +121,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the command'
       ),
     escapeIdentifier: (name: string) => client.escapeIdentifier(name),
   };
-  const run = (command: string, names: string[], from: Persona[] = crew): Promise<number> => {
+  const run = (
+    command: string,
+    names: string[] | string,
+    from: Persona[] = crew,
+  ): Promise<number> => {
     said.length = 0;
     return change(within, { command, names, by, reason: 'the crew spec' }, say, say, from);
   };
@@ -257,7 +263,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the command'
        VALUES ($1, 'crew-command-spec', now() + interval '1 hour')`,
       [made['id']],
     );
-    expect(await run('stop', ['rabona'])).toBe(0);
+    expect(await run('stop', 'rabona')).toBe(0);
     expect(said[0]).toContain('Session(s) ended: 1.');
     expect(await rabona()).toMatchObject({ acting: false, status: 'active' });
     expect(
@@ -271,6 +277,26 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the command'
       previous: { acting: false, status: 'suspended' },
       next: { acting: true, status: 'active' },
     });
+  });
+
+  it('stops every one there is, made or not made, in the list or out of it', async () => {
+    await administrator();
+    expect(await run('stop', 'all')).toBe(0);
+    expect(said).toEqual(['Nobody to stop: none has been made on this deployment.']);
+    await run('create', ['rabona', 'azadi']);
+    await run('start', ['rabona', 'azadi']);
+    // Eighteen have no account yet, and Azadi has left the list since.
+    const shorter = crew.filter(({ name }) => name !== 'azadi');
+    expect(await run('stop', 'all', shorter)).toBe(0);
+    expect(said).toHaveLength(2);
+    expect(
+      await one('SELECT count(*)::int AS n, bool_or(acting) AS acting FROM crew_member'),
+    ).toEqual({ n: 2, acting: false });
+    await run('start', ['azadi']);
+    expect(await run('stop', 'azadi', shorter)).toBe(0);
+    expect(said[0]).toContain('does nothing more');
+    expect(await run('stop', 'messi')).toBe(1);
+    expect(said[0]).toContain('There is no "messi"');
   });
 
   it('changes a persona only as a new version, and starts nobody on an older one', async () => {
@@ -384,7 +410,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the command'
     );
     // Not from under one that acts.
     expect(await refused('DELETE FROM user_account WHERE id = $1', [id])).toBe('23514');
-    await run('stop', ['rabona']);
+    await run('stop', 'rabona');
     await client.query('DELETE FROM user_account WHERE id = $1', [id]);
     said.length = 0;
     await list(within, say);
@@ -447,7 +473,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the command'
     );
     await client.query(
       `UPDATE crew_action SET status = 'done', finished_at = now(), http_status = 201, took_ms = 80,
-              route = 'POST /fixtures/:id/panel', said = 'One goal is plenty.', seen = true
+              route = 'POST /fixtures/:id/panel', said = 'One goal is plenty.', seen = true,
+              made = '{"post":"p"}'
         WHERE id = $1`,
       [id],
     );
@@ -465,5 +492,13 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the command'
     expect(
       await refused(`UPDATE crew_action SET said = NULL, said_gone_at = now() WHERE id = $1`, [id]),
     ).toBeNull();
+    // The ids it names go too, and are never turned into others.
+    expect(await refused(`UPDATE crew_action SET target = '{"a":"b"}' WHERE id = $1`, [id])).toBe(
+      '23001',
+    );
+    expect(
+      await refused(`UPDATE crew_action SET target = '{}', made = NULL WHERE id = $1`, [id]),
+    ).toBeNull();
+    expect(await refused(`UPDATE crew_action SET made = '{}' WHERE id = $1`, [id])).toBe('23001');
   });
 });
