@@ -101,7 +101,7 @@ export interface LeagueZoneEntry {
   country?: string;
   /**
    * Our code for a competition with neither (T-1761, D-381), as
-   * `competition.zone_key` stores it: `UCL`. Found whatever the competition's
+   * `competition.zone_key` stores it: `UCL`, `UEL`, `UECL`. Found whatever the competition's
    * kind, since a cup's league phase is ranked as one table.
    */
   competition?: string;

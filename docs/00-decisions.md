@@ -1859,7 +1859,23 @@ Accepted · 2026-12-29 · T-2422 · The third wave of the design review of 2026-
 - *Relegation may go to a further decision*, as point 5 says, and to no page. The gain over past seasons is small (about a twentieth of the loss). On the 71 seasons before 2020/21 alone its interval reaches zero (−0.018 to 0.001), and in Portugal and Turkey past seasons did better. Whoever decides should weigh a store, a nightly job and four weeks in secret against that.
 - *Changed before the run, none of it on a judged season:* the older files are read for the run and stored nowhere; twelve deductions, clubs of awarded matches paired by hand and the marks' whole-number comparisons came from the review of the code. Five of the 148 listed seasons were left out, with their reasons in the report.
 
+---
 
+## D-656 — The Europa League's and the Conference League's league phases are marked as the Champions League's is, each from its own regulations
+
+**Status:** Accepted for the data; shown to visitors after the maintainer's yes on pictures · 2026-12-29 · **Tasks:** T-2095 · Approved with the competitor pass of 2026-12-11 · Extends D-381, D-378
+
+**Context.** D-381 marked the 36-club table of the Champions League only, keyed by our own code. The Europa League and the Conference League have the same shape and said "places not in our records".
+
+**Decision.**
+1. Two entries join `league-zones.json` for 2026/27, `UEL` and `UECL`: places 1 to 8 go to the round of 16, 9 to 24 to the knockout phase play-offs, 25 to 36 are out. The source of each is Article 17 of that competition's own regulations on documents.uefa.com. The Conference League's clubs play six matches, not eight.
+2. The codes are set by migration `1765905000000` on the two competitions found by the provider's id in `provider_mapping`, never by a name.
+3. What the provider calls their "Round of 32" is the knockout phase play-offs, as in the Champions League (T-1763): eight ties, and the eight best clubs of the league phase are not in them. Another competition's Round of 32 keeps its name.
+4. A new season needs its own entry from its own regulations; until then its table says that no places are listed.
+
+**Rejected.** *One entry for the three*: their regulations are three documents and one of them plays six matches. *Copying the places to earlier seasons*: not read, so not stated (rule 3).
+
+**Consequences.** Clubs level after goal difference and goals scored are listed by name here, while UEFA counts more (Article 18); the note under the table says so.
 ---
 
 ## D-657 — A match that moved leaves its old day in the training store, and a load that read too little takes nothing away

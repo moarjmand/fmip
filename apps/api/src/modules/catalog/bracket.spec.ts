@@ -253,10 +253,20 @@ describe('buildBracket', () => {
     ).toBe('knockout_playoff');
   });
 
+  it('reads the Europa and Conference Leagues’ eight ties the same way (T-2095, D-656)', () => {
+    for (const code of ['UEL', 'UECL']) {
+      expect(buildBracket(roundOf32(EIGHT), false, code).rounds[0]!.key).toBe('knockout_playoff');
+      // The Europa League had a real round of 32 before the league phase.
+      expect(
+        buildBracket(roundOf32(EIGHT, '2021-02-18', '2021-02-25'), false, code).rounds[0]!.key,
+      ).toBe('round_of_32');
+    }
+  });
+
   it('keeps a real round of 32 of any other competition, decided by our code, not a name (code review, 2026-11-07)', () => {
     const ties = roundOf32(EIGHT);
     // Another continental cup -- CONMEBOL's, AFC's -- or one without our code.
-    for (const code of [null, 'UEL']) {
+    for (const code of [null, 'ACLE']) {
       expect(buildBracket(ties, false, code).rounds[0]!.key).toBe('round_of_32');
       expect(
         tieOf(ties, ties[0]!.id, { continental: true, stageLegs: null, competitionCode: code })!
