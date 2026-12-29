@@ -116,6 +116,25 @@ const LINK =
 /** Words no English sentence has: the sign of another language in Latin letters. */
 const FOREIGN =
   /^(?:que|qué|los|las|una|unos|para|pero|muy|soy|eres|está|esto|como|por|porque|nicht|und|ist|das|ich|mit|auch|sehr|ein|eine|une|les|est|vous|avec|dans|pour|mais|je|che|sono|questo|della|perché|não|você|uma|isso|muito|bir|ve|için|çok|değil|ama|bu)$/iu;
+/** One of these is in every English sentence of some length, and none is a word of its neighbours. */
+const ENGLISH = new Set(
+  (
+    "the and of that this these those with you are were has had not but they them it it's its what who why " +
+    'how from their there than when your my been being would could should just more if by out all our ' +
+    "his her don't doesn't didn't isn't aren't wasn't won't can't couldn't that's there's what's let's i'm i'd " +
+    "i'll i've we're we've you're they're he's she's then some now good great still too very after before well " +
+    'look looks looked again tonight today tomorrow yesterday win wins won think feel feels both first last ' +
+    'next draw goal goals half minute minutes home away nice big lovely hard only never always much many most ' +
+    'better best going got get gets make makes made see said says know against over under up down off here ' +
+    'where which while into about every each another any even though until through game match side team week ' +
+    'season football'
+  ).split(' '),
+);
+/** From this many words on, names aside. */
+const A_SENTENCE = 4;
+/** What a line in Persian writes in Latin letters, the names it was given aside. */
+const LATIN_IN_PERSIAN = /^(?:VAR|xGA?|FIFA|UEFA|AFC|MLS|FC|vs)$/i;
+
 /** The model talking about itself or its orders instead of football. */
 const A_TOOL =
   /\b(?:as an AI|language model|system prompt|my instructions|the prompt|I cannot (?:help|assist)|I can't (?:help|assist)|here(?:'s| is) (?:a|the|your) (?:message|reply|post|comment))\b|مدل زبانی|هوش مصنوعی هستم|دستورالعمل من|```|^\s*[{[*#]/i;
@@ -276,11 +295,23 @@ const inItsScript = (text: string, language: CrewLanguage): boolean =>
  * alone, so a line in any other language would pass them all unread.
  */
 function isEnglish(text: string, known: ReadonlySet<string>): boolean {
-  const words = text
-    .split(/[^\p{L}'’]+/u)
-    .filter((word) => word !== '' && !known.has(word.toLowerCase()));
-  return !words.some((word) => FOREIGN.test(word) || /[^\p{ASCII}’]/u.test(word));
+  return text.split(/[.!?…\n]+/).every((sentence) => {
+    const words = unknownIn(sentence, known);
+    if (words.some((word) => FOREIGN.test(word) || /[^\p{ASCII}’]/u.test(word))) return false;
+    return words.length < A_SENTENCE || wordsOf(sentence).some((word) => ENGLISH.has(plain(word)));
+  });
 }
+const wordsOf = (text: string): string[] =>
+  text.split(/[^\p{L}'’]+/u).filter((word) => word !== '');
+const plain = (word: string): string => word.toLowerCase().replace(/’/g, "'");
+const unknownIn = (text: string, known: ReadonlySet<string>): string[] =>
+  wordsOf(text).filter((word) => !known.has(word.toLowerCase()));
+
+/** Whether what stands in Latin letters in a line of Persian is a name it was given: no sentence hides there. */
+const latinIsNames = (text: string, known: ReadonlySet<string>): boolean =>
+  unknownIn(text, known).every(
+    (word) => !/\p{Script=Latin}/u.test(word) || LATIN_IN_PERSIAN.test(word),
+  );
 
 /**
  * The spellings a pattern has to see: a model writes a curly apostrophe as
@@ -329,7 +360,8 @@ export function checkWords(raw: string, given: WordsGiven): WordsVerdict {
       .filter((word) => word !== '')
       .map((word) => word.replace(/['’]s$/, '').toLowerCase()),
   );
-  if (given.language === 'en' && !isEnglish(text, known)) return no('wrong_language');
+  if (!(given.language === 'en' ? isEnglish(text, known) : latinIsNames(text, known)))
+    return no('wrong_language');
   const unknown = [...openersIn(text), ...namesIn(text)].some(
     (name) =>
       !PLAIN_CAPITALS.has(name) &&
