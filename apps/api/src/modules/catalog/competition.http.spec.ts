@@ -897,4 +897,38 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('competition 
     // The results list still shows every match played.
     expect(page.results.length).toBeGreaterThanOrEqual(6);
   });
+
+  it('names the matches in play its table will count, by the same rule (T-2091)', async () => {
+    const live = async (round: string, staged: boolean) => {
+      const id = await fixture(
+        OLD_SEASON,
+        OLD_STAGE,
+        TEAMS.alpha,
+        TEAMS.beta,
+        '2025-05-11T15:00:00Z',
+        null,
+      );
+      await pool.query(
+        `UPDATE fixture SET status = 'live', round = $2,
+                stage_id = CASE WHEN $3 THEN stage_id END WHERE id = $1`,
+        [id, round, staged],
+      );
+      return id;
+    };
+    const counted = [await live('Matchday', true), await live('Championship Round - 4', false)];
+    const others = [await live('Semi-finals', false), await live('Wild Card', false)];
+    try {
+      const response = await app.inject({
+        method: 'GET',
+        url: `/competitions/${COMPETITION}?season=${OLD_SEASON}`,
+      });
+      const page = response.json() as CompetitionPage;
+      expect([...page.table_live!].sort()).toEqual([...counted].sort());
+      expect(page.fixtures.map((f) => f.id)).toEqual(expect.arrayContaining(others));
+    } finally {
+      await pool.query(`UPDATE fixture SET status = 'scheduled' WHERE id = ANY($1::uuid[])`, [
+        [...counted, ...others],
+      ]);
+    }
+  });
 });

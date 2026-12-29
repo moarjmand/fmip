@@ -338,16 +338,23 @@ export function nextMatches(
   return next;
 }
 
+/** A match this long after its kick-off is one the feed left behind, not one in play. */
+const IN_PLAY_AT_MOST_MS = 4 * 60 * 60 * 1000;
+
 /**
- * How many matches the table will count once they finish are in play now
- * (T-2091): the league stage's, or every one of a season whose matches name no
- * stage. A cup's knockout tie never reaches its league-phase table, so it is
- * not among them; nor is a qualifying match.
+ * How many matches the table will count once they finish are in play at `now`
+ * (T-2091). Which ones is the API's answer, by the table's own rule
+ * (`table_live`); an API that does not say so yet gives none.
  */
-export function liveForTable(page: Pick<CompetitionPage, 'fixtures' | 'season'>): number {
-  const league = new Set(page.season.stages.filter((s) => s.kind === 'league').map((s) => s.id));
+export function liveForTable(
+  page: Pick<CompetitionPage, 'fixtures' | 'table_live'>,
+  now: number,
+): number {
+  const counted = new Set(page.table_live);
   return page.fixtures.filter(
     (f) =>
-      f.status === 'live' && f.qualifying !== true && (f.stage === null || league.has(f.stage.id)),
+      f.status === 'live' &&
+      counted.has(f.id) &&
+      now - Date.parse(f.kickoff_at) <= IN_PLAY_AT_MOST_MS,
   ).length;
 }

@@ -2826,8 +2826,8 @@
   "competitionPage.next.away": "Away at {team}, {when}",
   "competitionPage.next.none": "No coming match in our records",
   "competitionPage.tableLive": {
-    "one": "This table counts finished matches only; {count} match of it is live now.",
-    "other": "This table counts finished matches only; {count} matches of it are live now."
+    "one": "This table counts finished matches only; {count} of its matches is live now.",
+    "other": "This table counts finished matches only; {count} of its matches are live now."
   },
   "competitionPage.form.won": "W",
   "competitionPage.form.drawn": "D",

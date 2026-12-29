@@ -34,6 +34,7 @@ import {
   SeasonOutlookLine,
   SwitchedTable,
   TableCard,
+  TableLiveLine,
   TableMissingCard,
   roundTitle,
 } from './competition-cards';
@@ -446,45 +447,49 @@ describe('the table', () => {
 
 describe('what the table says beside its figures (T-2091, T-2096)', () => {
   const club = (id: string) => ({ id, name: `Team ${id}`, short_name: null });
-  const league = {
-    id: 'st',
-    name: 'League',
-    kind: 'league' as const,
-    sort_order: 1,
-    legs: 2 as const,
-  };
-  const cup = {
-    id: 'ko',
-    name: 'Round of 16',
-    kind: 'knockout' as const,
-    sort_order: 2,
-    legs: 2 as const,
-  };
-  const draw = (fixtures: SeasonFixture[], locale = 'en', stages = [league, cup]) =>
+  const draw = (
+    fixtures: SeasonFixture[],
+    { locale = 'en', counted = [] as string[], overall = false } = {},
+  ) =>
     renderToStaticMarkup(
       <TableCard
-        page={page({ fixtures, season: { ...page().season, stages } })}
+        page={page({ fixtures, table_live: counted })}
         locale={locale}
         timeZone="UTC"
         now={NOW}
+        overall={overall}
       />,
     );
-  const live = (id: string, stage: SeasonFixture['stage']) =>
-    fixture({ id, status: 'live', home: club('a'), away: club('b'), stage });
+  const live = (id: string) =>
+    fixture({
+      id,
+      status: 'live',
+      kickoff_at: '2026-10-25T11:00:00.000Z',
+      home: club('a'),
+      away: club('b'),
+    });
 
   it('says how many of its matches are live, in the reader’s words, and nothing when none is', () => {
     expect(draw([fixture()])).not.toContain('table-live');
-    expect(draw([live('m1', league)])).toContain('1 match of it is live now');
-    const two = [live('m1', league), live('m2', league)];
-    expect(draw(two)).toContain('2 matches of it are live now');
-    expect(draw(two, 'fa')).toContain('۲ بازی آن اکنون زنده است');
+    expect(draw([live('m1')], { counted: ['m1'] })).toContain('1 of its matches is live now');
+    const two = [live('m1'), live('m2')];
+    const counted = ['m1', 'm2'];
+    expect(draw(two, { counted })).toContain('2 of its matches are live now');
+    expect(draw(two, { counted, locale: 'fa' })).toContain('۲ بازی آن اکنون زنده است');
   });
 
-  it('counts no live match that never reaches this table: a knockout tie or a qualifier', () => {
-    expect(draw([live('m1', cup)])).not.toContain('table-live');
-    expect(draw([{ ...live('m1', null), qualifying: true }])).not.toContain('table-live');
-    // A league whose matches name no stage counts them all.
-    expect(draw([live('m1', null)], 'en', [])).toContain('data-testid="table-live"');
+  it('counts no live match the API does not name, and leaves the line to the conference tables', () => {
+    expect(draw([live('m1')])).not.toContain('table-live');
+    // The folded overall table: the line stands on the open card above it.
+    expect(draw([live('m1')], { counted: ['m1'], overall: true })).not.toContain('table-live');
+    const line = renderToStaticMarkup(
+      <TableLiveLine
+        page={page({ fixtures: [live('m1')], table_live: ['m1'] })}
+        locale="en"
+        now={NOW}
+      />,
+    );
+    expect(line).toContain('data-testid="table-live"');
   });
 
   it('links each club’s next opponent to the match, and says where and when', () => {
@@ -505,7 +510,7 @@ describe('what the table says beside its figures (T-2091, T-2096)', () => {
     const links = [...html.matchAll(/<a [^>]*data-testid="table-next"[^>]*>/g)].map((m) => m[0]);
     expect(links).toHaveLength(1);
     expect(links[0]).toContain('href="/en/match/n2"');
-    expect(links[0]).toMatch(/aria-label="Away at .*Team y.*28 Oct 2026/);
+    expect(links[0]).toMatch(/aria-label="Away at .*Team y.*28 Oct 2026.*UTC/);
     // Team b has none in our records, and the cell says so (rule 3).
     expect(html).toContain('data-testid="table-next-none"');
     expect(html).toContain('No coming match in our records');
@@ -513,9 +518,11 @@ describe('what the table says beside its figures (T-2091, T-2096)', () => {
   });
 
   it('leaves the table’s figures as they were, and a part table without the column', () => {
-    const plain = (html: string) => html.replace(/<t[dh] class="hidden @2xl[^]*?<\/t[dh]>/g, '');
+    const plain = (html: string) => html.replace(/<t[dh][^>]* class="hidden @2xl[^]*?<\/t[dh]>/g, '');
     const next = fixture({ id: 'n1', kickoff_at: '2026-10-31T15:00:00.000Z', home: club('a') });
     expect(plain(draw([next]))).toBe(plain(draw([])));
+    // Nothing left to play: no column of dashes.
+    expect(draw([])).not.toContain('table-next');
     const part = { counts: 'home' as const, table: page().table };
     const html = renderToStaticMarkup(
       <TableCard
