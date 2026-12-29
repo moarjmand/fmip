@@ -1863,7 +1863,7 @@ Accepted · 2026-12-29 · T-2422 · The third wave of the design review of 2026-
 
 ## D-656 — The Europa League's and the Conference League's league phases are marked as the Champions League's is, each from its own regulations
 
-**Status:** Accepted for the data; shown to visitors after the maintainer's yes on pictures · 2026-12-29 · **Tasks:** T-2095 · Approved with the competitor pass of 2026-12-11 · Extends D-381, D-378
+**Status:** Accepted · 2026-12-29 · shown to visitors after the maintainer's yes on pictures · **Tasks:** T-2095 · Approved with the competitor pass of 2026-12-11 · Extends D-381, D-378
 
 **Context.** D-381 marked the 36-club table of the Champions League only, keyed by our own code. The Europa League and the Conference League have the same shape and said "places not in our records".
 
