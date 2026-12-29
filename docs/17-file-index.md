@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3484), grouped by folder, with one line on
+Every file in the repository (3486), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -158,8 +158,8 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/social-publishing`](#appsapisrcmodulessocial-publishing) — 19
 - [`apps/api/src/modules/social-publishing/internal`](#appsapisrcmodulessocial-publishinginternal) — 27
 - [`apps/api/src/modules/social/internal`](#appsapisrcmodulessocialinternal) — 1
-- [`apps/api/src/modules/standings`](#appsapisrcmodulesstandings) — 7
-- [`apps/api/src/modules/standings/internal`](#appsapisrcmodulesstandingsinternal) — 3
+- [`apps/api/src/modules/standings`](#appsapisrcmodulesstandings) — 8
+- [`apps/api/src/modules/standings/internal`](#appsapisrcmodulesstandingsinternal) — 4
 - [`apps/api/src/modules/summaries`](#appsapisrcmodulessummaries) — 5
 - [`apps/api/src/modules/summaries/internal`](#appsapisrcmodulessummariesinternal) — 4
 - [`apps/api/src/modules/viewing`](#appsapisrcmodulesviewing) — 19
@@ -2365,6 +2365,7 @@ machine, `docs/18-handover.md`.
 | `boards.spec.ts` | Tests for `boards`. |
 | `conference-tables.spec.ts` | The competition page's conference tables (T-1671, D-319): each conference ranks its own clubs over all their league matches, those against the other conference included; a club in no conference is said, not dropped. |
 | `group-tables.spec.ts` | The competition page's group tables (T-1336): each group under its stage, rows only once a match is finished, the newest change across the groups, and no group at all said as an absence rather than an empty list. |
+| `opponent-level.spec.ts` | The opponent's level (T-2426, D-654): counted from the league's results, a chance of nothing. |
 | `standings.module.ts` | The standings boundary (02-architecture.md): tables and leaders computed from stored results (T-035). |
 | `standings.service.ts` | The standings boundary (02-architecture.md, T-035): league tables and statistical leaders computed from the results and incidents the fixtures boundary stores (D-038). |
 | `table.spec.ts` | Tests for `table`. |
@@ -2373,6 +2374,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `opponent-level.ts` | How strong a club is as an opponent at one ground, from the league's finished results alone (T-2426, D-654). |
 | `renamed-season-zones.spec.ts` | rev-2026-12-20-05 (T-2188, D-532): the committed league list keys a season by the providers' label (`2026/27`). |
 | `standings-store.ts` | The boards count the season's main competition only (T-1394, D-209): a cup's qualifying rounds are not its top scorers' goals. |
 | `table.ts` | A league table from finished results (blueprint 5.1), pure so the ranking is tested without a database. |

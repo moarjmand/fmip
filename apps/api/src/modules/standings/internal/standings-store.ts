@@ -118,6 +118,22 @@ export class PostgresStandingsStore {
     );
   }
 
+  /** The ones of these matches that `leagueResults` counts once they are finished (T-2426). */
+  async matchesOfTable(fixtureIds: readonly string[]): Promise<Set<string>> {
+    if (fixtureIds.length === 0) return new Set();
+    const { rows } = await this.pool.query<{ id: string }>(
+      `SELECT f.id
+         FROM fixture f
+         JOIN season se ON se.id = f.season_id
+         JOIN competition c ON c.id = se.competition_id
+         LEFT JOIN stage st ON st.id = f.stage_id
+        WHERE f.id = ANY($1::uuid[])
+          AND (st.kind = 'league' OR (f.stage_id IS NULL AND c.kind = 'league' AND ${LEAGUE_ROUND}))`,
+      [fixtureIds],
+    );
+    return new Set(rows.map((r) => r.id));
+  }
+
   /**
    * Finished results of one group of a group stage (T-840): the stage's
    * fixtures carrying that group's name, and (T-1399, D-214) the stage's
