@@ -62,6 +62,11 @@ interface Listed {
 }
 const READS: Listed[] = [
   {
+    file: 'apps/api/src/database/group-size.ts',
+    reads: { group_member: 2 },
+    why: 'a group’s size in two numbers: its people, and the robots beside them',
+  },
+  {
     file: `${MODULES}/activity/internal/activity-store.ts`,
     reads: { session: 3, conversation: 1, message: 1, 'a daily count': 5 },
     why: 'people: sign-ins, active members and what was written a day; the first and last day of sessions guard the purge and take everybody’s',
@@ -128,24 +133,21 @@ const READS: Listed[] = [
     reads: {
       conversation: 1,
       user_group: 7,
-      group_member: 7,
+      group_member: 6,
       group_invite: 3,
       group_join_request: 4,
     },
     why: 'one group or one member by id, names with their label; its size and the directory’s order count people, the crew beside them',
-    waits: 'T-2446',
   },
   {
     file: `${MODULES}/groups/internal/invite-links-store.ts`,
-    reads: { user_group: 1, group_member: 2, group_invite_link: 2 },
-    why: 'one link; the size it shows counts people, the crew beside them',
-    waits: 'T-2446',
+    reads: { user_group: 1, group_member: 1, group_invite_link: 2 },
+    why: 'one link, and whether the reader is in its group',
   },
   {
     file: `${MODULES}/groups/internal/polls-store.ts`,
     reads: { group_poll: 1, group_poll_vote: 2 },
     why: 'one group’s polls; the result is people’s votes, the crew’s a second number',
-    waits: 'T-2446',
   },
   {
     file: `${MODULES}/identity/internal/account-deletion-store.ts`,
@@ -198,12 +200,11 @@ const READS: Listed[] = [
       conversation: 1,
       message: 1,
       user_group: 5,
-      group_member: 4,
+      group_member: 3,
       group_invite: 1,
       report: 2,
     },
     why: 'one group, for the moderators; its size counts people, the crew beside them',
-    waits: 'T-2446',
   },
   {
     file: `${MODULES}/moderation/internal/moderation-store.ts`,
@@ -290,9 +291,8 @@ const READS: Listed[] = [
   },
   {
     file: `${MODULES}/search/internal/community-search-store.ts`,
-    reads: { user_group: 1, group_member: 1 },
+    reads: { user_group: 1 },
     why: 'groups by name; the order and the size count people',
-    waits: 'T-2446',
   },
   {
     file: `${MODULES}/social/internal/social-store.ts`,

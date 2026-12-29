@@ -1,14 +1,14 @@
 import type { Pool, PoolClient } from 'pg';
+import { GROUP_SIZE_SQL, type GroupSize } from '../../../database/group-size';
 
 /** A group as every read of one returns it, with its size. */
-export interface GroupRow {
+export interface GroupRow extends GroupSize {
   id: string;
   slug: string;
   name: string;
   description: string | null;
   visibility: string;
   created_at: Date;
-  member_count: string;
   invite_policy: string;
   language: string | null;
   closed_at: Date | null;
@@ -75,7 +75,7 @@ const GROUP_COLUMNS = `g.id, g.slug, g.name, g.description, g.visibility, g.crea
          (SELECT t.name FROM team t WHERE t.id = g.favourite_team_id) AS favourite_team_name,
          (SELECT c.name FROM competition c WHERE c.id = g.favourite_competition_id)
            AS favourite_competition_name,
-         (SELECT count(*) FROM group_member m WHERE m.group_id = g.id) AS member_count`;
+         ${GROUP_SIZE_SQL}`;
 
 export class GroupsStore {
   constructor(private readonly pool: Pool) {}

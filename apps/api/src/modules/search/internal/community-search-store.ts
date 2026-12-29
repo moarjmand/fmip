@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { GroupSearchResult, MemberSearchResult, StorySearchResult } from '@fmip/contracts';
 import { hiddenHeadline, notFootballOf } from '@fmip/ingestion';
 import { Pool } from 'pg';
+import { GROUP_SIZE_SQL } from '../../../database/group-size';
 import { PG_POOL } from '../../../database/database.module';
 import { prefixOf } from './prefix';
 import { MIN_SIMILARITY, queryAtMinSimilarity } from './search-store';
@@ -147,12 +148,13 @@ export class PostgresCommunitySearchStore {
       name: string;
       visibility: GroupSearchResult['visibility'];
       member_count: number;
+      robot_count: number;
       score: string;
     }>(
       `WITH q AS (SELECT search_key($1) AS key),
        hits AS (
          SELECT g.slug, g.name, g.visibility,
-                (SELECT count(*)::int FROM group_member m WHERE m.group_id = g.id) AS member_count,
+                ${GROUP_SIZE_SQL},
                 GREATEST(
                   word_similarity(q.key, search_key(g.name)),
                   CASE WHEN search_key(g.name) LIKE ${prefixOf('q.key')} THEN 1 ELSE 0 END,
@@ -161,7 +163,7 @@ export class PostgresCommunitySearchStore {
            FROM user_group g CROSS JOIN q
           WHERE g.visibility IN ('public', 'discoverable') AND g.closed_at IS NULL
        )
-       SELECT slug, name, visibility, member_count, round(score::numeric, 3)::text AS score
+       SELECT slug, name, visibility, member_count, robot_count, round(score::numeric, 3)::text AS score
          FROM hits
         WHERE score >= $3
         ORDER BY score DESC, member_count DESC, name, slug
@@ -173,6 +175,7 @@ export class PostgresCommunitySearchStore {
       name: r.name,
       visibility: r.visibility,
       member_count: r.member_count,
+      robot_count: r.robot_count,
       score: Number(r.score),
     }));
   }

@@ -265,6 +265,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('community se
       name: `Quokka ${RUN} Findable`,
       visibility: 'discoverable',
       member_count: 1,
+      robot_count: 0,
     });
   });
 

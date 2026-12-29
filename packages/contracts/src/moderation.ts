@@ -495,7 +495,9 @@ export interface GroupModerationView {
   name: string;
   description: string | null;
   visibility: string;
+  /** People; the robots in it are beside them (T-2446). */
   member_count: number;
+  robot_count: number;
   /** The owner's username. */
   owner: string | null;
   closed: GroupClosure | null;

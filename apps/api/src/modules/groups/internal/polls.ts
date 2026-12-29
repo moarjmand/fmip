@@ -71,7 +71,8 @@ export interface PollRecord {
   /** The database's clock at the read, so open and closed are decided by one clock. */
   now: string;
   myVote: string | null;
-  options: { id: string; label: string; votes: number }[];
+  /** `votes` are people's; a robot's stand beside them (D-658). */
+  options: { id: string; label: string; votes: number; robotVotes: number }[];
 }
 
 export function isOpen(record: Pick<PollRecord, 'closedAt' | 'closesAt' | 'now'>): boolean {
@@ -94,6 +95,7 @@ export function pollView(record: PollRecord, viewer: { id: string; role: string 
       id: o.id,
       label: o.label,
       votes: results ? o.votes : null,
+      robot_votes: results ? o.robotVotes : null,
     })),
     created_by: record.creatorUsername,
     created_at: record.createdAt,
@@ -102,6 +104,7 @@ export function pollView(record: PollRecord, viewer: { id: string; role: string 
     status: open ? 'open' : 'closed',
     my_vote: record.myVote,
     total_votes: results ? record.options.reduce((n, o) => n + o.votes, 0) : null,
+    total_robot_votes: results ? record.options.reduce((n, o) => n + o.robotVotes, 0) : null,
     may_close: open && (record.creatorId === viewer.id || viewer.role === 'owner'),
     may_remove: viewer.role === 'owner' || viewer.role === 'moderator',
   };

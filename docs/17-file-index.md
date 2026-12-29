@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3518), grouped by folder, with one line on
+Every file in the repository (3519), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -50,7 +50,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/scripts`](#appsapiscripts) — 3
 - [`apps/api/src`](#appsapisrc) — 20
 - [`apps/api/src/cli`](#appsapisrccli) — 16
-- [`apps/api/src/database`](#appsapisrcdatabase) — 12
+- [`apps/api/src/database`](#appsapisrcdatabase) — 13
 - [`apps/api/src/modules/activity`](#appsapisrcmodulesactivity) — 4
 - [`apps/api/src/modules/activity/internal`](#appsapisrcmodulesactivityinternal) — 3
 - [`apps/api/src/modules/admin`](#appsapisrcmodulesadmin) — 8
@@ -840,6 +840,7 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `database.module.spec.ts` | Tests for `database.module`. |
 | `database.module.ts` | Injection token for the process's `pg.Pool`. |
+| `group-size.ts` | How many are in a group `g`, in two numbers (T-2446, D-658): the people, whom the directory is ordered by, and the robots beside them. |
 | `main-phase.ts` | The main competition of a season, as SQL (T-1394, D-209): what a reader means by "the Champions League" -- the league or group stage and every round after it -- and not the qualifying rounds before it. |
 | `pool-waits.spec.ts` | T-2265: how long callers wait for a connection, and what holds the pool meanwhile. |
 | `pool-waits.ts` | How long callers waited for a database connection, and what held the connections meanwhile (T-2265, finding ops-2026-12-12-01). |

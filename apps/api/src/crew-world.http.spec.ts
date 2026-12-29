@@ -106,32 +106,26 @@ const ASKED: Record<string, Asked> = {
   'GET /groups': {
     url: () => `/groups?q=cw-${RUN}`,
     people: ['groups.*.slug', 'groups.*.member_count'],
-    waits: 'T-2446',
   },
   'GET /groups/:slug': {
     url: () => `/groups/${world.small}`,
     people: ['group.member_count'],
-    waits: 'T-2446',
   },
   'GET /me/groups': {
     url: () => '/me/groups',
     people: ['groups.*.member_count'],
-    waits: 'T-2446',
   },
   'GET /groups/:slug/polls': {
     url: () => `/groups/${world.big}/polls`,
     people: ['polls.*.options.*.votes', 'polls.*.total_votes'],
-    waits: 'T-2446',
   },
   'GET /search': {
     url: () => `/search?q=cw-${RUN}&types=group`,
-    people: [''],
-    waits: 'T-2446',
+    people: ['groups.*.slug', 'groups.*.member_count'],
   },
   'GET /admin/moderation/groups/:slug': {
     url: () => `/admin/moderation/groups/${world.small}`,
     people: ['member_count'],
-    waits: 'T-2446',
   },
   'GET /fixtures/:id/panel': {
     url: () => `/fixtures/${world.match}/panel`,
@@ -146,7 +140,6 @@ const ASKED: Record<string, Asked> = {
   'GET /group-invite-links/:token': {
     url: () => `/group-invite-links/${world.token}`,
     people: ['preview.group.member_count'],
-    waits: 'T-2446',
   },
   'GET /admin/analysis-reviews': {
     url: () => '/admin/analysis-reviews',
@@ -547,11 +540,17 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew’s
         [one, dan],
       );
     }
-    await client.query(
-      `INSERT INTO group_member (group_id, user_id) SELECT g.id, who.id FROM ${each}, unnest($2::uuid[]) AS g (id)`,
-      [crew, groups],
-    );
-    await vote(crew, 2);
+    // All of them join the smaller group, and one the bigger: with robots in the
+    // number, the smaller would come first in the directory.
+    await client.query(`INSERT INTO group_member (group_id, user_id) SELECT $2, id FROM ${each}`, [
+      crew,
+      groups[1],
+    ]);
+    await client.query('INSERT INTO group_member (group_id, user_id) VALUES ($1, $2)', [
+      groups[0],
+      crew[0],
+    ]);
+    await vote([crew[0]!], 2);
     await analyse(crew, '1 hour');
     const [direct] = await ids(
       `INSERT INTO conversation (kind, pair_low, pair_high)
@@ -606,6 +605,25 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew’s
         what,
       ).toEqual([]);
     }
+  });
+
+  it('shows how many of the crew are in a group and voted, beside the people', async () => {
+    const app = open.at(-1)!;
+    const ask = async (url: string) => (await app.inject({ method: 'GET', url })).json() as Answer;
+    expect((await ask(`/groups?q=cw-${RUN}`))['groups']).toMatchObject([
+      { slug: world.big, member_count: 3, robot_count: 1 },
+      { slug: world.small, member_count: 2, robot_count: 3 },
+    ]);
+    expect((await ask(`/groups/${world.big}/polls`))['polls']).toMatchObject([
+      {
+        options: [
+          { votes: 2, robot_votes: 0 },
+          { votes: 0, robot_votes: 1 },
+        ],
+        total_votes: 2,
+        total_robot_votes: 1,
+      },
+    ]);
   });
 
   it('shows one of the crew its own follow, which is not in the number', async () => {

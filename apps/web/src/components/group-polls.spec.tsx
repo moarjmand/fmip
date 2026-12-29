@@ -36,8 +36,8 @@ const poll = (over: Partial<GroupPoll> = {}): GroupPoll => ({
   id: 'p1',
   question: 'Who wins the derby?',
   options: [
-    { id: 'o1', label: 'Home', votes: null },
-    { id: 'o2', label: 'Away', votes: null },
+    { id: 'o1', label: 'Home', votes: null, robot_votes: null },
+    { id: 'o2', label: 'Away', votes: null, robot_votes: null },
   ],
   created_by: 'bo',
   created_at: '2026-09-28T10:00:00.000Z',
@@ -46,6 +46,7 @@ const poll = (over: Partial<GroupPoll> = {}): GroupPoll => ({
   status: 'open',
   my_vote: null,
   total_votes: null,
+  total_robot_votes: null,
   may_close: false,
   may_remove: false,
   ...over,
@@ -93,8 +94,8 @@ describe('group polls on the group page', () => {
         my_vote: 'o2',
         total_votes: 3,
         options: [
-          { id: 'o1', label: 'Home', votes: 1 },
-          { id: 'o2', label: 'Away', votes: 2 },
+          { id: 'o1', label: 'Home', votes: 1, robot_votes: 0 },
+          { id: 'o2', label: 'Away', votes: 2, robot_votes: 0 },
         ],
         may_close: true,
         may_remove: true,
@@ -117,8 +118,8 @@ describe('group polls on the group page', () => {
         closed_at: '2026-09-29T10:00:00.000Z',
         total_votes: 0,
         options: [
-          { id: 'o1', label: 'Home', votes: 0 },
-          { id: 'o2', label: 'Away', votes: 0 },
+          { id: 'o1', label: 'Home', votes: 0, robot_votes: 0 },
+          { id: 'o2', label: 'Away', votes: 0, robot_votes: 0 },
         ],
       }),
     ]);

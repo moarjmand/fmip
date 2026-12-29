@@ -96,6 +96,7 @@ export interface GroupSearchResult {
   visibility: Exclude<GroupVisibility, 'invite_only'>;
   /** Public even for a discoverable group (see `GroupSummary.member_count`). */
   member_count: number;
+  robot_count: number;
   score: number;
 }
 

@@ -20,8 +20,8 @@ const record = (over: Partial<PollRecord> = {}): PollRecord => ({
   now: '2026-09-29T10:00:00.000Z',
   myVote: null,
   options: [
-    { id: 'o1', label: 'Home', votes: 3 },
-    { id: 'o2', label: 'Away', votes: 1 },
+    { id: 'o1', label: 'Home', votes: 3, robotVotes: 1 },
+    { id: 'o2', label: 'Away', votes: 1, robotVotes: 5 },
   ],
   ...over,
 });
@@ -84,12 +84,17 @@ describe('pollView', () => {
     expect(view.status).toBe('open');
     expect(view.options.map((o) => o.votes)).toEqual([null, null]);
     expect(view.total_votes).toBeNull();
+    expect(view.options.map((o) => o.robot_votes)).toEqual([null, null]);
+    expect(view.total_robot_votes).toBeNull();
   });
 
   it('shows the counts once the member has voted, or once the poll is closed', () => {
     const voted = pollView(record({ myVote: 'o2' }), member);
     expect(voted.options.map((o) => o.votes)).toEqual([3, 1]);
     expect(voted.total_votes).toBe(4);
+    // The robots' votes stand beside the result and are not in it (D-658).
+    expect(voted.options.map((o) => o.robot_votes)).toEqual([1, 5]);
+    expect(voted.total_robot_votes).toBe(6);
     expect(voted.my_vote).toBe('o2');
 
     const early = pollView(record({ closedAt: '2026-09-29T09:00:00.000Z' }), member);
@@ -135,10 +140,11 @@ describe('pollView', () => {
       'options',
       'question',
       'status',
+      'total_robot_votes',
       'total_votes',
     ]);
     for (const option of view.options)
-      expect(Object.keys(option).sort()).toEqual(['id', 'label', 'votes']);
+      expect(Object.keys(option).sort()).toEqual(['id', 'label', 'robot_votes', 'votes']);
   });
 
   it('is open strictly before its closing time, by the database clock it was read with', () => {

@@ -21,6 +21,7 @@ interface OptionRow {
   id: string;
   label: string;
   votes: number;
+  robot_votes: number;
 }
 
 /**
@@ -84,9 +85,12 @@ export class PollsStore {
     if (rows.length === 0) return [];
 
     const options = await this.pool.query<OptionRow>(
-      `SELECT o.poll_id, o.id, o.label, count(v.user_id)::int AS votes
+      `SELECT o.poll_id, o.id, o.label,
+              count(v.user_id) FILTER (WHERE u.kind = 'person')::int AS votes,
+              count(v.user_id) FILTER (WHERE u.kind <> 'person')::int AS robot_votes
          FROM group_poll_option o
          LEFT JOIN group_poll_vote v ON v.poll_id = o.poll_id AND v.option_id = o.id
+         LEFT JOIN user_account u ON u.id = v.user_id
         WHERE o.poll_id = ANY($1::uuid[])
         GROUP BY o.poll_id, o.id, o.label, o.position
         ORDER BY o.poll_id, o.position`,
@@ -95,7 +99,7 @@ export class PollsStore {
     const byPoll = new Map<string, PollRecord['options']>();
     for (const o of options.rows) {
       const list = byPoll.get(o.poll_id) ?? [];
-      list.push({ id: o.id, label: o.label, votes: o.votes });
+      list.push({ id: o.id, label: o.label, votes: o.votes, robotVotes: o.robot_votes });
       byPoll.set(o.poll_id, list);
     }
     return rows.map((r) => ({
@@ -169,8 +173,13 @@ export class PollsStore {
         created_at: poll.createdAt,
         closes_at: poll.closesAt,
         closed_at: poll.closedAt,
-        options: poll.options.map((o) => ({ label: o.label, votes: o.votes })),
+        options: poll.options.map((o) => ({
+          label: o.label,
+          votes: o.votes,
+          robot_votes: o.robotVotes,
+        })),
         total_votes: poll.options.reduce((n, o) => n + o.votes, 0),
+        total_robot_votes: poll.options.reduce((n, o) => n + o.robotVotes, 0),
       };
       await client.query(
         `INSERT INTO audit_log (actor_id, action, target_type, target_id, reason, previous, next)

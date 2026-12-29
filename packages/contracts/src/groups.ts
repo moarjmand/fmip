@@ -93,11 +93,14 @@ export interface GroupSummary {
   description: string | null;
   visibility: GroupVisibility;
   /**
-   * How many members. Public even for a discoverable group: a count says how
+   * How many people are members; robots are `robot_count` (rule 6). Public
+   * even for a discoverable group: a count says how
    * busy a place is without saying who is in it, which is the distinction the
    * middle visibility exists to draw.
    */
   member_count: number;
+  /** How many robots are in it, never added to the people (T-2446, D-658). */
+  robot_count: number;
   created_at: string;
   /**
    * The language the members write in, a BCP 47 tag, or `null` (T-1022). The
@@ -400,8 +403,10 @@ export const MAX_POLL_REMOVAL_REASON = 500;
 export interface GroupPollOption {
   id: string;
   label: string;
-  /** How many members chose it; null while the viewer may not see results. */
+  /** How many people chose it; null while the viewer may not see results. */
   votes: number | null;
+  /** How many robots chose it: a second number, never part of the result (D-658). */
+  robot_votes: number | null;
 }
 
 /**
@@ -424,8 +429,10 @@ export interface GroupPoll {
   status: 'open' | 'closed';
   /** The option the viewer chose, or null. */
   my_vote: string | null;
-  /** Every vote cast; null while the viewer may not see results. */
+  /** Every vote people cast; null while the viewer may not see results. */
   total_votes: number | null;
+  /** The robots' votes, on the same terms. */
+  total_robot_votes: number | null;
   /** The creator, or the group's owner, while it is open. */
   may_close: boolean;
   /** The group's owner or a moderator. */
