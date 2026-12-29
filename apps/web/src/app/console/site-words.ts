@@ -9,6 +9,7 @@ import type {
 } from '@fmip/contracts';
 import { CONSOLE_SITE_REASON_MAX } from '@fmip/contracts/console';
 import { CONSOLE_T, type ConsoleT, type Words, plural } from '@/lib/console-lang';
+import { CREW_CHANGE_REASONS } from './crew-words';
 import { ROBOT_CHANGE_REASONS } from './robot-words';
 
 /**
@@ -172,6 +173,7 @@ export const REASON_HINT: Words = {
 export const TAPPED_REASONS: readonly Words[] = [
   ...SIGNUP_REASONS,
   ...Object.values(ROBOT_CHANGE_REASONS).flat(),
+  ...CREW_CHANGE_REASONS,
 ];
 /** One tap is one reason in the audit, in Persian whichever language it was tapped in (D-584). */
 export const storedReason = (typed: string): string =>

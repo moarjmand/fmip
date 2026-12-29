@@ -623,6 +623,22 @@ const AUDIT_ACTIONS: Record<string, Words> = {
   'robots.stopped': { fa: 'توقف ربات‌های سایت', en: 'Site robots stopped' },
   'robots.started': { fa: 'روشن کردن ربات‌های سایت', en: 'Site robots started' },
   'robots.hidden': { fa: 'پنهان کردن ربات‌های سایت', en: 'Site robots hidden' },
+  // The robot crew (T-2464, D-658).
+  'crew.stopped': { fa: 'توقف گروه ربات‌ها', en: 'Robot crew stopped' },
+  'crew.started': { fa: 'روشن کردن گروه ربات‌ها', en: 'Robot crew started' },
+  'crew.contact_added': {
+    fa: 'افزودن به فهرست گفت‌وگوی ربات‌ها',
+    en: 'Added to the crew’s contacts',
+  },
+  'crew.contact_removed': {
+    fa: 'برداشتن از فهرست گفت‌وگوی ربات‌ها',
+    en: 'Taken off the crew’s contacts',
+  },
+  'crew.removal_started': { fa: 'برچیدن کارهای ربات‌ها', en: 'Removal of the crew’s acts' },
+  'crew.removal_given_up': {
+    fa: 'رها کردن برچیدن کارهای ربات‌ها',
+    en: 'Removal of the crew’s acts given up',
+  },
   'site.signups_closed': { fa: 'بستن ثبت‌نام سایت', en: 'Site sign-ups closed' },
   'site.signups_opened': { fa: 'باز کردن ثبت‌نام سایت', en: 'Site sign-ups opened' },
   'site.story_hidden': { fa: 'پنهان کردن خبر سایت', en: 'Site story hidden' },

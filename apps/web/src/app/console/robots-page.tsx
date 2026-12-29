@@ -46,10 +46,10 @@ import { Badge, Card, Stat } from './ui';
  * member's (rule 6), and a small one is counted, never made a percentage.
  */
 
-const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
-const WORKS = 'border-success text-success';
-const STOPPED = 'border-danger text-danger';
-const SHOWN = 'border-warning text-warning';
+export const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
+export const WORKS = 'border-success text-success';
+export const STOPPED = 'border-danger text-danger';
+export const SHOWN = 'border-warning text-warning';
 
 const newest = (robots: readonly ConsoleRobot[]): string =>
   robots.reduce((last, { switched_at: at }) => (at > last ? at : last), '');
@@ -157,10 +157,10 @@ export function RobotsOverview({ data }: { data: ConsoleRobotsResponse }) {
   );
 }
 
-const minutesBetween = (from: string, to: string): number =>
+export const minutesBetween = (from: string, to: string): number =>
   Math.max(0, Math.floor((Date.parse(to) - Date.parse(from)) / 60_000));
 
-function ReadOnly({ acting }: { acting: ConsoleSiteActing }) {
+export function ReadOnly({ acting }: { acting: ConsoleSiteActing }) {
   const t = useT();
   return acting === 'ready' ? null : (
     <p className="rounded-card border border-warning bg-surface p-4 text-sm text-fg">
@@ -169,7 +169,7 @@ function ReadOnly({ acting }: { acting: ConsoleSiteActing }) {
   );
 }
 
-function Figure({
+export function Figure({
   label,
   value,
   tone = 'text-fg',
