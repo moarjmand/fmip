@@ -276,7 +276,7 @@ const SKEPTIC: Written[] = [
   [
     'home',
     'Place {home_rank} against place {away_rank}, and the rest agrees.',
-    'رتبه‌ی {home_rank} در برابر رتبه‌ی {away_rank}، و بقیه هم همین را می‌گویند.',
+    'تیم رتبه‌ی {home_rank} در برابر تیم رتبه‌ی {away_rank}، و بقیه هم همین را می‌گویند.',
   ],
   [
     'home',
@@ -297,7 +297,7 @@ const SKEPTIC: Written[] = [
   [
     'away',
     'Place {away_rank} visits place {home_rank}, and the rest agrees.',
-    'رتبه‌ی {away_rank} مهمان رتبه‌ی {home_rank} است، و بقیه هم همین را می‌گویند.',
+    'تیم رتبه‌ی {away_rank} مهمان تیم رتبه‌ی {home_rank} است، و بقیه هم همین را می‌گویند.',
   ],
   [
     'away',
