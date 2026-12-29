@@ -138,7 +138,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the writer',
       words: {
         said: 'Second place suits Arsenal.',
         model: 'spec-1',
-        prompt_version: 'crew@3',
+        prompt_version: 'crew@4',
         tokens_in: 300,
         tokens_out: 20,
       },
@@ -188,14 +188,41 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the writer',
     });
     expect(asked[1]!.prompt).toContain('it spoke of betting');
     expect(asked[1]!.prompt).not.toContain('odds are with');
-    // The second call waits for its turn.
-    expect(paused).toHaveLength(1);
-    expect(paused[0]).toBeGreaterThan(9);
+    // The second call waits for its turn; the first may, for a call of another spec's.
+    expect(paused.at(-1)).toBeGreaterThan(59);
 
     asked = [];
     answers = ['Saka will decide it.', 'I watched them last week.', 'Second place suits Arsenal.'];
     expect(await writer.write(what())).toEqual({ ok: false, reason: 'words_claims_a_life' });
     expect(asked).toHaveLength(2);
+  });
+
+  it('leaves the plan’s other call of the minute to whoever else asked', async () => {
+    await client.query(
+      `INSERT INTO llm_call (purpose, provider, model, outcome, duration_ms, at)
+       VALUES ('ask', 'spec', 'spec-1', 'completed', 1, clock_timestamp() - interval '20 seconds')`,
+    );
+    answers = ['Second place suits Arsenal.'];
+    expect(await writer.write(what())).toMatchObject({ ok: true });
+    expect(paused).toHaveLength(1);
+    expect(paused[0]).toBeGreaterThan(30);
+  });
+
+  it('does not send on the words of a member who left the list while it waited', async () => {
+    const member = await person('writer_leaves');
+    await client.query(`INSERT INTO crew_contact (member_id, reason) VALUES ($1, 'spec')`, [
+      member,
+    ]);
+    await calls(1, { ago: '1 second' });
+    writer.pause = async () => {
+      await client.query('DELETE FROM crew_contact WHERE member_id = $1', [member]);
+    };
+    const talk = [{ author_id: member, name: 'x', text: 'LISTED' }];
+    expect(await writer.write(what({ place: 'reply', talk }))).toEqual({
+      ok: false,
+      reason: 'not_on_the_list',
+    });
+    expect(asked).toHaveLength(0);
   });
 
   it('repeats neither itself nor another of the crew', async () => {

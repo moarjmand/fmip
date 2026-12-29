@@ -41,13 +41,13 @@ export interface CrewSaying {
 export interface CrewPrompt {
   readonly system: string;
   readonly prompt: string;
-  /** What the gate holds the answer to: our facts alone. */
+  /** What the gate holds the answer to: our facts, and its own name. */
   readonly source: string;
   readonly maxTokens: number;
 }
 
 /** The newest version of the words below: kept with every text, so that two can be compared. */
-export const CREW_PROMPT_VERSION = 'crew@3';
+export const CREW_PROMPT_VERSION = 'crew@4';
 
 /** As much of another member's line as is worth sending on. */
 const HEARD = 400;
@@ -86,7 +86,7 @@ function standing(voice: CrewVoice, max: number): string {
       `تو «${voice.display_name_fa}» هستی، یکی از ربات‌های یک سایت فوتبال. همه می‌دانند که ربات هستی.`,
       `لحن تو: ${voice.voice}`,
       'قاعده‌ها:',
-      '- فقط فارسی روان و امروزی بنویس، بدون هیچ حرف لاتین.',
+      '- فقط فارسی روان و امروزی بنویس، بدون هیچ حرف لاتین. عددها را با رقم فارسی بنویس.',
       '- فقط از عددها و نام‌هایی استفاده کن که در «داده‌ها» آمده. نام بازیکن، خبر یا عددی را که آنجا نیست ننویس.',
       '- هیچ بازی‌ای را ندیده‌ای، جایی نبوده‌ای، خانواده و خاطره نداری. ادعایش را نکن.',
       '- از شرط‌بندی، ضریب، مصدومیت، محرومیت و داوری حرف نزن. به هیچ‌کس توهین نکن.',
@@ -164,7 +164,8 @@ export function crewPrompt(saying: CrewSaying): CrewPrompt {
   return {
     system: standing(saying.voice, saying.max),
     prompt,
-    source: facts,
+    // It may say who it is.
+    source: `${facts}\n${persian ? saying.voice.display_name_fa : saying.voice.display_name}`,
     // Persian takes about a token a letter or two; the gate counts the characters.
     maxTokens: Math.min(1_200, Math.ceil(saying.max * (persian ? 1.2 : 0.5)) + 60),
   };

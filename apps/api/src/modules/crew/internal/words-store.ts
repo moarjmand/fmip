@@ -27,7 +27,8 @@ export class CrewWordsStore {
               count(*) FILTER (
                 WHERE id > coalesce((SELECT max(id) FROM today WHERE outcome = 'completed'), 0)
               )::int AS failures,
-              extract(epoch FROM clock_timestamp() - max(at))::float8 AS since
+              (SELECT extract(epoch FROM clock_timestamp() - max(at))::float8 FROM llm_call
+                WHERE at > clock_timestamp() - interval '1 hour') AS since
          FROM today`,
     );
     return rows[0]!;

@@ -17,12 +17,13 @@ import { IntelligenceService } from '../modules/intelligence/intelligence.servic
  *     node dist/cli/crew-words-trial.js tally sheet.tsv a.json b.json
  *
  * `run` asks the deployment's own model (any provider the port drives) for
- * sixty fixed texts, up to two calls each and ten seconds between two calls, so
- * a quarter of an hour. Each call is counted in `llm_call` as `other`: the
- * crew's day is not spent, the plan's is. `sheet` mixes the texts of the runs
- * for a person, who does not see whose they are; `tally` reads the scores back.
+ * sixty fixed texts, up to two calls each and 35 seconds between two calls, as
+ * the plan answers two a minute (T-2484): about three quarters of an hour. Each
+ * call is counted in `llm_call` as `other`: the crew's day is not spent, the
+ * plan's is. `sheet` mixes the texts of the runs for a person, who does not see
+ * whose they are; `tally` reads the scores back.
  */
-const SECONDS_BETWEEN = 10;
+const SECONDS_BETWEEN = 35;
 
 export type TrialArgs =
   | { verb: 'run' }

@@ -96,7 +96,12 @@ export function mayBeHeard<L extends Line>(
 export const CALLS_A_DAY = 120;
 export const TOKENS_A_DAY = 150_000;
 export const FAILURES_IN_A_ROW = 5;
-export const SECONDS_BETWEEN_CALLS = 10;
+/**
+ * The plan answers two calls in any minute, whoever makes them (measured on
+ * 2026-12-29 over fifteen days: with two answered in the last minute, 261 of
+ * 284 failed). One of the two is left to whoever is waiting for an answer.
+ */
+export const SECONDS_BETWEEN_CALLS = 60;
 
 export interface ModelUse {
   /** Calls to the model today, the failed ones too. */
@@ -104,7 +109,7 @@ export interface ModelUse {
   tokens: number;
   /** How many of the newest calls failed, one after another. */
   failures: number;
-  /** Seconds since the newest one; null when there was none today. */
+  /** Seconds since the newest call for anything, the site's own among them; null when there was none lately. */
   since: number | null;
 }
 

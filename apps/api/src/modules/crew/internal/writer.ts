@@ -147,6 +147,10 @@ export class CrewWriter {
       async (request) => {
         const no = await this.mayAsk();
         if (no !== null) return no;
+        // It may have waited a minute for its turn: whoever left the list since is not heard.
+        const now = await this.store.heard(what.name);
+        if (talk.some(({ who }) => !now.crew.has(who) && !now.contact.has(who)))
+          return 'not_on_the_list';
         const answer = await this.intelligence.complete(request);
         if (answer.outcome === 'completed') return answer.completion;
         return answer.outcome === 'absent' ? 'no_model' : 'model_failed';

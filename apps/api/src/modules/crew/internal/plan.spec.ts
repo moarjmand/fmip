@@ -180,10 +180,10 @@ describe('the ceilings', () => {
   it('stops asking the model at its calls, its tokens, its failures, and too soon', () => {
     const use = { calls: 0, tokens: 0, failures: 0, since: null };
     expect(mayAskModel(use)).toBeNull();
-    expect(mayAskModel({ ...use, calls: CALLS_A_DAY - 1, since: 10 })).toBeNull();
+    expect(mayAskModel({ ...use, calls: CALLS_A_DAY - 1, since: 60 })).toBeNull();
     expect(mayAskModel({ ...use, calls: CALLS_A_DAY })).toBe('no_calls_left');
     expect(mayAskModel({ ...use, tokens: TOKENS_A_DAY })).toBe('no_tokens_left');
     expect(mayAskModel({ ...use, failures: 5 })).toBe('model_failing');
-    expect(mayAskModel({ ...use, calls: 1, since: 9 })).toBe('too_soon');
+    expect(mayAskModel({ ...use, calls: 1, since: 59 })).toBe('too_soon');
   });
 });

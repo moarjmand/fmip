@@ -71,6 +71,20 @@ describe('the crew', () => {
     ).toEqual({ ok: false, reason: 'figure_not_given' });
   });
 
+  it('lets it say its own name, in its own language, and nobody else’s (T-2484)', () => {
+    const given = { max: 280, lately: [] };
+    const { source } = crewPrompt(saying(english));
+    const own = `Hello! I’m ${english.display_name}, just a robot here to chat football.`;
+    expect(checkWords(own, { ...given, language: 'en', source })).toMatchObject({ ok: true });
+    expect(
+      checkWords('Hello! I’m Agent Zidane, just a robot here to chat football.', {
+        ...given,
+        language: 'en',
+        source,
+      }),
+    ).toEqual({ ok: false, reason: 'name_not_given' });
+  });
+
   it('is never told who a person is, only that two lines are of the same one (T-2476)', () => {
     const talk = [
       { who: 'm', name: 'Mina K.', robot: false, text: 'They sit deep.' },
