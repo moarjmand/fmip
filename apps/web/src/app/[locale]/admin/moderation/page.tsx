@@ -63,6 +63,7 @@ export default async function ModerationPage({ params }: { params: Promise<{ loc
           subjects={result.ok ? result.data.subjects : []}
           assistant={result.ok ? result.data.assistant : { state: 'absent' }}
           openTotal={result.ok ? result.data.open_total : 0}
+          byRobots={result.ok ? result.data.open_by_robots : 0}
           reachable={result.ok}
         />
       ) : null}

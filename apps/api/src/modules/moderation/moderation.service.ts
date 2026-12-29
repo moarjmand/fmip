@@ -412,7 +412,7 @@ export class ModerationService {
    * nobody looks at again.
    */
   async queue(limit: number): Promise<ModerationQueueResponse> {
-    const { rows, total } = await this.queueStore.queue(limit);
+    const { rows, total, byRobots } = await this.queueStore.queue(limit);
     // The assistant's suggestions beside the reports (T-441): read with the
     // queue, never a hand on it, and the queue says whether there is an
     // assistant at all so an empty one is read the right way.
@@ -437,13 +437,14 @@ export class ModerationService {
       }
     }
 
-    // The rows arrive oldest first, so each group's first report is its oldest
-    // and the insertion order is already "who has waited longest".
+    // The rows arrive oldest first, a robot's after every person's, so the
+    // insertion order is already "who has waited longest".
     return {
       subjects: [...bySubject.values()],
       // Reports about groups reach the queue beside them (T-1025, D-135).
       groups: await this.groupModeration.queue(limit),
       open_total: total,
+      open_by_robots: byRobots,
       assistant: this.assist.assistant(),
       // Members' appeals beside the reports (T-1973): a person reads them here.
       appeals: (await this.store.appeals(limit)).map(appealShape),

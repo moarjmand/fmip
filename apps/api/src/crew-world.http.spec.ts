@@ -16,8 +16,10 @@ import { PostgresStoryLabelStore } from './modules/news/internal/story-label-sto
 import { PostgresPanelSocialStore } from './modules/panel/internal/panel-social-store';
 import { PostgresPredictionStore } from './modules/predictions/internal/prediction-store';
 import { FounderStore } from './modules/founder/internal/founder-store';
+import { ActivityStore } from './modules/activity/internal/activity-store';
 import { hashToken } from './modules/groups/group-invite-links.service';
 import { CLOSED_TO_ROBOTS } from './testing/closed-to-robots';
+import { WatchdogStore } from './modules/watchdog/internal/watchdog-store';
 import { onePool } from './testing/one-pool';
 import { insertCrew } from './testing/robot';
 
@@ -145,11 +147,10 @@ const ASKED: Record<string, Asked> = {
     people: (answer) => pick(answer, 'authors.0'),
   },
   'GET /admin/panels': { url: () => '/admin/panels', people: ['panels.*.posts'] },
-  'GET /admin/activity': { url: () => '/admin/activity?days=30', people: [''], waits: 'T-2448' },
+  'GET /admin/activity': { url: () => '/admin/activity?days=30', people: [''] },
   'GET /admin/moderation/queue': {
     url: () => '/admin/moderation/queue',
     people: ['open_total'],
-    waits: 'T-2448',
   },
   'GET /me/friends/predictions': {
     url: () => '/me/friends/predictions',
@@ -638,6 +639,27 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew’s
     const page = await ask(`/fixtures/${world.other}/panel`);
     expect(page).toMatchObject({ total: 1, robot_total: 3 });
     expect(pick(page, 'posts.0.reactions')).toEqual([{ reaction: 'agree', count: 0, robots: 3 }]);
+  });
+
+  it('keeps a day for good with its people alone, and wakes nobody for a robot’s report', async () => {
+    const day = (offset: number) =>
+      new Date(new Date().setUTCHours(0, 0, 0, 0) + offset * 86_400_000);
+    await client.query('DELETE FROM activity_daily WHERE day >= $1::date', [day(0)]);
+    const pool = onePool(client);
+    await new ActivityStore(pool).rollUp(day(0), day(1));
+    const { rows } = await client.query<{ kept: number; people: number; everybody: number }>(
+      `SELECT (SELECT sign_ins FROM activity_daily WHERE day = $1::date) AS kept,
+              count(*) FILTER (WHERE u.kind = 'person')::int AS people, count(*)::int AS everybody
+         FROM session s JOIN user_account u ON u.id = s.user_id WHERE s.created_at >= $1`,
+      [day(0)],
+    );
+    expect(rows[0]!.kept).toBe(rows[0]!.people);
+    expect(rows[0]!.everybody).toBeGreaterThanOrEqual(rows[0]!.people + crew.length);
+
+    const open = async () => (await new WatchdogStore(pool).moderationQueue(new Date())).open;
+    const all = await open();
+    await client.query('DELETE FROM report WHERE reporter_id = ANY ($1::uuid[])', [crew]);
+    expect(await open()).toBe(all);
   });
 
   it('shows one of the crew its own follow, which is not in the number', async () => {

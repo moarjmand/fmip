@@ -7,6 +7,9 @@ import type { CountRow } from './series';
 /** A timestamp column as its UTC calendar day, `YYYY-MM-DD`. */
 const day = (column: string) => `to_char((${column} AT TIME ZONE 'UTC')::date, 'YYYY-MM-DD')`;
 
+/** Joined to a table, leaves the rows whose `column` is a person (D-610, D-658). */
+const BY_PEOPLE = (column: string) => `JOIN person_account pa ON pa.id = ${column}`;
+
 /** `count(*)` of a table's rows per UTC day of one timestamp column, from `$1`. */
 function perDay(metric: string, table: string, column: string, where = 'TRUE'): string {
   return `SELECT '${metric}' AS metric, ${day(column)} AS day, count(*)::int AS n
@@ -22,9 +25,9 @@ function perDay(metric: string, table: string, column: string, where = 'TRUE'): 
 function signIns(until?: string): string {
   return perDay(
     'sign_ins',
-    'session',
-    'created_at',
-    until === undefined ? 'TRUE' : `created_at < ${until}`,
+    `session s ${BY_PEOPLE('s.user_id')}`,
+    's.created_at',
+    until === undefined ? 'TRUE' : `s.created_at < ${until}`,
   );
 }
 
@@ -37,8 +40,9 @@ function signIns(until?: string): string {
 function activeMembers(until?: string): string {
   const below = (column: string) => (until === undefined ? '' : ` AND ${column} < ${until}`);
   return `SELECT 'active_members' AS metric, d AS day, count(DISTINCT uid)::int AS n
-     FROM (SELECT user_id AS uid, ${day('created_at')} AS d FROM session
-            WHERE created_at >= $1${below('created_at')}
+     FROM (SELECT s.user_id AS uid, ${day('s.created_at')} AS d
+             FROM session s ${BY_PEOPLE('s.user_id')}
+            WHERE s.created_at >= $1${below('s.created_at')}
            UNION ALL
            SELECT p.user_id, ${day('v.submitted_at')}
              FROM prediction_version v JOIN person_prediction p ON p.id = v.prediction_id
@@ -63,8 +67,10 @@ const FIRST_DAY = `($1::timestamptz AT TIME ZONE 'UTC')::date`;
  * predictions, settlements, messages and reports stay, unnamed, and count.
  *
  * People only (D-610): the site's robots have accounts, predictions and
- * settlements and are in none of these. What has no `person_` view here holds
- * no row of a robot, by the database's own refusal (T-2351).
+ * settlements, the crew's write, follow and sign in as well (D-658), and
+ * neither is in any of these: what has no `person_` view is joined to the
+ * people who wrote it. What a robot did to a person is not a notification the
+ * person's own world gave rise to, so it is not in that number either.
  *
  * Sign-ins and active members of the days whose sessions the retention purge
  * deleted come from `activity_daily` instead (T-1727, D-353), kept as two
@@ -99,12 +105,24 @@ const ACTIVITY_SQL = [
   `SELECT CASE WHEN c.kind = 'direct' THEN 'direct_messages' ELSE 'group_messages' END AS metric,
           ${day('m.created_at')} AS day, count(*)::int AS n
      FROM message m JOIN conversation c ON c.id = m.conversation_id
+          ${BY_PEOPLE('m.author_id')}
     WHERE m.created_at >= $1
     GROUP BY 1, 2`,
-  perDay('panel_posts', 'panel_post', 'created_at'),
-  perDay('group_polls', 'group_poll', 'created_at'),
-  perDay('reports', 'report', 'created_at'),
-  perDay('notifications', 'notification', 'created_at'),
+  perDay('panel_posts', `panel_post p ${BY_PEOPLE('p.author_id')}`, 'p.created_at'),
+  // A poll outlives its writer's account, and is then nobody's: still a person's.
+  perDay(
+    'group_polls',
+    'group_poll g LEFT JOIN user_account u ON u.id = g.created_by',
+    'g.created_at',
+    `u.kind IS NULL OR u.kind = 'person'`,
+  ),
+  perDay('reports', `report r ${BY_PEOPLE('r.reporter_id')}`, 'r.created_at'),
+  perDay(
+    'notifications',
+    'notification n LEFT JOIN user_account u ON u.id = n.source_id',
+    'n.created_at',
+    `u.kind IS NULL OR u.kind = 'person'`,
+  ),
   perDay('push_sent', 'notification_delivery', 'carried_at', `push = 'sent'`),
   perDay('push_failed', 'notification_delivery', 'carried_at', `push = 'failed'`),
   perDay('email_sent', 'notification_delivery', 'carried_at', `email = 'sent'`),

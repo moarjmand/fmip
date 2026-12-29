@@ -104,6 +104,7 @@ function ReportItem({
           <Link href={`/${locale}/u/${encodeURIComponent(report.reporter)}`} className="underline">
             {report.reporter}
           </Link>
+          {isRobotMember(report.reporter) && ' (one of the site’s robots)'}
         </span>
         <time className="ms-2 text-xs text-muted" dateTime={report.created_at}>
           {report.created_at}
@@ -232,12 +233,15 @@ export function ModerationQueue({
   subjects,
   assistant,
   openTotal,
+  byRobots,
   reachable,
 }: {
   locale: string;
   subjects: QueueSubject[];
   assistant: LanguageModelState;
+  /** People's open reports, and beside them the robots' (T-2448). */
   openTotal: number;
+  byRobots: number;
   /** False when the queue could not be fetched at all. */
   reachable: boolean;
 }) {
@@ -265,7 +269,8 @@ export function ModerationQueue({
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted" data-testid="moderation-queue-count">
         {openTotal} open report{openTotal === 1 ? '' : 's'}
-        {shown < openTotal ? `; the oldest ${shown} are shown` : ''}.{' '}
+        {byRobots > 0 ? ` by members, ${byRobots} by the site’s robots` : ''}
+        {shown < openTotal + byRobots ? `; the oldest ${shown} are shown` : ''}.{' '}
         {assistant.state === 'absent'
           ? 'No language model is configured, so there are no suggestions.'
           : `Suggestions come from ${assistant.model}; they are never decisions.`}

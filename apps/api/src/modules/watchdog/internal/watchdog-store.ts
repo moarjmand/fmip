@@ -524,15 +524,16 @@ export class WatchdogStore {
    * The open reports of the two queues `/admin/moderation` shows, members'
    * and groups' (T-1997): how many, how many were filed before
    * `waitingSince`, and the oldest. Open is `decision_id IS NULL`, the queues'
-   * own rule (T-210), and `report_open_idx` serves it.
+   * own rule (T-210), and `report_open_idx` serves it. People's reports: one
+   * filed by a robot stands in the queue and wakes nobody (T-2448, D-658).
    */
   async moderationQueue(waitingSince: Date): Promise<ModerationQueueSeen> {
     const { rows } = await this.pool.query<{ open: number; waiting: number; oldest: Date | null }>(
       `SELECT count(*)::int AS open,
-              count(*) FILTER (WHERE created_at <= $1)::int AS waiting,
-              min(created_at) AS oldest
-         FROM report
-        WHERE decision_id IS NULL AND subject_type IN ('member', 'group')`,
+              count(*) FILTER (WHERE r.created_at <= $1)::int AS waiting,
+              min(r.created_at) AS oldest
+         FROM report r JOIN person_account pa ON pa.id = r.reporter_id
+        WHERE r.decision_id IS NULL AND r.subject_type IN ('member', 'group')`,
       [waitingSince],
     );
     const row = rows[0];

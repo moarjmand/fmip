@@ -393,8 +393,10 @@ export interface ModerationQueueResponse {
   groups: GroupQueueSubject[];
   /** Whether a model is there to suggest at all, so an empty `suggestion` is read the right way. */
   assistant: LanguageModelState;
-  /** Open reports in total, so a page showing one screen can say what it is not showing. */
+  /** Open reports by people in total, so a page showing one screen can say what it is not showing. */
   open_total: number;
+  /** Open reports the robots filed: in the queue after people's, and in no alarm (T-2448, D-658). */
+  open_by_robots: number;
   /**
    * Members' appeals of sanctions and decisions (T-1973): the unanswered
    * first, oldest first, then the answered, newest first (T-2060).

@@ -68,9 +68,8 @@ const READS: Listed[] = [
   },
   {
     file: `${MODULES}/activity/internal/activity-store.ts`,
-    reads: { session: 3, conversation: 1, message: 1, 'a daily count': 5 },
+    reads: { session: 3, conversation: 1, message: 1 },
     why: 'people: sign-ins, active members and what was written a day; the first and last day of sessions guard the purge and take everybody’s',
-    waits: 'T-2448',
   },
   {
     file: `${MODULES}/analysis/internal/analysis-store.ts`,
@@ -209,7 +208,6 @@ const READS: Listed[] = [
     file: `${MODULES}/moderation/internal/moderation-store.ts`,
     reads: { conversation: 2, message: 2, user_group: 1, panel_post: 2, report: 5 },
     why: 'one item or one report; the queue says who filed it, and its number is people’s',
-    waits: 'T-2448',
   },
   {
     file: `${MODULES}/moderation-assist/internal/suggestion-store.ts`,
@@ -311,7 +309,6 @@ const READS: Listed[] = [
     file: `${MODULES}/watchdog/internal/watchdog-store.ts`,
     reads: { report: 1 },
     why: 'people’s open reports: one of the crew’s wakes nobody',
-    waits: 'T-2448',
   },
   {
     file: 'apps/api/scripts/load-match-alerts.mjs',
@@ -322,7 +319,6 @@ const READS: Listed[] = [
     file: '.claude/skills/content-watch/content-watch.sql',
     reads: { report: 1 },
     why: 'open reports: people’s, and the crew’s beside them',
-    waits: 'T-2448',
   },
   {
     file: '.claude/skills/growth-funnel/growth-funnel.sql',

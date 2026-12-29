@@ -129,7 +129,7 @@ export class GroupModerationStore {
          JOIN user_account reporter ON reporter.id = r.reporter_id
          JOIN user_group g ON g.id::text = r.subject_id
         WHERE r.decision_id IS NULL AND r.subject_type = 'group'
-        ORDER BY r.created_at
+        ORDER BY (reporter.kind = 'person') DESC, r.created_at
         LIMIT $1`,
       [limit],
     );
