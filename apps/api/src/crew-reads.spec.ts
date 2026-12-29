@@ -134,6 +134,11 @@ const READS: Listed[] = [
     why: 'people: a follower is told',
   },
   {
+    file: 'apps/api/src/database/closed-group.ts',
+    reads: { user_group: 1, group_member: 1 },
+    why: 'all: the groups an account that goes owns, whoever is in them, held until they are closed or handed on',
+  },
+  {
     file: `${MODULES}/crew/crew-removal.service.ts`,
     reads: {
       message: 1,
