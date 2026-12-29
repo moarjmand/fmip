@@ -2640,16 +2640,14 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('agents conso
       const answer = (await get(`audit?by=people&page=${page}`)).json<ConsoleAuditPage>();
       expect(answer.page).toBe(page);
       expect(answer.entries.length).toBeLessThanOrEqual(50);
+      // Newest first within a page: other specs write to the same record between two of them, and
+      // move an entry on to the next page, where it is met again (T-2483).
+      const times = answer.entries.map((e) => e.at);
+      expect(times).toEqual([...times].sort().reverse());
       people.push(...answer.entries);
       more = answer.more;
     }
-    // Newest first, and none of the server's own jobs among them (T-2211).
-    expect(people.map((e) => e.at)).toEqual(
-      people
-        .map((e) => e.at)
-        .sort()
-        .reverse(),
-    );
+    // None of the server's own jobs among them (T-2211).
     expect(people.some((e) => e.actor === 'automation')).toBe(false);
     const jobs = (await get('audit?by=automation')).json<ConsoleAuditPage>().entries;
     expect(jobs.every((e) => e.actor === 'automation')).toBe(true);
