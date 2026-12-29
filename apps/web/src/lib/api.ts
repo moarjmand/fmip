@@ -41,6 +41,7 @@ import type {
   CompetitionContext,
   CompetitionPage,
   CompetitionTable,
+  TableCount,
   CompetitionDirectoryResponse,
   MomentsResponse,
   HighlightsResponse,
@@ -1012,9 +1013,15 @@ export function fetchCompetition(
 export function fetchCompetitionTable(
   id: string,
   locale?: string,
+  /** The Table tab's part tables (T-2421): a season, and the matches that count. */
+  part?: { season: string | null; counts: TableCount },
 ): Promise<ApiResult<CompetitionTable>> {
+  const query = new URLSearchParams();
+  if (part !== undefined) query.set('counts', part.counts);
+  if (part?.season) query.set('season', part.season);
+  const asked = query.size === 0 ? '' : `?${query}`;
   return apiRequest<CompetitionTable>(
-    withLocale(`/competitions/${encodeURIComponent(id)}/table`, locale),
+    withLocale(`/competitions/${encodeURIComponent(id)}/table${asked}`, locale),
   );
 }
 

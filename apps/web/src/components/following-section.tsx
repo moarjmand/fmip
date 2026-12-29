@@ -1,5 +1,6 @@
 import type { CompetitionSummary, FollowedEntity, TeamSummary } from '@fmip/contracts';
 import { FollowSubmit } from '@/components/follow-submit';
+import { LeagueOrder } from '@/components/league-order';
 import Link from '@/components/ui/link';
 import { FollowIntentMark } from '@/components/push-offer-mark';
 import { PushOfferFor } from '@/components/push-offer-for';
@@ -15,6 +16,8 @@ interface Props {
   following: FollowedEntity[];
   teams: TeamSummary[];
   competitions: CompetitionSummary[];
+  /** The site's own order of the competitions, ids first to last (T-2424). */
+  leagueOrder?: string[];
 }
 
 const TYPE_LABEL: Record<FollowedEntity['entity_type'], MessageKey> = {
@@ -33,7 +36,13 @@ const TYPE_LABEL: Record<FollowedEntity['entity_type'], MessageKey> = {
  * offer of push on this device (T-1429), and the intro links to the alert
  * settings, where the switch is.
  */
-export function FollowingSection({ locale, following, teams, competitions }: Props) {
+export function FollowingSection({
+  locale,
+  following,
+  teams,
+  competitions,
+  leagueOrder = [],
+}: Props) {
   const resolved: Locale = isLocale(locale) ? locale : DEFAULT_LOCALE;
   const follow = followAction.bind(null, locale);
   const unfollow = unfollowAction.bind(null, locale);
@@ -126,6 +135,8 @@ export function FollowingSection({ locale, following, teams, competitions }: Pro
           ))}
         </ul>
       )}
+
+      <LeagueOrder locale={locale} following={following} stated={leagueOrder} />
 
       <div className="grid gap-4 sm:grid-cols-2">
         <form action={follow} className="flex flex-col gap-2">

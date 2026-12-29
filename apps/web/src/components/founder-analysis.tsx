@@ -8,7 +8,8 @@ import type {
 } from '@fmip/contracts';
 import { formatKickoff } from '@/lib/scores';
 import { FounderVoice } from '@/components/voices';
-import { ScorePair } from '@/components/score';
+import { FilledMessage } from '@/components/filled-message';
+import { Score, ScorePair } from '@/components/score';
 import { Translated } from '@/components/translated';
 import { CoverageBadge } from '@/components/ui/coverage-badge';
 import { interpolate, message, t } from '@/i18n/messages';
@@ -84,21 +85,25 @@ function Signature({
  * analysis in the founder's voice; after full time (`result`) it also says
  * whether the published call matched the result and whether the score was
  * exact -- settled on the founder's own record, never with the model's or
- * the community's (rule 6). With none -- most matches, the blueprint scopes
+ * the community's (rule 6). A match that went past ninety minutes is read at
+ * the ninety and says so, or says that score is not supplied (T-2415, D-647). With none -- most matches, the blueprint scopes
  * this to important fixtures -- one compact row that says so (T-1744, D-365),
  * where a card would have looked like something to read.
  */
 export function FounderAnalysisPanel({
   analysis,
   result = null,
+  pastNinety = false,
   home,
   away,
   timeZone,
   locale,
 }: {
   analysis: FounderAnalysisResponse | null;
-  /** The full-time score, once there is one. */
+  /** The score after ninety minutes, once the match is over and it is stored. */
   result?: { home: number; away: number } | null;
+  /** The match is over and went to extra time or penalties. */
+  pastNinety?: boolean;
   home: string;
   away: string;
   timeZone: string;
@@ -190,20 +195,37 @@ export function FounderAnalysisPanel({
         {/* After full time: the published call against the result. */}
         {actual !== null && (
           <p className="text-sm font-semibold" data-testid="founder-verdict-settled">
-            <Translated
-              locale={l}
-              message={
-                current.predicted_outcome === actual
-                  ? 'analysis.founder.verdict.right'
-                  : 'analysis.founder.verdict.wrong'
-              }
-            />
+            {pastNinety && result !== null ? (
+              <FilledMessage
+                message={message(
+                  l,
+                  current.predicted_outcome === actual
+                    ? 'analysis.founder.verdict.rightNinety'
+                    : 'analysis.founder.verdict.wrongNinety',
+                )}
+                params={{ score: <Score home={result.home} away={result.away} locale={l} /> }}
+              />
+            ) : (
+              <Translated
+                locale={l}
+                message={
+                  current.predicted_outcome === actual
+                    ? 'analysis.founder.verdict.right'
+                    : 'analysis.founder.verdict.wrong'
+                }
+              />
+            )}
             {exact && (
               <>
                 {' '}
                 <Translated locale={l} message="analysis.founder.verdict.exact" />
               </>
             )}
+          </p>
+        )}
+        {actual === null && pastNinety && (
+          <p className="text-sm text-muted" data-testid="founder-verdict-no-ninety">
+            <Translated locale={l} message="analysis.founder.verdict.noNinety" />
           </p>
         )}
 

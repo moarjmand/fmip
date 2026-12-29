@@ -10,6 +10,7 @@ import { FollowingSection } from '@/components/following-section';
 import { ThemeSwitch } from '@/components/theme-switch';
 import { Translated } from '@/components/translated';
 import {
+  fetchCompetitionDirectory,
   fetchCompetitions,
   fetchFollowing,
   fetchOwnProfile,
@@ -263,10 +264,11 @@ async function AccountPart({ locale, lang, data }: Part) {
 }
 
 async function FollowingPart({ locale, cookie }: Part) {
-  const [following, teams, competitions] = await Promise.all([
+  const [following, teams, competitions, directory] = await Promise.all([
     fetchFollowing(cookie),
     fetchTeams(),
     fetchCompetitions(),
+    fetchCompetitionDirectory(),
   ]);
   return following === null || teams === null || competitions === null ? (
     <Notice tone="danger">
@@ -278,6 +280,7 @@ async function FollowingPart({ locale, cookie }: Part) {
       following={following}
       teams={teams}
       competitions={competitions}
+      leagueOrder={directory.ok ? directory.data.competitions.map(({ id }) => id) : []}
     />
   );
 }

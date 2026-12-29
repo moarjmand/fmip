@@ -72,6 +72,7 @@ vi.mock('@/lib/api', () => {
     fetchFollowing: ask('following', []),
     fetchTeams: ask('teams', []),
     fetchCompetitions: ask('competitions', []),
+    fetchCompetitionDirectory: ask('directory', { ok: true, data: { competitions: [] } }),
     fetchOwnStanding: ask('standing', { ok: true, data: { sanctions: [], decisions: [] } }),
   };
 });
@@ -91,7 +92,10 @@ const PARTS = {
     asks: ['territories'],
   },
   appearance: { holds: ['appearance-section'], asks: [] },
-  following: { holds: ['following-section'], asks: ['competitions', 'following', 'teams'] },
+  following: {
+    holds: ['following-section'],
+    asks: ['competitions', 'directory', 'following', 'teams'],
+  },
   privacy: {
     holds: ['privacy-form', 'account-restrictions', 'download-data', 'delete-account'],
     asks: ['standing'],

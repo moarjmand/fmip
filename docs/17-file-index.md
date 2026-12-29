@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3494), grouped by folder, with one line on
+Every file in the repository (3505), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -174,7 +174,7 @@ machine, `docs/18-handover.md`.
 - [`apps/model`](#appsmodel) — 3
 - [`apps/model/contract`](#appsmodelcontract) — 3
 - [`apps/model/fmip_model`](#appsmodelfmip-model) — 1
-- [`apps/model/fmip_model/backtest`](#appsmodelfmip-modelbacktest) — 15
+- [`apps/model/fmip_model/backtest`](#appsmodelfmip-modelbacktest) — 18
 - [`apps/model/fmip_model/inputs`](#appsmodelfmip-modelinputs) — 19
 - [`apps/model/fmip_model/model`](#appsmodelfmip-modelmodel) — 9
 - [`apps/model/fmip_model/model/candidates`](#appsmodelfmip-modelmodelcandidates) — 2
@@ -190,8 +190,9 @@ machine, `docs/18-handover.md`.
 - [`apps/model/reports/dixon-coles-elo-0.6.0`](#appsmodelreportsdixon-coles-elo-060) — 4
 - [`apps/model/reports/dixon-coles-elo-0.7.0`](#appsmodelreportsdixon-coles-elo-070) — 3
 - [`apps/model/reports/dixon-coles-elo-0.9.0`](#appsmodelreportsdixon-coles-elo-090) — 3
+- [`apps/model/reports/season-outlook`](#appsmodelreportsseason-outlook) — 2
 - [`apps/model/scripts`](#appsmodelscripts) — 1
-- [`apps/model/tests`](#appsmodeltests) — 43
+- [`apps/model/tests`](#appsmodeltests) — 44
 - [`apps/model/tests/fixtures`](#appsmodeltestsfixtures) — 1
 - [`apps/renderer`](#appsrenderer) — 5
 - [`apps/renderer/src`](#appsrenderersrc) — 5
@@ -337,11 +338,11 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/sitemaps`](#appswebsrcappsitemaps) — 1
 - [`apps/web/src/app/social-card/[id]/card.png`](#appswebsrcappsocial-cardidcardpng) — 1
 - [`apps/web/src/app/social-videos/[id]/[file]`](#appswebsrcappsocial-videosidfile) — 1
-- [`apps/web/src/components`](#appswebsrccomponents) — 374
+- [`apps/web/src/components`](#appswebsrccomponents) — 376
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
-- [`apps/web/src/lib`](#appswebsrclib) — 292
+- [`apps/web/src/lib`](#appswebsrclib) — 295
 - [`apps/web/tests/e2e`](#appswebtestse2e) — 33
 - [`apps/web/tests/e2e/budgets`](#appswebtestse2ebudgets) — 1
 - [`apps/web/tests/e2e/fixtures/match-band`](#appswebtestse2efixturesmatch-band) — 14
@@ -2561,6 +2562,9 @@ machine, `docs/18-handover.md`.
 | `recalibration.py` | D-450's fitter (T-1876): the temperature and draw term, fitted once on the live record. python -m fmip_model.backtest.recalibration --export window.csv reads the development window exported read-only from production by… |
 | `recalibration_export.sql` | D-450 (T-1876): the development window of the recalibration, exported read-only from production. |
 | `report.py` | Rendering a backtest as the report the decision gate reads. |
+| `season.py` | Are the chances of the title and of relegation worth showing? |
+| `season_tables.json` | JSON data or settings. |
+| `season_tables.py` | The official final tables of past league seasons, for judging a season's outlook (T-2429, D-655). |
 | `tune.py` | Tune the constants D-029 left to the backtest, per division, out of sample (T-532). python -m fmip_model.backtest.tune --divisions E0 SP1 \\ --tune-from 2024-08-01 --tune-to 2025-06-30 \\ --test-from 2025-08-01 --test-t… |
 | `walk_forward.py` | Walk-forward evaluation: fit on the past, forecast the day, score it. |
 
@@ -2730,6 +2734,13 @@ machine, `docs/18-handover.md`.
 | `recalibration_2026-10-10..2026-11-17.md` | D-450 recalibration fit (T-1876) |
 | `recalibration_window_2026-10-10..2026-11-17.csv` | CSV data (fixture or reference). |
 
+## apps/model/reports/season-outlook
+
+| File | What it is |
+|---|---|
+| `report.json` | JSON data or settings. |
+| `report.md` | The chances of the title and of relegation, measured once (T-2429, D-655) |
+
 ## apps/model/scripts
 
 | File | What it is |
@@ -2742,6 +2753,7 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `test_absences.py` | Past seasons' absences as training data (T-1650, D-306). |
 | `test_backtest_inputs.py` | The input harness (T-1101, D-139): a planted effect passes the bar, no effect fails it. |
+| `test_backtest_season.py` | T-2429: the measurement of a season's outlook, on leagues made up for the purpose. |
 | `test_club_elo_retired.py` | Club Elo is retired (T-947, D-162). No new model version may read Club Elo: a committed candidate file that declares ``elo_prior: clubelo`` or ``clubelo_then_own`` -- or leaves the prior out, which inherits 0.1.0's ``cl… |
 | `test_clubelo.py` | Tests for `clubelo`. |
 | `test_coaches.py` | Coach changes from stored line-ups (T-1130, D-147). |
@@ -4092,6 +4104,8 @@ machine, `docs/18-handover.md`.
 | `language-picker.spec.tsx` | The language picker drawn (T-1610, D-281): the header's globe with the page's language in short, a disclosure listing every offered language in its own name with the page's own current; the footer's row of the same link… |
 | `language-picker.tsx` | The language picker (T-306; the header's globe, T-1610, D-281): the languages the product actually speaks. |
 | `latin-fields.spec.ts` | E-mail addresses and passwords are Latin whatever the page's language (T-1737, D-358): `latin: true` makes the shared form run them left to right on a Persian page (`action-form.spec.tsx` proves the attributes). |
+| `league-order.spec.tsx` | What each button posts: the league, the way it goes, and whether it stands at an end. |
+| `league-order.tsx` | The member's own order of the leagues they follow (T-2424, D-653), in Settings, Following. |
 | `linked-sentence.spec.tsx` | Tests for `linked-sentence`. |
 | `linked-sentence.tsx` | The halves of a sentence with a link inside it, split around its `{link}` placeholder (T-1302). |
 | `lite-banner.tsx` | Lite mode's indicator (T-1387, D-205; the Hybrid board's "Lite-mode indicator"): a thin banner under the header whenever lite mode is on, never a modal. |
@@ -4507,6 +4521,8 @@ machine, `docs/18-handover.md`.
 | `language-switch.ts` | The language picker's links (T-306), and nothing that needs a catalogue. |
 | `leaderboard.spec.ts` | The default board: everyone, all time, the floor, page one. |
 | `leaderboard.ts` | The leaderboard page's pure helpers (T-055): reading the minimum-sample filter and page from the URL, the API query, the links that keep state, and how an entry reads. |
+| `league-order.spec.ts` | Tests for `league-order`. |
+| `league-order.ts` | A member's own order of the leagues they follow (T-2424, D-653), as Settings lists and changes it. |
 | `lite.spec.ts` | Lite mode's rules (T-1387, D-205): the preference read from a cookie or a form, what counts as a slow connection on each side, the mode those make, and the poll that replaces the open stream. |
 | `lite.ts` | Lite mode for slow connections (T-1387, D-205): no images, no web fonts (the device's own), compact lists and fewer live updates. |
 | `live-modules-server.spec.tsx` | The live modules' address (D-422, amending D-409 point 2): validated, read-only, public -- no cookie, no reader header, the same bytes for every reader -- one shared read and drawing for calls that arrive together, the… |
@@ -4548,6 +4564,7 @@ machine, `docs/18-handover.md`.
 | `notification-links.ts` | Turning a notification into a route (T-272), and what it says. |
 | `notification-messages.ts` | The words the notification pages' client components render (T-1305). |
 | `notification-sections.ts` | The kinds Settings → Notifications gives a section of their own, worded through the catalogues rather than the general list's English labels (T-832). |
+| `order-leagues-action.spec.ts` | The order of leagues as Settings sends it (T-2424); the API's own spec proves its rules. |
 | `panel-actions.ts` | Posting on a public match panel (T-251). **The action does not check whether the member may post.** The API asks the database, the database decides, and this passes the answer on. |
 | `panel-admin-actions.ts` | Opening and closing a featured match's public discussion from the web (T-613), over the audited API of T-253. |
 | `panel-link.spec.ts` | Tests for `panel-link`. |

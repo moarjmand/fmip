@@ -4436,6 +4436,31 @@
     "text": "",
     "status": "untranslated"
   },
+  "leagueOrder.title": {
+    "source": "Order of leagues",
+    "text": "",
+    "status": "untranslated"
+  },
+  "leagueOrder.intro": {
+    "source": "Move a league up or down, and the matches page keeps your order. Favourites stay pinned above it.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "leagueOrder.up": {
+    "source": "Move {name} up",
+    "text": "",
+    "status": "untranslated"
+  },
+  "leagueOrder.down": {
+    "source": "Move {name} down",
+    "text": "",
+    "status": "untranslated"
+  },
+  "leagueOrder.reset": {
+    "source": "Back to the site's order",
+    "text": "",
+    "status": "untranslated"
+  },
   "notificationsPage.title": {
     "source": "Notifications",
     "text": "",
@@ -9924,6 +9949,11 @@
   },
   "forecast.evaluation.result": {
     "source": "Result {score}: {outcome}.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "forecast.evaluation.resultNinety": {
+    "source": "Result after 90 minutes, {score}: {outcome}.",
     "text": "",
     "status": "untranslated"
   },
@@ -16483,6 +16513,21 @@
     "text": "",
     "status": "untranslated"
   },
+  "analysis.founder.verdict.rightNinety": {
+    "source": "After 90 minutes it was {score}, and that matched the pick.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "analysis.founder.verdict.wrongNinety": {
+    "source": "After 90 minutes it was {score}, and that did not match the pick.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "analysis.founder.verdict.noNinety": {
+    "source": "This match went past 90 minutes and its score after 90 minutes is not supplied, so the pick is not set against a result here.",
+    "text": "",
+    "status": "untranslated"
+  },
   "matchCentre.community.verdict.draw": {
     "source": "{share} picked a draw",
     "text": "",
@@ -16490,6 +16535,16 @@
   },
   "matchCentre.community.verdict.win": {
     "source": "{share} picked {team} to win",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.community.ninety": {
+    "source": "After 90 minutes it was {score}: the picks are read against that result.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.community.noNinety": {
+    "source": "This match went past 90 minutes and its score after 90 minutes is not supplied, so the picks are not set against a result here.",
     "text": "",
     "status": "untranslated"
   },
@@ -16987,6 +17042,66 @@
   },
   "competitionPage.rounds.unnamed": {
     "source": "Round names are not supplied for this competition, so each round is shown by its dates.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "competitionPage.tableSwitch.label": {
+    "source": "Which matches count",
+    "text": "",
+    "status": "untranslated"
+  },
+  "competitionPage.tableSwitch.all": {
+    "source": "All",
+    "text": "",
+    "status": "untranslated"
+  },
+  "competitionPage.tableSwitch.home": {
+    "source": "Home",
+    "text": "",
+    "status": "untranslated"
+  },
+  "competitionPage.tableSwitch.away": {
+    "source": "Away",
+    "text": "",
+    "status": "untranslated"
+  },
+  "competitionPage.tableSwitch.form": {
+    "source": "Last five",
+    "text": "",
+    "status": "untranslated"
+  },
+  "competitionPage.partTable.home": {
+    "source": "Home table",
+    "text": "",
+    "status": "untranslated"
+  },
+  "competitionPage.partTable.away": {
+    "source": "Away table",
+    "text": "",
+    "status": "untranslated"
+  },
+  "competitionPage.partTable.form": {
+    "source": "Table of the last five matches",
+    "text": "",
+    "status": "untranslated"
+  },
+  "competitionPage.partTable.homeNote": {
+    "source": "Only each club’s home matches count here, in the form as well. This table does not decide the league’s places.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "competitionPage.partTable.awayNote": {
+    "source": "Only each club’s away matches count here, in the form as well. This table does not decide the league’s places.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "competitionPage.partTable.formNote": {
+    "source": "Each club’s last five league matches, home and away. This table does not decide the league’s places.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "competitionPage.partTable.unreachable": {
+    "source": "This table cannot be shown right now. The other tables may still open.",
     "text": "",
     "status": "untranslated"
   },

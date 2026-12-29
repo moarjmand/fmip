@@ -5386,6 +5386,36 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "leagueOrder.title": {
+    "source": "Order of leagues",
+    "text": "ترتیب لیگ‌ها",
+    "status": "translated",
+    "note": "Written by the agent (T-2424); not yet reviewed by a translator."
+  },
+  "leagueOrder.intro": {
+    "source": "Move a league up or down, and the matches page keeps your order. Favourites stay pinned above it.",
+    "text": "لیگی را بالا یا پایین ببرید تا صفحه‌ی بازی‌ها همین ترتیب را نگه دارد. محبوب‌ها همچنان بالای آن سنجاق می‌مانند.",
+    "status": "translated",
+    "note": "Written by the agent (T-2424); not yet reviewed by a translator."
+  },
+  "leagueOrder.up": {
+    "source": "Move {name} up",
+    "text": "بالا بردن {name}",
+    "status": "translated",
+    "note": "Written by the agent (T-2424); not yet reviewed by a translator."
+  },
+  "leagueOrder.down": {
+    "source": "Move {name} down",
+    "text": "پایین بردن {name}",
+    "status": "translated",
+    "note": "Written by the agent (T-2424); not yet reviewed by a translator."
+  },
+  "leagueOrder.reset": {
+    "source": "Back to the site's order",
+    "text": "بازگشت به ترتیب سایت",
+    "status": "translated",
+    "note": "Written by the agent (T-2424); not yet reviewed by a translator."
+  },
   "notificationsPage.title": {
     "source": "Notifications",
     "text": "اعلان‌ها",
@@ -12039,6 +12069,12 @@
     "text": "نتیجه {score}: {outcome}.",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "forecast.evaluation.resultNinety": {
+    "source": "Result after 90 minutes, {score}: {outcome}.",
+    "text": "نتیجه پس از ۹۰ دقیقه، {score}: {outcome}.",
+    "status": "translated",
+    "note": "Written by the agent for a match that went past ninety minutes (T-2415, D-647); not yet reviewed by a translator."
   },
   "forecast.evaluation.correct": {
     "source": "Version {version} ({kind}) gave that outcome {probability}, its most probable outcome.",
@@ -20067,6 +20103,24 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "analysis.founder.verdict.rightNinety": {
+    "source": "After 90 minutes it was {score}, and that matched the pick.",
+    "text": "نتیجه پس از ۹۰ دقیقه {score} بود و با این انتخاب یکی بود.",
+    "status": "translated",
+    "note": "Written by the agent for a match that went past ninety minutes (T-2415, D-647); not yet reviewed by a translator."
+  },
+  "analysis.founder.verdict.wrongNinety": {
+    "source": "After 90 minutes it was {score}, and that did not match the pick.",
+    "text": "نتیجه پس از ۹۰ دقیقه {score} بود و با این انتخاب یکی نبود.",
+    "status": "translated",
+    "note": "Written by the agent for a match that went past ninety minutes (T-2415, D-647); not yet reviewed by a translator."
+  },
+  "analysis.founder.verdict.noNinety": {
+    "source": "This match went past 90 minutes and its score after 90 minutes is not supplied, so the pick is not set against a result here.",
+    "text": "این بازی از ۹۰ دقیقه گذشت و نتیجه‌ی ۹۰ دقیقه در دسترس نیست. برای همین این انتخاب اینجا با نتیجه‌ای سنجیده نمی‌شود.",
+    "status": "translated",
+    "note": "Written by the agent for a match that went past ninety minutes (T-2415, D-647); not yet reviewed by a translator."
+  },
   "matchCentre.community.verdict.draw": {
     "source": "{share} picked a draw",
     "text": "{share} مساوی را انتخاب کردند",
@@ -20078,6 +20132,18 @@
     "text": "{share} برد {team} را انتخاب کردند",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "matchCentre.community.ninety": {
+    "source": "After 90 minutes it was {score}: the picks are read against that result.",
+    "text": "نتیجه پس از ۹۰ دقیقه {score} بود و پیش‌بینی‌ها اینجا با همین نتیجه سنجیده می‌شوند.",
+    "status": "translated",
+    "note": "Written by the agent for a match that went past ninety minutes (T-2415, D-647); not yet reviewed by a translator."
+  },
+  "matchCentre.community.noNinety": {
+    "source": "This match went past 90 minutes and its score after 90 minutes is not supplied, so the picks are not set against a result here.",
+    "text": "این بازی از ۹۰ دقیقه گذشت و نتیجه‌ی ۹۰ دقیقه در دسترس نیست. برای همین پیش‌بینی‌ها اینجا با نتیجه‌ای سنجیده نمی‌شوند.",
+    "status": "translated",
+    "note": "Written by the agent for a match that went past ninety minutes (T-2415, D-647); not yet reviewed by a translator."
   },
   "matchCentre.noEventsYet": {
     "source": "No events recorded yet.",
@@ -20692,6 +20758,78 @@
     "text": "نام دورهای این رقابت ارائه نشده است، پس هر دور با تاریخ‌هایش نشان داده می‌شود.",
     "status": "translated",
     "note": "Written by the agent from the designer's proposal for the competition's Matches tab and knockout rounds (T-1762, T-1763, D-378); for the translator."
+  },
+  "competitionPage.tableSwitch.label": {
+    "source": "Which matches count",
+    "text": "بازی‌هایی که در جدول حساب می‌شوند",
+    "status": "translated",
+    "note": "not yet reviewed by a translator"
+  },
+  "competitionPage.tableSwitch.all": {
+    "source": "All",
+    "text": "همه",
+    "status": "translated",
+    "note": "not yet reviewed by a translator"
+  },
+  "competitionPage.tableSwitch.home": {
+    "source": "Home",
+    "text": "خانگی",
+    "status": "translated",
+    "note": "not yet reviewed by a translator"
+  },
+  "competitionPage.tableSwitch.away": {
+    "source": "Away",
+    "text": "بیرون از خانه",
+    "status": "translated",
+    "note": "not yet reviewed by a translator"
+  },
+  "competitionPage.tableSwitch.form": {
+    "source": "Last five",
+    "text": "پنج بازی آخر",
+    "status": "translated",
+    "note": "not yet reviewed by a translator"
+  },
+  "competitionPage.partTable.home": {
+    "source": "Home table",
+    "text": "جدول خانگی",
+    "status": "translated",
+    "note": "not yet reviewed by a translator"
+  },
+  "competitionPage.partTable.away": {
+    "source": "Away table",
+    "text": "جدول بیرون از خانه",
+    "status": "translated",
+    "note": "not yet reviewed by a translator"
+  },
+  "competitionPage.partTable.form": {
+    "source": "Table of the last five matches",
+    "text": "جدول پنج بازی آخر",
+    "status": "translated",
+    "note": "not yet reviewed by a translator"
+  },
+  "competitionPage.partTable.homeNote": {
+    "source": "Only each club’s home matches count here, in the form as well. This table does not decide the league’s places.",
+    "text": "اینجا فقط بازی‌های خانگی هر باشگاه حساب می‌شود، در فرم هم همین‌طور. این جدول جایگاه‌های لیگ را تعیین نمی‌کند.",
+    "status": "translated",
+    "note": "not yet reviewed by a translator"
+  },
+  "competitionPage.partTable.awayNote": {
+    "source": "Only each club’s away matches count here, in the form as well. This table does not decide the league’s places.",
+    "text": "اینجا فقط بازی‌های بیرون از خانه‌ی هر باشگاه حساب می‌شود، در فرم هم همین‌طور. این جدول جایگاه‌های لیگ را تعیین نمی‌کند.",
+    "status": "translated",
+    "note": "not yet reviewed by a translator"
+  },
+  "competitionPage.partTable.formNote": {
+    "source": "Each club’s last five league matches, home and away. This table does not decide the league’s places.",
+    "text": "پنج بازی آخر هر باشگاه در لیگ، خانگی و بیرون از خانه. این جدول جایگاه‌های لیگ را تعیین نمی‌کند.",
+    "status": "translated",
+    "note": "not yet reviewed by a translator"
+  },
+  "competitionPage.partTable.unreachable": {
+    "source": "This table cannot be shown right now. The other tables may still open.",
+    "text": "این جدول الان نشان داده نمی‌شود. شاید جدول‌های دیگر باز شوند.",
+    "status": "translated",
+    "note": "not yet reviewed by a translator"
   },
   "competitionPage.tableMissing": {
     "source": "This season’s league-phase or group table is not in our records; only its knockout rounds are.",
