@@ -280,9 +280,10 @@ export class CrewJournalStore {
 
   async finish(id: string, end: ActEnd): Promise<void> {
     const asked = end.status === 'skipped' ? null : end;
+    // The server's clock may be set back while an act is under way; it ends no earlier than it began.
     const { rowCount } = await this.pool.query(
       `UPDATE crew_action
-          SET status = $2, finished_at = now(), reason = $3, route = $4, http_status = $5,
+          SET status = $2, finished_at = greatest(now(), started_at), reason = $3, route = $4, http_status = $5,
               took_ms = $6, refusal = $7, expected = $8, made = $9, seen = $10,
               said = $11, model = $12, prompt_version = $13, tokens_in = $14, tokens_out = $15
         WHERE id = $1 AND status = 'running'`,
