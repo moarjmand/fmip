@@ -39,6 +39,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the Followin
   let pool: Pool;
   let source = '';
   let storyId = '';
+  /** Made by one spec, taken away with the others. */
+  const stories: string[] = [];
   const cookies = new Map<string, string>();
   const ids = new Map<string, string>();
 
@@ -192,7 +194,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the Followin
       client.release();
     }
     await pool.query(`DELETE FROM news_source WHERE id = $1`, [source]);
-    await pool.query(`DELETE FROM story WHERE id = $1`, [storyId]);
+    await pool.query(`DELETE FROM story WHERE id = ANY($1::uuid[])`, [[storyId, ...stories]]);
     await pool.query(`DELETE FROM fixture WHERE id = $1`, [MATCH]);
     await pool.query(`DELETE FROM team WHERE id IN ($1, $2)`, [HOME, AWAY]);
     await pool.query(`DELETE FROM user_account WHERE username LIKE $1`, [`ff_${RUN}%`]);
@@ -260,5 +262,56 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the Followin
       expect.objectContaining({ kind: 'fresh' }),
     ]);
     expect(post.excerpt).toBe('Expect a cagey first half.');
+  });
+
+  it('knows a story by any of its reports, and dates it by the one it shows (T-2477)', async () => {
+    /** A story of these reports, the last one shown: how many days old each is, and the club it names. */
+    const make = async (reports: [days: number, club: string | null][]): Promise<string> => {
+      const story = (
+        await pool.query<{ id: string }>('INSERT INTO story DEFAULT VALUES RETURNING id')
+      ).rows[0]!.id;
+      stories.push(story);
+      for (const [n, [days, club]] of reports.entries()) {
+        const id = (
+          await pool.query<{ id: string }>(
+            `INSERT INTO article (source_id, story_id, external_id, url, fetched_at)
+             VALUES ($1, $2, $3, 'https://scripted.test/' || $3, now() - $4 * interval '1 day')
+             RETURNING id`,
+            [source, story, `${story}-${String(n)}`, days],
+          )
+        ).rows[0]!.id;
+        await pool.query(
+          `INSERT INTO article_version (article_id, language, version_number, headline, published_at)
+           VALUES ($1, 'en', 1, $2, now() - $3 * interval '1 day')`,
+          [id, `Feed Home ${RUN} report ${String(n)}`, days],
+        );
+        if (club !== null)
+          await pool.query(
+            `INSERT INTO article_entity (article_id, entity_type, entity_id) VALUES ($1, 'team', $2)`,
+            [id, club],
+          );
+        await pool.query('UPDATE story SET promoted_article_id = $2 WHERE id = $1', [story, id]);
+      }
+      return story;
+    };
+    const named = await make([
+      [20, HOME],
+      [1, null],
+    ]);
+    const old = await make([[20, HOME]]);
+    // A report of the window, and the one that is shown is older.
+    const shownOld = await make([
+      [1, HOME],
+      [20, HOME],
+    ]);
+    const another = await make([[1, AWAY]]);
+    const { body } = await feedOf(`ff_${RUN}m`);
+    const shown = body.items.flatMap((item) => ('story_id' in item ? [item.story_id] : []));
+    expect([named, old, shownOld, another].map((id) => shown.includes(id))).toEqual([
+      true,
+      false,
+      false,
+      false,
+    ]);
   });
 });

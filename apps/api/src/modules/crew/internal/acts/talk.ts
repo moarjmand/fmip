@@ -34,7 +34,7 @@ import { me, otherTongue } from './rooms';
  */
 
 /** A post is a thought, not an article. */
-const POST = 280;
+export const POST = 280;
 
 const PANEL = 'GET /fixtures/:id/panel';
 const panelOf = (moment: Moment, id: string): Promise<MatchPanelPage> =>
@@ -264,7 +264,7 @@ export const reactPanel: Doer = async (moment) => {
 
 /** The most the whole crew sends to the editors in a day. */
 const ANALYSES_A_DAY = 1;
-const ANALYSIS = 1200;
+export const ANALYSIS = 1200;
 /** An editor needs time to read it before the match begins. */
 const AHEAD_MS = 6 * 3_600_000;
 
