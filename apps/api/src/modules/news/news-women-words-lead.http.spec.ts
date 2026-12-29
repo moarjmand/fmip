@@ -349,5 +349,30 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         'No sentence ends here at all',
       ]);
     });
+
+    it('ends a sentence after a score and after a year, and not after an ordinal (T-2439)', async () => {
+      const women = ' As mulheres jogam amanhã.';
+      const first = [
+        'Arsenal beat Chelsea at the Emirates 2-1.',
+        'Bayern schlägt Dortmund im Topspiel mit 3:1.',
+        'El Betis venció al Sevilla en el derbi 2 a 1.',
+        'Botafogo won the title for the first time in 2025.',
+      ];
+      const { rows } = await pool.query<{ lead: string }>(
+        `SELECT news_summary_lead(s) AS lead FROM unnest($1::text[]) WITH ORDINALITY AS t(s, o) ORDER BY o`,
+        [
+          [
+            ...first.map((s) => s + women),
+            'Am Samstag steigt schon der 8. Spieltag der Frauen. Danach mehr.',
+            'Das Stadion fasst jetzt ca. 30000 Zuschauer im Oberrang. Danach mehr.',
+          ],
+        ],
+      );
+      expect(rows.map((r) => r.lead)).toEqual([
+        ...first,
+        'Am Samstag steigt schon der 8. Spieltag der Frauen.',
+        'Das Stadion fasst jetzt ca. 30000 Zuschauer im Oberrang.',
+      ]);
+    });
   },
 );

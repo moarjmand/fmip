@@ -2,7 +2,8 @@ import { randomBytes } from 'node:crypto';
 import { Test } from '@nestjs/testing';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Pool } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { DatabaseModule } from '../../database/database.module';
 import { IdentityModule } from './identity.module';
 import {
@@ -110,6 +111,18 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       for (const row of rows) ceiling[row.action] = row.per_hour;
       expect(Object.keys(ceiling)).toHaveLength(7);
     });
+
+    // The counts start again on the hour (T-2440): a test that reaches a ceiling
+    // across it is let through, as CI saw at 13:00:00. With less than half a
+    // minute left, the test waits for the new hour.
+    beforeEach(async () => {
+      const { rows } = await pool.query<{ left: number }>(
+        `SELECT extract(epoch FROM date_trunc('hour', now()) + interval '1 hour' - now())::float8
+                AS left`,
+      );
+      const left = rows[0]?.left ?? 3600;
+      if (left < 30) await sleep(left * 1000 + 250);
+    }, 60_000);
 
     afterAll(async () => {
       await pool.query(`DELETE FROM user_account WHERE username LIKE $1`, [`rl_${RUN}%`]);

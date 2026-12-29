@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3508), grouped by folder, with one line on
+Every file in the repository (3510), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -161,7 +161,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/standings`](#appsapisrcmodulesstandings) — 8
 - [`apps/api/src/modules/standings/internal`](#appsapisrcmodulesstandingsinternal) — 4
 - [`apps/api/src/modules/summaries`](#appsapisrcmodulessummaries) — 5
-- [`apps/api/src/modules/summaries/internal`](#appsapisrcmodulessummariesinternal) — 4
+- [`apps/api/src/modules/summaries/internal`](#appsapisrcmodulessummariesinternal) — 5
 - [`apps/api/src/modules/viewing`](#appsapisrcmodulesviewing) — 19
 - [`apps/api/src/modules/viewing/internal`](#appsapisrcmodulesviewinginternal) — 10
 - [`apps/api/src/modules/watchdog`](#appsapisrcmoduleswatchdog) — 14
@@ -368,7 +368,7 @@ machine, `docs/18-handover.md`.
 - [`packages/contracts/src`](#packagescontractssrc) — 97
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 264
+- [`packages/db/migrations`](#packagesdbmigrations) — 265
 - [`packages/db/scripts`](#packagesdbscripts) — 15
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 3
 - [`packages/db/seed`](#packagesdbseed) — 7
@@ -2397,6 +2397,7 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `grounding.spec.ts` | The grounding gate (T-411) against summaries written to pass and to fail: a name the record lacks, a number the record lacks, a minute with added time, a season's year, a sentence-initial word that is not a name. |
 | `grounding.ts` | The grounding gate (T-411): mechanical, in code, before anybody sees a summary. |
+| `match-facts.spec.ts` | What the writer is told of an event's people and of the form (T-2437): each person under what he did, each result under its day, newest first. |
 | `match-facts.ts` | The facts a summary is written from (T-410): the match record as the match centre already serves it, each part under its coverage state, and nothing else. |
 | `match-summary-store.ts` | Match summary versions (T-411): written once, read many. |
 
@@ -5439,6 +5440,7 @@ machine, `docs/18-handover.md`.
 | `1765902001000_competitor-seed.sql` | The first competitors of the console's page, their pages and their accounts (T-2371, D-620), as the product strategist found and opened them on 2026-12-27; our own site is the first. |
 | `1765903000000_settlement-sides-turned.sql` | A pick set aside because its match was turned round (T-2392, D-645). |
 | `1765904000000_own-competition-order.sql` | A member's own order of the competitions they follow (T-2423, D-653). |
+| `1765904500000_news-summary-lead-ends.sql` | T-2439 (rev-2026-12-01-03, extending D-476): a summary's first sentence also ends after a score ("... won 2-1.") and after a year ("... in 2025."). |
 | `1765905000000_uefa-league-phase-keys.sql` | T-2095 (D-656, extending D-381): the Europa League's and the Conference League's league phases are in the committed league-zone list (`packages/contracts/zones/league-zones.json`) under our own codes, `UEL` and `UECL`,… |
 
 ## packages/db/scripts
