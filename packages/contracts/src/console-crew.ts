@@ -2,8 +2,8 @@
  * The agents console's page of the robot crew (T-2464, D-658): who they are,
  * what each did today and what came of it, what went wrong, whom they may
  * speak with, and the removal of what they did. Nothing here is counted into a
- * member's rating (rule 8) or stands beside a forecast (rule 6), and no line
- * holds a member's words: the journal keeps ids.
+ * member's rating (rule 8) or stands beside a forecast (rule 6), and the
+ * journal keeps none of what a member wrote: ids, and the robot's own words.
  */
 import type { ConsoleSiteActing, ConsoleSiteMark } from './console-site';
 
@@ -161,8 +161,13 @@ export interface ConsoleCrewAct {
   group: string | null;
   /** The member it turned to, by username. */
   member: string | null;
-  /** Its own words; null when it wrote none, and when they are gone. */
+  /** Its own words; null when it wrote none, when they are gone, and when withheld. */
   said: string | null;
+  /**
+   * It was between it and one member, or in a group that is not public, and the
+   * reader has no administrator's account: whom, where and what are left out.
+   */
+  withheld: boolean;
   said_gone_at: string | null;
 }
 export interface ConsoleCrewActsResponse {

@@ -97,7 +97,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
     };
 
     beforeAll(async () => {
-      site = await crewSite(DATABASE_URL!);
+      site = await crewSite(DATABASE_URL!, { removals: true });
       names = site.crew.map((one) => one.name).sort() as [string, string];
       vi.spyOn(site.app.get(ConsoleSessions, { strict: false }), 'person').mockImplementation(() =>
         Promise.resolve(as),
@@ -271,6 +271,28 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect(await found('?outcome=skipped')).toEqual(['join_group']);
       expect(await found('?act=predict&said=false')).toEqual(['predict']);
       expect(await found('?page=2')).toEqual([]);
+      // To a console person with no administrator behind them: not what was between two.
+      await line(b, 'group_message', 4, {
+        http_status: 201,
+        said: 'In a closed one.',
+        target: { group: randomUUID() },
+      });
+      await line(b, 'post_panel', 5, { http_status: 201, said: 'For everybody.', target: {} });
+      expect((await acts()).acts.map((one) => one.withheld)).toEqual(Array(5).fill(false));
+      await q('DELETE FROM user_role WHERE user_id = $1', [site.people.fay.id]);
+      const outside = (await acts()).acts.map(({ act, withheld, member, said }) => [
+        act,
+        withheld,
+        member,
+        said,
+      ]);
+      expect(outside).toEqual([
+        ['predict', false, null, null],
+        ['direct_message', true, null, null],
+        ['join_group', false, null, null],
+        ['group_message', true, null, null],
+        ['post_panel', false, null, 'For everybody.'],
+      ]);
       for (const wrong of ['?outcome=won', '?page=0', '?page=501', '?said=1', '?act=A%20b'])
         expect((await get(`/acts${wrong}`)).statusCode).toBe(400);
     });
@@ -355,7 +377,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect((await post(`contacts/${ada.username}/remove`)).statusCode).toBe(200);
       expect((await post(`contacts/${ada.username}/remove`)).statusCode).toBe(409);
       expect(await q('SELECT 1 FROM crew_contact WHERE member_id = $1', [ada.id])).toEqual([]);
-      expect((await told('crew.contact_removed')).site).toEqual([
+      const removed = await told('crew.contact_removed');
+      // By id in both: the name goes with the account.
+      expect(removed.console.map((one) => one.target_id)).toEqual([ada.id]);
+      expect(removed.site).toEqual([
         {
           target_type: 'user_account',
           target_id: ada.id,

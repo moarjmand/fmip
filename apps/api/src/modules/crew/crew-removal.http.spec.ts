@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { Client } from 'pg';
 import { afterAll, beforeAll, beforeEach, afterEach, describe, expect, it } from 'vitest';
 import { type CrewSite, crewSite } from '../../testing/crew-site';
-import { CrewRemovalService } from './crew-removal.service';
+import { CrewRemovalService, RemovalBusyError } from './crew-removal.service';
 
 /**
  * Taking away what the crew did (T-2463, D-658 point 9), on a site where two of
@@ -18,7 +19,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew’s
   const why = { reason: 'the month is over', by: '' };
 
   beforeAll(async () => {
-    site = await crewSite(DATABASE_URL!);
+    site = await crewSite(DATABASE_URL!, { removals: true });
     removal = site.app.get(CrewRemovalService);
     both = site.crew.map((one) => one.name);
     why.by = site.people.fay.id;
@@ -395,6 +396,24 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew’s
       ].sort(),
     );
     expect(preview!.total).toBe(Object.values(preview!.gone).reduce((sum, n) => sum + n, 0));
+  });
+
+  it('makes one preview at a time, and waits for nobody for long', async () => {
+    const first = removal.preview('activity', both);
+    await expect(removal.preview('activity', both)).rejects.toThrow(RemovalBusyError);
+    expect(await first).toMatchObject({ scope: 'activity' });
+    // Somebody else's connection holds what it needs: it gives up, and the next one is made.
+    const other = new Client({ connectionString: process.env.DATABASE_URL });
+    await other.connect();
+    try {
+      await other.query("SELECT pg_advisory_lock(hashtext('crew-removal-preview'))");
+      expect(await removal.check({ scope: 'activity', names: both, total: 0 })).toEqual({
+        status: 'busy',
+      });
+    } finally {
+      await other.end();
+    }
+    expect(await removal.preview('activity', both)).toMatchObject({ scope: 'activity' });
   });
 
   it('starts only with the number typed back, stops them, and runs once at a time', async () => {

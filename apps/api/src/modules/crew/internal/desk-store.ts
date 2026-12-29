@@ -54,6 +54,10 @@ interface Standing {
 }
 
 const TODAY = `(now() AT TIME ZONE 'UTC')::date`;
+/** An id out of an act's target, by its key; compared as one, so that the table's own index finds it. */
+const UUID_OF = (key: string): string =>
+  `(CASE WHEN a.target ->> '${key}' ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+         THEN (a.target ->> '${key}')::uuid END)`;
 const OUTCOME = `CASE WHEN a.status IN ('planned', 'running') THEN 'waiting' ELSE a.status END`;
 const DAY_OF = (where: string): string => `(
   SELECT jsonb_build_object(
@@ -69,7 +73,8 @@ const iso = (at: Date | null): string | null => at?.toISOString() ?? null;
 /**
  * The crew as the team sees it (T-2464, D-658 point 10): who they are, what
  * their journal says, and the switches. It counts nothing for a member, and
- * shows no member's words, for there are none in the journal.
+ * shows no member's words, for there are none in the journal; what it wrote to
+ * one member alone, and in a group that is not public, is for a reader with `all`.
  */
 @Injectable()
 export class CrewDeskStore {
@@ -287,6 +292,8 @@ export class CrewDeskStore {
     /** Only those with words of its own. */
     said: boolean;
     page: number;
+    /** Whether the reader may see what was between it and one member, or in a group that is not public. */
+    all: boolean;
   }): Promise<{ acts: ConsoleCrewAct[]; total: number }> {
     const which = `($1::text IS NULL OR a.name = $1) AND ($2::text IS NULL OR a.act = $2)
       AND CASE WHEN $3::text IS NULL THEN a.status <> 'planned' ELSE ${OUTCOME} = $3 END
@@ -313,20 +320,26 @@ export class CrewDeskStore {
          SELECT a.id, a.name, a.act, ${OUTCOME} AS outcome, a.planned_for, a.finished_at,
                 CASE WHEN a.reason = 'site_fault' THEN coalesce(a.refusal, a.reason)
                      ELSE coalesce(a.reason, a.refusal) END AS why,
-                a.expected, a.seen, a.route, a.http_status, a.took_ms, a.said, a.said_gone_at,
-                f.id AS fixture_id, home.name AS home, away.name AS away, g.name AS "group",
-                m.username AS member
+                a.expected, a.seen, a.route, a.http_status, a.took_ms, a.said_gone_at,
+                f.id AS fixture_id, home.name AS home, away.name AS away, closed.withheld,
+                CASE WHEN NOT closed.withheld THEN a.said END AS said,
+                CASE WHEN NOT closed.withheld THEN g.name END AS "group",
+                CASE WHEN NOT closed.withheld THEN m.username END AS member
            FROM page a
-           LEFT JOIN fixture f ON f.id::text = a.target ->> 'fixture'
+           LEFT JOIN fixture f ON f.id = ${UUID_OF('fixture')}
            LEFT JOIN fixture_participant h ON h.fixture_id = f.id AND h.side = 'home'
            LEFT JOIN team home ON home.id = h.team_id
            LEFT JOIN fixture_participant w ON w.fixture_id = f.id AND w.side = 'away'
            LEFT JOIN team away ON away.id = w.team_id
-           LEFT JOIN user_group g ON g.id::text = a.target ->> 'group'
-           LEFT JOIN user_account m ON m.id::text = coalesce(a.target ->> 'person', a.target ->> 'member')
+           LEFT JOIN user_group g ON g.id = ${UUID_OF('group')}
+           LEFT JOIN user_account m ON m.id = coalesce(${UUID_OF('person')}, ${UUID_OF('member')})
                                     OR m.username = a.target ->> 'member'
+          -- A group that is gone may have been any: it is taken for one that is not public.
+          CROSS JOIN LATERAL (
+            SELECT NOT $6::boolean AND (a.act = 'direct_message'
+                     OR (a.target ? 'group' AND g.visibility IS DISTINCT FROM 'public')) AS withheld) closed
           ORDER BY a.place`,
-        [...values, (asked.page - 1) * CONSOLE_CREW_ACTS_PAGE],
+        [...values, (asked.page - 1) * CONSOLE_CREW_ACTS_PAGE, asked.all],
       ),
       this.pool.query<{ total: number }>(
         `SELECT count(*)::int AS total FROM crew_action a WHERE ${which}`,
@@ -436,17 +449,26 @@ export class CrewDeskStore {
     return { kind: 'done', changed: moved.map((one) => one.name) };
   }
 
+  /** The account behind a username of a person, for a list of members that names nobody else. */
+  async personOf(username: string): Promise<string | null> {
+    const { rows } = await this.pool.query<{ id: string }>(
+      'SELECT id FROM person_account WHERE username = $1',
+      [username],
+    );
+    return rows[0]?.id ?? null;
+  }
+
   /** Puts a member on the list, or takes one off. A person alone, and one who is active to be put on. */
   async contactWithin(
     client: PoolClient,
-    username: string,
+    member: string,
     listed: boolean,
     by: By,
   ): Promise<ContactChange> {
     const { rows } = await client.query<{ id: string; username: string; listed: boolean }>(
       `SELECT p.id, p.username, EXISTS (SELECT 1 FROM crew_contact c WHERE c.member_id = p.id) AS listed
-         FROM person_account p WHERE p.username = $1 AND (p.status = 'active' OR NOT $2::boolean)`,
-      [username, listed],
+         FROM person_account p WHERE p.id = $1 AND (p.status = 'active' OR NOT $2::boolean)`,
+      [member, listed],
     );
     const [one] = rows;
     if (one === undefined) return { kind: 'missing' };
