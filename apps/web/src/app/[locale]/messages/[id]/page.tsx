@@ -309,11 +309,13 @@ export default async function ConversationPage({
         />
       )}
 
-      <RobotNotice
-        locale={locale}
-        conversation={page.conversation}
-        room={groupRead !== null && groupRead.ok ? groupRead.data.group.members : null}
-      />
+      {!page.conversation.left && page.conversation.group?.closed !== true && !chatPaused && (
+        <RobotNotice
+          locale={locale}
+          page={page}
+          room={groupRead !== null && groupRead.ok ? groupRead.data.group.members : null}
+        />
+      )}
 
       <Composer
         locale={locale}

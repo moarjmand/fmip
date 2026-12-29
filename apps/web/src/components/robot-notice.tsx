@@ -1,4 +1,4 @@
-import { type ConversationSummary, type GroupMember, isCrewMember } from '@fmip/contracts';
+import { type ConversationPage, type GroupMember, isCrewMember } from '@fmip/contracts';
 import { Translated } from '@/components/translated';
 import Link from '@/components/ui/link';
 import type { MessageKey } from '@/i18n/messages';
@@ -23,16 +23,22 @@ export function robotNotice(
  */
 export function RobotNotice({
   locale,
-  conversation,
+  page,
   room,
 }: {
   locale: string;
-  conversation: ConversationSummary;
+  page: ConversationPage;
   /** The group's members, or null where there is no group or they could not be read. */
   room: readonly GroupMember[] | null;
 }) {
-  const message = robotNotice(conversation.members, room);
-  if (message === null || conversation.left) return null;
+  // Members nobody could read: whoever wrote what is on the page was there.
+  const there =
+    room ??
+    (page.conversation.group === null
+      ? null
+      : [...page.messages, ...page.pinned].map(({ author }) => ({ username: author })));
+  const message = robotNotice(page.conversation.members, there);
+  if (message === null) return null;
   return (
     <p className="text-sm text-muted" data-testid="robot-notice">
       <Translated locale={locale} message={message} />{' '}

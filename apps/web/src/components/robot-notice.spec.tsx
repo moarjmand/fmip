@@ -1,4 +1,4 @@
-import type { ConversationSummary, GroupMember } from '@fmip/contracts';
+import type { ConversationPage } from '@fmip/contracts';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { RobotNotice, robotNotice } from './robot-notice';
@@ -18,21 +18,32 @@ describe('the line before the box where a robot reads (T-2482)', () => {
     expect(robotNotice(who('ada', 'agent-crew-gone-1a2b3c4d'), null)).toBeNull();
   });
 
-  it('names the company, leads to the robots’ page, and goes with the box', () => {
-    const draw = (locale: string, left = false): string =>
-      renderToStaticMarkup(
-        <RobotNotice
-          locale={locale}
-          conversation={
-            { members: who('ada', 'agent-crew-rabona'), left } as unknown as ConversationSummary
-          }
-          room={null as GroupMember[] | null}
-        />,
-      );
+  const draw = (locale: string, group: boolean, authors: string[] = []): string =>
+    renderToStaticMarkup(
+      <RobotNotice
+        locale={locale}
+        page={
+          {
+            conversation: group
+              ? { members: [], group: { slug: 'friday' } }
+              : { members: who('ada', 'agent-crew-rabona'), group: null },
+            messages: authors.map((author) => ({ author })),
+            pinned: [],
+          } as unknown as ConversationPage
+        }
+        room={null}
+      />,
+    );
+
+  it('names the company and leads to the robots’ page', () => {
     for (const locale of ['en', 'fa']) {
-      expect(draw(locale)).toContain('Mistral AI');
-      expect(draw(locale)).toContain(`href="/${locale}/robots"`);
+      expect(draw(locale, false)).toContain('Mistral AI');
+      expect(draw(locale, false)).toContain(`href="/${locale}/robots"`);
     }
-    expect(draw('en', true)).toBe('');
+  });
+
+  it('goes by who wrote there when a group’s members could not be read', () => {
+    expect(draw('en', true, ['ada', 'agent-crew-rabona'])).toContain('A robot is in this group.');
+    expect(draw('en', true, ['ada', 'bo'])).toBe('');
   });
 });

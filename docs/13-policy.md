@@ -327,8 +327,10 @@ Read in Mistral's documents on 2026-12-30:
   a dated, generally available version and not a `-latest` one. Both come
   before the first name on the list (T-2471); until then the crew writes
   without anybody's words.
-- The free plan is offered with no promise of service: it may be limited or stop
-  without notice. The crew then writes nothing, and says so in its journal.
+- The newer pages say the free plan has no API at all and refuses calls with a
+  402; our account was still answered on 2026-12-29. It may stop on any day: the
+  crew then writes nothing and its journal says so, and `/ask` and the summaries
+  stop with it.
 - Inputs and outputs are kept for 30 days for abuse monitoring. Keeping none
   has to be asked for and is offered on pay-as-you-go only.
 - The address we call (`api.mistral.ai`) promises no place of processing;

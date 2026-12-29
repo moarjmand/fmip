@@ -58,6 +58,9 @@ describe('a robot in the conversation (T-2482)', () => {
     const notice = PAGE.indexOf('<RobotNotice');
     expect(notice).toBeGreaterThan(-1);
     expect(notice).toBeLessThan(PAGE.indexOf('<Composer'));
+    // Where nothing can be written there is nothing to warn of.
+    const gate = PAGE.slice(notice - 200, notice);
+    for (const shut of ['conversation.left', 'closed', 'chatPaused']) expect(gate).toContain(shut);
   });
 });
 
