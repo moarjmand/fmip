@@ -167,20 +167,29 @@ CREATE OR REPLACE TRIGGER moderation_suggestion_immutable
 
 -- Whose an analysis or a report is decides whether the rows under it may go, so
 -- it never changes. A prediction, a message and a post hold theirs already.
+--
+-- Nor does the id of a row that others hang on: with a person's account under
+-- another id and one of the crew's put in its place, in one statement, every
+-- key would still hold and the person's rows would be the crew's.
 CREATE FUNCTION refuse_another_owner() RETURNS trigger
   LANGUAGE plpgsql AS $$
 BEGIN
-  RAISE EXCEPTION 'whose a row of % is does not change', TG_TABLE_NAME
+  RAISE EXCEPTION 'whose a row of % is, and its id, do not change', TG_TABLE_NAME
     USING ERRCODE = 'restrict_violation';
 END;
 $$;
 
 CREATE TRIGGER community_analysis_author_fixed
   BEFORE UPDATE ON community_analysis FOR EACH ROW
-  WHEN (NEW.author_id IS DISTINCT FROM OLD.author_id) EXECUTE FUNCTION refuse_another_owner();
+  WHEN (NEW.author_id IS DISTINCT FROM OLD.author_id OR NEW.id IS DISTINCT FROM OLD.id)
+  EXECUTE FUNCTION refuse_another_owner();
 CREATE TRIGGER report_reporter_fixed
   BEFORE UPDATE ON report FOR EACH ROW
-  WHEN (NEW.reporter_id IS DISTINCT FROM OLD.reporter_id) EXECUTE FUNCTION refuse_another_owner();
+  WHEN (NEW.reporter_id IS DISTINCT FROM OLD.reporter_id OR NEW.id IS DISTINCT FROM OLD.id)
+  EXECUTE FUNCTION refuse_another_owner();
+CREATE TRIGGER user_account_id_fixed
+  BEFORE UPDATE ON user_account FOR EACH ROW
+  WHEN (NEW.id IS DISTINCT FROM OLD.id) EXECUTE FUNCTION refuse_another_owner();
 
 -- As they stand since 1765901903300, with the door in the branch that refuses.
 CREATE OR REPLACE FUNCTION refuse_message_rewrite() RETURNS trigger
@@ -406,6 +415,7 @@ CREATE OR REPLACE TRIGGER community_analysis_review_immutable
 CREATE OR REPLACE TRIGGER moderation_suggestion_immutable
   BEFORE UPDATE OR DELETE ON moderation_suggestion FOR EACH ROW EXECUTE FUNCTION refuse_change();
 
+DROP TRIGGER user_account_id_fixed ON user_account;
 DROP TRIGGER report_reporter_fixed ON report;
 DROP TRIGGER community_analysis_author_fixed ON community_analysis;
 DROP FUNCTION refuse_another_owner();

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type {
   ConsoleCrewActsResponse,
   ConsoleCrewChangedResponse,
@@ -37,6 +37,7 @@ const ALREADY = { stopped: 'It is stopped already.', started: 'It acts already.'
 const CHANGED_SINCE = 'It was changed since this page was read.';
 const REMOVING = 'What it did is being removed now.';
 const RUNS = 'A removal runs already.';
+const BUSY = 'It cannot be counted at this moment; ask again.';
 const conflict = (message: string): { kind: 'conflict'; message: string } => ({
   kind: 'conflict',
   message,
@@ -50,6 +51,8 @@ const conflict = (message: string): { kind: 'conflict'; message: string } => ({
  */
 @Injectable()
 export class ConsoleCrewService {
+  private readonly log = new Logger('ConsoleCrew');
+
   constructor(
     private readonly console: ConsoleActing,
     private readonly crew: CrewDeskService,
@@ -65,8 +68,13 @@ export class ConsoleCrewService {
     return found === null ? null : { ...read, ...found };
   }
 
-  async acts(asked: Parameters<CrewDeskService['acts']>[0]): Promise<ConsoleCrewActsResponse> {
-    return { generated_at: new Date().toISOString(), ...(await this.crew.acts(asked)) };
+  /** What was between a robot and one member is for a linked administrator alone. */
+  async acts(
+    by: ConsoleMe,
+    asked: Omit<Parameters<CrewDeskService['acts']>[0], 'all'>,
+  ): Promise<ConsoleCrewActsResponse> {
+    const { generated_at, acting } = await this.read(by);
+    return { generated_at, ...(await this.crew.acts({ ...asked, all: acting === 'ready' })) };
   }
 
   async contacts(by: ConsoleMe): Promise<ConsoleCrewContactsResponse> {
@@ -96,15 +104,20 @@ export class ConsoleCrewService {
     );
   }
 
-  contact(
+  /** The audits name the member by id: a username would stay in them after the account is gone. */
+  async contact(
     by: ConsoleMe,
     username: string,
     listed: boolean,
     reason: string,
   ): Promise<CrewOutcome<ConsoleCrewContactChangedResponse>> {
     const action = listed ? 'crew.contact_added' : 'crew.contact_removed';
-    return this.act(by, action, { type: 'member', id: username }, reason, async (client, as) => {
-      const made = await this.crew.contactWithin(client, username, listed, as);
+    const right = await this.console.right(by);
+    if (right.kind !== 'ready') return { kind: 'refused', why: right.kind };
+    const id = await this.crew.personOf(username);
+    if (id === null) return { kind: 'missing' };
+    return this.act(by, action, { type: 'user_account', id }, reason, async (client, as) => {
+      const made = await this.crew.contactWithin(client, id, listed, as);
       if (made.kind === 'missing') throw new Missing();
       if (made.kind === 'already')
         return conflict(listed ? 'On the list already.' : 'Not on the list.');
@@ -125,6 +138,7 @@ export class ConsoleCrewService {
     const right = await this.console.right(by);
     if (right.kind !== 'ready') return { kind: 'refused', why: right.kind };
     const preview = await this.crew.removalPreview(scope, names);
+    if (preview === 'busy') return conflict(BUSY);
     if (preview !== null) return { kind: 'done', value: preview };
     const { removal } = await this.crew.overview();
     return removal?.state === 'running' ? conflict(RUNS) : { kind: 'missing' };
@@ -139,6 +153,7 @@ export class ConsoleCrewService {
     const checked = await this.crew.removalCheck({ scope, names, total });
     if (checked.status === 'nobody') return { kind: 'missing' };
     if (checked.status === 'running') return conflict(RUNS);
+    if (checked.status === 'busy') return conflict(BUSY);
     if (checked.status === 'changed')
       return conflict('That is not the number of what would go now.');
     const outcome = await this.act(
@@ -159,7 +174,14 @@ export class ConsoleCrewService {
         };
       },
     );
-    if (outcome.kind === 'done') await this.crew.removeSoon();
+    // Begun either way: without the queue it goes at the crew's next turn.
+    if (outcome.kind === 'done')
+      await this.crew.removeSoon().catch((error: unknown) => {
+        this.log.error('a removal of the crew waits for the next turn', {
+          event: 'console_crew.remove_soon_failed',
+          error: error instanceof Error ? error.message : String(error),
+        });
+      });
     return outcome;
   }
 

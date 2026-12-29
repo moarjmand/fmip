@@ -36,7 +36,9 @@ export type RemovalCheck =
   /** The number typed is not what would go now. */
   | { status: 'changed'; preview: RemovalPreview }
   | { status: 'running' }
-  | { status: 'nobody' };
+  | { status: 'nobody' }
+  /** Not counted now: ask again in a moment. */
+  | { status: 'busy' };
 
 export type RemovalStart =
   { status: 'started'; id: string } | { status: 'running' } | { status: 'nobody' };
@@ -61,8 +63,15 @@ interface Running {
 const QUIET_SECONDS = 90;
 /** A step meets a line somebody wrote in that moment: it is looked at again. */
 const TRIES = 3;
+/** A preview locks what it counts: it gives up soon rather than let a page or a stop wait. */
+const PREVIEW_LIMITS = "SET LOCAL lock_timeout = '2s'; SET LOCAL statement_timeout = '5s'";
+/** And no step of it begins after this. */
+const PREVIEW_MS = 8_000;
 /** How long the crew's own words stay in the journal after what they said is gone (D-658 point 9). */
 const WORDS_KEPT = '90 days';
+
+/** Another preview is being made, or what it counts is in use: ask again in a moment. */
+export class RemovalBusyError extends Error {}
 
 /**
  * The accounts an earlier removal could only retire, for a line that still named
@@ -84,6 +93,7 @@ const TRACES = `(SELECT coalesce(array_agg(a.id ORDER BY a.id), '{}') FROM user_
 export class CrewRemovalService {
   private readonly log = new Logger('Crew');
   private left = false;
+  private previewing = false;
 
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
@@ -103,9 +113,17 @@ export class CrewRemovalService {
   ): Promise<RemovalPreview | null> {
     const whose = await this.whose(names);
     if (whose.length === 0) return null;
-    const client = await this.jobs.connect();
+    // One at a time: each holds a connection the live scores are read over.
+    if (this.previewing) throw new RemovalBusyError();
+    this.previewing = true;
+    const client = await this.jobs.connect().catch((error: unknown) => {
+      this.previewing = false;
+      throw error;
+    });
     try {
       await client.query('BEGIN');
+      await client.query(PREVIEW_LIMITS);
+      await client.query("SELECT pg_advisory_xact_lock(hashtext('crew-removal-preview'))");
       const { rows } = await client.query<{ id: string; members: string[] }>(
         `INSERT INTO crew_removal (scope, members, names, reason, preview)
          SELECT $1, $2::uuid[] || ${TRACES}, $3, 'preview', '{}'
@@ -114,7 +132,6 @@ export class CrewRemovalService {
         [scope, whose.map((one) => one.id), whose.map((one) => one.name)],
       );
       if (rows[0] === undefined) return null;
-      await limits(client);
       await worksFor(client, rows[0].id);
       const { members } = rows[0];
       const people = await share(client, members, scope);
@@ -126,14 +143,21 @@ export class CrewRemovalService {
         groups: [],
         waits: { groups: 0, accounts: 0 },
       };
-      for (const [name, step] of stepsOf(scope))
+      const until = Date.now() + PREVIEW_MS;
+      for (const [name, step] of stepsOf(scope)) {
+        if (Date.now() > until) throw new RemovalBusyError();
         if (name !== 'accounts' || work.waits.groups === 0) await step(work);
+      }
       // The rules that are asked at the end are asked here, where there is none.
       await client.query('SET CONSTRAINTS ALL IMMEDIATE');
       const { gone, groups, waits } = work;
       const total = Object.values(gone).reduce((sum, n) => sum + n, 0);
       return { scope, names: whose.map((one) => one.name), gone, total, people, groups, waits };
+    } catch (error) {
+      if (outOfTime(error)) throw new RemovalBusyError();
+      throw error;
     } finally {
+      this.previewing = false;
       // Always: a preview changes nothing.
       await client.query('ROLLBACK');
       client.release();
@@ -150,7 +174,11 @@ export class CrewRemovalService {
     total: number;
   }): Promise<RemovalCheck> {
     if ((await this.running()) !== null) return { status: 'running' };
-    const preview = await this.preview(asked.scope, asked.names);
+    const preview = await this.preview(asked.scope, asked.names).catch((error: unknown) => {
+      if (error instanceof RemovalBusyError) return 'busy' as const;
+      throw error;
+    });
+    if (preview === 'busy') return { status: 'busy' };
     if (preview === null) return { status: (await this.running()) !== null ? 'running' : 'nobody' };
     return { status: preview.total === asked.total ? 'ready' : 'changed', preview };
   }
@@ -364,6 +392,10 @@ function metSomebody(error: unknown): boolean {
     code === '23001' || code === '23503' || code === 'PL007' || code === '55P03' || code === '40P01'
   );
 }
+
+/** It waited for a lock, ran past its limit, or met another the wrong way round. */
+const outOfTime = (error: unknown): boolean =>
+  ['55P03', '57014', '40P01'].includes((error as { code?: string } | null)?.code ?? '');
 
 /** A page waits for a removal for seconds at most, never the other way round. */
 const limits = async (client: PoolClient): Promise<void> => {

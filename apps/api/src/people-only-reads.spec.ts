@@ -321,6 +321,7 @@ const READS: [file: string, table: Table, count: number, why: string][] = [
     'joined with person_prediction; and the first day any row stands on, which no robot precedes',
   ],
   [`${MODULES}/admin/internal/admin-store.ts`, NAME, 2, AUDITED],
+  [`${MODULES}/console-crew/console-crew.service.ts`, NAME, 1, AUDITED],
   [`${MODULES}/console-members/internal/member-actions.ts`, NAME, 1, AUDITED],
   [`${MODULES}/console-members/internal/members-store.ts`, NAME, 1, AUDITED],
   [

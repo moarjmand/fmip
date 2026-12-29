@@ -39,6 +39,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the removal 
   // One transaction's, never committed: neither a row nor a running removal is left.
   beforeEach(async () => {
     await client.query('BEGIN');
+    // One removal runs at a time on a database: the specs that start one take turns.
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('specs that remove the crew'))");
   });
   afterEach(async () => {
     await client.query('ROLLBACK');
@@ -242,11 +244,21 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the removal 
     const [crew, person] = [await account('crew'), await account('person')];
     const rows = await rowsOf(person);
     await worksFor(await removal([crew, person]));
-    // Both ways a row of a person could be passed off as the crew's (sec-2026-12-29-07).
+    // The ways a row of a person could be passed off as the crew's.
     const passOff = (table: string, column: string): Promise<boolean> =>
       refused(`UPDATE ${table} SET ${column} = $1 WHERE ${column} = $2`, [crew, person]);
     expect(await passOff('community_analysis', 'author_id')).toBe(true);
     expect(await passOff('report', 'reporter_id')).toBe(true);
+    // Another row in the place of theirs: the keys are asked at the statement's end.
+    for (const [table, whose] of [
+      ['user_account', 'id'],
+      ['community_analysis', 'author_id'],
+      ['report', 'reporter_id'],
+    ] as const)
+      expect(
+        await refused(`UPDATE ${table} SET id = gen_random_uuid() WHERE ${whose} = $1`, [person]),
+        table,
+      ).toBe(true);
     await client.query(
       `CREATE TEMPORARY TABLE user_account ON COMMIT DROP AS
        SELECT id, 'crew'::text AS kind FROM public.user_account WHERE id = $1`,

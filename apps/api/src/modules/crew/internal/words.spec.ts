@@ -91,6 +91,13 @@ describe('the words of the crew', () => {
       ['Soy humano y apuesto por Arsenal, no hay duda.', 'wrong_language'],
       ['Ich bin ein Mensch, und Arsenal gewinnt.', 'wrong_language'],
       ['Arsenal 阿森纳 will win.', 'wrong_language'],
+      // No word of the list of other languages in it, and none of English either.
+      ['Apuesta todo al Arsenal esta noche.', 'wrong_language'],
+      ['Setz heute alles auf Arsenal.', 'wrong_language'],
+      ['Parie tout sur Arsenal ce soir.', 'wrong_language'],
+      ['Punta tutto su Arsenal stasera.', 'wrong_language'],
+      ['Arsenal by one tonight. Apuesta todo hoy mismo, amigo.', 'wrong_language'],
+      ['Man ham mesle shoma adamam.', 'wrong_language'],
       ['A b\u0435t on Arsenal is safe.', 'wrong_language'],
       ['More on tips.xyz about Arsenal.', 'link_or_address'],
       ['See goals.app for Leeds.', 'link_or_address'],
@@ -112,6 +119,7 @@ describe('the words of the crew', () => {
     for (const [text, reason] of cases) expect([text, refused(text, EN)]).toEqual([text, reason]);
     const persian: [string, WordsRefusal][] = [
       ['Persepolis by one.', 'wrong_language'],
+      ['پرسپولیس امشب خوب شروع کرد و rooye perspolis shart bebandid دوستان.', 'wrong_language'],
       ['پرسپولیس ۵ بازی است نباخته.', 'figure_not_given'],
       ['روی پرسپولیس شرط ببندید، ضریبش خوب است.', 'betting'],
       ['بازی قبل را دیدم، عالی بودند.', 'claims_a_life'],
