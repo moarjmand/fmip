@@ -1,0 +1,378 @@
+import {
+  Body,
+  Controller,
+  ForbiddenException,
+  Get,
+  InternalServerErrorException,
+  Param,
+  Put,
+  Req,
+} from '@nestjs/common';
+import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
+import { Test } from '@nestjs/testing';
+import type { FastifyRequest } from 'fastify';
+import { Pool, type PoolClient } from 'pg';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  DatabaseModule,
+  PG_JOBS_POOL,
+  PG_POOL,
+  PG_REQUEST_POOL,
+} from '../../database/database.module';
+import { inRequestScope, registerRequestScope } from '../../database/request-scope';
+import { registerAccessLog, requestIdFrom } from '../../observability/http-observability';
+import type { JsonLogger } from '../../observability/json-logger';
+import { onePool } from '../../testing/one-pool';
+import { insertCrew, insertRobot } from '../../testing/robot';
+import { ConversationsStore } from '../conversations/internal/conversations-store';
+import { IdentityModule } from '../identity/identity.module';
+import { IdentityService, SESSION_COOKIE, parseCookies } from '../identity/identity.service';
+import { SocialStore } from '../social/internal/social-store';
+import { CrewModule } from './crew.module';
+import { type CrewAct, CrewService } from './crew.service';
+import { urlOf } from './internal/caller';
+import { CrewJournalStore } from './internal/journal-store';
+
+/**
+ * Acting as a member from inside the server (T-2454, D-658): a session only
+ * for the crew, a request like any member's, and what came of it written once.
+ */
+const DATABASE_URL = process.env['DATABASE_URL'];
+
+/** What the probe saw of the last request, and what it does at the next. */
+const seen: { cookie: string; scope: boolean; agent: string; user: unknown; body: unknown }[] = [];
+let stop: (() => Promise<void>) | null = null;
+
+@Controller('crew-probe')
+class ProbeController {
+  constructor(private readonly identity: IdentityService) {}
+
+  @Get()
+  async look(@Req() request: FastifyRequest): Promise<{ found: string }> {
+    await this.note(request, null);
+    return { found: 'post-1' };
+  }
+
+  @Put(':id')
+  async act(
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Req() request: FastifyRequest,
+  ): Promise<{ post: { id: string } }> {
+    await this.note(request, body);
+    if (id === 'closed')
+      throw new ForbiddenException({ error: 'panel_closed', message: 'Closed, dear Sara.' });
+    if (id === 'broken') throw new InternalServerErrorException({ error: 'internal' });
+    if (stop !== null) await stop();
+    return { post: { id: 'post-1' } };
+  }
+
+  private async note(request: FastifyRequest, body: unknown): Promise<void> {
+    const cookie = parseCookies(request.headers.cookie)[SESSION_COOKIE] ?? '';
+    seen.push({
+      cookie,
+      scope: inRequestScope(),
+      agent: String(request.headers['user-agent']),
+      user: await this.identity.authenticate(cookie),
+      body,
+    });
+  }
+}
+
+describe('the address of a request', () => {
+  it('writes each value as one part of it, and none that is missing', () => {
+    expect(urlOf({ route: 'GET /members/:username/posts', params: { username: 'a/../b?c' } })).toBe(
+      '/members/a%2F..%2Fb%3Fc/posts',
+    );
+    expect(urlOf({ route: 'GET /search', query: { q: 'گل & بازی' } })).toBe(
+      `/search?${new URLSearchParams({ q: 'گل & بازی' }).toString()}`,
+    );
+    expect(() => urlOf({ route: 'GET /fixtures/:id' })).toThrow('without its id');
+    expect(() => urlOf({ route: 'GET /fixtures/:id', params: { id: '' } })).toThrow();
+  });
+});
+
+describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('one of the crew', () => {
+  let real: Pool;
+  let client: PoolClient;
+  let app: NestFastifyApplication;
+  let crew: CrewService;
+  let journal: CrewJournalStore;
+  let userId = '';
+  const logged: string[] = [];
+
+  beforeAll(async () => {
+    real = new Pool({ connectionString: DATABASE_URL, max: 1 });
+    client = await real.connect();
+    const pool = onePool(client);
+    const moduleRef = await Test.createTestingModule({
+      imports: [DatabaseModule, IdentityModule, CrewModule],
+      controllers: [ProbeController],
+    })
+      .overrideProvider(PG_POOL)
+      .useValue(pool)
+      .overrideProvider(PG_REQUEST_POOL)
+      .useValue(pool)
+      .overrideProvider(PG_JOBS_POOL)
+      .useValue(pool)
+      .compile();
+    app = moduleRef.createNestApplication<NestFastifyApplication>(
+      new FastifyAdapter({
+        genReqId: (request: { headers: Record<string, string | string[] | undefined> }) =>
+          requestIdFrom(request.headers['x-request-id']),
+      }),
+    );
+    const server = app.getHttpAdapter().getInstance();
+    registerRequestScope(server);
+    const logger = {
+      event: (...words: unknown[]) => logged.push(JSON.stringify(words)),
+    } as unknown as JsonLogger;
+    registerAccessLog(server, logger);
+    await app.init();
+    crew = app.get(CrewService);
+    journal = app.get(CrewJournalStore);
+  }, 60_000);
+  afterAll(async () => {
+    await app?.close();
+    client.release();
+    await real.end();
+  });
+  beforeEach(async () => {
+    seen.length = 0;
+    logged.length = 0;
+    stop = null;
+    await client.query('BEGIN');
+    userId = await insertCrew(client, 'spec');
+    await client.query(
+      `INSERT INTO crew_member (name, user_id, acting) VALUES ('spec', $1, true)`,
+      [userId],
+    );
+    await client.query(
+      `INSERT INTO crew_persona (name, version, persona) VALUES ('spec', 1, '{"voice":"Dry."}')`,
+    );
+  });
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await client.query('ROLLBACK');
+  });
+
+  let number = 0;
+  const plan = async (when = "now() - interval '1 minute'"): Promise<string> => {
+    number += 1;
+    const { rows } = await client.query<{ id: string }>(
+      `INSERT INTO crew_action (name, persona_version, day, number, planned_for, act, target, seed)
+       VALUES ('spec', 1, '2026-12-30', $1, ${when}, 'post_panel', '{"fixture":"f"}', 's')
+       RETURNING id`,
+      [number],
+    );
+    return rows[0]!.id;
+  };
+  const row = async (id: string): Promise<Record<string, unknown>> =>
+    (await client.query<Record<string, unknown>>('SELECT * FROM crew_action WHERE id = $1', [id]))
+      .rows[0]!;
+  const sessions = async (): Promise<{ open: number; all: number }> =>
+    (
+      await client.query<{ open: number; all: number }>(
+        `SELECT count(*) FILTER (WHERE revoked_at IS NULL)::int AS open, count(*)::int AS all
+           FROM session WHERE user_id = $1`,
+        [userId],
+      )
+    ).rows[0]!;
+  const act = (id: string, over: Partial<CrewAct> = {}): CrewAct => ({
+    request: { route: 'PUT /crew-probe/:id', params: { id }, body: { body: 'One goal.' } },
+    expects: ['panel_closed'],
+    made: (body) => ({ post: (body as { post: { id: string } }).post.id }),
+    ...over,
+  });
+  /** Plans one, takes it and does it; the row it left. */
+  const done = async (what: CrewAct): Promise<Record<string, unknown>> => {
+    const id = await plan();
+    const taken = await journal.take();
+    expect(taken).toMatchObject({ id, name: 'spec', user_id: userId, persona: { voice: 'Dry.' } });
+    await crew.perform(taken!, what);
+    return row(id);
+  };
+
+  it('gives a session to the crew alone: an hour, and nothing of a person in it', async () => {
+    const identity = app.get(IdentityService);
+    const person = (
+      await client.query<{ id: string }>(
+        `WITH place AS (INSERT INTO country (code, name) VALUES ('ZCS', 'Crew session spec')
+                        ON CONFLICT (code) DO UPDATE SET name = excluded.name RETURNING id)
+         INSERT INTO user_account
+           (username, display_name, email, country_id, preferred_language, timezone, accepted_rules_at)
+         SELECT 'crew_session_spec', 'Spec', 'crew-session@example.test', id, 'en', 'UTC', now()
+           FROM place RETURNING id`,
+      )
+    ).rows[0]!.id;
+    expect(await identity.startCrewSession(person)).toBeNull();
+    expect(await identity.startCrewSession(await insertRobot(client, 'spec'))).toBeNull();
+    const token = await identity.startCrewSession(userId);
+    expect(token).not.toBeNull();
+    const { rows } = await client.query(
+      `SELECT user_agent, expires_at <= now() + interval '1 hour 1 minute'
+                          AND expires_at > now() + interval '59 minutes' AS an_hour,
+              token_hash = $2 AS bare
+         FROM session WHERE user_id = ANY ($1::uuid[])`,
+      [[person, userId], token],
+    );
+    expect(rows).toEqual([{ user_agent: 'fmip-crew', an_hour: true, bare: false }]);
+    // It may do what a confirmed member may, and has no address and no country made up for it.
+    expect(await identity.authenticate(token!)).toMatchObject({
+      username: 'agent-crew-spec',
+      email: '',
+      country_id: '',
+      email_verified: true,
+    });
+
+    await client.query(`UPDATE user_account SET status = 'suspended' WHERE id = $1`, [userId]);
+    expect(await identity.startCrewSession(userId)).toBeNull();
+    expect(await identity.authenticate(token!)).toBeNull();
+  });
+
+  it('counts as a member with a confirmed address where one is asked for', async () => {
+    const pool = onePool(client);
+    await insertRobot(client, 'spec');
+    for (const store of [new SocialStore(pool), new ConversationsStore(pool)]) {
+      expect(await store.memberByUsername('agent-crew-spec')).toMatchObject({
+        email_verified: true,
+      });
+      expect(await store.memberByUsername('agent-spec')).toMatchObject({ email_verified: false });
+    }
+  });
+
+  it('asks as a member does, in the request pool, and writes what came of it', async () => {
+    const left = await done(
+      act('open', {
+        look: async (ask, made) => {
+          const again = await ask({ route: 'GET /crew-probe' });
+          return (again.body as { found: string }).found === made?.['post'];
+        },
+      }),
+    );
+    expect(left).toMatchObject({
+      status: 'done',
+      route: 'PUT /crew-probe/:id',
+      http_status: 200,
+      made: { post: 'post-1' },
+      seen: true,
+      refusal: null,
+      expected: null,
+      reason: null,
+    });
+    expect(left['took_ms']).toEqual(expect.any(Number));
+    expect(left['finished_at']).not.toBeNull();
+    expect(inRequestScope()).toBe(false);
+    expect(seen).toHaveLength(2);
+    for (const one of seen)
+      expect(one).toMatchObject({
+        scope: true,
+        agent: 'fmip-crew',
+        user: { username: 'agent-crew-spec' },
+      });
+    expect(seen[0]!.body).toEqual({ body: 'One goal.' });
+    // One session for the act, ended with it.
+    expect(new Set(seen.map((one) => one.cookie)).size).toBe(1);
+    expect(await sessions()).toEqual({ open: 0, all: 1 });
+  });
+
+  it('leaves its key in no log, and the act’s id in each line', async () => {
+    const id = await plan();
+    const taken = await journal.take();
+    const printed: string[] = [];
+    for (const out of [process.stdout, process.stderr])
+      vi.spyOn(out, 'write').mockImplementation((line) => {
+        printed.push(String(line));
+        return true;
+      });
+    await crew.perform(taken!, act('broken'));
+    vi.restoreAllMocks();
+    const key = seen[0]!.cookie;
+    expect(key.length).toBeGreaterThan(20);
+    expect(logged).toHaveLength(1);
+    expect(logged[0]).toContain(`crew-${id}`);
+    expect([...logged, ...printed].join('\n')).not.toContain(key);
+    expect(JSON.stringify(await row(id))).not.toContain(key);
+  });
+
+  it('writes a refusal with the site’s word for it, and whether it was known', async () => {
+    const known = await done(act('closed'));
+    expect(known).toMatchObject({
+      status: 'refused',
+      http_status: 403,
+      refusal: 'panel_closed',
+      expected: true,
+      made: null,
+      seen: null,
+    });
+    // What the site wrote to the member is not kept: it may name somebody.
+    expect(JSON.stringify(known)).not.toContain('Sara');
+    expect(await done(act('closed', { expects: [] }))).toMatchObject({
+      status: 'refused',
+      expected: false,
+    });
+    const missing = await done(
+      act('x', { request: { route: 'GET /crew-nowhere' }, expects: ['panel_closed'] }),
+    );
+    expect(missing).toMatchObject({ status: 'refused', http_status: 404, expected: false });
+  });
+
+  it('writes a fault of the site, and throws only one of its own', async () => {
+    expect(await done(act('broken'))).toMatchObject({
+      status: 'failed',
+      http_status: 500,
+      reason: 'site_fault',
+    });
+    const id = await plan();
+    const taken = await journal.take();
+    vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+    vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    await expect(
+      crew.perform(taken!, act('open', { request: { route: 'PUT /crew-probe/:id' } })),
+    ).rejects.toThrow('without its id');
+    expect(await row(id)).toMatchObject({ status: 'failed', reason: 'own_fault' });
+    expect(await sessions()).toMatchObject({ open: 0 });
+  });
+
+  it('asks nothing once it is stopped, before the act or in the middle of it', async () => {
+    const halt = async () => {
+      await client.query(`UPDATE crew_member SET acting = false WHERE name = 'spec'`);
+    };
+    const id = await plan();
+    const taken = await journal.take();
+    await halt();
+    await crew.perform(taken!, act('open'));
+    expect(seen).toEqual([]);
+    expect(await row(id)).toMatchObject({ status: 'skipped', reason: 'stopped', route: null });
+    // Nothing more is taken either.
+    await plan();
+    expect(await journal.take()).toBeNull();
+
+    // Stopped while its post is written: the post stands, and the second look is not made.
+    await client.query(`UPDATE crew_member SET acting = true WHERE name = 'spec'`);
+    const next = await journal.take();
+    stop = halt;
+    await crew.perform(
+      next!,
+      act('open', {
+        look: async (ask) => (await ask({ route: 'GET /crew-probe' })).status === 200,
+      }),
+    );
+    expect(seen).toHaveLength(1);
+    expect(await row(next!.id)).toMatchObject({ status: 'done', seen: null });
+  });
+
+  it('takes what is due, the oldest first, each once', async () => {
+    await plan("now() + interval '1 hour'");
+    const second = await plan("now() - interval '1 minute'");
+    const first = await plan("now() - interval '5 minutes'");
+    expect((await journal.take())?.id).toBe(first);
+    expect((await journal.take())?.id).toBe(second);
+    expect(await journal.take()).toBeNull();
+    // An act ends once.
+    await journal.finish(first, { status: 'skipped', reason: 'too_late' });
+    await expect(journal.finish(first, { status: 'skipped', reason: 'again' })).rejects.toThrow(
+      'not under way',
+    );
+  });
+});

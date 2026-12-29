@@ -118,8 +118,8 @@ const READS: [file: string, table: Table, count: number, why: string][] = [
   [
     `${MODULES}/identity/internal/identity-store.ts`,
     'user_account',
-    4,
-    'one account by id, username or e-mail address',
+    5,
+    'one account by id, username or e-mail address; and a session for one of the crew, by its id',
   ],
   [
     `${MODULES}/identity/internal/platform-rules-store.ts`,
@@ -356,6 +356,18 @@ const READS: [file: string, table: Table, count: number, why: string][] = [
     'user_prediction',
     1,
     'the robots’ own picks, to look for one with no note of the rule that made it',
+  ],
+  [
+    `${SCRIPTS}/crew.mjs`,
+    'user_account',
+    4,
+    'one member by name for the contact list, which refuses any but a person; the operator, by e-mail and an admin role; and every one of the crew, to look for where none may be',
+  ],
+  [
+    `${SCRIPTS}/crew.mjs`,
+    NAME,
+    1,
+    'the guarded columns, to look for one of the crew where none may be',
   ],
   [`${SCRIPTS}/team-merge.mjs`, 'user_account', 1, OPERATOR],
   [`${SCRIPTS}/viewing.mjs`, 'user_account', 1, OPERATOR],

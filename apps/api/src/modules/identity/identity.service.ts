@@ -46,6 +46,7 @@ import { hashToken, newToken } from './internal/tokens';
 
 // The module's public surface. Other modules import from this file only.
 export { SESSION_COOKIE, parseCookies } from './internal/cookies';
+export { CREW_USER_AGENT } from './internal/identity-store';
 // The agents console (D-340) keeps its own accounts but hashes their
 // passwords and tokens exactly as the site does.
 export {
@@ -58,6 +59,9 @@ export {
 export { hashToken, isWellFormedToken, newToken, sessionSecretFromEnv } from './internal/tokens';
 export { clientIpOf, refusalMessage } from './internal/auth-rate-limit';
 export type { AuthRateOutcome } from './internal/auth-rate-limit';
+
+/** One of the crew's sessions lasts no longer than this (T-2454, D-658). */
+const CREW_SESSION_SECONDS = 3600;
 
 /** The per-address ceilings other modules count a signed-out reader against (T-838). */
 export type AddressRateAction = Extract<AuthRateCheck['action'], 'ask_ip'>;
@@ -371,6 +375,21 @@ export class IdentityService {
     await this.limits.giveBack(checks);
     const sessionToken = await this.startSession(found.user.id, userAgent);
     return { kind: 'signed_in', user: toAuthUser(found.user), sessionToken };
+  }
+
+  /**
+   * A session for one of the crew, for the process that acts for it (T-2454,
+   * D-658): there is no password and no route that gives one. An hour, and only
+   * for a crew account in sight; null for anybody else.
+   */
+  async startCrewSession(userId: string): Promise<string | null> {
+    const token = newToken();
+    const written = await this.store.createCrewSession(
+      userId,
+      this.hash(token),
+      this.expiry(CREW_SESSION_SECONDS),
+    );
+    return written ? token : null;
   }
 
   /** The user behind a session cookie value, or `null`. */

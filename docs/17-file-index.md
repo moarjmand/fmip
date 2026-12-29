@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3523), grouped by folder, with one line on
+Every file in the repository (3528), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -84,6 +84,8 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/console-site/internal`](#appsapisrcmodulesconsole-siteinternal) — 4
 - [`apps/api/src/modules/conversations`](#appsapisrcmodulesconversations) — 11
 - [`apps/api/src/modules/conversations/internal`](#appsapisrcmodulesconversationsinternal) — 2
+- [`apps/api/src/modules/crew`](#appsapisrcmodulescrew) — 3
+- [`apps/api/src/modules/crew/internal`](#appsapisrcmodulescrewinternal) — 2
 - [`apps/api/src/modules/data-quality`](#appsapisrcmodulesdata-quality) — 6
 - [`apps/api/src/modules/data-quality/internal`](#appsapisrcmodulesdata-qualityinternal) — 3
 - [`apps/api/src/modules/delivery`](#appsapisrcmodulesdelivery) — 5
@@ -1247,6 +1249,21 @@ machine, `docs/18-handover.md`.
 | `chat-bus.ts` | What happened, and where. One shape on the wire between instances. |
 | `conversations-store.ts` | The SQL for conversations (T-221). All of it, and nothing else. The refusals are not here. Who may write, whether a block stands, whether a sanction is in force, whether the sender is over the ceiling, and what number a… |
 
+## apps/api/src/modules/crew
+
+| File | What it is |
+|---|---|
+| `crew.http.spec.ts` | Acting as a member from inside the server (T-2454, D-658): a session only for the crew, a request like any member's, and what came of it written once. |
+| `crew.module.ts` | The crew's boundary (D-658). It knows who its members are and what they did, and reaches everything else as a member does, by asking the site: no other module is imported for what the crew does, and none learns that it… |
+| `crew.service.ts` | One thing a member does: what it asks, and what it makes of the answer. |
+
+## apps/api/src/modules/crew/internal
+
+| File | What it is |
+|---|---|
+| `caller.ts` | Longer than any member would wait. |
+| `journal-store.ts` | An act of the plan, taken: its row says `running`, and nobody else takes it. |
+
 ## apps/api/src/modules/data-quality
 
 | File | What it is |
@@ -1533,7 +1550,7 @@ machine, `docs/18-handover.md`.
 | `identity.controller.ts` | A second copy of one's data within a day (D-158): when the next is possible, in hours. |
 | `identity.http.spec.ts` | Tests for `identity.http`. |
 | `identity.module.ts` | The close-sign-ups switch (T-1970, D-459): `on` closes sign-ups, `off` or unset leaves them open. |
-| `identity.service.ts` | The per-address ceilings other modules count a signed-out reader against (T-838). |
+| `identity.service.ts` | One of the crew's sessions lasts no longer than this (T-2454, D-658). |
 | `identity.spec.ts` | Tests for `identity`. |
 | `password-change.http.spec.ts` | A documentation-range IPv6 address nobody else's run will use. |
 | `persian-input.http.spec.ts` | Persian input over HTTP (T-2072, T-1975): sign-up display names and prediction notes keep Persian letters, digits, ZWNJ and Arabic ya/kaf exactly as typed, count length in characters rather than bytes, and never answer… |
