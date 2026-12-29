@@ -8,7 +8,7 @@ import { DatabaseModule } from '../../database/database.module';
 import { MODEL_CLIENT, ModelClient } from '../forecast/forecast.service';
 import { DEFAULT_IDENTITY_OPTIONS, IDENTITY_OPTIONS } from '../identity/identity.service';
 import { ReputationModule } from './reputation.module';
-import { deleteRatedAccounts, withTriggersOff } from '../../testing/cleanup';
+import { deleteRatedAccounts, deleteSettledFixtures, withTriggersOff } from '../../testing/cleanup';
 
 // Career Points are a ledger over settlements: the acceptance criterion is
 // that they cannot by themselves unlock privileges, and that re-awarding
@@ -121,7 +121,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('Career Point
       pool,
       accounts.rows.map((r) => r.id),
     );
-    await pool.query(`DELETE FROM fixture WHERE id = ANY($1::uuid[])`, [fixtures]);
+    await deleteSettledFixtures(pool, fixtures);
     await pool.query(`DELETE FROM team WHERE id = ANY($1::uuid[])`, [[HOME_TEAM, AWAY_TEAM]]);
     await pool.end();
     await app.close();
