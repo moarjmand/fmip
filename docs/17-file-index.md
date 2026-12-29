@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3579), grouped by folder, with one line on
+Every file in the repository (3586), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -295,7 +295,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/api/search/suggest`](#appswebsrcappapisearchsuggest) — 2
 - [`apps/web/src/app/brand`](#appswebsrcappbrand) — 9
 - [`apps/web/src/app/brand-card.png`](#appswebsrcappbrand-cardpng) — 1
-- [`apps/web/src/app/console`](#appswebsrcappconsole) — 153
+- [`apps/web/src/app/console`](#appswebsrcappconsole) — 156
 - [`apps/web/src/app/console/(app)`](#appswebsrcappconsoleapp) — 4
 - [`apps/web/src/app/console/(app)/[...path]`](#appswebsrcappconsoleapppath) — 1
 - [`apps/web/src/app/console/(app)/agents/[name]`](#appswebsrcappconsoleappagentsname) — 1
@@ -322,6 +322,10 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/console/(app)/requests`](#appswebsrcappconsoleapprequests) — 1
 - [`apps/web/src/app/console/(app)/robots`](#appswebsrcappconsoleapprobots) — 1
 - [`apps/web/src/app/console/(app)/robots/[name]`](#appswebsrcappconsoleapprobotsname) — 1
+- [`apps/web/src/app/console/(app)/robots/crew`](#appswebsrcappconsoleapprobotscrew) — 1
+- [`apps/web/src/app/console/(app)/robots/crew/[name]`](#appswebsrcappconsoleapprobotscrewname) — 1
+- [`apps/web/src/app/console/(app)/robots/crew/contacts`](#appswebsrcappconsoleapprobotscrewcontacts) — 1
+- [`apps/web/src/app/console/(app)/robots/crew/journal`](#appswebsrcappconsoleapprobotscrewjournal) — 1
 - [`apps/web/src/app/console/(app)/server`](#appswebsrcappconsoleappserver) — 1
 - [`apps/web/src/app/console/(app)/settings`](#appswebsrcappconsoleappsettings) — 1
 - [`apps/web/src/app/console/(app)/settings/order`](#appswebsrcappconsoleappsettingsorder) — 1
@@ -3631,9 +3635,12 @@ machine, `docs/18-handover.md`.
 | `console-persian.spec.tsx` | The console is Persian, with English a button away (T-1725, D-352; T-2299, D-584), and each agent page draws how the agent works. |
 | `console.css` | — |
 | `console.spec.tsx` | The agents console's web side (T-1698, D-340): served on its own host only, its cookie read back from the API's, and an open security finding shown without its detail. |
+| `crew-contact-add.tsx` | Putting a member on the list of those the crew may speak with (T-2465): by username, since a list to choose from would read every member's name here. |
 | `crew-journal.tsx` | The crew's journal on the console (T-2465, D-658): what each act was about, what came of it, and the robot's own words. |
+| `crew-page.spec.tsx` | The page of the robot crew (T-2465, D-658): whether all is well, what they did, what went wrong, and the list of members they speak with. |
 | `crew-page.tsx` | The robot crew on the console (T-2465, D-658): whether all is well, what they did today, what the site refused or broke, what the language model has left, who the twenty are, and whom they may speak with. |
 | `crew-words.ts` | The words of the console's page of the robot crew (T-2465, D-658), in both of its languages. |
+| `crew.fixture.ts` | The crew as the command on the server makes it, its names and voices word for word, with made-up acts, members and matches (T-2465): for the specs only. |
 | `decision-form.tsx` | One option as the form draws it: a radio card with its label, what it does, and the asker's mark. |
 | `decision-view.fixture.ts` | The three data questions of 2026-12-13 (T-2137), as the publisher's `deskDecisions` turns the desk files `E:/FMIP/ops/desk/decisions/ d-2026-12-13-0{2,3,4}.json` into the snapshot: real questions, for the page's spec an… |
 | `decision-view.spec.tsx` | Tests for `decision-view`. |
@@ -3894,6 +3901,30 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `page.tsx` | One robot of the site (T-2363, D-615), with a page of its answers. |
+
+## apps/web/src/app/console/(app)/robots/crew
+
+| File | What it is |
+|---|---|
+| `page.tsx` | The crew (T-2465, D-658): the twenty robots that use the site as members do. |
+
+## apps/web/src/app/console/(app)/robots/crew/[name]
+
+| File | What it is |
+|---|---|
+| `page.tsx` | One of the crew (T-2465): how it stands, who it is and what it did. |
+
+## apps/web/src/app/console/(app)/robots/crew/contacts
+
+| File | What it is |
+|---|---|
+| `page.tsx` | The members the crew may speak with (T-2465, D-658 point 6). |
+
+## apps/web/src/app/console/(app)/robots/crew/journal
+
+| File | What it is |
+|---|---|
+| `page.tsx` | What all of the crew did (T-2465), the newest first. |
 
 ## apps/web/src/app/console/(app)/server
 
