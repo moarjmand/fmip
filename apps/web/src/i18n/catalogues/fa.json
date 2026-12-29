@@ -2144,6 +2144,12 @@
     "status": "translated",
     "note": "The robots’ page (T-2366); not yet reviewed by a translator."
   },
+  "robotsPage.someUnavailable": {
+    "source": "Some of the robots cannot be shown right now. Try again in a moment.",
+    "text": "بعضی از ربات‌ها را الان نمی‌شود نشان داد. کمی بعد دوباره امتحان کنید.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "robotsPage.record": {
     "source": "How often each was right",
     "text": "هر کدام چند بار درست گفت",

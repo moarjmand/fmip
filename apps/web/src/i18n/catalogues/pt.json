@@ -1778,6 +1778,11 @@
     "text": "",
     "status": "untranslated"
   },
+  "robotsPage.someUnavailable": {
+    "source": "Some of the robots cannot be shown right now. Try again in a moment.",
+    "text": "",
+    "status": "untranslated"
+  },
   "robotsPage.record": {
     "source": "How often each was right",
     "text": "",

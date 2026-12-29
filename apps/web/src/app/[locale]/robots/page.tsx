@@ -100,7 +100,15 @@ export default async function RobotsPage({ params }: { params: Promise<{ locale:
 
       {!ok && (
         <Notice tone="warning" data-testid="robots-unavailable">
-          <Translated locale={l} message="robotsPage.unavailable" />
+          {/* One of the two lists was read: it stands below, and only the other is missing. */}
+          <Translated
+            locale={l}
+            message={
+              robots.length > 0 || crew.length > 0
+                ? 'robotsPage.someUnavailable'
+                : 'robotsPage.unavailable'
+            }
+          />
         </Notice>
       )}
 

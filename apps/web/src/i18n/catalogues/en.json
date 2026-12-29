@@ -398,6 +398,7 @@
   },
   "robotsPage.apart": "Their picks are their own. They are never counted among the members’ picks, have no place on the members’ board, and are no part of the statistical forecast.",
   "robotsPage.unavailable": "The robots cannot be shown right now. Try again in a moment.",
+  "robotsPage.someUnavailable": "Some of the robots cannot be shown right now. Try again in a moment.",
   "robotsPage.record": "How often each was right",
   "robotsPage.recordHow": "Counted from every settled pick, by the score after 90 minutes. A match called off, or decided by a ruling, does not count.",
   "robotsPage.coin": "The mark {mark} on each bar is Agent Coin, which only tosses a coin. A small gap may be chance, and each robot picks only the matches its rule can speak on.",

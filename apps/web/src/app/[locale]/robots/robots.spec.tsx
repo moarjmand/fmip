@@ -139,7 +139,12 @@ describe('the crew, which uses the site as members do (T-2469)', () => {
   it('is not said to be nobody when it could not be read', async () => {
     answer();
     readCrew.mockResolvedValue({ ok: false, status: 503, error: null, setCookie: null });
-    expect(await page()).toContain('data-testid="robots-unavailable"');
+    expect(words(await page())).toContain('The robots cannot be shown right now.');
+    // The twelve were read and stand on the page: only some are missing.
+    answer(robot('form', 60, 30));
+    const html = await page();
+    expect(words(html)).toContain('Some of the robots cannot be shown right now.');
+    expect(html).toContain('data-robot="agent-form"');
   });
 
   it('has a sentence for each thing one of them may be there to try', () => {
