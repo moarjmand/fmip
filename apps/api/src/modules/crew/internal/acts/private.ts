@@ -139,18 +139,17 @@ export const directMessage: Doer = async (moment) => {
     const enough = mayWriteInRoom({
       people: who.crew ? 0 : 1,
       newestFirst: voicesOf(room),
-      crewToday: room.lines.filter((line) => line.created_at.startsWith(today)).length,
+      crewToday: room.all.filter((line) => line.created_at.startsWith(today)).length,
     });
     if (enough !== null) {
       skip = enough;
       continue;
     }
     // It has opened the conversation, and its page says so to the other, as a member's would.
-    await moment.ask({
-      route: 'POST /me/conversations/:id/read',
-      params: { id },
-      body: { seq: room.page.latest_seq },
-    });
+    const route = 'POST /me/conversations/:id/read';
+    const read = await moment.ask({ route, params: { id }, body: { seq: room.page.latest_seq } });
+    if (read.status >= 300)
+      throw new CrewSawError(route, read, { conversation: id, ...aimed(who) });
     const facts = await factsOf(moment);
     if (facts === null) return { skip: 'no_match' };
     const said = await moment.say({
@@ -196,7 +195,7 @@ export const directMessage: Doer = async (moment) => {
     params: { username: next.username },
   };
   const opened = await moment.ask(open);
-  if (opened.status !== 201) throw new CrewSawError(open.route, opened);
+  if (opened.status !== 201) throw new CrewSawError(open.route, opened, aimed(next.who));
   const { id } = opened.body as { id: string };
   return {
     target: { conversation: id, ...aimed(next.who) },

@@ -90,6 +90,9 @@ describe('the standing beside a name', () => {
     expect(page(person)).toMatch(/formerly approved/i);
     const robots = page(robot);
     expect(robots).toContain('Agent Rabona');
+    // The word that tells it from a person stands beside the name (D-658 point 3).
+    expect(robots).toContain('data-member="robot"');
+    expect(robots).toMatch(/>Robot</);
     expect(robots).not.toMatch(/approved<|not rated|-former|-unrated/i);
   });
 

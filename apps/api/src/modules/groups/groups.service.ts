@@ -27,6 +27,7 @@ import {
   MIN_GROUP_NAME,
   type UpdateGroupRequest,
 } from '@fmip/contracts';
+import { keptApart } from '../../database/crew-contact';
 import { PG_POOL } from '../../database/database.module';
 import { LANGUAGE_TAG, UUID, groupSummary } from './internal/group-summary';
 import {
@@ -85,7 +86,9 @@ export type GroupRefusal =
   | 'rate_limited'
   | 'policy'
   | 'rules'
-  | 'closed';
+  | 'closed'
+  /** One of the crew and a person it may not talk with yet (D-659). */
+  | 'robot_not_open';
 
 /**
  * The answer to "who is in this group, and may you ask" (T-243). Narrower than
@@ -257,7 +260,7 @@ export class GroupsService {
   private readonly store: GroupsStore;
 
   constructor(
-    @Inject(PG_POOL) pool: Pool,
+    @Inject(PG_POOL) private readonly pool: Pool,
     private readonly notifications: NotificationsService,
   ) {
     this.store = new GroupsStore(pool);
@@ -629,6 +632,9 @@ export class GroupsService {
     const invitee = await this.store.memberIdByUsername(username);
     if (invitee === null) return { ok: false, reason: 'not_found' };
     if (invitee === viewerId) return { ok: false, reason: 'invalid' };
+    // One of the crew and a person it may not talk with, whichever of them invites (D-658).
+    if (await keptApart(this.pool, viewerId, invitee))
+      return { ok: false, reason: 'robot_not_open' };
 
     try {
       await this.store.invite(found.value.group.id, invitee, viewerId);

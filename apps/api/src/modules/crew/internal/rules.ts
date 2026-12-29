@@ -36,6 +36,11 @@ export function mayWriteInRoom(room: {
   return room.crewToday >= CREW_ALONE_A_DAY ? 'enough_for_today' : null;
 }
 
+/** The most polls of the crew's that may stand open in one group: the places are the group's (rev-2026-12-29-20). */
+export const CREW_POLLS_OPEN = 1;
+/** The most rooms for a match the crew opens in one group in a day. */
+export const CREW_ROOMS_A_DAY = 1;
+
 /** The most members of the crew in a group that a person made or is in. */
 export const CREW_IN_A_GROUP = 3;
 

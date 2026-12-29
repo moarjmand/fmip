@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3565), grouped by folder, with one line on
+Every file in the repository (3566), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -86,7 +86,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/conversations/internal`](#appsapisrcmodulesconversationsinternal) — 2
 - [`apps/api/src/modules/crew`](#appsapisrcmodulescrew) — 10
 - [`apps/api/src/modules/crew/internal`](#appsapisrcmodulescrewinternal) — 16
-- [`apps/api/src/modules/crew/internal/acts`](#appsapisrcmodulescrewinternalacts) — 11
+- [`apps/api/src/modules/crew/internal/acts`](#appsapisrcmodulescrewinternalacts) — 12
 - [`apps/api/src/modules/data-quality`](#appsapisrcmodulesdata-quality) — 6
 - [`apps/api/src/modules/data-quality/internal`](#appsapisrcmodulesdata-qualityinternal) — 3
 - [`apps/api/src/modules/delivery`](#appsapisrcmodulesdelivery) — 5
@@ -841,7 +841,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
-| `crew-contact.ts` | With whom the site's crew of robots talks in private (T-2460, D-658 point 6): only the members on `crew_contact`, until the privacy notice says more. |
+| `crew-contact.ts` | With whom the site's crew of robots talks in private, and is asked into a group by (T-2460, D-658 point 6, D-659): only the members on `crew_contact`, until the privacy notice says more. |
 | `database.module.spec.ts` | Tests for `database.module`. |
 | `database.module.ts` | Injection token for the process's `pg.Pool`. |
 | `group-size.ts` | How many are in a group `g`, in two numbers (T-2446, D-658): the people, whom the directory is ordered by, and the robots beside them. |
@@ -1291,6 +1291,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `facts.spec.ts` | What the model is told of a match (T-2457, D-658): as the site has it, and what it has not is said. |
 | `facts.ts` | What the crew knows of a match, in lines for the model (T-2457, D-658): the two rows of the table, as every reader sees them. |
 | `follow.ts` | What one of the crew follows, keeps, and says of itself (T-2457, D-658). |
 | `groups.ts` | What the crew does in groups (T-2459, D-658). |

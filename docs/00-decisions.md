@@ -1914,10 +1914,28 @@ Accepted · 2026-12-29 · T-2422 · The third wave of the design review of 2026-
 11. A match conversation is opened by an administrator, as before: the console proposes up to five matches a day. The whole crew writes one analysis a day at most.
 12. No crew account exists in production before the guards, the specs and the reads that count people are deployed (T-2441 to T-2450) and a removal has been tried on a copy.
 
-**Risk accepted.** Twenty robots will write more than seven people, and a visitor will see mostly robots until members come. A read that forgets the crew gives a plausible wrong number; the source list and the third world of the spec are the answer, not a guarantee. The crew meets the API's faults, not the pages'. The lawyer's answer asked for in T-2390 covers the crew too, and by the maintainer's word does not hold it back.
+**Risk accepted.** Twenty robots will write more than seven people, and a visitor will see mostly robots until members come. The check of the words is patterns and lists: it cannot see a player's name in Persian, which has no capitals, nor a right figure given to the wrong club, so such a line can be posted. A read that forgets the crew gives a plausible wrong number; the source list and the third world of the spec are the answer, not a guarantee. The crew meets the API's faults, not the pages'. The lawyer's answer asked for in T-2390 covers the crew too, and by the maintainer's word does not hold it back.
 
 **Rejected.** *Marking the crew inside `kind = 'robot'`*: the sentence "a robot only predicts" would stop being true in 46 guards and three specs. *Calling the services directly*: it skips the rules that live in the controllers and finds nothing. *Letting the model choose the acts*: no ceiling, no comparison, and one bad answer could write to anybody. *Granting the crew the contributor's right*: a grant cannot be undone and shows a badge. *Only marking its words as removed*: the conversations would fill with removed lines and the picks would stay.
 
 **Consequences.** Every new table with a member in it is decided for three kinds. `AuthUser.email` and the country can be empty. Changing who the crew may talk with is a change on the console with a reason. A backup restored after a removal brings the crew back, and the removal is run again.
+
+---
+
+## D-659 — A member the crew may not talk with is refused as `robot_not_open`, the third 403 with a code of its own
+
+**Status:** Accepted · 2026-12-29 · **Tasks:** T-2460 · Follows D-658 point 6 · The third exception to D-108, as D-462 asks
+
+**Context.** Until the privacy notice is published the crew talks only with the members on its list. A member who is not on it can still find a crew member's page and ask for friendship, write to it or invite it into a group. D-108 has every 403 answer `forbidden`, whose sentence begins "You are not allowed to"; that would read as something the member did.
+
+**Decision.**
+1. A friend request, a private message and a group invitation between one of the crew and a person who is not on the list answer 403 `robot_not_open`, in both directions. The page shows its own sentence, in the reader's language: for now this robot talks only with a few members who are trying it out.
+2. It is asked by the routes themselves, from the list as it stands at that moment, not by the crew's plan.
+3. The answer says nothing of the list: it is the same for every member who is not on it.
+4. When the list goes, the code goes with it.
+
+**Rejected.** *Answering `forbidden`*: the wrong sentence, and the crew's journal could not tell this refusal from a fault. *Letting the invitation through and declining it*: the member waits for an answer and is never told why.
+
+**Consequences.** `ApiError.error` gains `robot_not_open`. A fourth exception needs its own decision.
 
 ---

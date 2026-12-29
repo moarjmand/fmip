@@ -51,8 +51,8 @@ export const TOUCHES: readonly ActName[] = [
   'direct_message',
   'invite_to_group',
 ];
-/** The acts that answer what a person wrote. */
-export const ANSWERS: readonly ActName[] = ['reply_panel', 'group_message'];
+/** The acts that answer what a person wrote; a post under a person's own line is one, whatever it was meant as. */
+export const ANSWERS: readonly ActName[] = ['post_panel', 'reply_panel', 'group_message'];
 
 /** What a mission adds to the draw. */
 const MORE: Record<Mission, Partial<Record<ActName, number>>> = {
