@@ -57,6 +57,7 @@ export {
   CONSOLE_CREW_REMOVAL_SCOPES,
   CONSOLE_CREW_SLOW_MS,
   CONSOLE_CREW_TROUBLE_DAYS,
+  CONSOLE_CREW_TROUBLES,
 } from './console-crew';
 // T-2288: the page of the site's members.
 export {
