@@ -6,7 +6,8 @@ import type {
   SavedArticlesResponse,
 } from '@fmip/contracts';
 import { type Doer, type Moment, shuffled } from '../moment';
-import type { Persona } from '../persona';
+import type { CrewLanguage } from '../persona';
+import { nameOfTeam } from './rooms';
 
 /** What one of the crew follows, keeps, and says of itself (T-2457, D-658). */
 
@@ -99,16 +100,17 @@ const both = (names: string[], and: string): string =>
   names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} ${and} ${names.at(-1)!}`;
 
 /** What its page says of it: written by us, so that it is plain what it is. */
-export function bioOf(persona: Persona): string {
-  const teams = persona.teams.map((team) => team.name);
-  return persona.language === 'fa'
+export function bioOf(language: CrewLanguage, teams: string[]): string {
+  return language === 'fa'
     ? `من یکی از ربات‌های این سایت هستم و پشتم آدمی نیست. بازی‌های این تیم‌ها را دنبال می‌کنم: ${both(teams, 'و')}.`
     : `I am one of the site’s robots, with no person behind me. I follow ${both(teams, 'and')}.`;
 }
 
 export const editProfile: Doer = async (moment) => {
   const own = (): Promise<OwnProfile> => moment.see<OwnProfile>({ route: 'GET /me/profile' });
-  const bio = bioOf(moment.persona);
+  const teams: string[] = [];
+  for (const { id } of moment.persona.teams) teams.push(await nameOfTeam(moment, id));
+  const bio = bioOf(moment.persona.language, teams);
   if ((await own()).profile.bio === bio) return { skip: 'written_already' };
   return {
     target: { page: 'own' },

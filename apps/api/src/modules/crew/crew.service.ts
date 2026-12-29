@@ -106,7 +106,10 @@ export class CrewService {
       },
       others: () => this.journal.others(taken.name),
       know: (usernames) => this.journal.know(usernames),
-      doneToday: (act) => this.journal.doneToday(act),
+      listed: () => this.journal.listed(),
+      strangersIn: (groupId) => this.journal.strangersIn(groupId),
+      before: (act, about) => this.journal.before(act, about),
+      done: (act, when) => this.journal.done(act, when),
       say: (what) => this.writer.write({ ...what, name: taken.name, persona }),
     };
   }

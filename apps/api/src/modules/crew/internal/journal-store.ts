@@ -153,15 +153,46 @@ export class CrewJournalStore {
     );
   }
 
-  /** How often the whole crew has done an act since midnight UTC. */
-  async doneToday(act: ActName): Promise<number> {
+  /** How often the whole crew has done an act; today begins at midnight UTC. */
+  async done(act: ActName, when: 'today' | 'ever'): Promise<number> {
     const { rows } = await this.pool.query<{ done: number }>(
       `SELECT count(*)::int AS done FROM crew_action
         WHERE act = $1 AND status = 'done'
-          AND finished_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`,
-      [act],
+          AND ($2 OR finished_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')`,
+      [act, when === 'ever'],
     );
     return rows[0]!.done;
+  }
+
+  /** Whether the crew has ever done an act about the same. */
+  async before(act: ActName, about: Record<string, string>): Promise<boolean> {
+    const { rows } = await this.pool.query<{ was: boolean }>(
+      `SELECT EXISTS (SELECT 1 FROM crew_action
+                       WHERE act = $1 AND status = 'done' AND target @> $2::jsonb) AS was`,
+      [act, JSON.stringify(about)],
+    );
+    return rows[0]!.was;
+  }
+
+  /** The usernames of the active members on the list. */
+  async listed(): Promise<string[]> {
+    const { rows } = await this.pool.query<{ username: string }>(
+      `SELECT p.username FROM crew_contact c
+         JOIN person_account p ON p.id = c.member_id AND p.status = 'active' ORDER BY p.username`,
+    );
+    return rows.map((row) => row.username);
+  }
+
+  /** How many people in a group are not on the list. */
+  async strangersIn(groupId: string): Promise<number> {
+    const { rows } = await this.pool.query<{ strangers: number }>(
+      `SELECT count(*)::int AS strangers
+         FROM group_member g JOIN person_account p ON p.id = g.user_id
+        WHERE g.group_id = $1
+          AND NOT EXISTS (SELECT 1 FROM crew_contact c WHERE c.member_id = g.user_id)`,
+      [groupId],
+    );
+    return rows[0]!.strangers;
   }
 
   /** What it turned out to be about: written once, before it is done. */

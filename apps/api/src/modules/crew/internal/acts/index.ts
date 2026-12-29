@@ -1,6 +1,15 @@
 import type { Doer } from '../moment';
 import type { ActName } from '../plan';
 import { editProfile, follow, followMember, saveStory } from './follow';
+import {
+  createGroup,
+  createPoll,
+  groupMessage,
+  inviteToGroup,
+  joinGroup,
+  openThread,
+  votePoll,
+} from './groups';
 import { changePrediction, predict } from './predict';
 import {
   readHome,
@@ -34,4 +43,11 @@ export const DOERS: Partial<Record<ActName, Doer>> = {
   reply_panel: replyPanel,
   react_panel: reactPanel,
   write_analysis: writeAnalysis,
+  create_group: createGroup,
+  join_group: joinGroup,
+  invite_to_group: inviteToGroup,
+  group_message: groupMessage,
+  open_thread: openThread,
+  create_poll: createPoll,
+  vote_poll: votePoll,
 };

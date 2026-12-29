@@ -25,6 +25,7 @@ import type { ToSay } from '../writer';
 import { matchFacts, pickFact, tableOf } from './facts';
 import { inItsOrder, matchesFrom } from './matches';
 import { pickFor } from './pick';
+import { me } from './rooms';
 
 /**
  * What the crew writes beside a match (T-2458, D-658): in the conversations an
@@ -65,8 +66,6 @@ async function openRoom(moment: Moment, match: ScoreCard): Promise<Room | null> 
   const posts = page.posts.filter((post) => post.removed === null && post.body !== null);
   return { match, posts: posts.sort((a, b) => b.created_at.localeCompare(a.created_at)) };
 }
-
-const me = (moment: Moment): string => `agent-crew-${moment.name}`;
 
 /** Whether it may write here now, by who wrote last. */
 const turn = (moment: Moment, { posts }: Room): 'its_turn_is_over' | null =>
@@ -257,7 +256,7 @@ const ANALYSIS = 1200;
 const AHEAD_MS = 6 * 3_600_000;
 
 export const writeAnalysis: Doer = async (moment) => {
-  if ((await moment.doneToday('write_analysis')) >= ANALYSES_A_DAY)
+  if ((await moment.done('write_analysis', 'today')) >= ANALYSES_A_DAY)
     return { skip: 'enough_for_today' };
   const language = moment.persona.language;
   const from = moment.now.getTime() + AHEAD_MS;

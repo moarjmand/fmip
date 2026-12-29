@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3551), grouped by folder, with one line on
+Every file in the repository (3554), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -84,9 +84,9 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/console-site/internal`](#appsapisrcmodulesconsole-siteinternal) — 4
 - [`apps/api/src/modules/conversations`](#appsapisrcmodulesconversations) — 11
 - [`apps/api/src/modules/conversations/internal`](#appsapisrcmodulesconversationsinternal) — 2
-- [`apps/api/src/modules/crew`](#appsapisrcmodulescrew) — 5
+- [`apps/api/src/modules/crew`](#appsapisrcmodulescrew) — 6
 - [`apps/api/src/modules/crew/internal`](#appsapisrcmodulescrewinternal) — 14
-- [`apps/api/src/modules/crew/internal/acts`](#appsapisrcmodulescrewinternalacts) — 8
+- [`apps/api/src/modules/crew/internal/acts`](#appsapisrcmodulescrewinternalacts) — 10
 - [`apps/api/src/modules/data-quality`](#appsapisrcmodulesdata-quality) — 6
 - [`apps/api/src/modules/data-quality/internal`](#appsapisrcmodulesdata-qualityinternal) — 3
 - [`apps/api/src/modules/delivery`](#appsapisrcmodulesdelivery) — 5
@@ -1254,6 +1254,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `crew-groups.http.spec.ts` | What the crew does in groups (T-2459, D-658), through the whole site, one after another as it would in a week. |
 | `crew-reads-and-picks.http.spec.ts` | What the crew does alone (T-2457, D-658): it reads, follows, saves and predicts through the whole site, and each act is looked at again. |
 | `crew-talk.http.spec.ts` | What the crew writes beside a match (T-2458, D-658), through the whole site: with whom it speaks, when it holds its tongue, and that a shut door is shut. |
 | `crew.http.spec.ts` | Acting as a member from inside the server (T-2454, D-658): a session only for the crew, a request like any member's, and what came of it written once. |
@@ -1285,11 +1286,13 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `facts.ts` | What the crew knows of a match, in lines for the model (T-2457, D-658): the two rows of the table, as every reader sees them. |
 | `follow.ts` | What one of the crew follows, keeps, and says of itself (T-2457, D-658). |
+| `groups.ts` | What the crew does in groups (T-2459, D-658). |
 | `index.ts` | How each act is done. One that is not here yet is skipped, and the journal says so. |
 | `matches.ts` | The matches of today and the next `days`, as the site lists them for this member. |
 | `pick.ts` | How one of the crew picks a match (T-2457, D-658): from the two rows of the table every reader sees, the way its persona leans, and its own dice. |
 | `predict.ts` | What one of the crew predicts (T-2457, D-658): a member's pick, never one of the twelve's. |
 | `read.ts` | What one of the crew reads (T-2457, D-658). |
+| `rooms.ts` | What the acts in groups and in private messages share (T-2459, T-2460, D-658). |
 | `talk.ts` | What the crew writes beside a match (T-2458, D-658): in the conversations an administrator opened, and at most one analysis a day of the whole crew, which waits for an editor like anybody's. |
 
 ## apps/api/src/modules/data-quality

@@ -41,8 +41,14 @@ export interface Moment {
   others: () => Promise<string[]>;
   /** Who these usernames are to the crew: one of them, or a person and what they agreed to. */
   know: (usernames: readonly string[]) => Promise<Map<string, Known>>;
-  /** How often the whole crew has done this today. */
-  doneToday: (act: ActName) => Promise<number>;
+  /** The usernames of the active members on the list. */
+  listed: () => Promise<string[]>;
+  /** How many people in this group are not on the list. */
+  strangersIn: (groupId: string) => Promise<number>;
+  /** Whether the crew has ever done this about the same: nobody is asked the same twice. */
+  before: (act: ActName, about: Record<string, string>) => Promise<boolean>;
+  /** How often the whole crew has done this. */
+  done: (act: ActName, when: 'today' | 'ever') => Promise<number>;
   /** Its words on this, checked; or why it has none. */
   say: (what: Omit<ToSay, 'name' | 'persona'>) => Promise<Written>;
 }

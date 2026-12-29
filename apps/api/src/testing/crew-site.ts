@@ -8,6 +8,7 @@ import { HTTP_APP_OPTIONS } from '../http-options';
 import { CrewService } from '../modules/crew/crew.service';
 import { CrewJournalStore } from '../modules/crew/internal/journal-store';
 import { CrewWriter } from '../modules/crew/internal/writer';
+import { IdentityService } from '../modules/identity/identity.service';
 import { onePool } from './one-pool';
 import { insertCrew } from './robot';
 
@@ -62,6 +63,13 @@ export interface CrewSite {
   /** Tries seeds until the act ends so; for an act that may open one of several routes. */
   acts: (member: CrewMemberOfSpec, act: string, seeds: number) => Promise<JournalRow[]>;
   ids: (sql: string, values?: unknown[]) => Promise<string[]>;
+  /** Asks the site as one of the people, signed in. */
+  as: (
+    person: { id: string },
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+    url: string,
+    body?: object,
+  ) => Promise<{ statusCode: number; json: <T>() => T }>;
   close: () => Promise<void>;
 }
 
@@ -245,7 +253,19 @@ export async function crewSite(databaseUrl: string): Promise<CrewSite> {
     return rows[0]!;
   };
 
+  const identity = app.get(IdentityService);
   return {
+    as: async (person, method, url, body) => {
+      const user = await identity.userById(person.id);
+      const real = identity.authenticate.bind(identity);
+      identity.authenticate = () => Promise.resolve(user);
+      try {
+        const payload = body === undefined ? {} : { payload: body };
+        return await app.inject({ method, url, ...payload });
+      } finally {
+        identity.authenticate = real;
+      }
+    },
     client,
     app,
     journal,
