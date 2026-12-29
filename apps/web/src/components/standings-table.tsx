@@ -26,6 +26,7 @@ import {
   ZONE_MARK,
   zoneBand,
 } from '@/lib/competition';
+import { zoneWords } from '@/lib/reader-time-zone';
 import { NAME_WRAP, longestWord } from '@/lib/word-fit';
 
 /**
@@ -244,7 +245,7 @@ export function StandingsTable({
   flush = false,
   phoneBrief = false,
   eagerRows = EAGER_ROWS,
-  next,
+  next: given,
 }: {
   rows: TableRow[];
   locale: string;
@@ -277,6 +278,8 @@ export function StandingsTable({
   const start = flush ? EDGE.start : 'sm:ps-2';
   const pointsEnd = flush && summary ? EDGE.pointsEndSummary : '';
   const formEnd = flush ? EDGE.formEnd : '';
+  // A season with nothing left to play has no such column (T-2096).
+  const next = given === undefined || given.of.size === 0 ? undefined : given;
   const span = columns.length + (next === undefined ? 4 : 5);
   const phase = leaguePhase(zones, rows);
   return (
@@ -462,7 +465,7 @@ function NextCell({
     match.home ? 'competitionPage.next.home' : 'competitionPage.next.away',
     {
       team: nameIsolate(match.opponent.name),
-      when: formatDateTime(locale, match.kickoff_at, timeZone),
+      when: `${formatDateTime(locale, match.kickoff_at, timeZone)} ${zoneWords(locale, timeZone)}`,
     },
   );
   return (

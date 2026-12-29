@@ -521,8 +521,19 @@ export class PostgresMatchCentreStore {
          JOIN person pe ON pe.id = s.person_id`,
       [homeParticipantId, awayParticipantId],
     );
+    // When an answer last carried them (T-2094), as the teams' figures have it
+    // (T-1782): at half-time the asks go on and no figure moves.
+    const checked =
+      rows.length === 0
+        ? null
+        : await this.pool.query<{ checked_at: Date }>(
+            `SELECT c.checked_at FROM fixture_player_stat_check c
+               JOIN fixture_participant p ON p.fixture_id = c.fixture_id
+              WHERE p.id = $1`,
+            [homeParticipantId],
+          );
     const players = new Map<string, MatchPlayerStats>();
-    let newest: Date | null = null;
+    let newest: Date | null = checked?.rows[0]?.checked_at ?? null;
     for (const row of rows) {
       const player = players.get(row.person_id) ?? {
         id: row.person_id,

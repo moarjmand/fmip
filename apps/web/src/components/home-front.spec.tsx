@@ -831,7 +831,9 @@ describe('the side column', () => {
     expect(bar).not.toMatch(/bg-accent|bg-brand|text-accent|text-live/);
     // The word is the match page's headline's alone.
     expect(html).not.toContain('data-happened-word');
-    expect(html).toContain('version 2, After the line-ups were confirmed, computed 24 Oct, 14:05 UK time');
+    expect(html).toContain(
+      'version 2, After the line-ups were confirmed, computed 24 Oct, 14:05 UK time',
+    );
     expect(html).toContain('href="/en/match/f9"');
   });
 

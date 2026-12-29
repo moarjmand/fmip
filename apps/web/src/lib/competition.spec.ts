@@ -59,14 +59,18 @@ describe('each club’s next match (T-2096)', () => {
 });
 
 describe('the live matches a table will count (T-2091)', () => {
-  it('are the league stage’s, not a cup’s ties', () => {
-    const stages = [
-      { id: 'l', name: 'League Stage', kind: 'league' as const, sort_order: 1, legs: 1 as const },
-      { id: 'k', name: 'Final', kind: 'knockout' as const, sort_order: 2, legs: 1 as const },
-    ];
-    const season = { stages } as Parameters<typeof liveForTable>[0]['season'];
-    const live = (stage: string) => fixture({ status: 'live', stage: { id: stage, name: stage } });
-    expect(liveForTable({ season, fixtures: [live('l'), live('k'), fixture()] })).toBe(1);
+  const now = Date.parse('2026-12-29T12:00:00.000Z');
+
+  it('counts those in play that the API says the table counts, and none the feed left behind', () => {
+    const live = (id: string, kickoff_at = '2026-12-29T11:00:00.000Z') =>
+      fixture({ id, status: 'live', kickoff_at });
+    const fixtures = [live('l'), live('play-off'), fixture({ id: 'done' })];
+    expect(liveForTable({ table_live: ['l', 'done'], fixtures }, now)).toBe(1);
+    // An API from before the field says nothing, so neither does the page.
+    expect(liveForTable({ fixtures }, now)).toBe(0);
+    // Still "live" a day after its kick-off: the feed gave it up.
+    const left = live('l', '2026-12-28T11:00:00.000Z');
+    expect(liveForTable({ table_live: ['l'], fixtures: [left] }, now)).toBe(0);
   });
 });
 

@@ -289,12 +289,13 @@ export function modulesBehind(waitingSince: number | null, now: number): boolean
 /**
  * The slots the live modules' address draws again (T-1811..T-1814), each with the
  * parts of the signature it reads: the line-ups read the events too (each
- * player's goals, cards and substitutions so far, D-399).
+ * player's goals, cards and substitutions so far, D-399), and the player table
+ * to say when its goals and theirs disagree (T-2094).
  */
 export const LIVE_SLOTS = {
   keyEvents: ['events'],
   matchStats: ['stats'],
-  playerStats: ['stats'],
+  playerStats: ['events', 'stats'],
   matchLineups: ['events', 'stats'],
   topRated: ['stats'],
 } as const satisfies Partial<Record<MatchSlot, readonly LivePart[]>>;

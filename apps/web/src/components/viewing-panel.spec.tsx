@@ -81,11 +81,11 @@ describe('a match nobody has listed a broadcaster for (T-2098)', () => {
   it('says so first, and asks for no territory that would change nothing', () => {
     const html = panel({ options: false, highlights: false });
     expect(html).toContain('data-testid="viewing-none"');
-    expect(html).toContain('No broadcaster is listed for this match in our records yet.');
+    expect(html).toContain('No broadcaster is listed for this match in our records.');
     expect(html).not.toContain('data-testid="viewing-ask"');
     expect(html).not.toContain('<select');
     expect(panel({ options: false, highlights: false }, { locale: 'fa' })).toContain(
-      'هنوز هیچ شبکه یا سرویس پخشی',
+      'هیچ شبکه یا سرویس پخشی',
     );
   });
 
@@ -105,6 +105,26 @@ describe('a match nobody has listed a broadcaster for (T-2098)', () => {
     expect(html).toContain('<select');
     // Before the match there is none to look for.
     expect(panel({ options: false, highlights: true })).not.toContain('<select');
+  });
+
+  it('says it in the one-line form too, with no link to a chooser that is not there', () => {
+    const line = (anywhere?: MatchViewing['anywhere']) =>
+      renderToStaticMarkup(
+        <ViewingPanel
+          variant="line"
+          locale="en"
+          timeZone="UTC"
+          viewing={{ ...viewing(), territory: { state: 'not_chosen' }, anywhere }}
+          kickoffAt="2026-10-01T16:00:00Z"
+          status="scheduled"
+          signedIn={false}
+          href="/en/match/f1#watch"
+        />,
+      );
+    expect(line({ options: false, highlights: false })).toContain('data-state="none"');
+    expect(line({ options: false, highlights: false })).not.toContain('<a ');
+    expect(line()).toContain('data-state="ask"');
+    expect(line({ options: true, highlights: false })).toContain('<a ');
   });
 
   it('leaves a covered territory’s empty list as the fact it is', () => {

@@ -53,6 +53,7 @@ import {
   pageLocale,
   readMinMinutesParam,
   readSeasonParam,
+  liveForTable,
   nextMatches,
   say,
   withKnownZones,
@@ -109,6 +110,7 @@ import {
   SeasonOutlookLine,
   SwitchedTable,
   TableCard,
+  TableLiveLine,
   TableMissingCard,
 } from './competition-cards';
 import { CompetitionHeader } from './competition-header';
@@ -476,9 +478,14 @@ function TableModules({
           locale={locale}
           timeZone={timeZone}
           footer={
-            hasConferenceZones(page.zones) &&
-            (conferences.data ?? []).some((c) => c.rows.length > 0) ? (
-              <ZoneLegend locale={locale} zones={page.zones} tables="conferences" />
+            (conferences.data ?? []).some((c) => c.rows.length > 0) &&
+            (hasConferenceZones(page.zones) || liveForTable(page, now) > 0) ? (
+              <>
+                <TableLiveLine page={page} locale={locale} now={now} />
+                {hasConferenceZones(page.zones) && (
+                  <ZoneLegend locale={locale} zones={page.zones} tables="conferences" />
+                )}
+              </>
             ) : undefined
           }
         >

@@ -341,7 +341,11 @@ describe('the live modules’ address: what it answers', () => {
   it('draws only the slots that read the parts asked for (review m2)', async () => {
     read.mockResolvedValue(answer(match('live', [goal])));
     const events = await refreshLiveModules(ID, 'en', ZONE, ['events']);
-    expect(Object.keys(events?.modules ?? {}).sort()).toEqual(['keyEvents', 'matchLineups']);
+    expect(Object.keys(events?.modules ?? {}).sort()).toEqual([
+      'keyEvents',
+      'matchLineups',
+      'playerStats',
+    ]);
     expect(events?.parts).toEqual(['events']);
     const stats = await refreshLiveModules(ID, 'en', ZONE, ['stats']);
     expect(Object.keys(stats?.modules ?? {}).sort()).toEqual([

@@ -102,7 +102,8 @@ export function playerGoalsDiffer(
   if (events === null || players.length === 0) return false;
   return SIDES.some((side) => {
     const own = players.filter((p) => p.side === side);
-    if (own.length === 0) return false;
+    // No player of the side has a figure: the table claims no goals to compare (rule 3).
+    if (own.every((p) => p.stats.goals === undefined)) return false;
     const scored = own.reduce((sum, p) => sum + (p.stats.goals ?? 0), 0);
     const recorded = events.filter(
       (e) =>

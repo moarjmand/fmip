@@ -38,7 +38,7 @@ describe('only what changed, and only what was drawn (review m2, B2)', () => {
   });
 
   it('a call for a part draws the slots that read it', () => {
-    expect(slotsReading(['events']).sort()).toEqual(['keyEvents', 'matchLineups']);
+    expect(slotsReading(['events']).sort()).toEqual(['keyEvents', 'matchLineups', 'playerStats']);
     expect(slotsReading(['stats']).sort()).toEqual([
       'matchLineups',
       'matchStats',

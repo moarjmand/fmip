@@ -61,6 +61,16 @@ export function optionsState(viewing: MatchViewing): OptionsState {
   return viewing.options.data.length === 0 ? 'nothing_listed' : 'listed';
 }
 
+/**
+ * No territory has a broadcaster for this match (T-2098), by the API's word:
+ * naming one would change nothing, so no surface asks for it or links to the
+ * chooser. Not where a source covers the reader's own territory and listed
+ * nothing, which is the stronger fact.
+ */
+export function noneAnywhere(viewing: MatchViewing): boolean {
+  return viewing.anywhere?.options === false && optionsState(viewing) !== 'nothing_listed';
+}
+
 export type HighlightsState = 'ask' | 'not_supplied' | 'none' | 'page' | 'embed';
 
 export function highlightsState(viewing: MatchViewing): HighlightsState {

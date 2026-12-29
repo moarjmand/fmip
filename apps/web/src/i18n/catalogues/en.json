@@ -785,7 +785,7 @@
   "viewing.choose": "Choose your territory",
   "viewing.ask": "Choose your territory to see where this match is shown. It is never guessed from your address.",
   "viewing.askHighlight": "An official highlight is listed for this match. Choose your territory to see whether it is offered there.",
-  "viewing.none": "No broadcaster is listed for this match in our records yet.",
+  "viewing.none": "No broadcaster is listed for this match in our records.",
   "viewing.askLabel": "Territory",
   "viewing.askSubmit": "Show viewing options",
   "viewing.notChosen": "Not chosen",
@@ -2065,7 +2065,8 @@
     "one": "From the {count} finished match of this table played before kick-off.",
     "other": "From the {count} finished matches of this table played before kick-off."
   },
-  "matchCentre.context.places": "The gap to the qualification, promotion and relegation places is not shown here; the league table marks the places in our records.",
+  "matchCentre.context.places": "The gap to the qualification, promotion and relegation places is not shown here; the league table marks those our records have.",
+  "matchCentre.context.placesGroup": "Which places of this group go through is not in our records, so no gap to them is shown.",
   "matchCentre.context.knockoutRound": "Knockout round",
   "matchCentre.context.twoLegs": "Two legs",
   "matchCentre.context.oneMatch": "One match",
@@ -2379,7 +2380,7 @@
   "forecast.input.used": "used",
   "forecast.input.notUsed": "not used",
   "forecast.input.none": "none",
-  "forecast.attribution.noInputs": "The {kind} version reported no inputs, so nothing can be attributed.",
+  "forecast.attribution.noInputs": "This version ({kind}) reported no inputs, so nothing can be attributed.",
   "forecast.attribution.lineupCaveat": "The model does not read line-ups yet, so this version is one computed when the line-up was confirmed, not one computed from it.",
   "forecast.attribution.nothing": "Nothing the model reads changed between these two versions.",
   "forecast.attribution.one": "Only one input changed: {label}, from {before} to {after}.",
@@ -2831,8 +2832,8 @@
   "competitionPage.next.away": "Away at {team}, {when}",
   "competitionPage.next.none": "No coming match in our records",
   "competitionPage.tableLive": {
-    "one": "This table counts finished matches only; {count} match of it is live now.",
-    "other": "This table counts finished matches only; {count} matches of it are live now."
+    "one": "This table counts finished matches only; {count} of its matches is live now.",
+    "other": "This table counts finished matches only; {count} of its matches are live now."
   },
   "competitionPage.form.won": "W",
   "competitionPage.form.drawn": "D",

@@ -4247,8 +4247,8 @@
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
   "viewing.none": {
-    "source": "No broadcaster is listed for this match in our records yet.",
-    "text": "هنوز هیچ شبکه یا سرویس پخشی برای این بازی در داده‌های ما ثبت نشده است.",
+    "source": "No broadcaster is listed for this match in our records.",
+    "text": "هیچ شبکه یا سرویس پخشی برای این بازی در داده‌های ما ثبت نشده است.",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
@@ -11639,8 +11639,14 @@
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
   "matchCentre.context.places": {
-    "source": "The gap to the qualification, promotion and relegation places is not shown here; the league table marks the places in our records.",
+    "source": "The gap to the qualification, promotion and relegation places is not shown here; the league table marks those our records have.",
     "text": "فاصله تا جایگاه‌های سهمیه، صعود و سقوط اینجا نشان داده نمی‌شود؛ جایگاه‌هایی که در داده‌های ما هست در جدول لیگ مشخص است.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "matchCentre.context.placesGroup": {
+    "source": "Which places of this group go through is not in our records, so no gap to them is shown.",
+    "text": "این که کدام جایگاه‌های این گروه بالا می‌روند در داده‌های ما نیست، بنابراین فاصله‌ای تا آن‌ها نشان داده نمی‌شود.",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
@@ -13199,7 +13205,7 @@
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
   "forecast.attribution.noInputs": {
-    "source": "The {kind} version reported no inputs, so nothing can be attributed.",
+    "source": "This version ({kind}) reported no inputs, so nothing can be attributed.",
     "text": "نسخه‌ی {kind} هیچ ورودی‌ای گزارش نکرد، بنابراین تغییر را به چیزی نمی‌توان نسبت داد.",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
@@ -15617,8 +15623,8 @@
   },
   "competitionPage.tableLive": {
     "source": {
-      "one": "This table counts finished matches only; {count} match of it is live now.",
-      "other": "This table counts finished matches only; {count} matches of it are live now."
+      "one": "This table counts finished matches only; {count} of its matches is live now.",
+      "other": "This table counts finished matches only; {count} of its matches are live now."
     },
     "forms": {
       "one": "این جدول فقط بازی‌های تمام‌شده را حساب می‌کند؛ {count} بازی آن اکنون زنده است.",

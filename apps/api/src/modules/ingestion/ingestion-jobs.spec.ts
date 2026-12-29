@@ -1434,10 +1434,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('ingestion jo
         [match],
       );
       const fixtureId = rows[0]?.internal_id;
-      const checkedAt = async () =>
+      const checkedAt = async (table = 'fixture_stat_check') =>
         (
           await pool.query<{ checked_at: Date }>(
-            `SELECT checked_at FROM fixture_stat_check WHERE fixture_id = $1`,
+            `SELECT checked_at FROM ${table} WHERE fixture_id = $1`,
             [fixtureId],
           )
         ).rows[0]?.checked_at.toISOString() ?? null;
@@ -1448,6 +1448,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('ingestion jo
         await tick(50);
         const first = await checkedAt();
         expect(first).not.toBeNull();
+        // The players' own list carries its own time (T-2094).
+        const players = await checkedAt('fixture_player_stat_check');
+        expect(players).not.toBeNull();
         expect(await fetched()).toBe(0);
         stub.restore();
 
@@ -1457,6 +1460,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('ingestion jo
         await tick(53);
         expect(stub.details).toHaveLength(1);
         expect(await checkedAt()).toBe(first);
+        // The players' list was in that answer, and only its time moved.
+        expect(Date.parse((await checkedAt('fixture_player_stat_check'))!)).toBeGreaterThan(
+          Date.parse(players!),
+        );
         stub.restore();
 
         // At full time, its after-the-whistle ask never made, the backlog owes it.

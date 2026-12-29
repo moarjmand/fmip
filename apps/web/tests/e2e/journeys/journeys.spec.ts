@@ -33,6 +33,8 @@ const USERNAME = `e2e_${RUN}`;
 const EMAIL = `${USERNAME}@example.test`;
 const PASSWORD = 'correct horse battery staple';
 const OPEN_MATCH = '00000000-0000-4000-8000-000000000902';
+/** Finished, with one verified highlight offered in every territory. */
+const HIGHLIGHT_MATCH = '00000000-0000-4000-8000-000000000901';
 const LIVERPOOL = '00000000-0000-4000-8000-000000000602';
 const OPEN_DAY = '2099-01-01';
 const PLAYED_DAY = '2025-01-05';
@@ -311,27 +313,36 @@ test.describe('blueprint journeys', () => {
   test('T-314 where to watch asks a guest for a territory, and answers a member honestly -- never "not available"', async ({
     browser,
   }) => {
-    // This run's member chose United Kingdom in T-312, and nobody has declared
-    // any coverage there: the sentence names the territory and says nothing is
-    // known, which is not the same as nothing to watch.
+    // No territory has a broadcaster for this match (T-2098): that is said, as
+    // what our records hold and not as nothing to watch, and since naming a
+    // territory would change nothing, none is asked for.
     await page.goto(`/en/match/${OPEN_MATCH}`);
     const panel = page.getByTestId('viewing');
-    await expect(panel).toHaveAttribute('data-state', 'not_supplied');
-    await expect(panel.getByTestId('viewing-not-supplied')).toContainText('United Kingdom');
+    await expect(panel.getByTestId('viewing-none')).toContainText('No broadcaster is listed');
     await expect(panel).not.toContainText('not available');
+    await expect(panel.getByTestId('viewing-territory')).toHaveCount(0);
+
+    // This run's member chose United Kingdom in T-312: a match with a highlight
+    // names it beside the way to change it.
+    await page.goto(`/en/match/${HIGHLIGHT_MATCH}`);
+    await expect(panel.getByTestId('viewing-territory')).toContainText('United Kingdom');
     await expect(panel.getByTestId('viewing-territory')).toContainText('Change territory');
 
     // A guest is asked, and the pick travels in the address rather than being
     // read off anything.
     const guest = await browser.newPage();
-    await guest.goto(`/en/match/${OPEN_MATCH}`);
+    await guest.goto(`/en/match/${HIGHLIGHT_MATCH}`);
     const asked = guest.getByTestId('viewing');
     await expect(asked).toHaveAttribute('data-state', 'ask');
     await asked.getByLabel('Territory').selectOption({ label: 'Iran' });
     await asked.getByRole('button', { name: 'Show viewing options' }).click();
     await expect(guest).toHaveURL(/territory=IR/);
     await expect(guest.getByTestId('viewing')).toHaveAttribute('data-state', 'not_supplied');
-    await expect(guest.getByTestId('viewing-not-supplied')).toContainText('Iran');
+    await expect(asked.getByLabel('Territory')).toHaveValue('IR');
+    await expect(asked.getByTestId('viewing-highlight-page')).toHaveAttribute(
+      'href',
+      'https://example.com/highlights/e2e-0901',
+    );
 
     // The Watch page (T-1792, D-394): the territory asked once at the top, the
     // same chooser behind it, and the pick kept on the day's links.

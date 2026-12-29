@@ -1545,7 +1545,9 @@ describe('a finished match’s line-ups and player table (D-399, D-400)', () => 
     const penalty = incident('penalty_goal', 50, null, { side: 'home' });
     expect(playerGoalsDiffer(with94([goal], 1))).toBe(false);
     expect(playerGoalsDiffer(with94([goal, penalty], 1))).toBe(true);
-    expect(playerGoalsDiffer(with94([goal], undefined))).toBe(true);
+    expect(playerGoalsDiffer(with94([goal], 0))).toBe(true);
+    // No figure at all is no claim of none.
+    expect(playerGoalsDiffer(with94([goal], undefined))).toBe(false);
     // An own goal is nobody's, a shoot-out kick is no goal, and a side without a table is not judged.
     const own = incident('own_goal', 60, null, { side: 'home' });
     const kick = { ...penalty, in_shootout: true };

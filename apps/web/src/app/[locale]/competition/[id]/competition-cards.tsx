@@ -210,6 +210,25 @@ export function CoveredCard<T>({
 // The table
 // ---------------------------------------------------------------------------
 
+/** How many of the table's matches are in play, or nothing when none is (T-2091). */
+export function TableLiveLine({
+  page,
+  locale,
+  now,
+}: {
+  page: CompetitionPage;
+  locale: string;
+  now: number;
+}) {
+  const live = liveForTable(page, now);
+  if (live === 0) return null;
+  return (
+    <p className="text-fg" data-testid="table-live">
+      <Translated locale={locale} message="competitionPage.tableLive" count={live} />
+    </p>
+  );
+}
+
 /**
  * The league table with every column and the form (T-1498). Zone marks are
  * drawn only where the feed lists the places (`zones.state === 'listed'`,
@@ -248,7 +267,6 @@ export function TableCard({
         ? 'competitionPage.overallTable'
         : 'competitionPage.table';
   const name = page.competition.localised_name ?? page.competition.name;
-  const live = liveForTable(page);
   return (
     <CoveredCard
       testId="table"
@@ -260,11 +278,8 @@ export function TableCard({
       footer={
         rows.length > 0 ? (
           <>
-            {live > 0 && (
-              <p className="text-fg" data-testid="table-live">
-                <Translated locale={locale} message="competitionPage.tableLive" count={live} />
-              </p>
-            )}
+            {/* The folded overall table leaves the line to the conference tables above it. */}
+            {!overall && <TableLiveLine page={page} locale={locale} now={now} />}
             {zones !== null && <ZoneLegend locale={locale} zones={zones} />}
             {part !== undefined && (
               <p data-testid="part-table-note">

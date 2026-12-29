@@ -554,6 +554,15 @@ export class IngestStore implements SquadStore {
     );
   }
 
+  /** The same for its players' statistics (T-2094): an answer can carry one list without the other. */
+  async markPlayerStatisticsAnswered(fixtureId: string): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO fixture_player_stat_check (fixture_id) VALUES ($1)
+       ON CONFLICT (fixture_id) DO UPDATE SET checked_at = now()`,
+      [fixtureId],
+    );
+  }
+
   async markDetailFetched(provider: Provider, fixtureId: string): Promise<void> {
     await this.pool.query(
       `INSERT INTO fixture_detail_fetch (fixture_id, provider) VALUES ($1, $2)

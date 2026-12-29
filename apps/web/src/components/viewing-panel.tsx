@@ -13,6 +13,7 @@ import {
   KIND_KEY,
   carriedTerritory,
   highlightsState,
+  noneAnywhere,
   optionsState,
   serviceNames,
   withTerritory,
@@ -22,7 +23,9 @@ import {
  * Where a match can be watched, and its highlight afterwards (blueprint 11,
  * T-314, T-315): one component, rendered in four places, one answer.
  *
- * Four sentences and never a fifth. No territory: the surface asks -- a
+ * No territory has a broadcaster for the match (T-2098): that is said first,
+ * and nothing is asked. Otherwise four sentences. No territory: the surface
+ * asks -- a
  * member is sent to settings, a guest gets a chooser whose pick travels in
  * the address, and nothing is read off an IP. A territory nobody declared:
  * "no viewing information yet for X", which is what is true. A territory a
@@ -79,7 +82,7 @@ export function ViewingPanel(props: Props) {
   const source = viewing.options.data?.[0]?.source ?? viewing.highlights.data?.[0]?.source ?? null;
   // No territory has a broadcaster for this match (T-2098): said before anything is asked of the
   // reader, whose territory then matters only where a finished match has a highlight.
-  const none = viewing.anywhere?.options === false && state !== 'nothing_listed';
+  const none = noneAnywhere(viewing);
   const clip = status === 'finished' && viewing.anywhere?.highlights === true;
   const asks = viewing.anywhere?.options !== false || clip;
   return (
@@ -486,11 +489,12 @@ function ViewingLine({ locale, viewing, status, signedIn, href }: Common) {
       </p>
     );
   }
-  const state = optionsState(viewing);
+  const state = noneAnywhere(viewing) ? 'none' : optionsState(viewing);
   const name = nameOf(locale, viewing);
   const highlight = status === 'finished' ? viewing.highlights.data?.[0] : undefined;
   return (
     <p className="text-xs text-muted" data-testid="viewing-line" data-state={state}>
+      {state === 'none' && <Translated locale={locale} message="viewing.none" />}
       {state === 'ask' && (
         <Link
           href={signedIn ? `/${locale}/settings#territory` : href}

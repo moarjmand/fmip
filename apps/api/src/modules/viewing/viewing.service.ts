@@ -75,10 +75,15 @@ export class ViewingService {
     const fixtures = await this.store.fixtures(ids);
     const bySeason = new Map(fixtures.map((f) => [f.id, f.season_id]));
     const ordered = ids.filter((id) => bySeason.has(id));
-    const anywhere = new Map(
-      (await this.store.anywhere(ordered)).map(({ fixture_id, ...listed }) => [fixture_id, listed]),
-    );
+    const listedAnywhere = async () =>
+      new Map(
+        (await this.store.anywhere(ordered)).map(({ fixture_id, ...listed }) => [
+          fixture_id,
+          listed,
+        ]),
+      );
     if (territory.state === 'not_chosen') {
+      const anywhere = await listedAnywhere();
       return ordered.map((fixture_id) => ({
         fixture_id,
         territory,
@@ -89,11 +94,12 @@ export class ViewingService {
     }
     const code = territory.territory.code;
     const seasons = [...new Set(bySeason.values())];
-    const [coverage, options, highlights, feed] = await Promise.all([
+    const [coverage, options, highlights, feed, anywhere] = await Promise.all([
       this.store.coverage(seasons, code),
       this.store.options(ordered, code),
       this.store.highlights(ordered, code),
       this.store.feedHighlights(ordered),
+      listedAnywhere(),
     ]);
     const declared = new Map(coverage.map((c) => [`${c.season_id}/${c.module}`, c]));
     return ordered.map((fixture_id) => {
