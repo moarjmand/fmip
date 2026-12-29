@@ -165,14 +165,18 @@ export class CrewDeskStore {
     return { version: row.version, since, voice, lean, habits, teams, competitions };
   }
 
-  async today(): Promise<{ today: ConsoleCrewDay; written: number }> {
-    const { rows } = await this.pool.query<{ today: ConsoleCrewDay; written: number }>(
-      `SELECT ${DAY_OF('')} AS today,
+  async today(): Promise<{ today: ConsoleCrewDay; written: number; made_at: string | null }> {
+    const { rows } = await this.pool.query<{
+      today: ConsoleCrewDay;
+      written: number;
+      made_at: Date | null;
+    }>(
+      `SELECT ${DAY_OF('')} AS today, (SELECT min(created_at) FROM crew_member) AS made_at,
               (SELECT count(*)::int FROM crew_action
                 WHERE day = ${TODAY} AND status = 'done'
                   AND (said IS NOT NULL OR said_gone_at IS NOT NULL)) AS written`,
     );
-    return rows[0]!;
+    return { ...rows[0]!, made_at: iso(rows[0]!.made_at) };
   }
 
   /**
@@ -280,11 +284,14 @@ export class CrewDeskStore {
     name: WhichCrew;
     outcome: ConsoleCrewOutcome | null;
     act: string | null;
+    /** Only those with words of its own. */
+    said: boolean;
     page: number;
   }): Promise<{ acts: ConsoleCrewAct[]; total: number }> {
     const which = `($1::text IS NULL OR a.name = $1) AND ($2::text IS NULL OR a.act = $2)
-      AND CASE WHEN $3::text IS NULL THEN a.status <> 'planned' ELSE ${OUTCOME} = $3 END`;
-    const values = [asked.name, asked.act, asked.outcome];
+      AND CASE WHEN $3::text IS NULL THEN a.status <> 'planned' ELSE ${OUTCOME} = $3 END
+      AND (a.said IS NOT NULL OR NOT $4::boolean)`;
+    const values = [asked.name, asked.act, asked.outcome, asked.said];
     const order =
       asked.outcome === 'waiting'
         ? 'a.planned_for, a.name, a.number'
@@ -302,7 +309,7 @@ export class CrewDeskStore {
       >(
         `WITH page AS (
            SELECT a.*, row_number() OVER (ORDER BY ${order}) AS place FROM crew_action a WHERE ${which}
-            ORDER BY ${order} LIMIT ${CONSOLE_CREW_ACTS_PAGE} OFFSET $4)
+            ORDER BY ${order} LIMIT ${CONSOLE_CREW_ACTS_PAGE} OFFSET $5)
          SELECT a.id, a.name, a.act, ${OUTCOME} AS outcome, a.planned_for, a.finished_at,
                 CASE WHEN a.reason = 'site_fault' THEN coalesce(a.refusal, a.reason)
                      ELSE coalesce(a.reason, a.refusal) END AS why,
@@ -341,6 +348,15 @@ export class CrewDeskStore {
     };
   }
 
+  /** By what names these accounts go now, for a page and never to be kept. */
+  async usernames(ids: readonly string[]): Promise<Map<string, string>> {
+    const { rows } = await this.pool.query<{ id: string; username: string }>(
+      'SELECT id, username FROM user_account WHERE id = ANY ($1::uuid[])',
+      [ids],
+    );
+    return new Map(rows.map((row) => [row.id, row.username]));
+  }
+
   /**
    * Stops one or all, in the caller's transaction: their rows first, since a
    * request that asks whether its member still acts waits for them, and then
@@ -351,9 +367,10 @@ export class CrewDeskStore {
     const all = await this.standing(client, which);
     if (all.length === 0) return { kind: 'missing' };
     const ids = all.map((one) => one.id);
-    await client.query('UPDATE crew_member SET acting = false WHERE user_id = ANY ($1) AND acting', [
-      ids,
-    ]);
+    await client.query(
+      'UPDATE crew_member SET acting = false WHERE user_id = ANY ($1) AND acting',
+      [ids],
+    );
     const { rows } = await client.query<{ user_id: string }>(
       `UPDATE session SET revoked_at = now()
         WHERE user_id = ANY ($1) AND revoked_at IS NULL RETURNING user_id`,
@@ -364,10 +381,18 @@ export class CrewDeskStore {
     const moved = all.filter((one) => one.acting || ended.has(one.id));
     if (moved.length === 0) return { kind: 'already' };
     for (const one of moved)
-      await record(client, 'crew.stopped', 'crew', one.id, by, { acting: one.acting }, {
-        acting: false,
-        sessions_ended: ended.get(one.id) ?? 0,
-      });
+      await record(
+        client,
+        'crew.stopped',
+        'crew',
+        one.id,
+        by,
+        { acting: one.acting },
+        {
+          acting: false,
+          sessions_ended: ended.get(one.id) ?? 0,
+        },
+      );
     return { kind: 'done', changed: moved.map((one) => one.name) };
   }
 
@@ -396,10 +421,18 @@ export class CrewDeskStore {
     );
     await client.query('UPDATE crew_member SET acting = true WHERE user_id = ANY ($1)', [ids]);
     for (const one of moved)
-      await record(client, 'crew.started', 'crew', one.id, by, {
-        acting: one.acting,
-        status: one.status,
-      }, { acting: true, status: 'active' });
+      await record(
+        client,
+        'crew.started',
+        'crew',
+        one.id,
+        by,
+        {
+          acting: one.acting,
+          status: one.status,
+        },
+        { acting: true, status: 'active' },
+      );
     return { kind: 'done', changed: moved.map((one) => one.name) };
   }
 

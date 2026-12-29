@@ -31,12 +31,15 @@ export interface RemovalPreview {
   waits: RemovalWork['waits'];
 }
 
-export type RemovalStart =
-  | { status: 'started'; id: string }
+export type RemovalCheck =
+  | { status: 'ready'; preview: RemovalPreview }
   /** The number typed is not what would go now. */
   | { status: 'changed'; preview: RemovalPreview }
   | { status: 'running' }
   | { status: 'nobody' };
+
+export type RemovalStart =
+  { status: 'started'; id: string } | { status: 'running' } | { status: 'nobody' };
 
 export interface RemovalTurn {
   id: string;
@@ -128,73 +131,65 @@ export class CrewRemovalService {
   }
 
   /**
-   * Stops them and opens the removal, if the number is still the right one. The
-   * run itself is the queue's (`run`).
+   * Whether the number typed back is what would go now, asked before the change
+   * and outside it: a preview does the whole removal once and takes it back.
    */
-  async start(asked: {
+  async check(asked: {
     scope: RemovalScope;
     names: readonly string[] | null;
     total: number;
-    reason: string;
-    /** The administrator's own account. */
-    by: string;
-  }): Promise<RemovalStart> {
+  }): Promise<RemovalCheck> {
     if ((await this.running()) !== null) return { status: 'running' };
     const preview = await this.preview(asked.scope, asked.names);
-    if (preview === null) {
-      const runs = (await this.running()) !== null;
-      return { status: runs ? 'running' : 'nobody' };
-    }
-    if (preview.total !== asked.total) return { status: 'changed', preview };
-    const client = await this.pool.connect();
-    try {
-      await client.query('BEGIN');
-      // The command's lock too: one who starts them and one who removes take turns.
-      await client.query(`SELECT pg_advisory_xact_lock(hashtext('crew'))`);
-      await administrator(client, asked.by);
-      const { rows } = await client.query<{ id: string }>(
-        `INSERT INTO crew_removal (scope, members, names, reason, asked_by, preview)
-         SELECT $1, array_agg(m.user_id ORDER BY m.name), array_agg(m.name ORDER BY m.name),
-                $3, $4, $5
-           FROM crew_member m WHERE m.name = ANY ($2) AND m.user_id IS NOT NULL
-         HAVING count(*) > 0
-         RETURNING id`,
-        [asked.scope, preview.names, asked.reason, asked.by, JSON.stringify(preview)],
-      );
-      const id = rows[0]?.id;
-      if (id === undefined) {
-        await client.query('ROLLBACK');
-        return { status: 'nobody' };
-      }
-      // Their rows first and all of them, as a stop does: a request that asks whether its
-      // member still acts waits here, and one being started now is stopped after it.
-      await client.query(
-        `WITH whose AS (SELECT unnest(names) AS name FROM crew_removal WHERE id = $1)
-         UPDATE crew_member m SET acting = false FROM whose w WHERE w.name = m.name`,
-        [id],
-      );
-      await client.query(
-        `UPDATE session SET revoked_at = now()
-          WHERE revoked_at IS NULL
-            AND user_id = ANY (SELECT unnest(members) FROM crew_removal WHERE id = $1)`,
-        [id],
-      );
-      await audit(client, 'crew.removal_started', id, asked, {
-        scope: preview.scope,
-        names: preview.names,
-        total: preview.total,
-      });
-      await client.query('COMMIT');
-      return { status: 'started', id };
-    } catch (error) {
-      await client.query('ROLLBACK');
-      // Two asked at once.
-      if ((error as { constraint?: string }).constraint === 'crew_removal_one_running')
-        return { status: 'running' };
-      throw error;
-    } finally {
-      client.release();
-    }
+    if (preview === null) return { status: (await this.running()) !== null ? 'running' : 'nobody' };
+    return { status: preview.total === asked.total ? 'ready' : 'changed', preview };
+  }
+
+  /**
+   * Stops them and opens the removal, in the caller's transaction and under the
+   * lock `crew`, which the caller holds: one who starts them, on the server
+   * too, and one who removes take turns. The run itself is the queue's (`run`).
+   */
+  async startWithin(
+    client: PoolClient,
+    preview: RemovalPreview,
+    asked: { reason: string; by: string },
+  ): Promise<RemovalStart> {
+    await administrator(client, asked.by);
+    const { rowCount: runs } = await client.query(
+      "SELECT 1 FROM crew_removal WHERE state = 'running'",
+    );
+    if (runs !== 0) return { status: 'running' };
+    const { rows } = await client.query<{ id: string }>(
+      `INSERT INTO crew_removal (scope, members, names, reason, asked_by, preview)
+       SELECT $1, array_agg(m.user_id ORDER BY m.name), array_agg(m.name ORDER BY m.name),
+              $3, $4, $5
+         FROM crew_member m WHERE m.name = ANY ($2) AND m.user_id IS NOT NULL
+       HAVING count(*) > 0
+       RETURNING id`,
+      [preview.scope, preview.names, asked.reason, asked.by, JSON.stringify(preview)],
+    );
+    const id = rows[0]?.id;
+    if (id === undefined) return { status: 'nobody' };
+    // Their rows first and all of them, as a stop does: a request that asks whether its
+    // member still acts waits here, and one being started now is stopped after it.
+    await client.query(
+      `WITH whose AS (SELECT unnest(names) AS name FROM crew_removal WHERE id = $1)
+       UPDATE crew_member m SET acting = false FROM whose w WHERE w.name = m.name`,
+      [id],
+    );
+    await client.query(
+      `UPDATE session SET revoked_at = now()
+        WHERE revoked_at IS NULL
+          AND user_id = ANY (SELECT unnest(members) FROM crew_removal WHERE id = $1)`,
+      [id],
+    );
+    await audit(client, 'crew.removal_started', id, asked, {
+      scope: preview.scope,
+      names: preview.names,
+      total: preview.total,
+    });
+    return { status: 'started', id };
   }
 
   /**
@@ -223,27 +218,20 @@ export class CrewRemovalService {
     return { id: removal.id, held: null };
   }
 
-  /** Ends one that runs: what went stays gone, the rest stays. */
-  async giveUp(asked: { reason: string; by: string }): Promise<boolean> {
-    const client = await this.pool.connect();
-    try {
-      await client.query('BEGIN');
-      await administrator(client, asked.by);
-      const { rows } = await client.query<{ id: string; gone: Removed }>(
-        `UPDATE crew_removal SET state = 'given_up', held = NULL, finished_at = now()
-          WHERE state = 'running' RETURNING id, gone`,
-      );
-      const ended = rows[0];
-      if (ended !== undefined)
-        await audit(client, 'crew.removal_given_up', ended.id, asked, { gone: ended.gone });
-      await client.query('COMMIT');
-      return ended !== undefined;
-    } catch (error) {
-      await client.query('ROLLBACK');
-      throw error;
-    } finally {
-      client.release();
-    }
+  /** Ends one that runs, in the caller's transaction: what went stays gone, the rest stays. */
+  async giveUpWithin(
+    client: PoolClient,
+    asked: { reason: string; by: string },
+  ): Promise<{ id: string; gone: Removed } | null> {
+    await administrator(client, asked.by);
+    const { rows } = await client.query<{ id: string; gone: Removed }>(
+      `UPDATE crew_removal SET state = 'given_up', held = NULL, finished_at = now()
+        WHERE state = 'running' RETURNING id, gone`,
+    );
+    const ended = rows[0] ?? null;
+    if (ended !== null)
+      await audit(client, 'crew.removal_given_up', ended.id, asked, { gone: ended.gone });
+    return ended;
   }
 
   /**

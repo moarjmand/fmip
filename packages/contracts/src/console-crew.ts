@@ -99,6 +99,8 @@ export interface ConsoleCrewRemoval {
 export interface ConsoleCrewResponse {
   generated_at: string;
   acting: ConsoleSiteActing;
+  /** When the first of them was made (ISO 8601); null before that. */
+  made_at: string | null;
   /** Empty until the command on the server has made them. */
   members: ConsoleCrewMember[];
   today: ConsoleCrewDay;
@@ -222,8 +224,13 @@ export interface ConsoleCrewRemovalPreview {
   total: number;
   /** What members gave to the crew's things, which goes with them. */
   people: { reactions: number; votes: number; followers: number };
-  /** The groups the crew owns, and what becomes of each. */
-  groups: { id: string; name: string; goes: 'person' | 'crew' | 'deleted' | 'closed' }[];
+  /** The groups the crew owns, what becomes of each, and to whom one is handed, by username. */
+  groups: {
+    id: string;
+    name: string;
+    goes: 'person' | 'crew' | 'deleted' | 'closed';
+    to: string | null;
+  }[];
   /** Open reports that must be decided before the last of it can go. */
   waits: { groups: number; accounts: number };
 }

@@ -646,6 +646,32 @@ export type {
   ConsoleRobotsChangedResponse,
   ConsoleRobotsResponse,
 } from './console-robots';
+// The agents console's page of the robot crew (T-2464, D-658); its runtime constants are in './console'.
+export type {
+  ConsoleCrewAct,
+  ConsoleCrewActsResponse,
+  ConsoleCrewChangedResponse,
+  ConsoleCrewContact,
+  ConsoleCrewContactChangedResponse,
+  ConsoleCrewContactsResponse,
+  ConsoleCrewDay,
+  ConsoleCrewMark,
+  ConsoleCrewMember,
+  ConsoleCrewMemberResponse,
+  ConsoleCrewOutcome,
+  ConsoleCrewPersona,
+  ConsoleCrewReasonRequest,
+  ConsoleCrewRemoval,
+  ConsoleCrewRemovalPreview,
+  ConsoleCrewRemovalPreviewRequest,
+  ConsoleCrewRemovalScope,
+  ConsoleCrewRemovalStartRequest,
+  ConsoleCrewRemovalStartedResponse,
+  ConsoleCrewRemoved,
+  ConsoleCrewResponse,
+  ConsoleCrewStartRequest,
+  ConsoleCrewTrouble,
+} from './console-crew';
 // The agents console's server page (T-2274, D-566); its runtime constants are in './console'.
 export type {
   ConsoleServerApi,

@@ -3,9 +3,17 @@ import type {
   ConsoleCrewActsResponse,
   ConsoleCrewContact,
   ConsoleCrewMemberResponse,
+  ConsoleCrewRemovalPreview,
   ConsoleCrewResponse,
 } from '@fmip/contracts';
 import type { PoolClient } from 'pg';
+import {
+  CrewRemovalService,
+  type RemovalCheck,
+  type RemovalPreview,
+  type RemovalStart,
+} from './crew-removal.service';
+import { CrewSchedulerService } from './crew-scheduler.service';
 import { CrewService } from './crew.service';
 import {
   type By,
@@ -17,6 +25,7 @@ import {
 import { CALLS_A_DAY, mayAskModel, TOKENS_A_DAY } from './internal/rules';
 import { CrewWordsStore } from './internal/words-store';
 
+export type { RemovalPreview } from './crew-removal.service';
 export type { By, ContactChange, CrewChange, WhichCrew } from './internal/desk-store';
 
 /** How long a stop waits for an act under way before it answers: a second or two, as a page may. */
@@ -33,20 +42,24 @@ export class CrewDeskService {
     private readonly store: CrewDeskStore,
     private readonly words: CrewWordsStore,
     private readonly crew: CrewService,
+    private readonly removal: CrewRemovalService,
+    private readonly schedule: CrewSchedulerService,
   ) {}
 
   async overview(): Promise<Omit<ConsoleCrewResponse, 'generated_at' | 'acting'>> {
-    const [members, { today, written }, troubles, contacts, removal, use] = await Promise.all([
-      this.store.members(null),
-      this.store.today(),
-      this.store.troubles(),
-      this.store.contactCounts(),
-      this.store.removal(),
-      this.words.modelUse(),
-    ]);
+    const [members, { today, written, made_at }, troubles, contacts, removal, use] =
+      await Promise.all([
+        this.store.members(null),
+        this.store.today(),
+        this.store.troubles(),
+        this.store.contactCounts(),
+        this.store.removal(),
+        this.words.modelUse(),
+      ]);
     // Between two calls it waits some seconds: that is no end of the day's words.
     const stopped = mayAskModel({ ...use, since: null });
     return {
+      made_at,
       members,
       today,
       troubles,
@@ -96,6 +109,42 @@ export class CrewDeskService {
     by: By,
   ): Promise<ContactChange> {
     return this.store.contactWithin(client, username, listed, by);
+  }
+
+  /** What a removal would take, for a page: with the names of whom a group is handed to. Null when there is nobody, or one runs. */
+  async removalPreview(
+    scope: RemovalPreview['scope'],
+    names: readonly string[] | null,
+  ): Promise<ConsoleCrewRemovalPreview | null> {
+    const preview = await this.removal.preview(scope, names);
+    if (preview === null) return null;
+    const heirs = await this.store.usernames(
+      preview.groups.flatMap(({ heir }) => (heir === null ? [] : [heir])),
+    );
+    return {
+      ...preview,
+      groups: preview.groups.map(({ heir, ...group }) => ({
+        ...group,
+        to: heir === null ? null : (heirs.get(heir) ?? null),
+      })),
+    };
+  }
+
+  removalCheck(asked: Parameters<CrewRemovalService['check']>[0]): Promise<RemovalCheck> {
+    return this.removal.check(asked);
+  }
+
+  startRemovalWithin(client: PoolClient, preview: RemovalPreview, by: By): Promise<RemovalStart> {
+    return this.removal.startWithin(client, preview, { reason: by.reason, by: by.actorId });
+  }
+
+  giveRemovalUpWithin(client: PoolClient, by: By): ReturnType<CrewRemovalService['giveUpWithin']> {
+    return this.removal.giveUpWithin(client, { reason: by.reason, by: by.actorId });
+  }
+
+  /** After a removal is committed: it begins now and not at the crew's next turn. */
+  removeSoon(): Promise<void> {
+    return this.schedule.soon();
   }
 
   /** After a stop is committed: how many acts are under way still; each ends by itself. */

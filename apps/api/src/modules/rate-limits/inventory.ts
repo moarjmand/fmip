@@ -297,6 +297,9 @@ export const CEILINGS: readonly CeilingDefinition[] = [
       'PUT /console/site/order',
       'POST /console/site/signups/open',
       'POST /console/robots/:which/start',
+      'POST /console/crew/members/:which/start',
+      'POST /console/crew/contacts/:username/add',
+      'POST /console/crew/removal/start',
     ],
   },
   // T-2333 (D-602): counted from the person's own audit rows of these five in
@@ -587,6 +590,15 @@ export const EXEMPT: Readonly<Record<string, string>> = {
     "Stops one of the site's robots, or all of them, from the agents console: a switch each, set in place, so a repeat is refused as already stopped; starting again is what is counted.",
   'POST /console/robots/:which/hide':
     "Hides one of the site's robots, or all of them, from visitors: set in place, so a repeat is refused as already hidden; no page shows one again.",
+  // T-2464 (D-658): nor is stopping the robot crew, taking a member off its list, or ending a removal.
+  'POST /console/crew/members/:which/stop':
+    'Stops one of the robot crew, or all of it, from the agents console: set in place, so a repeat is refused as already stopped; starting again is what is counted.',
+  'POST /console/crew/contacts/:username/remove':
+    'Takes a member off the list of those the crew may speak with: a repeat is refused as not on it; putting one on is what is counted.',
+  'POST /console/crew/removal/preview':
+    'Counts what a removal would take and changes nothing: the work is done once and taken back, for an administrator alone.',
+  'POST /console/crew/removal/give-up':
+    'Ends the removal that runs: with none running it is refused, and starting one is what is counted.',
   // T-1908: withdrawing a finding's triage command still in the queue; it creates nothing.
   'DELETE /console/commands/:id': CONSOLE_PERSON,
   'POST /console/board': CONSOLE_PERSON,
