@@ -1795,3 +1795,17 @@ Accepted · 2026-12-29 · T-2423, T-2424 · The third wave of the design review 
 **Rejected.** *Building the tables and the nightly job now*: a store and a job for a product that may fail its first gate, and one season's 11 champions judge nothing. *Judging on this season live*: the same. *Stored match forecasts as the source*: seven days. *A mark chosen after a first run.* *The provider's own predictions or bookmakers' prices for the title*: not ours to show as the model's (rules 2 and 6).
 
 **Consequences.** `apps/model/fmip_model/season/`, `apps/model/fmip_model/backtest/season.py`, a report under `apps/model/reports/`, `docs/15-model.md`. The run writes to `fmip_lab` and the operator's report folder, never to `fmip`.
+
+**Verdict (2026-12-29, T-2429; one run, `apps/model/reports/season-outlook/`).** 117 league seasons were judged (112 for relegation), with a drift of 0.06 a week.
+
+| Mark | Title | Relegation |
+|---|---|---|
+| 1. Matches over eight weeks ahead | met: 0.073 below the league's own shares (21,164 matches) | the same |
+| 2. Better than past seasons / than the table alone | met: −0.185 (−0.285 to −0.086) / −0.099 | met: −0.011 (−0.019 to −0.003) / −0.024 |
+| 3. Honest | **not met**: slope 1.173 (1.002 to 1.433) | met: 0.896 (0.793 to 1.031); 111 of 117 sure ones, 30 of 3,991 unlikely ones |
+| 4. Broad | met: worse in 1 of 9 leagues | met: worse in 2 of 8 |
+| | **Not passed** | **Passed** |
+
+- *The title does not go further.* Its chances were too cautious: what they called likely came true more often than they said. It missed by a hair, and the mark is not moved for that: point 4 holds, and a second look waits for seasons this run has not seen (2026/27 on).
+- *Relegation may go to a further decision*, as point 5 says, and to no page. The gain over past seasons is small (about a twentieth of the loss). On the 71 seasons before 2020/21 alone its interval reaches zero (−0.018 to 0.001), and in Portugal and Turkey past seasons did better. Whoever decides should weigh a store, a nightly job and four weeks in secret against that.
+- *Changed before the run, none of it on a judged season:* the older files are read for the run and stored nowhere; twelve deductions, clubs of awarded matches paired by hand and the marks' whole-number comparisons came from the review of the code. Five of the 148 listed seasons were left out, with their reasons in the report.

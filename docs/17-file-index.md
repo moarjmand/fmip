@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3495), grouped by folder, with one line on
+Every file in the repository (3497), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -190,6 +190,7 @@ machine, `docs/18-handover.md`.
 - [`apps/model/reports/dixon-coles-elo-0.6.0`](#appsmodelreportsdixon-coles-elo-060) — 4
 - [`apps/model/reports/dixon-coles-elo-0.7.0`](#appsmodelreportsdixon-coles-elo-070) — 3
 - [`apps/model/reports/dixon-coles-elo-0.9.0`](#appsmodelreportsdixon-coles-elo-090) — 3
+- [`apps/model/reports/season-outlook`](#appsmodelreportsseason-outlook) — 2
 - [`apps/model/scripts`](#appsmodelscripts) — 1
 - [`apps/model/tests`](#appsmodeltests) — 44
 - [`apps/model/tests/fixtures`](#appsmodeltestsfixtures) — 1
@@ -2732,6 +2733,13 @@ machine, `docs/18-handover.md`.
 | `recalibration_2026-10-10..2026-11-17.json` | JSON data or settings. |
 | `recalibration_2026-10-10..2026-11-17.md` | D-450 recalibration fit (T-1876) |
 | `recalibration_window_2026-10-10..2026-11-17.csv` | CSV data (fixture or reference). |
+
+## apps/model/reports/season-outlook
+
+| File | What it is |
+|---|---|
+| `report.json` | JSON data or settings. |
+| `report.md` | The chances of the title and of relegation, measured once (T-2429, D-655) |
 
 ## apps/model/scripts
 
