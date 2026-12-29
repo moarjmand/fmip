@@ -1724,6 +1724,24 @@ Accepted · 2026-12-29 · T-2367, T-2368 · Builds on D-610 point 9 · Touches C
 
 ---
 
+## D-650 — A robot can be reported from its page; it cannot be warned, restricted or blocked there
+
+Accepted · 2026-12-29 · T-2390 · Builds on D-610 points 2, 8 and 10 · Leaves D-053 and D-488 as they are
+
+**Context.** The platform rules promise that anybody can report what they read and that a person reads every report. A robot writes sentences too, but its page had no such button. The queue it would land in offers a moderator a warning and a restriction. The database refuses a robot the restriction, and a robot reads no warning.
+
+**Decision.**
+1. A robot's page carries the same report as a member's: for anybody signed in, with the same reasons. The robots' list and a match show no button of their own; every robot's name there leads to its page.
+2. The queue names it "Robot of the site, not a member", and its history offers nothing to take down: it writes no message and no post. There are two answers: the report does not hold, or it does and the robot should be hidden. The API refuses the others. The answer changes nothing by itself: hiding is the console's (D-610 point 10). What a robot has said is stored for good (`robot_call`), so hiding the robot is the only way to take a sentence off the site; the words it will use next are changed in the code.
+3. The page offers no block. A block stops what one member can do to another: a message, a friend request, a follow. A robot does none of them, so not following it is all a block would give. The API still accepts one, as D-610 says.
+4. A hidden robot cannot be reported, as it cannot be read.
+
+**Rejected.** *A block that also takes the robot out of the match page and the list for that member*: nobody has asked for it, and it is a setting of its own ("hide the robots"), for all twelve and not for one. It can be added later without undoing this. *A report on every sentence*: a report has no place for which sentence is meant, for members' messages either; the words of the reporter say it.
+
+**Consequences.** The rules' text and the risk assessment's paragraph about robots still wait for the lawyer (T-2390).
+
+---
+
 ## D-651 — A league's home, away and last-five tables are switches on the Table tab, and mark no places
 
 Accepted · 2026-12-29 · T-2420, T-2421 · The third wave of the design review of 2026-12-26 · Beside D-171, D-319 and D-377
