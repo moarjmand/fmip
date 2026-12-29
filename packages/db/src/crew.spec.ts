@@ -1,7 +1,7 @@
 import { Client } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 // @ts-expect-error -- a plain script, deliberately not part of the TypeScript build.
-import { CREW, change, check, list, parseArgs } from '../scripts/crew.mjs';
+import { CREW, change, check, list, parseArgs, quiet } from '../scripts/crew.mjs';
 
 /**
  * The crew's tables and the command that makes them (T-2451, D-658): only from
@@ -297,6 +297,23 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the command'
     expect(said[0]).toContain('does nothing more');
     expect(await run('stop', 'messi')).toBe(1);
     expect(said[0]).toContain('There is no "messi"');
+  });
+
+  it('says after a stop whether an act is still under way (T-2461)', async () => {
+    await administrator();
+    await run('create', ['rabona']);
+    const say = (line: string) => said.push(line);
+    said.length = 0;
+    expect(await quiet(client, 'all', say, 0)).toBe(0);
+    await client.query(
+      `INSERT INTO crew_action (name, persona_version, day, number, planned_for, act, seed, status,
+                                started_at)
+       VALUES ('rabona', 1, '2026-12-30', 1, now(), 'search', 's', 'running', now())`,
+    );
+    expect(await quiet(client, 'azadi', say, 0)).toBe(0);
+    expect(await quiet(client, 'rabona', say, 0)).toBe(1);
+    expect(await quiet(client, 'all', say, 0)).toBe(1);
+    expect(said.at(-1)).toContain('1 act(s) still under way');
   });
 
   it('changes a persona only as a new version, and starts nobody on an older one', async () => {

@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
+import { FailureCountsModule } from '../failure-counts/failure-counts.module';
 import { IdentityModule } from '../identity/identity.module';
 import { IntelligenceModule } from '../intelligence/intelligence.module';
+import { CrewSchedulerService } from './crew-scheduler.service';
 import { CrewService } from './crew.service';
 import { CrewCaller } from './internal/caller';
 import { CrewJournalStore } from './internal/journal-store';
@@ -13,8 +15,15 @@ import { CrewWriter } from './internal/writer';
  * module is imported for what the crew does, and none learns that it exists.
  */
 @Module({
-  imports: [IdentityModule, IntelligenceModule],
-  providers: [CrewService, CrewCaller, CrewJournalStore, CrewWriter, CrewWordsStore],
+  imports: [IdentityModule, IntelligenceModule, FailureCountsModule],
+  providers: [
+    CrewService,
+    CrewSchedulerService,
+    CrewCaller,
+    CrewJournalStore,
+    CrewWriter,
+    CrewWordsStore,
+  ],
   exports: [CrewService],
 })
 export class CrewModule {}

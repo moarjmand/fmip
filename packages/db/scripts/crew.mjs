@@ -18,7 +18,8 @@
  * and the sessions it does it with, and its account stays to be seen. Whom to
  * stop is read from the database, never from the list: `--stop all` stops every
  * one there is, one no longer in the list too, and is not refused because some
- * have not been made yet.
+ * have not been made yet. It ends when no act of theirs is under way, or says
+ * how many are.
  *
  * `--persona` writes the list's newer version of a persona beside the older
  * ones: an act names the version that did it, so a persona is never changed.
@@ -35,6 +36,7 @@
  */
 
 import { readFileSync } from 'node:fs';
+import { setTimeout as wait } from 'node:timers/promises';
 import { URL } from 'node:url';
 import pg from 'pg';
 
@@ -391,6 +393,34 @@ export async function change(
   return 0;
 }
 
+/**
+ * After a stop, waits until nothing of theirs is under way (T-2461): no act is
+ * begun any more, but one that had begun may still be waiting for its answer.
+ * Says what it found; 1 when an act was still under way at the end.
+ */
+export async function quiet(client, name, say = console.log, seconds = 90) {
+  const until = Date.now() + seconds * 1000;
+  for (;;) {
+    const { rows } = await client.query(
+      `SELECT count(*)::int AS n FROM crew_action
+        WHERE status = 'running' AND ($1 = 'all' OR name = $1)`,
+      [name],
+    );
+    if (rows[0].n === 0) {
+      say('Nothing of it is under way.');
+      return 0;
+    }
+    if (Date.now() >= until) {
+      say(
+        `${rows[0].n} act(s) still under way after ${seconds} seconds. One that a restart cut off ` +
+          'is closed by the next turn, within half an hour; ask again with --stop.',
+      );
+      return 1;
+    }
+    await wait(1000);
+  }
+}
+
 export async function list(client, say = console.log) {
   const { rows } = await client.query(
     `SELECT c.name, u.username, u.display_name, u.status, c.acting,
@@ -505,7 +535,8 @@ async function main() {
   try {
     if (parsed.command === 'list') return await list(client);
     if (parsed.command === 'check') return await check(client);
-    return await change(client, parsed);
+    const code = await change(client, parsed);
+    return code === 0 && parsed.command === 'stop' ? await quiet(client, parsed.names) : code;
   } finally {
     await client.end();
   }

@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { setTimeout as wait } from 'node:timers/promises';
 import { DOERS } from './internal/acts';
 import {
   type Ask,
@@ -16,8 +17,22 @@ import {
 } from './internal/journal-store';
 import { type CrewAct, CrewSawError, type Doer, type Moment } from './internal/moment';
 import { readPersona } from './internal/persona';
-import { type ActName, dice } from './internal/plan';
+import { type ActName, dice, planDay } from './internal/plan';
 import { CrewWriter } from './internal/writer';
+
+/** What the choices of every day are drawn from: another word, and all of them fall otherwise. */
+const SALT = 'crew';
+/** A tick takes no new act after this long, so that the next one finds it done. */
+const TICK_MS = 8 * 60_000;
+/** So many faults of its own end a tick: the next act would meet the same. */
+const FAULTS = 3;
+
+export interface CrewTickReport {
+  /** Acts ended that will not be done any more: cut off, or too late. */
+  closed: number;
+  planned: number;
+  acted: number;
+}
 
 /**
  * The crew (D-658): twenty accounts without a person that use the site as its
@@ -35,13 +50,69 @@ export class CrewService {
     private readonly writer: CrewWriter,
   ) {}
 
+  private left = false;
+
+  /** The process is going down: the act under way is the last. */
+  leaving(): void {
+    this.left = true;
+  }
+
+  /**
+   * One turn (T-2461): ends what will not be done any more, plans the day of
+   * whoever acts and has none, and does what is due, one after another. It
+   * throws after the turn, and only for faults of the crew's own.
+   */
+  async tick(now = new Date()): Promise<CrewTickReport> {
+    const report = { closed: await this.journal.close(), planned: 0, acted: 0 };
+    const day = now.toISOString().slice(0, 10);
+    for (const who of await this.journal.unplanned(day)) {
+      const acts = planDay(who.name, readPersona(who.name, who.persona), day, SALT);
+      // One started at noon does not do its morning in a minute.
+      const ahead = acts.filter((one) => one.planned_for > now);
+      report.planned += await this.journal.plan(who, day, ahead);
+    }
+    const faults: string[] = [];
+    const until = Date.now() + TICK_MS;
+    while (!this.left && faults.length < FAULTS && Date.now() < until) {
+      const taken = await this.journal.take();
+      if (taken === null) break;
+      try {
+        await this.perform(taken);
+        report.acted += 1;
+      } catch (error) {
+        faults.push(`${taken.act}: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+    if (faults.length > 0)
+      throw new Error(`${String(faults.length)} act(s) broke: ${faults.join('; ')}`);
+    return report;
+  }
+
+  /**
+   * Waits until nothing of a stopped one is under way, or of all of them, and
+   * says how many acts still are when it gives up. The stop itself is the
+   * caller's: it says no more is started, and this that nothing more is written.
+   */
+  async quiet(name: string | null, seconds: number): Promise<number> {
+    const until = Date.now() + seconds * 1000;
+    for (;;) {
+      const left = await this.journal.underWay(name);
+      if (left === 0 || Date.now() >= until) return left;
+      await wait(500);
+    }
+  }
+
   /**
    * Does an act that has been taken and writes how it ended. A refusal and a
    * fault of the site are ends like any other: they are what the crew is there
    * to find. Only a fault of its own is thrown, after it is written down.
    */
-  async perform(taken: TakenAct, doer = DOERS[taken.act as ActName]): Promise<ActEnd> {
-    if (doer === undefined) return this.end(taken, { status: 'skipped', reason: 'not_built_yet' });
+  async perform(
+    taken: TakenAct,
+    doer: Doer | undefined = DOERS[taken.act as ActName],
+  ): Promise<ActEnd> {
+    // A plan of an older version may name an act that is gone.
+    if (doer === undefined) return this.end(taken, { status: 'skipped', reason: 'no_such_act' });
     try {
       const end = await this.caller.as(taken, (ask) => this.do(taken, doer, ask));
       // It looked with a session that a stop had just ended: that says nothing of the site.

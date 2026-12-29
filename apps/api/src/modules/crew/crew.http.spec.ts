@@ -443,4 +443,89 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('one of the c
       'not under way',
     );
   });
+
+  describe('its turn, every ten minutes (T-2461)', () => {
+    const planned = async (): Promise<{ n: number; first: Date; days: number }> =>
+      (
+        await client.query<{ n: number; first: Date; days: number }>(
+          `SELECT count(*)::int AS n, min(planned_for) AS first, count(DISTINCT day)::int AS days
+             FROM crew_action WHERE name = 'spec'`,
+        )
+      ).rows[0]!;
+    /** A day no act of which is due yet. */
+    const day = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+
+    it('does nothing while nobody acts', async () => {
+      await client.query('UPDATE crew_member SET acting = false');
+      expect(await crew.tick(new Date(`${day}T00:07:00Z`))).toEqual({
+        closed: 0,
+        planned: 0,
+        acted: 0,
+      });
+    });
+
+    it('plans a day once, and of a day under way only what is ahead', async () => {
+      const morning = await crew.tick(new Date(`${day}T00:07:00Z`));
+      expect(morning.planned).toBeGreaterThan(5);
+      expect(await planned()).toMatchObject({ n: morning.planned, days: 1 });
+      expect(await crew.tick(new Date(`${day}T09:07:00Z`))).toMatchObject({ planned: 0 });
+    });
+
+    it('starts at noon with the afternoon', async () => {
+      const noon = new Date(`${day}T14:07:00Z`);
+      const { planned: n } = await crew.tick(noon);
+      expect(n).toBeGreaterThan(0);
+      expect((await planned()).first.getTime()).toBeGreaterThan(noon.getTime());
+    });
+
+    it('does what is due one after another, and a refusal is no fault of the job', async () => {
+      const ids = [await plan(), await plan()];
+      // This server has none of the site's routes, so each is answered 404.
+      expect(await crew.tick(new Date(`${day}T23:59:59Z`))).toMatchObject({ acted: 2 });
+      for (const id of ids)
+        expect(await row(id)).toMatchObject({ status: 'refused', http_status: 404 });
+    });
+
+    it('closes what a restart cut off, and what is too late', async () => {
+      const cut = await plan();
+      await journal.take();
+      await client.query(`UPDATE crew_action SET started_at = now() - interval '1 hour'`);
+      const late = await plan("now() - interval '3 hours'");
+      expect(await crew.tick(new Date(`${day}T23:59:59Z`))).toMatchObject({ closed: 2, acted: 0 });
+      expect(await row(cut)).toMatchObject({ status: 'failed', reason: 'cut_off' });
+      expect(await row(late)).toMatchObject({ status: 'skipped', reason: 'too_late' });
+    });
+
+    it('fails for faults of its own alone, and stops at the third', async () => {
+      for (let n = 0; n < 5; n += 1) await plan();
+      const broken = vi.spyOn(crew, 'perform').mockRejectedValue(new Error('no such column'));
+      await expect(crew.tick(new Date(`${day}T23:59:59Z`))).rejects.toThrow(
+        '3 act(s) broke: post_panel: no such column',
+      );
+      expect(broken).toHaveBeenCalledTimes(3);
+    });
+
+    it('says whether anything of a stopped one is still under way', async () => {
+      const id = await plan();
+      await journal.take();
+      expect(await crew.quiet('spec', 0)).toBe(1);
+      expect(await crew.quiet(null, 0)).toBe(1);
+      expect(await crew.quiet('another', 0)).toBe(0);
+      const ending = crew.quiet('spec', 30);
+      await client.query(
+        `UPDATE crew_action SET status = 'skipped', reason = 'stopped', finished_at = now()
+          WHERE id = $1`,
+        [id],
+      );
+      expect(await ending).toBe(0);
+    });
+
+    it('takes nothing more once the process is going down', async () => {
+      const id = await plan();
+      const other = Object.assign(Object.create(crew) as CrewService, {});
+      other.leaving();
+      expect(await other.tick(new Date(`${day}T23:59:59Z`))).toMatchObject({ acted: 0 });
+      expect(await row(id)).toMatchObject({ status: 'planned' });
+    });
+  });
 });
