@@ -289,6 +289,20 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       const guest = await request('PUT', '/me/competition-order', { competition_ids: [] }, false);
       expect(guest.statusCode).toBe(401);
 
+      // Two tabs at once: one whole order is left, whichever came last, never a mix.
+      const [one, other] = [
+        [PREMIER_LEAGUE, SECOND, THIRD],
+        [THIRD, SECOND, PREMIER_LEAGUE],
+      ];
+      for (let round = 0; round < 10; round += 1) {
+        // From no order: with one, clearing it would already put the two in a queue.
+        await put([]);
+        const both = await Promise.all([put(one), put(other)]);
+        expect(both.map((answer) => answer.statusCode)).toEqual([200, 200]);
+        expect([one, other]).toContainEqual(await order());
+      }
+      expect((await put([THIRD, SECOND])).statusCode).toBe(200);
+
       // Unfollowed and followed again, it starts without a place; an empty list clears the rest.
       await request('DELETE', `/me/following/competition/${THIRD}`);
       await request('PUT', `/me/following/competition/${THIRD}`, {});

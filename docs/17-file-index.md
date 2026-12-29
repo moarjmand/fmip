@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3488), grouped by folder, with one line on
+Every file in the repository (3489), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -340,7 +340,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
-- [`apps/web/src/lib`](#appswebsrclib) — 292
+- [`apps/web/src/lib`](#appswebsrclib) — 293
 - [`apps/web/tests/e2e`](#appswebtestse2e) — 33
 - [`apps/web/tests/e2e/budgets`](#appswebtestse2ebudgets) — 1
 - [`apps/web/tests/e2e/fixtures/match-band`](#appswebtestse2efixturesmatch-band) — 14
@@ -4536,6 +4536,7 @@ machine, `docs/18-handover.md`.
 | `notification-links.ts` | Turning a notification into a route (T-272), and what it says. |
 | `notification-messages.ts` | The words the notification pages' client components render (T-1305). |
 | `notification-sections.ts` | The kinds Settings → Notifications gives a section of their own, worded through the catalogues rather than the general list's English labels (T-832). |
+| `order-leagues-action.spec.ts` | The order of leagues as Settings sends it (T-2424); the API's own spec proves its rules. |
 | `panel-actions.ts` | Posting on a public match panel (T-251). **The action does not check whether the member may post.** The API asks the database, the database decides, and this passes the answer on. |
 | `panel-admin-actions.ts` | Opening and closing a featured match's public discussion from the web (T-613), over the audited API of T-253. |
 | `panel-link.spec.ts` | Tests for `panel-link`. |
