@@ -161,6 +161,7 @@ describe('the page of a removal (T-2466)', () => {
       'از عضوها: ۷ واکنش، ۳ رأی.',
       'گروه نمونه : به یک عضو سپرده می‌شود، @sample_member',
       'گروه خالی : پاک می‌شود',
+      'به حساب همین لحظه',
     ])
       expect(text(html), words).toContain(words);
     // It begins with the number alone.
