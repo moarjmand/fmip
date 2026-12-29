@@ -518,7 +518,8 @@ describe('what the table says beside its figures (T-2091, T-2096)', () => {
   });
 
   it('leaves the table’s figures as they were, and a part table without the column', () => {
-    const plain = (html: string) => html.replace(/<t[dh][^>]* class="hidden @2xl[^]*?<\/t[dh]>/g, '');
+    const plain = (html: string) =>
+      html.replace(/<t[dh][^>]* class="hidden @2xl[^]*?<\/t[dh]>/g, '');
     const next = fixture({ id: 'n1', kickoff_at: '2026-10-31T15:00:00.000Z', home: club('a') });
     expect(plain(draw([next]))).toBe(plain(draw([])));
     // Nothing left to play: no column of dashes.
