@@ -126,6 +126,20 @@ describe('freshness after the cache (rule 4, T-2065)', () => {
     expect(later.next_match?.id).toBe('next');
   });
 
+  it('says an opponent’s level is behind while its league waits for results (T-2426)', () => {
+    const level = { coverage: 'available', last_updated_at: null, data: null, reason: null };
+    const page = teamPage([
+      { ...match('owed', 'scheduled', KICKOFF), season: { id: 's' }, opponent_level: level },
+      { ...match('cup', 'scheduled', KICKOFF + HOUR), season: { id: 'c' }, opponent_level: level },
+    ] as unknown as Parameters<typeof teamPage>[0]);
+    const read = (owed: ReadonlySet<string>) =>
+      teamPageAt(page, new Date(KICKOFF - 1), null, owed).fixtures.map(
+        (f) => f.opponent_level?.coverage,
+      );
+    expect(read(new Set(['s']))).toEqual(['delayed', 'available']);
+    expect(read(new Set())).toEqual(['available', 'available']);
+  });
+
   it('derives a competition page’s fixture freshness from the reading clock, not the kept one', () => {
     const page = {
       season: { id: 's' },

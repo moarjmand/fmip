@@ -1755,3 +1755,23 @@ Accepted · 2026-12-29 · T-2423, T-2424 · The third wave of the design review 
 4. A member who has said nothing sees what they saw before, and so does a guest.
 
 **Rejected.** *An order of every competition we hold*: forty-nine rows to sort for a reader who opens four. *Order by how often a league is opened*: it changes under the reader's hand, and it needs a record of what they read.
+
+---
+
+## D-654 — How hard the next matches are is counted from the league table, and is no forecast
+
+**Status:** Accepted for the API's half, which nobody sees; the mark on the page waits for the maintainer's yes on pictures · 2026-12-29 · **Tasks:** T-2426, T-2427 · The third wave of the design review of 2026-12-26 · Beside D-035, D-038, D-195, D-651
+
+**Context.** A reader of a club's page asks how hard its next matches are. The model forecasts seven days ahead, so 13% of the clubs' next five matches have a forecast. On 130 league-seasons a grade from the table alone put clubs' later results in order: 1.69 points a match against the easier third, 0.99 against the harder. Our own Elo did little better (1.72 and 0.96) and is part of the model.
+
+**Decision.**
+1. A match to come is marked harder, middle or easier by its opponent and the ground: the opponent's points a match in the league's season so far, plus half the league's own gap between home and away points a match when the opponent is at home, less it when away. All clubs of the league, each at home and away, are ranked together and cut in thirds; level values share their middle rank.
+2. It is the same mark for every club that meets that opponent there. It says nothing of who will win and is never written as a chance.
+3. It is counted when the page is read, from stored results, and stored nowhere. The rule carries a version; a changed number is a new version.
+4. Only a match that a league's one table counts is marked (`LEAGUE_ROUND`, T-1678: a relegation tie, a play-off or a final of the league's own season is not one). An opponent with fewer than five league matches this season has no mark (`not_supplied`, with the reason); from five to nine it is `limited`; a league needs at least 30 finished matches. A club with fewer than five is ranked all the same: were it left out, a third of the league would, in the middle of round five, be a third of the few who have played it, and the leader could read "easier" (review of PR 1367). A cup, a match between leagues and a league played in groups have none, and say why (rule 3).
+5. The mark stands in the list of coming matches with the opponent's place and points a match, under one sentence that it comes from the table and is not a forecast. It is not in the next-match card and uses neither the model's bar nor its colours (rule 6).
+6. The word "difficulty" stays the members' rating's (D-035); here it is the opponent's level.
+
+**Rejected.** *Our own Elo*: better from the first round and no better after it to a reader's eye, but it is the model's rating under another name, and two leagues' ratings are not on one scale. *The fitted strengths*: a forecast in disguise that would need its own immutable record. *Forecasting five weeks ahead*: not measured; D-655's first gate measures it. *The opponent's home or away table alone*: half the matches, and the weakest of the three grades. *Last season's table before five matches*: promoted clubs are not in it.
+
+**Consequences.** One read of the results the page already reads serves the table and the levels (`StandingsService.tableWithLevels`); one small query by id says which matches to come are the table's (`matchesOfTable`). `apps/api/src/modules/standings/internal/opponent-level.ts` and `StandingsService`; `catalog` attaches the level to the club page's coming matches (no new edge between modules); `packages/contracts/src/catalog.ts`; `apps/web/src/components/club-overview.tsx`. No migration, no job, no request.

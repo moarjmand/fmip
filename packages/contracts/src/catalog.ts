@@ -625,8 +625,40 @@ export interface TeamFixture extends SeasonFixture {
   season: { id: string; label: string };
 }
 
+/**
+ * How strong the opponent of a coming match is at that ground, counted from
+ * the league table (T-2426, D-654): its points a match this season, moved by
+ * the league's own gap between home and away. It is the same for every club
+ * that meets it there, it is a chance of nothing, and it is not the model's
+ * forecast (rule 6). A changed number of the rule is a new `rule`.
+ */
+export interface OpponentLevel {
+  rule: 'opponent-level@1';
+  /** The third of the league's clubs, each at home and away, it falls in. */
+  level: 'harder' | 'middle' | 'easier';
+  /** What the reader can check in the table: the opponent's place, points a match and matches. */
+  position: number;
+  points_per_match: number;
+  played: number;
+}
+
+/**
+ * Why a coming match has no level: `outside_table` where the match is not one
+ * of a league's one table (a cup, its league phase included, a play-off, a
+ * league played in groups); `few_matches` while the opponent, or the league,
+ * has too few finished ones.
+ */
+export type OpponentLevelReason = 'outside_table' | 'few_matches';
+
+/** The level under its coverage: `limited` while the opponent has played five to nine. */
+export interface OpponentLevelModule extends Covered<OpponentLevel> {
+  reason: OpponentLevelReason | null;
+}
+
 /** A fixture on the team page's own lists (T-632): the extra time and the shoot-out said. */
 export interface TeamPageFixture extends TeamFixture {
+  /** The opponent's level (T-2426), on a match to come only; absent from an older API. */
+  opponent_level?: OpponentLevelModule;
   /**
    * `score` is the latest we hold: after extra time where it was played, as
    * the bracket reads it (T-632), so the result letter agrees with the

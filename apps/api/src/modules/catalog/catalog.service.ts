@@ -43,7 +43,7 @@ import { ReadCache } from '../../observability/read-cache';
 import { FeedStateService } from '../feed-state/feed-state.service';
 import { derived, listFreshnessOf } from '../fixtures/fixtures.service';
 import { MediaService, type MediaIndex } from '../media/media.service';
-import { LEADERS_LIMIT, StandingsService } from '../standings/standings.service';
+import { LEADERS_LIMIT, OUTSIDE_TABLE, StandingsService } from '../standings/standings.service';
 import { bounded } from './internal/bounded';
 import { buildBracket, tieOf } from './internal/bracket';
 import { contextTable, phaseOf } from './internal/competition-context';
@@ -1053,7 +1053,7 @@ export class CatalogService {
       { fixtures, lastUpdatedAt },
       squad,
       followers,
-      tables,
+      standings,
       splitFixtures,
       lineup,
       ground,
@@ -1063,7 +1063,7 @@ export class CatalogService {
       this.teams_.fixtures(id, seasonIds),
       this.teams_.squad(id),
       this.teams_.followers(id),
-      Promise.all(seasons.map((s) => this.standings.table(s.season.id))),
+      Promise.all(seasons.map((s) => this.standings.tableWithLevels(s.season.id))),
       this.teams_.splitFixtures(id, seasonIds),
       this.teams_.latestLineup(id),
       // No ground recorded: where this season's home matches were played (D-209).
@@ -1096,7 +1096,19 @@ export class CatalogService {
     // The head coach by the provider's coaches endpoint (T-1439, D-230), told
     // apart from the coach the latest line-up names.
     const headCoach = await readTeamHeadCoach(this.pool, id, locale, lineup?.coach?.id ?? null);
+    const tables = standings.map((s) => s.table);
     const contexts = seasons.map((_, i) => tableContext(tables[i]!, id));
+    // How strong each coming opponent is (T-2426, D-654): only a match of a
+    // league's one table can say it; a cup, a play-off or a league in groups
+    // says it stands outside.
+    const levels = new Map(
+      seasons.flatMap((s, i) =>
+        s.kind === 'league' && !s.groupStage ? [[s.season.id, standings[i]!.levels] as const] : [],
+      ),
+    );
+    const ofTable = await this.standings.matchesOfTable(
+      fixtures.filter((f) => f.status !== 'finished' && levels.has(f.season.id)).map((f) => f.id),
+    );
     // The crest (T-1320) and the squad's and coach's photos (T-1321) from our
     // own origin, in one query; and the crests of every listed match and the
     // rows around the club, and the competitions' logos (T-1617).
@@ -1115,7 +1127,17 @@ export class CatalogService {
     const results = listed.filter((f) => f.status === 'finished').reverse();
     // Every match not finished; which are still ahead, their freshness and
     // the next match are the request's, derived after the cache (`teamPageAt`).
-    const upcoming = listed.filter((f) => f.status !== 'finished');
+    const upcoming = listed
+      .filter((f) => f.status !== 'finished')
+      .map((f) => {
+        const levelOf = ofTable.has(f.id) ? levels.get(f.season.id) : undefined;
+        return {
+          ...f,
+          opponent_level:
+            (f.home.id === id ? levelOf?.(f.away.id, 'away') : levelOf?.(f.home.id, 'home')) ??
+            OUTSIDE_TABLE,
+        };
+      });
     return {
       kind: 'ok',
       page: {
@@ -1333,7 +1355,13 @@ export function teamPageAt(
   const results = page.results.map(at);
   const upcoming = page.fixtures
     .filter((f) => !(VOID_STATUSES.has(f.status) && Date.parse(f.kickoff_at) < now.getTime()))
-    .map(at);
+    .map(at)
+    // Counted from the table, so behind when the table is (T-2426).
+    .map((f) =>
+      f.opponent_level !== undefined && owed.has(f.season.id)
+        ? { ...f, opponent_level: { ...f.opponent_level, ...behind(f.opponent_level) } }
+        : f,
+    );
   const next =
     upcoming.find((f) => PLAYABLE_STATUSES.has(f.status) && f.freshness !== 'awaiting_update') ??
     null;
