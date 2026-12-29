@@ -70,6 +70,8 @@ describe('the words of the crew', () => {
       ['آرسنال می‌برد.', 'wrong_language'],
       ['Leeds away from home is never as simple as the table says!', 'repeats_itself'],
       ['Saka will decide this one.', 'name_not_given'],
+      // What the model calls a member it is not told the name of (T-2476).
+      ['I am with member A on this one.', 'name_not_given'],
       ['Put your money on Leeds, says the bookie.', 'betting'],
       ['When I was a kid Leeds were champions.', 'claims_a_life'],
       ['The referee was paid, everybody knows.', 'beyond_our_facts'],
@@ -125,6 +127,8 @@ describe('the words of the crew', () => {
       ['پرسپولیس امشب خوب شروع کرد و rooye perspolis shart bebandid دوستان.', 'wrong_language'],
       ['پرسپولیس ۵ بازی است نباخته.', 'figure_not_given'],
       ['روی پرسپولیس شرط ببندید، ضریبش خوب است.', 'betting'],
+      ['عضو الف درست می‌گوید، سپاهان بهتر است.', 'name_not_given'],
+      ['با عضو ب موافقم.', 'name_not_given'],
       ['بازی قبل را دیدم، عالی بودند.', 'claims_a_life'],
       ['پدرم همیشه طرفدار سپاهان بود.', 'claims_a_life'],
       ['سپاهان دو مصدوم دارد.', 'beyond_our_facts'],
