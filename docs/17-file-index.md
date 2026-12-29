@@ -4078,7 +4078,7 @@ machine, `docs/18-handover.md`.
 | `language-picker.spec.tsx` | The language picker drawn (T-1610, D-281): the header's globe with the page's language in short, a disclosure listing every offered language in its own name with the page's own current; the footer's row of the same link… |
 | `language-picker.tsx` | The language picker (T-306; the header's globe, T-1610, D-281): the languages the product actually speaks. |
 | `latin-fields.spec.ts` | E-mail addresses and passwords are Latin whatever the page's language (T-1737, D-358): `latin: true` makes the shared form run them left to right on a Persian page (`action-form.spec.tsx` proves the attributes). |
-| `league-order.spec.tsx` | Tests for `league-order`. |
+| `league-order.spec.tsx` | What each button posts: the league, the way it goes, and whether it stands at an end. |
 | `league-order.tsx` | The member's own order of the leagues they follow (T-2424, D-653), in Settings, Following. |
 | `linked-sentence.spec.tsx` | Tests for `linked-sentence`. |
 | `linked-sentence.tsx` | The halves of a sentence with a link inside it, split around its `{link}` placeholder (T-1302). |
