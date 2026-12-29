@@ -226,8 +226,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('turning a ma
       await client.query(
         `INSERT INTO user_account
            (kind, username, display_name, preferred_language, timezone, accepted_rules_version)
-         VALUES ('robot', $1, 'Spec robot', 'en', 'UTC', NULL)`,
-        [who.robot],
+         VALUES ($2, $1, 'Spec robot', 'en', 'UTC', NULL)`,
+        [who.robot, who.robot.startsWith('agent-crew-') ? 'crew' : 'robot'],
       );
     const { rows } = await client.query<{ id: string }>(
       `WITH p AS (INSERT INTO user_prediction (user_id, fixture_id)
@@ -248,6 +248,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('turning a ma
       const picks = [
         await pick(m.fixture, { robot: `agent-turn-a${tag}` }),
         await pick(m.fixture, { robot: `agent-turn-b${tag}` }),
+        // One of the crew's is no person's either (T-2449).
+        await pick(m.fixture, { robot: `agent-crew-c${tag}` }),
       ].sort();
       const turn = () =>
         turnFixture(
@@ -255,7 +257,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('turning a ma
           { fixture: m.fixture, reason: 'the organiser’s own page', by: m.email },
           () => {},
         );
-      expect(await turn()).toMatchObject({ voided: 2 });
+      expect(await turn()).toMatchObject({ voided: 3 });
       expect(await sides(m.fixture)).toEqual({ home: m.rosario, away: m.river });
       const rows = async () =>
         (
@@ -272,7 +274,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('turning a ma
         void_reason: 'sides_turned',
         score_predicted: true,
         confidence: 3,
-        voided: 2,
+        voided: 3,
       }));
       expect(await rows()).toEqual(set);
       const audit = await client.query(

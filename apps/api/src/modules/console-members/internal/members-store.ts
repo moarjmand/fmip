@@ -183,7 +183,9 @@ export class ConsoleMembersStore {
                 WHERE p.user_id = u.id AND v.submitted_at >= now() - interval '28 days')::int
                 AS predictions_28d,
               (SELECT count(*) FROM followed_entity WHERE user_id = u.id)::int AS follows,
-              (SELECT count(*) FROM friendship WHERE u.id IN (low_id, high_id))::int AS friends,
+              (SELECT count(*) FROM friendship f
+                 JOIN person_account pa ON pa.id IN (f.low_id, f.high_id) AND pa.id <> u.id
+                WHERE u.id IN (f.low_id, f.high_id))::int AS friends,
               (SELECT count(*) FROM group_member WHERE user_id = u.id)::int AS groups,
               (SELECT jsonb_build_object('outcome', mail_outcome, 'at', mailed_at)
                  FROM email_token

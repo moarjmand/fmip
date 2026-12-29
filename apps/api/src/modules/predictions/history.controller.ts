@@ -98,6 +98,9 @@ export class HistoryController {
       const access = await this.profiles.predictionHistoryAccess(call.username, viewer.id);
       if (access.kind === 'visible') shown.push(call);
     }
+    // A robot's call is held back as on its own page (D-610 point 9): until the
+    // match is locked, or this viewer has called it too.
+    const open = found.locked || found.calls.some((call) => call.username === viewer.username);
 
     return {
       comparison: {
@@ -105,8 +108,10 @@ export class HistoryController {
         kickoff_at: found.kickoffAt.toISOString(),
         locked: found.locked,
         calls: shown,
-        silent: audience.members.length - found.calls.length,
+        silent: found.people - found.calls.length,
         withheld: found.calls.length - shown.length,
+        robot_calls: open ? found.robots : [],
+        robots_withheld: open ? 0 : found.robots.length,
       },
     };
   }

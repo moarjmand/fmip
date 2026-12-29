@@ -53,6 +53,41 @@ describe('the moderation queue page', () => {
     expect(QUEUE).toContain('Record<(typeof SANCTION_SCOPES)[number], string>');
   });
 
+  it('says how many reports the robots filed, and marks each (T-2448)', () => {
+    const html = renderToStaticMarkup(
+      createElement(ModerationQueue, {
+        locale: 'en',
+        subjects: [
+          {
+            subject_type: 'member',
+            subject_id: 's1',
+            username: 'ada',
+            display_name: 'Ada',
+            reports: ['bo', 'agent-crew-rabona'].map((reporter) => ({
+              id: reporter,
+              reporter,
+              subject_type: 'member',
+              subject_id: 's1',
+              reason: 'spam',
+              detail: null,
+              created_at: '2026-12-29T00:00:00.000Z',
+              decision_id: null,
+              suggestion: null,
+            })),
+            waiting_since: '2026-12-29T00:00:00.000Z',
+            active_sanctions: 0,
+          },
+        ],
+        assistant: { state: 'absent' },
+        openTotal: 1,
+        byRobots: 1,
+        reachable: true,
+      } as ComponentProps<typeof ModerationQueue>),
+    );
+    expect(html).toContain('1 open report by members, 1 by the site’s robots');
+    expect(html.match(/one of the site’s robots/g)).toHaveLength(1);
+  });
+
   it('names a robot as one, and offers it no warning and no restriction (D-650)', () => {
     const drawn = (username: string) =>
       renderToStaticMarkup(
@@ -71,6 +106,7 @@ describe('the moderation queue page', () => {
           ],
           assistant: { state: 'absent' },
           openTotal: 1,
+          byRobots: 0,
           reachable: true,
         } as ComponentProps<typeof ModerationQueue>),
       );

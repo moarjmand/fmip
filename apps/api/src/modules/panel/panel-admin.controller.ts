@@ -105,7 +105,8 @@ export class PanelAdminController {
         closed_at: row.closed_at?.toISOString() ?? null,
         closed_by: row.closed_by,
         close_reason: row.close_reason,
-        posts: Number(row.posts),
+        posts: row.posts,
+        robot_posts: row.robot_posts,
       })),
     };
   }

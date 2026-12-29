@@ -57,15 +57,17 @@ interface Listed {
   /** How many raw reads of each table. */
   reads: Partial<Record<Table, number>>;
   why: string;
-  /** The task that makes `why` true, while it is not yet. */
-  waits?: string;
 }
 const READS: Listed[] = [
   {
+    file: 'apps/api/src/database/group-size.ts',
+    reads: { group_member: 2 },
+    why: 'a group’s size in two numbers: its people, and the robots beside them',
+  },
+  {
     file: `${MODULES}/activity/internal/activity-store.ts`,
-    reads: { session: 3, conversation: 1, message: 1, 'a daily count': 5 },
+    reads: { session: 3, conversation: 1, message: 1 },
     why: 'people: sign-ins, active members and what was written a day; the first and last day of sessions guard the purge and take everybody’s',
-    waits: 'T-2448',
   },
   {
     file: `${MODULES}/analysis/internal/analysis-store.ts`,
@@ -75,7 +77,6 @@ const READS: Listed[] = [
       community_analysis_version: 3,
     },
     why: 'one analysis by its id; the published ones carry the author’s name and its label; the editors’ queue has people’s first',
-    waits: 'T-2447',
   },
   {
     file: `${MODULES}/campaigns/internal/campaign-store.ts`,
@@ -96,7 +97,6 @@ const READS: Listed[] = [
     file: `${MODULES}/console-members/internal/members-store.ts`,
     reads: { session: 2, followed_entity: 1, friendship: 1, group_member: 1, report: 1 },
     why: 'starts from person_account; a member’s friends are counted with people alone',
-    waits: 'T-2450',
   },
   {
     file: `${MODULES}/conversations/internal/conversations-store.ts`,
@@ -128,24 +128,21 @@ const READS: Listed[] = [
     reads: {
       conversation: 1,
       user_group: 7,
-      group_member: 7,
+      group_member: 6,
       group_invite: 3,
       group_join_request: 4,
     },
     why: 'one group or one member by id, names with their label; its size and the directory’s order count people, the crew beside them',
-    waits: 'T-2446',
   },
   {
     file: `${MODULES}/groups/internal/invite-links-store.ts`,
-    reads: { user_group: 1, group_member: 2, group_invite_link: 2 },
-    why: 'one link; the size it shows counts people, the crew beside them',
-    waits: 'T-2446',
+    reads: { user_group: 1, group_member: 1, group_invite_link: 2 },
+    why: 'one link, and whether the reader is in its group',
   },
   {
     file: `${MODULES}/groups/internal/polls-store.ts`,
     reads: { group_poll: 1, group_poll_vote: 2 },
     why: 'one group’s polls; the result is people’s votes, the crew’s a second number',
-    waits: 'T-2446',
   },
   {
     file: `${MODULES}/identity/internal/account-deletion-store.ts`,
@@ -198,18 +195,16 @@ const READS: Listed[] = [
       conversation: 1,
       message: 1,
       user_group: 5,
-      group_member: 4,
+      group_member: 3,
       group_invite: 1,
       report: 2,
     },
     why: 'one group, for the moderators; its size counts people, the crew beside them',
-    waits: 'T-2446',
   },
   {
     file: `${MODULES}/moderation/internal/moderation-store.ts`,
     reads: { conversation: 2, message: 2, user_group: 1, panel_post: 2, report: 5 },
     why: 'one item or one report; the queue says who filed it, and its number is people’s',
-    waits: 'T-2448',
   },
   {
     file: `${MODULES}/moderation-assist/internal/suggestion-store.ts`,
@@ -250,7 +245,6 @@ const READS: Listed[] = [
     file: `${MODULES}/panel/internal/panel-admin-store.ts`,
     reads: { panel_post: 1 },
     why: 'the desk’s list: posts by people, and the crew’s beside them',
-    waits: 'T-2447',
   },
   {
     file: `${MODULES}/panel/internal/panel-social-store.ts`,
@@ -261,7 +255,6 @@ const READS: Listed[] = [
     file: `${MODULES}/panel/internal/panel-store.ts`,
     reads: { panel_post: 6 },
     why: 'posts with their author’s label; the total in two numbers; the home page’s list lets in two of the crew at most',
-    waits: 'T-2447',
   },
   {
     file: `${MODULES}/predictions/internal/prediction-store.ts`,
@@ -290,15 +283,13 @@ const READS: Listed[] = [
   },
   {
     file: `${MODULES}/search/internal/community-search-store.ts`,
-    reads: { user_group: 1, group_member: 1 },
+    reads: { user_group: 1 },
     why: 'groups by name; the order and the size count people',
-    waits: 'T-2446',
   },
   {
     file: `${MODULES}/social/internal/social-store.ts`,
     reads: { friendship: 4, friend_request: 4 },
     why: 'the reader’s own friends and requests, with the label; mutual friends count people',
-    waits: 'T-2450',
   },
   {
     file: `${MODULES}/social-publishing/social-publishing.service.ts`,
@@ -314,7 +305,6 @@ const READS: Listed[] = [
     file: `${MODULES}/watchdog/internal/watchdog-store.ts`,
     reads: { report: 1 },
     why: 'people’s open reports: one of the crew’s wakes nobody',
-    waits: 'T-2448',
   },
   {
     file: 'apps/api/scripts/load-match-alerts.mjs',
@@ -325,7 +315,6 @@ const READS: Listed[] = [
     file: '.claude/skills/content-watch/content-watch.sql',
     reads: { report: 1 },
     why: 'open reports: people’s, and the crew’s beside them',
-    waits: 'T-2448',
   },
   {
     file: '.claude/skills/growth-funnel/growth-funnel.sql',
@@ -366,12 +355,6 @@ describe('a raw read of what members do says what it makes of the crew', () => {
     expect(READS.filter(({ why }) => why.length < 15)).toEqual([]);
     const names = READS.map(({ file }) => file);
     expect(names).toEqual([...new Set(names)]);
-  });
-
-  it('waits only for a task of the crew', () => {
-    for (const { file, waits } of READS)
-      if (waits !== undefined)
-        expect([file, waits]).toEqual([file, expect.stringMatching(/^T-24\d\d$/)]);
   });
 
   it('is proved on a file nobody listed', () => {

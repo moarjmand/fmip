@@ -182,12 +182,15 @@ export interface MatchPanelPage {
   posts: PanelPost[];
   cursor: string | null;
   /**
-   * Posts on this panel, removed ones included.
+   * People's posts on this panel, removed ones included; `robot_total` are the
+   * robots', and a page holds both.
    *
    * Counted rather than derived from `posts.length`, so a page never implies
    * the panel is as short as the page (rule 3).
    */
   total: number;
+  /** The robots' posts, a second number (T-2447, D-658). */
+  robot_total: number;
 }
 
 /** Why the viewer may not post, in their own terms. */
@@ -271,14 +274,17 @@ export const PANEL_LATEST_BATCH = 50;
  * The newest posts on one match's public panel, for a list of matches (the
  * member's homepage, T-942). Removed posts are left out: this is an excerpt
  * that links to the panel, not the conversation itself, and a tombstone with
- * nothing around it says nothing. `total` still counts every post (rule 3).
+ * nothing around it says nothing. `total` still counts every post by people
+ * (rule 3). Robots have at most two of the posts, one each (T-2447).
  */
 export interface PanelLatest {
   fixture_id: string;
   state: PanelState;
   /** Newest first, at most `PANEL_LATEST_POSTS`, none removed. */
   posts: PanelPost[];
+  /** People's posts; the robots' beside them. */
   total: number;
+  robot_total: number;
 }
 
 /** `GET /panels/latest?fixture=…&fixture=…` (public). One entry per known fixture asked. */

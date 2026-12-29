@@ -768,6 +768,10 @@
     "one": "{count} keeps their predictions to themselves.",
     "other": "{count} keep their predictions to themselves."
   },
+  "groupComparison.robotsHeld": {
+    "one": "{count} robot has called this match. You see its call once you have called the match yourself, or at kick-off.",
+    "other": "{count} robots have called this match. You see their calls once you have called the match yourself, or at kick-off."
+  },
   "team.position": {
     "type": "ordinal",
     "one": "{count}st",
@@ -1495,6 +1499,7 @@
   "groupsPage.comparison.wrong": "Wrong",
   "groupsPage.comparison.right": "Right",
   "groupsPage.comparison.rightScore": "Right, with the score",
+  "groupsPage.comparison.robots": "What the robots called",
   "groupsPage.comparison.open": "This match has not kicked off. Calls can still change until it does.",
   "panel.title": "Match discussion",
   "panel.unreachable": "The discussion cannot be shown right now.",

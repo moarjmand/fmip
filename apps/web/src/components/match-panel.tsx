@@ -463,7 +463,7 @@ export function MatchPanel({
                 message="panel.more"
                 params={{
                   shown: formatNumber(locale, page.posts.length),
-                  total: formatNumber(locale, page.total),
+                  total: formatNumber(locale, page.total + page.robot_total),
                 }}
               />
             </p>

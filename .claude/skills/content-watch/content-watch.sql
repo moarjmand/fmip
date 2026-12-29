@@ -37,8 +37,9 @@ SELECT s.name, s.kind, count(*), round(100.0 * count(*) / sum(count(*)) OVER (),
   FROM article a JOIN news_source s ON s.id = a.source_id
  WHERE a.fetched_at > now() - interval '7 days' GROUP BY s.name, s.kind ORDER BY 3 DESC LIMIT 10;
 
-\echo == moderation: open reports by subject and age (subject | open | oldest)
-SELECT subject_type, count(*), min(created_at)::date FROM report WHERE decision_id IS NULL GROUP BY 1 ORDER BY 2 DESC;
+\echo == moderation: open reports by subject and age (subject | open by people | their oldest | open by the robots)
+SELECT r.subject_type, count(*) FILTER (WHERE u.kind = 'person'), (min(r.created_at) FILTER (WHERE u.kind = 'person'))::date, count(*) FILTER (WHERE u.kind <> 'person')
+  FROM report r JOIN user_account u ON u.id = r.reporter_id WHERE r.decision_id IS NULL GROUP BY 1 ORDER BY 2 DESC;
 
 \echo == moderation: decisions and active sanctions, last 30 days
 SELECT (SELECT count(*) FROM moderation_decision WHERE created_at > now() - interval '30 days') AS decisions,

@@ -18,7 +18,8 @@ import { PG_POOL } from '../../../database/database.module';
 export interface ReactionRow {
   post_id: string;
   reaction: string;
-  count: string;
+  count: number;
+  robots: number;
 }
 
 export interface MyReactionRow {
@@ -39,7 +40,8 @@ export class PostgresPanelSocialStore {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
 
   /**
-   * Every reaction count on a page of posts, in one query.
+   * Every reaction count on a page of posts, in one query: people's, and the
+   * robots' beside it (T-2447).
    *
    * One query for the page rather than one per post: a panel of fifty posts
    * would otherwise cost fifty round trips to draw the cheapest thing on the
@@ -52,11 +54,14 @@ export class PostgresPanelSocialStore {
   async tallies(postIds: string[]): Promise<ReactionRow[]> {
     if (postIds.length === 0) return [];
     const { rows } = await this.pool.query<ReactionRow>(
-      `SELECT post_id, reaction, count(*)::text AS count
-         FROM panel_reaction
-        WHERE post_id = ANY($1::uuid[])
-        GROUP BY post_id, reaction
-        ORDER BY post_id, reaction`,
+      `SELECT r.post_id, r.reaction,
+              count(*) FILTER (WHERE u.kind = 'person')::int AS count,
+              count(*) FILTER (WHERE u.kind <> 'person')::int AS robots
+         FROM panel_reaction r
+         JOIN user_account u ON u.id = r.user_id
+        WHERE r.post_id = ANY($1::uuid[])
+        GROUP BY r.post_id, r.reaction
+        ORDER BY r.post_id, r.reaction`,
       [postIds],
     );
     return rows;

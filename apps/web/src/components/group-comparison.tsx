@@ -20,6 +20,10 @@ import type { Message, MessageKey } from '@/i18n/messages';
  * whose predictions this viewer may not see are two different facts and both are
  * stated, because a list of three calls in a group of eight would otherwise read
  * as the whole group having spoken (rule 3).
+ *
+ * **The robots' calls stand by themselves** (rule 6, T-2450): never among the
+ * people's, in neither of those counts, and held back before kick-off as on a
+ * robot's own page.
  */
 const OUTCOME: Record<string, MessageKey> = {
   home: 'groupsPage.comparison.home',
@@ -44,6 +48,53 @@ function verdict(locale: string, call: GroupPredictionCall): Message {
   );
 }
 
+function Calls({ locale, calls }: { locale: string; calls: GroupPredictionCall[] }) {
+  return (
+    <ul className="flex flex-col gap-2">
+      {calls.map((call) => (
+        <li key={call.username} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+          <MemberName locale={locale} member={call} link className="underline" />
+          <span>
+            {OUTCOME[call.version.outcome] === undefined ? (
+              call.version.outcome
+            ) : (
+              <Translated locale={locale} message={OUTCOME[call.version.outcome]!} />
+            )}
+          </span>
+          {call.version.score !== null && (
+            <ScorePair locale={locale} className="text-muted">
+              {formatNumber(locale, call.version.score.home)}–
+              {formatNumber(locale, call.version.score.away)}
+            </ScorePair>
+          )}
+          <span className="text-muted">
+            <Said
+              locale={locale}
+              message="groupsPage.comparison.confidence"
+              params={{
+                confidence: formatNumber(locale, call.version.confidence),
+                max: formatNumber(locale, 5),
+              }}
+            />
+          </span>
+          {call.revisions > 1 && (
+            <span className="text-muted" data-testid={`revisions-${call.username}`}>
+              <Said
+                locale={locale}
+                message="groupsPage.comparison.changed"
+                params={{ count: formatNumber(locale, call.revisions - 1) }}
+              />
+            </span>
+          )}
+          <span className="ms-auto text-muted" data-testid={`verdict-${call.username}`}>
+            <MessageText message={verdict(locale, call)} />
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function GroupComparison({
   comparison,
   locale,
@@ -53,7 +104,7 @@ export function GroupComparison({
   locale: string;
   groupName: string;
 }) {
-  const { calls, silent, withheld } = comparison;
+  const { calls, silent, withheld, robot_calls: robots, robots_withheld: held } = comparison;
 
   return (
     <section className="flex flex-col gap-3" data-testid="group-comparison">
@@ -66,51 +117,7 @@ export function GroupComparison({
           <Translated locale={locale} message="groupsPage.comparison.none" />
         </p>
       ) : (
-        <ul className="flex flex-col gap-2">
-          {calls.map((call) => (
-            <li
-              key={call.username}
-              className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm"
-            >
-              <MemberName locale={locale} member={call} link className="underline" />
-              <span>
-                {OUTCOME[call.version.outcome] === undefined ? (
-                  call.version.outcome
-                ) : (
-                  <Translated locale={locale} message={OUTCOME[call.version.outcome]!} />
-                )}
-              </span>
-              {call.version.score !== null && (
-                <ScorePair locale={locale} className="text-muted">
-                  {formatNumber(locale, call.version.score.home)}–
-                  {formatNumber(locale, call.version.score.away)}
-                </ScorePair>
-              )}
-              <span className="text-muted">
-                <Said
-                  locale={locale}
-                  message="groupsPage.comparison.confidence"
-                  params={{
-                    confidence: formatNumber(locale, call.version.confidence),
-                    max: formatNumber(locale, 5),
-                  }}
-                />
-              </span>
-              {call.revisions > 1 && (
-                <span className="text-muted" data-testid={`revisions-${call.username}`}>
-                  <Said
-                    locale={locale}
-                    message="groupsPage.comparison.changed"
-                    params={{ count: formatNumber(locale, call.revisions - 1) }}
-                  />
-                </span>
-              )}
-              <span className="ms-auto text-muted" data-testid={`verdict-${call.username}`}>
-                <MessageText message={verdict(locale, call)} />
-              </span>
-            </li>
-          ))}
-        </ul>
+        <Calls locale={locale} calls={calls} />
       )}
 
       {(silent > 0 || withheld > 0) && (
@@ -123,6 +130,20 @@ export function GroupComparison({
             <Translated locale={locale} message="groupComparison.withheld" count={withheld} />
           )}
         </p>
+      )}
+
+      {(robots.length > 0 || held > 0) && (
+        <section className="flex flex-col gap-2" data-testid="group-comparison-robots">
+          <h3 className="text-sm font-semibold">
+            <Translated locale={locale} message="groupsPage.comparison.robots" />
+          </h3>
+          {robots.length > 0 && <Calls locale={locale} calls={robots} />}
+          {held > 0 && (
+            <p className="text-xs text-muted">
+              <Translated locale={locale} message="groupComparison.robotsHeld" count={held} />
+            </p>
+          )}
+        </section>
       )}
 
       {!comparison.locked && (

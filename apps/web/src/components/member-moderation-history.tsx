@@ -2,8 +2,13 @@
 
 import { MemberWords } from '@/components/member-words';
 import { useActionState } from 'react';
-import { type MemberModerationHistory, type Sanction, isRobotMember } from '@fmip/contracts';
-import { ROBOT_OUTCOME_LABELS } from '@/components/moderation-queue';
+import {
+  type MemberModerationHistory,
+  type Sanction,
+  isCrewMember,
+  isRobotMember,
+} from '@fmip/contracts';
+import { robotOutcomeLabel } from '@/components/moderation-queue';
 import { liftSanctionAction } from '@/lib/moderation-actions';
 import { adminTime } from '@/lib/admin-time';
 import { Button, FormStatus, TextArea } from '@/components/ui';
@@ -72,8 +77,9 @@ export function MemberModerationHistoryView({
     <div className="flex flex-col gap-8">
       {isRobotMember(history.username) && (
         <p className="text-sm" data-testid="moderation-history-robot">
-          Robot of the site, not a member: it is hidden on the agents console, never warned or
-          restricted here.
+          {isCrewMember(history.username)
+            ? 'Robot of the site, not a member: it is stopped on the agents console, never warned or restricted here. What it wrote is taken down below, like anybody’s.'
+            : 'Robot of the site, not a member: it is hidden on the agents console, never warned or restricted here.'}
         </p>
       )}
       <section className="flex flex-col gap-2" data-testid="moderation-history-sanctions">
@@ -117,7 +123,7 @@ export function MemberModerationHistoryView({
               <li key={decision.id}>
                 <span className="font-medium">
                   {isRobotMember(history.username) && decision.outcome === 'content_removed'
-                    ? ROBOT_OUTCOME_LABELS.content_removed
+                    ? robotOutcomeLabel(history.username, 'content_removed')
                     : decision.outcome}
                 </span>
                 <span className="ms-2 text-muted">

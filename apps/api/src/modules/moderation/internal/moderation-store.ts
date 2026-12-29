@@ -545,7 +545,11 @@ interface ItemBefore {
 export class ModerationQueueStore {
   constructor(private readonly pool: Pool) {}
 
-  async queue(limit: number): Promise<{ rows: QueueRow[]; total: number }> {
+  /**
+   * What is open about members, the longest wait first, a robot's reports after
+   * every person's; and how many are open in all, in two numbers (T-2448).
+   */
+  async queue(limit: number): Promise<{ rows: QueueRow[]; total: number; byRobots: number }> {
     const { rows } = await this.pool.query<QueueRow>(
       `SELECT r.id AS report_id,
               reporter.username AS reporter,
@@ -564,14 +568,17 @@ export class ModerationQueueStore {
          JOIN user_account reporter ON reporter.id = r.reporter_id
          JOIN user_account subject ON subject.id = r.subject_id::uuid
         WHERE r.decision_id IS NULL AND r.subject_type = 'member'
-        ORDER BY r.created_at
+        ORDER BY (reporter.kind = 'person') DESC, r.created_at
         LIMIT $1`,
       [limit],
     );
-    const { rows: counted } = await this.pool.query<{ total: string }>(
-      `SELECT count(*) AS total FROM report WHERE decision_id IS NULL`,
+    const { rows: counted } = await this.pool.query<{ people: number; robots: number }>(
+      `SELECT count(*) FILTER (WHERE u.kind = 'person')::int AS people,
+              count(*) FILTER (WHERE u.kind <> 'person')::int AS robots
+         FROM report r JOIN user_account u ON u.id = r.reporter_id
+        WHERE r.decision_id IS NULL`,
     );
-    return { rows, total: Number(counted[0]?.total ?? '0') };
+    return { rows, total: counted[0]?.people ?? 0, byRobots: counted[0]?.robots ?? 0 };
   }
 
   async decisionsAbout(subjectId: string): Promise<DecisionRow[]> {

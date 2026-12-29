@@ -168,7 +168,8 @@ export async function turnFixture(client, options, say = console.log) {
     `SELECT p.id, u.username, v.id AS version_id, v.confidence,
             v.home_goals IS NOT NULL AS score_predicted, last.status, last.void_reason
        FROM user_prediction p
-       JOIN user_account u ON u.id = p.user_id AND u.kind = 'robot'
+       -- Every pick that is no person's (T-2449): one left standing would be settled for the other side.
+       JOIN user_account u ON u.id = p.user_id AND u.kind <> 'person'
        JOIN LATERAL (SELECT * FROM prediction_version
                       WHERE prediction_id = p.id ORDER BY version_number DESC LIMIT 1) v ON true
        LEFT JOIN LATERAL (SELECT status, void_reason FROM settlement

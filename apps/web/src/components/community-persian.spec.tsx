@@ -82,12 +82,54 @@ describe('the community surfaces on /fa', () => {
     expectAllPersian(html);
   });
 
+  it('writes the robots’ calls under their own heading, and says which are held back (T-2450)', () => {
+    const call = (username: string) => ({
+      username,
+      display_name: username,
+      version: { outcome: 'home', score: null, confidence: 4 },
+      revisions: 1,
+      settlement: null,
+    });
+    const draw = (over: object) =>
+      renderToStaticMarkup(
+        <GroupComparison
+          comparison={
+            {
+              fixture_id: 'f',
+              locked: true,
+              silent: 0,
+              withheld: 0,
+              calls: [call('sara')],
+              robot_calls: [],
+              robots_withheld: 0,
+              ...over,
+            } as unknown as GroupPredictionComparison
+          }
+          locale="fa"
+          groupName="یاران"
+        />,
+      );
+    expect(draw({})).not.toContain('group-comparison-robots');
+    const [people, robots] = draw({ robot_calls: [call('agent-crew-rabona')] }).split(
+      'data-testid="group-comparison-robots"',
+    );
+    expect(people).toContain('sara');
+    expect(people).not.toContain('agent-crew-rabona');
+    expect(robots).toContain('پیش‌بینی ربات‌ها');
+    expect(robots).toContain('agent-crew-rabona');
+    const held = draw({ locked: false, robots_withheld: 2 });
+    expect(held).toContain('۲ ربات این بازی را پیش‌بینی کرده‌اند');
+    expectAllPersian(held.replaceAll('sara', ''));
+  });
+
   it('writes a group’s calls with Persian digits and Persian verdicts', () => {
     const comparison = {
       fixture_id: 'f',
       locked: false,
       silent: 0,
       withheld: 0,
+      robot_calls: [],
+      robots_withheld: 0,
       calls: [
         {
           username: 'sara',

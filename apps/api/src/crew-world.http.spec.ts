@@ -16,8 +16,10 @@ import { PostgresStoryLabelStore } from './modules/news/internal/story-label-sto
 import { PostgresPanelSocialStore } from './modules/panel/internal/panel-social-store';
 import { PostgresPredictionStore } from './modules/predictions/internal/prediction-store';
 import { FounderStore } from './modules/founder/internal/founder-store';
+import { ActivityStore } from './modules/activity/internal/activity-store';
 import { hashToken } from './modules/groups/group-invite-links.service';
 import { CLOSED_TO_ROBOTS } from './testing/closed-to-robots';
+import { WatchdogStore } from './modules/watchdog/internal/watchdog-store';
 import { onePool } from './testing/one-pool';
 import { insertCrew } from './testing/robot';
 
@@ -65,8 +67,6 @@ interface Asked {
   url: () => string;
   /** What it says about people: paths, or a function of the answer. */
   people: string[] | ((answer: Answer) => unknown);
-  /** The task that makes it hold, while it does not. */
-  waits?: string;
 }
 
 /** The other routes a member's acts reach, and why the crew's change nothing of people's there. */
@@ -106,65 +106,53 @@ const ASKED: Record<string, Asked> = {
   'GET /groups': {
     url: () => `/groups?q=cw-${RUN}`,
     people: ['groups.*.slug', 'groups.*.member_count'],
-    waits: 'T-2446',
   },
   'GET /groups/:slug': {
     url: () => `/groups/${world.small}`,
     people: ['group.member_count'],
-    waits: 'T-2446',
   },
   'GET /me/groups': {
     url: () => '/me/groups',
     people: ['groups.*.member_count'],
-    waits: 'T-2446',
   },
   'GET /groups/:slug/polls': {
     url: () => `/groups/${world.big}/polls`,
     people: ['polls.*.options.*.votes', 'polls.*.total_votes'],
-    waits: 'T-2446',
   },
   'GET /search': {
     url: () => `/search?q=cw-${RUN}&types=group`,
-    people: [''],
-    waits: 'T-2446',
+    people: ['groups.*.slug', 'groups.*.member_count'],
   },
   'GET /admin/moderation/groups/:slug': {
     url: () => `/admin/moderation/groups/${world.small}`,
     people: ['member_count'],
-    waits: 'T-2446',
   },
   'GET /fixtures/:id/panel': {
     url: () => `/fixtures/${world.match}/panel`,
     people: ['total'],
-    waits: 'T-2447',
   },
   'GET /panels/latest': {
     url: () => `/panels/latest?fixture=${world.match}`,
-    people: (answer) => persons(pick(answer, 'panels.0.posts'), 'author.username').length,
-    waits: 'T-2447',
+    people: ['panels.*.total'],
   },
   'GET /group-invite-links/:token': {
     url: () => `/group-invite-links/${world.token}`,
     people: ['preview.group.member_count'],
-    waits: 'T-2446',
   },
   'GET /admin/analysis-reviews': {
     url: () => '/admin/analysis-reviews',
     // The editors read people's first.
     people: (answer) => pick(answer, 'authors.0'),
-    waits: 'T-2447',
   },
-  'GET /admin/panels': { url: () => '/admin/panels', people: [''], waits: 'T-2447' },
-  'GET /admin/activity': { url: () => '/admin/activity?days=30', people: [''], waits: 'T-2448' },
+  'GET /admin/panels': { url: () => '/admin/panels', people: ['panels.*.posts'] },
+  'GET /admin/activity': { url: () => '/admin/activity?days=30', people: [''] },
   'GET /admin/moderation/queue': {
     url: () => '/admin/moderation/queue',
     people: ['open_total'],
-    waits: 'T-2448',
   },
   'GET /me/friends/predictions': {
     url: () => '/me/friends/predictions',
-    people: [''],
-    waits: 'T-2450',
+    people: ['predictions'],
   },
   'GET /me/friends': {
     url: () => '/me/friends',
@@ -172,17 +160,14 @@ const ASKED: Record<string, Asked> = {
       (answer['friends'] as Answer[])
         .filter((one) => !isCrewMember(String(pick(one, 'member.username'))))
         .map((one) => [pick(one, 'member.username'), one['mutual_friends']]),
-    waits: 'T-2450',
   },
   'GET /groups/:slug/fixtures/:fixtureId/predictions': {
     url: () => `/groups/${world.big}/fixtures/${world.match}/predictions`,
-    people: [''],
-    waits: 'T-2450',
+    people: ['comparison.calls', 'comparison.silent', 'comparison.withheld'],
   },
   'GET /console/members/:id': {
     url: () => `/console/members/${world.ada}`,
     people: [''],
-    waits: 'T-2450',
   },
   // Right already: the reads behind them ask for people.
   'GET /fixtures/:fixtureId/consensus': {
@@ -547,11 +532,17 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew’s
         [one, dan],
       );
     }
-    await client.query(
-      `INSERT INTO group_member (group_id, user_id) SELECT g.id, who.id FROM ${each}, unnest($2::uuid[]) AS g (id)`,
-      [crew, groups],
-    );
-    await vote(crew, 2);
+    // All of them join the smaller group, and one the bigger: with robots in the
+    // number, the smaller would come first in the directory.
+    await client.query(`INSERT INTO group_member (group_id, user_id) SELECT $2, id FROM ${each}`, [
+      crew,
+      groups[1],
+    ]);
+    await client.query('INSERT INTO group_member (group_id, user_id) VALUES ($1, $2)', [
+      groups[0],
+      crew[0],
+    ]);
+    await vote([crew[0]!], 2);
     await analyse(crew, '1 hour');
     const [direct] = await ids(
       `INSERT INTO conversation (kind, pair_low, pair_high)
@@ -568,12 +559,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew’s
     const moved = [...before.keys()].filter(
       (route) => JSON.stringify(before.get(route)) !== JSON.stringify(after.get(route)),
     );
-    // What still moves is named with the task that mends it, and nothing is named that holds.
-    expect(moved.sort()).toEqual(
-      Object.keys(ASKED)
-        .filter((route) => ASKED[route]!.waits !== undefined)
-        .sort(),
-    );
+    expect(moved).toEqual([]);
   }, 300_000);
 
   it('tells people what it has to tell, and no one of the crew', async () => {
@@ -606,6 +592,148 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew’s
         what,
       ).toEqual([]);
     }
+  });
+
+  it('shows how many of the crew are in a group and voted, beside the people', async () => {
+    const app = open.at(-1)!;
+    const ask = async (url: string) => (await app.inject({ method: 'GET', url })).json() as Answer;
+    expect((await ask(`/groups?q=cw-${RUN}`))['groups']).toMatchObject([
+      { slug: world.big, member_count: 3, robot_count: 1 },
+      { slug: world.small, member_count: 2, robot_count: 3 },
+    ]);
+    expect((await ask(`/groups/${world.big}/polls`))['polls']).toMatchObject([
+      {
+        options: [
+          { votes: 2, robot_votes: 0 },
+          { votes: 0, robot_votes: 1 },
+        ],
+        total_votes: 2,
+        total_robot_votes: 1,
+      },
+    ]);
+  });
+
+  it('lets in two of the crew at most among a match’s newest posts, one each', async () => {
+    const app = open.at(-1)!;
+    const ask = async (url: string) => (await app.inject({ method: 'GET', url })).json() as Answer;
+    // The crew wrote last, as much as the people: without the rule the
+    // three newest would be theirs.
+    const latest = await ask(`/panels/latest?fixture=${world.match}`);
+    const authors = pick(latest, 'panels.0.posts.*.author.username') as string[];
+    expect(authors).toHaveLength(3);
+    expect(authors.filter((name) => isCrewMember(name))).toHaveLength(2);
+    expect(new Set(authors).size).toBe(3);
+    expect(pick(latest, 'panels.0')).toMatchObject({ total: 3, robot_total: 3 });
+
+    const page = await ask(`/fixtures/${world.other}/panel`);
+    expect(page).toMatchObject({ total: 1, robot_total: 3 });
+    expect(pick(page, 'posts.0.reactions')).toEqual([{ reaction: 'agree', count: 0, robots: 3 }]);
+  });
+
+  it('keeps a day for good with its people alone, and wakes nobody for a robot’s report', async () => {
+    const day = (offset: number) =>
+      new Date(new Date().setUTCHours(0, 0, 0, 0) + offset * 86_400_000);
+    await client.query('DELETE FROM activity_daily WHERE day >= $1::date', [day(0)]);
+    const pool = onePool(client);
+    await new ActivityStore(pool).rollUp(day(0), day(1));
+    const { rows } = await client.query<{ kept: number; people: number; everybody: number }>(
+      `SELECT (SELECT sign_ins FROM activity_daily WHERE day = $1::date) AS kept,
+              count(*) FILTER (WHERE u.kind = 'person')::int AS people, count(*)::int AS everybody
+         FROM session s JOIN user_account u ON u.id = s.user_id WHERE s.created_at >= $1`,
+      [day(0)],
+    );
+    expect(rows[0]!.kept).toBe(rows[0]!.people);
+    expect(rows[0]!.everybody).toBeGreaterThanOrEqual(rows[0]!.people + crew.length);
+
+    const open = async () => (await new WatchdogStore(pool).moderationQueue(new Date())).open;
+    const all = await open();
+    await client.query('DELETE FROM report WHERE reporter_id = ANY ($1::uuid[])', [crew]);
+    expect(await open()).toBe(all);
+  });
+
+  it('takes down what one of the crew wrote, and neither warns nor restricts it', async () => {
+    const app = open.at(-1)!;
+    const [name] = (
+      await client.query<{ username: string }>('SELECT username FROM user_account WHERE id = $1', [
+        crew[0],
+      ])
+    ).rows;
+    const [post] = await ids('SELECT id FROM panel_post WHERE author_id = $1 LIMIT 1', [crew[0]]);
+    // In a group: a private one is taken down only on a report of it (D-512), whoever wrote it.
+    const [words] = await ids(
+      `INSERT INTO message (conversation_id, author_id, body)
+       SELECT id, $1, 'A word.' FROM conversation WHERE group_id = $2 AND kind = 'group' RETURNING id`,
+      [crew[0], groups[0]],
+    );
+    const decide = async (outcome: string, extra: object = {}) =>
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/admin/moderation/decisions',
+          payload: {
+            subject: name!.username,
+            outcome,
+            reason: 'Read it.',
+            report_ids: [],
+            ...extra,
+          },
+        })
+      ).statusCode;
+    expect(await decide('warned')).toBe(400);
+    expect(await decide('sanctioned', { sanction: { scope: 'contact', days: 3 } })).toBe(400);
+    expect(await decide('content_removed', { item: { kind: 'panel_post', id: post } })).toBe(201);
+    expect(await decide('content_removed', { item: { kind: 'message', id: words } })).toBe(201);
+    const { rows } = await client.query(
+      `SELECT (SELECT removed_at IS NOT NULL FROM panel_post WHERE id = $1) AS post,
+              (SELECT removed_at IS NOT NULL FROM message WHERE id = $2) AS words`,
+      [post, words],
+    );
+    expect(rows).toEqual([{ post: true, words: true }]);
+  });
+
+  it('hears a person who names one of the crew in a room they share', async () => {
+    const { rows } = await client.query<{ username: string; room: string }>(
+      `SELECT u.username, c.id AS room FROM user_account u, conversation c
+        WHERE u.id = $1 AND c.group_id = $2 AND c.kind = 'group'`,
+      [crew[0], groups[0]],
+    );
+    // In the room as anybody is, by having read in it.
+    await client.query(
+      'INSERT INTO conversation_participant (conversation_id, user_id) VALUES ($1, $2)',
+      [rows[0]!.room, crew[0]],
+    );
+    const said = await open.at(-1)!.inject({
+      method: 'POST',
+      url: `/me/conversations/${rows[0]!.room}/messages`,
+      payload: { body: `What do you say, @${rows[0]!.username}?` },
+    });
+    expect(said.statusCode).toBe(201);
+    const { rows: named } = await client.query(
+      'SELECT count(*)::int AS n FROM message_mention WHERE user_id = $1',
+      [crew[0]],
+    );
+    expect(named).toEqual([{ n: 1 }]);
+  });
+
+  it('holds a crew call back in a group until the reader has called the match too', async () => {
+    const url = `/groups/${world.big}/fixtures/${world.match}/predictions`;
+    const comparison = async () =>
+      pick((await open.at(-1)!.inject({ method: 'GET', url })).json(), 'comparison') as Answer;
+    const mine = await comparison();
+    expect(mine).toMatchObject({ locked: false, silent: 0, robots_withheld: 0 });
+    expect(mine['calls']).toHaveLength(3);
+    expect(persons(mine['robot_calls'])).toEqual([]);
+    expect(mine['robot_calls']).toHaveLength(1);
+
+    // Ada's own call away: people's are shown as before, the robot's is not.
+    await client.query('SAVEPOINT uncalled');
+    await client.query('SET LOCAL session_replication_role = replica');
+    await client.query('DELETE FROM user_prediction WHERE user_id = $1 AND fixture_id = $2', [
+      world.ada,
+      world.match,
+    ]);
+    expect(await comparison()).toMatchObject({ silent: 1, robot_calls: [], robots_withheld: 1 });
+    await client.query('ROLLBACK TO SAVEPOINT uncalled');
   });
 
   it('shows one of the crew its own follow, which is not in the number', async () => {

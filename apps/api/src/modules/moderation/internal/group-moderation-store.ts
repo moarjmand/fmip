@@ -1,12 +1,12 @@
 import type { Pool, PoolClient } from 'pg';
+import { GROUP_SIZE_SQL, type GroupSize } from '../../../database/group-size';
 
-export interface ModeratedGroupRow {
+export interface ModeratedGroupRow extends GroupSize {
   id: string;
   slug: string;
   name: string;
   description: string | null;
   visibility: string;
-  member_count: string;
   owner: string | null;
   closed_at: Date | null;
   closed_reason: string | null;
@@ -75,7 +75,7 @@ const AUDIT_ACTION: Record<GroupAction['kind'], string> = {
 };
 
 const GROUP_COLUMNS = `g.id, g.slug, g.name, g.description, g.visibility,
-       (SELECT count(*) FROM group_member m WHERE m.group_id = g.id) AS member_count,
+       ${GROUP_SIZE_SQL},
        (SELECT u.username FROM group_member m JOIN user_account u ON u.id = m.user_id
          WHERE m.group_id = g.id AND m.role = 'owner') AS owner,
        g.closed_at, g.closed_reason, g.closed_decision_id`;
@@ -129,7 +129,7 @@ export class GroupModerationStore {
          JOIN user_account reporter ON reporter.id = r.reporter_id
          JOIN user_group g ON g.id::text = r.subject_id
         WHERE r.decision_id IS NULL AND r.subject_type = 'group'
-        ORDER BY r.created_at
+        ORDER BY (reporter.kind = 'person') DESC, r.created_at
         LIMIT $1`,
       [limit],
     );

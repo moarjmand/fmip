@@ -20,7 +20,6 @@ export interface LinkPreviewRow {
   description: string | null;
   visibility: string;
   group_created_at: Date;
-  member_count: string;
   state: string;
   member: boolean;
 }
@@ -104,7 +103,6 @@ export class InviteLinksStore {
     const { rows } = await this.pool.query<LinkPreviewRow>(
       `SELECT g.id AS group_id, g.slug, g.name, g.description, g.visibility,
               g.created_at AS group_created_at,
-              (SELECT count(*) FROM group_member m WHERE m.group_id = g.id) AS member_count,
               ${STATE} AS state,
               EXISTS (SELECT 1 FROM group_member m
                        WHERE m.group_id = g.id AND m.user_id = $2) AS member
