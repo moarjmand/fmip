@@ -6,6 +6,7 @@ import type {
   ConsoleCrewPersona,
   ConsoleCrewResponse,
   ConsoleCrewTrouble,
+  ConsoleSnapshotResponse,
 } from '@fmip/contracts';
 import {
   CONSOLE_CREW_ALL,
@@ -40,6 +41,7 @@ import {
   troubleWords,
 } from './crew-words';
 import { RemovalOffered, RemovalUnderWay } from './crew-removal-page';
+import { CrewVoice } from './crew-voice';
 import { LINK } from './form-styles';
 import { Own } from './own';
 import { Figure, ReadOnly, SHOWN, STOPPED, WORKS, minutesBetween } from './robots-page';
@@ -60,7 +62,14 @@ const newestOf = (times: readonly (string | null)[]): string | null =>
     null,
   );
 
-export function CrewOverview({ data }: { data: ConsoleCrewResponse }) {
+export function CrewOverview({
+  data,
+  snapshot = null,
+}: {
+  data: ConsoleCrewResponse;
+  /** What the agents wrote; null when it could not be read. */
+  snapshot?: ConsoleSnapshotResponse['snapshot'];
+}) {
   const t = useT();
   const { members, today, made_at: made } = data;
   if (members.length === 0)
@@ -121,6 +130,7 @@ export function CrewOverview({ data }: { data: ConsoleCrewResponse }) {
       </dl>
       {/* What broke today is what this page was opened for: it comes first then. */}
       {today.failed > 0 && <Troubles troubles={data.troubles} />}
+      <CrewVoice snapshot={snapshot} />
       <div className="grid gap-3 lg:grid-cols-2">
         <Today today={today} />
         <Model words={data.words} />

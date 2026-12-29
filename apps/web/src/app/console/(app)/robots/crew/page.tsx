@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { consoleCrew } from '@/lib/console-api';
+import { consoleCrew, consoleSnapshot } from '@/lib/console-api';
 import { consoleT } from '@/lib/console-t-server';
 import { CrewOverview, CrewUnread } from '../../../crew-page';
 import { CREW_TITLE } from '../../../crew-words';
@@ -14,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /** The crew (T-2465, D-658): the twenty robots that use the site as members do. */
 export default async function ConsoleCrewPage() {
   const t = await consoleT();
-  const result = await consoleCrew();
+  const [result, snapshot] = await Promise.all([consoleCrew(), consoleSnapshot()]);
   return (
     <>
       <PageTitle
@@ -26,7 +26,11 @@ export default async function ConsoleCrewPage() {
         {t(ROBOTS_TITLE)}
       </PageTitle>
       <RobotsTabs current="crew" />
-      {result.ok ? <CrewOverview data={result.data} /> : <CrewUnread />}
+      {result.ok ? (
+        <CrewOverview data={result.data} snapshot={snapshot.ok ? snapshot.data.snapshot : null} />
+      ) : (
+        <CrewUnread />
+      )}
     </>
   );
 }

@@ -15,6 +15,7 @@ import marketingManager from './portraits/marketing-manager.svg';
 import seoSearch from './portraits/seo-search.svg';
 import socialMedia from './portraits/social-media.svg';
 import growthAnalyst from './portraits/growth-analyst.svg';
+import crewWatch from './portraits/crew-watch.svg';
 import { useT } from '#console-t';
 import type { Words } from '@/lib/console-lang';
 
@@ -134,6 +135,13 @@ const PORTRAITS: Record<string, { image: StaticImageData; alt: Words }> = {
     alt: {
       fa: 'مردی با موی بلندِ تخت و گوشواره که گلدان نهال در دست دارد.',
       en: 'A man with a flat-top haircut and an earring holding a potted seedling.',
+    },
+  },
+  'crew-watch': {
+    image: crewWatch,
+    alt: {
+      fa: 'زنی با دو گیس بافته و تل نارنجی که ربات کوچکی را کنارش گرفته است.',
+      en: 'A woman with two braids and an orange headband holding a small robot beside her.',
     },
   },
 };

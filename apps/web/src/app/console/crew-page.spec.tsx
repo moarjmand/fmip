@@ -72,6 +72,7 @@ vi.mock('@/lib/console-api', () => {
     consoleCrewMember: (name: string) => answer(`crew/members/${name}`),
     consoleCrewActs: (query: string) => answer(`crew/acts?${query}`),
     consoleCrewContacts: () => answer('crew/contacts'),
+    consoleSnapshot: () => answer('snapshot'),
   };
 });
 
