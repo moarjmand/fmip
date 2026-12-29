@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3560), grouped by folder, with one line on
+Every file in the repository (3561), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
