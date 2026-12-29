@@ -12,12 +12,20 @@ import type {
 import { zoneOfPlace, zonesOfTable } from '@fmip/contracts';
 import { EntityImage } from '@/components/entity-image';
 import { FormSquares } from '@/components/form-squares';
-import { LtrNumeric } from '@/components/score';
+import { LtrNumeric, nameIsolate } from '@/components/score';
 import { Translated } from '@/components/translated';
 import { cx } from '@/components/ui/cx';
-import { formatNumber } from '@/i18n/format';
+import { formatDateTime, formatNumber } from '@/i18n/format';
 import type { MessageKey } from '@/i18n/messages';
-import { listText, say, stageName, ZONE_KEY, ZONE_MARK, zoneBand } from '@/lib/competition';
+import {
+  type TableNext,
+  listText,
+  say,
+  stageName,
+  ZONE_KEY,
+  ZONE_MARK,
+  zoneBand,
+} from '@/lib/competition';
 import { NAME_WRAP, longestWord } from '@/lib/word-fit';
 
 /**
@@ -236,6 +244,7 @@ export function StandingsTable({
   flush = false,
   phoneBrief = false,
   eagerRows = EAGER_ROWS,
+  next,
 }: {
   rows: TableRow[];
   locale: string;
@@ -255,6 +264,8 @@ export function StandingsTable({
   phoneBrief?: boolean;
   /** How many rows' crests load eagerly; a second group or conference table takes none. */
   eagerRows?: number;
+  /** Each club's next match and the reader's clock (T-2096); without it there is no such column. */
+  next?: { of: ReadonlyMap<string, TableNext>; timeZone: string };
 }) {
   const columns = summary
     ? TABLE_COLUMNS.filter((c) => SUMMARY_LABELS.includes(c.label))
@@ -266,7 +277,7 @@ export function StandingsTable({
   const start = flush ? EDGE.start : 'sm:ps-2';
   const pointsEnd = flush && summary ? EDGE.pointsEndSummary : '';
   const formEnd = flush ? EDGE.formEnd : '';
-  const span = columns.length + 4;
+  const span = columns.length + (next === undefined ? 4 : 5);
   const phase = leaguePhase(zones, rows);
   return (
     <div className="flex flex-col gap-2">
@@ -314,6 +325,16 @@ export function StandingsTable({
               <th scope="col" className={cx(formCell, TH, formEnd, 'text-start')}>
                 <Translated locale={locale} message="competitionPage.col.form" />
               </th>
+              {next !== undefined && (
+                <th scope="col" className={cx(NEXT, TH, formEnd, 'text-center')}>
+                  <abbr
+                    title={say(locale, 'competitionPage.col.nextTitle')}
+                    className="no-underline"
+                  >
+                    {say(locale, 'competitionPage.col.next')}
+                  </abbr>
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -373,6 +394,15 @@ export function StandingsTable({
                     >
                       <FormSquares locale={locale} form={row.form} />
                     </td>
+                    {next !== undefined && (
+                      <td className={cx(NEXT, HAIRLINE, 'px-1.5 py-0 text-center', formEnd)}>
+                        <NextCell
+                          locale={locale}
+                          timeZone={next.timeZone}
+                          match={next.of.get(row.team.id)}
+                        />
+                      </td>
+                    )}
                   </tr>
                   {divider !== null && <ZoneDividerRow locale={locale} span={span} {...divider} />}
                 </Fragment>
@@ -399,6 +429,58 @@ export function StandingsTable({
         </p>
       )}
     </div>
+  );
+}
+
+/**
+ * The next match is drawn where the table's own box has room for it, never on a
+ * phone: there the points and the form already fill the width (T-2096).
+ */
+const NEXT = 'hidden @2xl:table-cell';
+
+/** The next opponent's crest, a link to the match that says who, where and when (T-2096). */
+function NextCell({
+  locale,
+  timeZone,
+  match,
+}: {
+  locale: string;
+  timeZone: string;
+  match: TableNext | undefined;
+}) {
+  if (match === undefined)
+    return (
+      <span className="text-muted" data-testid="table-next-none">
+        <span aria-hidden="true">—</span>
+        <span className="sr-only">
+          <Translated locale={locale} message="competitionPage.next.none" />
+        </span>
+      </span>
+    );
+  const words = say(
+    locale,
+    match.home ? 'competitionPage.next.home' : 'competitionPage.next.away',
+    {
+      team: nameIsolate(match.opponent.name),
+      when: formatDateTime(locale, match.kickoff_at, timeZone),
+    },
+  );
+  return (
+    <Link
+      href={`/${locale}/match/${match.fixture_id}`}
+      title={words}
+      aria-label={words}
+      className="inline-flex size-touch items-center justify-center focus-visible:outline-2 focus-visible:-outline-offset-2 sm:size-8"
+      data-testid="table-next"
+    >
+      <EntityImage
+        media={match.opponent.crest}
+        kind="crest"
+        name={match.opponent.name}
+        size={20}
+        aboveFold={false}
+      />
+    </Link>
   );
 }
 
@@ -724,10 +806,12 @@ export function ConferenceTables({
   conferences,
   locale,
   zones,
+  next,
 }: {
   conferences: ConferenceTable[];
   locale: string;
   zones: LeagueZones | null;
+  next?: { of: ReadonlyMap<string, TableNext>; timeZone: string };
 }) {
   return (
     <div className="@container" data-testid="conference-grid">
@@ -759,6 +843,7 @@ export function ConferenceTables({
                     conference={c.name}
                     caption={name}
                     eagerRows={ci === 0 ? EAGER_ROWS : 0}
+                    next={next}
                   />
                   <TableZoneKey locale={locale} zones={zones} conference={c.name} />
                 </>

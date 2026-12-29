@@ -24,7 +24,7 @@ import { Notice } from '@/components/ui';
 import { cx } from '@/components/ui/cx';
 import { formatDate, formatGregorianMonth, formatNumber } from '@/i18n/format';
 import { type MessageKey, message } from '@/i18n/messages';
-import { STATUS_KEY, pageLocale, say } from '@/lib/competition';
+import { STATUS_KEY, liveForTable, nextMatches, pageLocale, say } from '@/lib/competition';
 import {
   type CatchUpMatch,
   type LeagueModel,
@@ -221,6 +221,7 @@ export function TableCard({
   page,
   locale,
   timeZone,
+  now,
   overall = false,
   fullTableHref,
   part,
@@ -228,6 +229,7 @@ export function TableCard({
   page: CompetitionPage;
   locale: string;
   timeZone: string;
+  now: number;
   overall?: boolean;
   /** On the overview: where every column is, since a phone shows the ranking ones here (T-2272). */
   fullTableHref?: string;
@@ -246,6 +248,7 @@ export function TableCard({
         ? 'competitionPage.overallTable'
         : 'competitionPage.table';
   const name = page.competition.localised_name ?? page.competition.name;
+  const live = liveForTable(page);
   return (
     <CoveredCard
       testId="table"
@@ -257,6 +260,11 @@ export function TableCard({
       footer={
         rows.length > 0 ? (
           <>
+            {live > 0 && (
+              <p className="text-fg" data-testid="table-live">
+                <Translated locale={locale} message="competitionPage.tableLive" count={live} />
+              </p>
+            )}
             {zones !== null && <ZoneLegend locale={locale} zones={zones} />}
             {part !== undefined && (
               <p data-testid="part-table-note">
@@ -287,6 +295,7 @@ export function TableCard({
           zones={zones}
           flush
           phoneBrief={phoneBrief}
+          next={part === undefined ? { of: nextMatches(page.fixtures, now), timeZone } : undefined}
           caption={
             part === undefined
               ? say(locale, 'competitionPage.tableCaption', { name })
@@ -324,12 +333,14 @@ export function SwitchedTable({
   page,
   locale,
   timeZone,
+  now,
   counts,
   table,
 }: {
   page: CompetitionPage;
   locale: string;
   timeZone: string;
+  now: number;
   counts: TableCount;
   /** The part table as the API answered it; null when it did not, and for the whole table. */
   table: CompetitionPage['table'] | null;
@@ -357,7 +368,7 @@ export function SwitchedTable({
         ))}
       </nav>
       {counts === 'all' ? (
-        <TableCard page={page} locale={locale} timeZone={timeZone} />
+        <TableCard page={page} locale={locale} timeZone={timeZone} now={now} />
       ) : table === null ? (
         <Card testId="table" title={say(locale, PART_TABLE[counts].title)}>
           <Notice tone="danger" data-testid="part-table-unreachable">
@@ -365,7 +376,13 @@ export function SwitchedTable({
           </Notice>
         </Card>
       ) : (
-        <TableCard page={page} locale={locale} timeZone={timeZone} part={{ counts, table }} />
+        <TableCard
+          page={page}
+          locale={locale}
+          timeZone={timeZone}
+          now={now}
+          part={{ counts, table }}
+        />
       )}
     </div>
   );

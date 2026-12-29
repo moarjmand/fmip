@@ -1,4 +1,5 @@
 import type {
+  CompetitionPage,
   CoverageState,
   FixtureStatus,
   FormResult,
@@ -301,4 +302,52 @@ export function zonesAbsentLine(locale: string, zones: LeagueZones): string | nu
   if (zones.state === 'listed') return null;
   if (zones.reason === 'not_a_league') return null;
   return say(locale, 'competitionPage.zones.absent');
+}
+
+/** A club's next match in the competition, as the table's last column shows it (T-2096). */
+export interface TableNext {
+  fixture_id: string;
+  kickoff_at: string;
+  /** Whether the club of the row is the home side. */
+  home: boolean;
+  opponent: SeasonFixture['home'];
+}
+
+/**
+ * The next match of every club among the season's matches still to come
+ * (T-2096), by team id: the soonest one with a kick-off ahead of `now`. A
+ * postponed, suspended or cancelled match has no time to stand on and is no
+ * club's next; one in play is not still to come.
+ */
+export function nextMatches(
+  fixtures: readonly SeasonFixture[],
+  now: number,
+): ReadonlyMap<string, TableNext> {
+  const next = new Map<string, TableNext>();
+  for (const f of fixtures) {
+    if (f.status !== 'scheduled' || Date.parse(f.kickoff_at) <= now) continue;
+    for (const [own, opponent, home] of [
+      [f.home, f.away, true],
+      [f.away, f.home, false],
+    ] as const) {
+      const held = next.get(own.id);
+      if (held === undefined || f.kickoff_at < held.kickoff_at)
+        next.set(own.id, { fixture_id: f.id, kickoff_at: f.kickoff_at, home, opponent });
+    }
+  }
+  return next;
+}
+
+/**
+ * How many matches the table will count once they finish are in play now
+ * (T-2091): the league stage's, or every one of a season whose matches name no
+ * stage. A cup's knockout tie never reaches its league-phase table, so it is
+ * not among them; nor is a qualifying match.
+ */
+export function liveForTable(page: Pick<CompetitionPage, 'fixtures' | 'season'>): number {
+  const league = new Set(page.season.stages.filter((s) => s.kind === 'league').map((s) => s.id));
+  return page.fixtures.filter(
+    (f) =>
+      f.status === 'live' && f.qualifying !== true && (f.stage === null || league.has(f.stage.id)),
+  ).length;
 }

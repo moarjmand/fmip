@@ -12773,6 +12773,39 @@
     "text": "",
     "status": "untranslated"
   },
+  "competitionPage.col.next": {
+    "source": "Next",
+    "text": "",
+    "status": "untranslated"
+  },
+  "competitionPage.col.nextTitle": {
+    "source": "Next match in this competition",
+    "text": "",
+    "status": "untranslated"
+  },
+  "competitionPage.next.home": {
+    "source": "Home to {team}, {when}",
+    "text": "",
+    "status": "untranslated"
+  },
+  "competitionPage.next.away": {
+    "source": "Away at {team}, {when}",
+    "text": "",
+    "status": "untranslated"
+  },
+  "competitionPage.next.none": {
+    "source": "No coming match in our records",
+    "text": "",
+    "status": "untranslated"
+  },
+  "competitionPage.tableLive": {
+    "source": {
+      "one": "This table counts finished matches only; {count} match of it is live now.",
+      "other": "This table counts finished matches only; {count} matches of it are live now."
+    },
+    "forms": {},
+    "status": "untranslated"
+  },
   "competitionPage.form.won": {
     "source": "W",
     "text": "",
