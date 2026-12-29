@@ -191,6 +191,45 @@ CREATE TRIGGER user_account_id_fixed
   BEFORE UPDATE ON user_account FOR EACH ROW
   WHEN (NEW.id IS DISTINCT FROM OLD.id) EXECUTE FUNCTION refuse_another_owner();
 
+-- Nor does a new row take the id of one that others still hang on: deleted and
+-- made again in one statement, it would have the old one's rows for its own
+-- before the keys are asked.
+CREATE FUNCTION refuse_taken_id() RETURNS trigger
+  LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  taken boolean;
+BEGIN
+  CASE TG_TABLE_NAME
+    WHEN 'user_account' THEN
+      taken := EXISTS (SELECT 1 FROM public.message WHERE author_id = NEW.id)
+            OR EXISTS (SELECT 1 FROM public.panel_post WHERE author_id = NEW.id)
+            OR EXISTS (SELECT 1 FROM public.user_prediction WHERE user_id = NEW.id);
+    WHEN 'user_prediction' THEN
+      taken := EXISTS (SELECT 1 FROM public.prediction_version WHERE prediction_id = NEW.id)
+            OR EXISTS (SELECT 1 FROM public.settlement WHERE prediction_id = NEW.id);
+    WHEN 'community_analysis' THEN
+      taken := EXISTS (SELECT 1 FROM public.community_analysis_submission WHERE analysis_id = NEW.id)
+            OR EXISTS (SELECT 1 FROM public.community_analysis_version WHERE analysis_id = NEW.id);
+    WHEN 'report' THEN
+      taken := EXISTS (SELECT 1 FROM public.moderation_suggestion WHERE report_id = NEW.id);
+  END CASE;
+  IF taken THEN
+    RAISE EXCEPTION 'a new row of % does not take an id that others hang on', TG_TABLE_NAME
+      USING ERRCODE = 'restrict_violation';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER user_account_id_free
+  BEFORE INSERT ON user_account FOR EACH ROW WHEN (NEW.kind = 'crew') EXECUTE FUNCTION refuse_taken_id();
+CREATE TRIGGER user_prediction_id_free
+  BEFORE INSERT ON user_prediction FOR EACH ROW EXECUTE FUNCTION refuse_taken_id();
+CREATE TRIGGER community_analysis_id_free
+  BEFORE INSERT ON community_analysis FOR EACH ROW EXECUTE FUNCTION refuse_taken_id();
+CREATE TRIGGER report_id_free
+  BEFORE INSERT ON report FOR EACH ROW EXECUTE FUNCTION refuse_taken_id();
+
 -- As they stand since 1765901903300, with the door in the branch that refuses.
 CREATE OR REPLACE FUNCTION refuse_message_rewrite() RETURNS trigger
 LANGUAGE plpgsql AS $$
@@ -415,6 +454,11 @@ CREATE OR REPLACE TRIGGER community_analysis_review_immutable
 CREATE OR REPLACE TRIGGER moderation_suggestion_immutable
   BEFORE UPDATE OR DELETE ON moderation_suggestion FOR EACH ROW EXECUTE FUNCTION refuse_change();
 
+DROP TRIGGER report_id_free ON report;
+DROP TRIGGER community_analysis_id_free ON community_analysis;
+DROP TRIGGER user_prediction_id_free ON user_prediction;
+DROP TRIGGER user_account_id_free ON user_account;
+DROP FUNCTION refuse_taken_id();
 DROP TRIGGER user_account_id_fixed ON user_account;
 DROP TRIGGER report_reporter_fixed ON report;
 DROP TRIGGER community_analysis_author_fixed ON community_analysis;
