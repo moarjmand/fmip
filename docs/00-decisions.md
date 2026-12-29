@@ -1687,6 +1687,23 @@ Accepted · 2026-12-28 · T-2364 · Carries out D-610 point 1
 
 **Rejected.** *Only the twelve names*: "Agent Forms" would pass, and a thirteenth robot would find its name taken. *Refusing the word anywhere in a name*: it takes "Real estate agent" from people and stops no confusion. *A rule in the database*: it cannot read look-alike letters without a table of them, and no other way in writes these two fields.
 
+## D-647 — The founder's call and the members' picks are read at ninety minutes too, and say so
+
+Accepted · 2026-12-28 · T-2415 · Carries out what D-317 and D-479 left; the settlement rules and rule 6 stand
+
+**Context.** D-317 says that all three products are set against the ninety minutes, and members' picks are settled by them. D-479 made the model's card say so and left the other two. They were still handed the score after extra time when the ninety minutes' is not stored, and named no minute when it is: under a score band reading 1–0 after extra time, the founder's draw "matched the result".
+
+**Decision.**
+1. The founder's analysis and the community's panel take the score the model's card takes (`modelResult`): after ninety minutes, or none. Neither takes the score after extra time.
+2. When the match went past ninety minutes each says so in its own words, with that score. When the score after ninety is not supplied, each says that, and shows no verdict and no share (rule 3).
+3. "How the forecast was reached" names the ninety minutes in its evaluation line as well.
+
+**Rejected.** *Reading the founder's call as who goes through*: it has a draw among its answers, and a tie has none. *One sentence over the three*: each product speaks for itself (rule 6).
+
+**Consequences.** Six catalogue keys, English and Persian; the other languages show the English, marked untranslated. Nothing stored changes, and no rating.
+
+---
+
 ## D-648 — A headline that names nothing, and the darts, stay out of the news lists
 
 Accepted · 2026-12-29 · T-2416 · Beside D-561 and D-641 (headlines cut at a hyphen) and T-2273 (cricket)
@@ -1742,6 +1759,21 @@ Accepted · 2026-12-29 · T-2390 · Builds on D-610 points 2, 8 and 10 · Leaves
 
 ---
 
+## D-651 — A league's home, away and last-five tables are switches on the Table tab, and mark no places
+
+Accepted · 2026-12-29 · T-2420, T-2421 · The third wave of the design review of 2026-12-26 · Beside D-171, D-319 and D-377
+
+**Context.** A reader before a match asks how the one side does at home and the other away. The team page has its own figures for that; the league's page had only the whole table. We hold every finished league match, so the three tables need no new data.
+
+**Decision.**
+1. The Table tab of a league with one table has four links over it: all matches, home, away, last five. Each is an address (`?tab=table&table=home`), so it works without a script and can be shared.
+2. The part tables are counted by the same code and the same ranking as the whole one, from fewer matches. A home match is the listed home side's, wherever it was played.
+3. They mark no qualification or relegation places, and say that they do not decide the league's places. (Not that the whole table does: a points deduction or a split of the league can.) On a phone they show played, goal difference, points and form, so the points are in sight without a swipe in Persian too; the whole table keeps every column (D-377).
+4. A part table that cannot be read says so. The whole table is never shown under its name (rule 3).
+5. A league of conferences or groups, and a cup's league phase, keep the page they have.
+
+**Rejected.** *Home and away columns in the one table*: ten columns already slide on a phone. *Counting in the browser*: the page holds only the results it shows.
+
 ## D-653 — A member puts the leagues they follow in their own order, and the matches page keeps it
 
 Accepted · 2026-12-29 · T-2423, T-2424 · The third wave of the design review of 2026-12-26 · Beside D-207
@@ -1775,3 +1807,43 @@ Accepted · 2026-12-29 · T-2423, T-2424 · The third wave of the design review 
 **Rejected.** *Our own Elo*: better from the first round and no better after it to a reader's eye, but it is the model's rating under another name, and two leagues' ratings are not on one scale. *The fitted strengths*: a forecast in disguise that would need its own immutable record. *Forecasting five weeks ahead*: not measured; D-655's first gate measures it. *The opponent's home or away table alone*: half the matches, and the weakest of the three grades. *Last season's table before five matches*: promoted clubs are not in it.
 
 **Consequences.** One read of the results the page already reads serves the table and the levels (`StandingsService.tableWithLevels`); one small query by id says which matches to come are the table's (`matchesOfTable`). `apps/api/src/modules/standings/internal/opponent-level.ts` and `StandingsService`; `catalog` attaches the level to the club page's coming matches (no new edge between modules); `packages/contracts/src/catalog.ts`; `apps/web/src/components/club-overview.tsx`. No migration, no job, no request.
+
+---
+
+## D-655 — The chances of the title and of relegation are measured in the lab against a mark set beforehand, and nothing is built or shown until they pass
+
+**Status:** Accepted for the measurement · 2026-12-29 (the maintainer's general approval of 2026-12-28; the mark was set before any run) · **Tasks:** T-2428, T-2429 (and T-2430, T-2431 for points deducted) · The third wave of the design review of 2026-12-26 · Follows D-016, D-038, D-139, D-171, D-303 · Touches rules 3, 5 and 6
+
+**Context.** A league's page could say how likely each club is to win or go down. It is asked of the model, which forecasts single matches seven days ahead and has never been measured further. Of 49 competitions 26 are leagues; in 11 of them today the fixture list is whole, one table decides, and the model forecasts better than a guess. Points deducted and all but one league's tie-breaks are not stored. The leader at half-way ended first in 68% of 92 past seasons, so a plain count is already hard to beat.
+
+**Decision.**
+1. A simulation of the rest of a season is written in `apps/model` for the lab alone: the day's fit, a drift of strengths learned from 2021/22 and 2022/23, 10,000 runs from a stated seed, the league's own tie-breaks and deductions from a committed list with sources.
+2. It is judged once, at a quarter, half and three quarters of each season, on 2023/24 to 2025/26 and on 2011/12 to 2019/20 of nine leagues, whose files are read for the run and stored nowhere (rows added to the lab store would move its own Elo), against (a) how past seasons ended from the same place and gap and (b) the same simulation with strengths from the table alone.
+3. It passes when all hold: matches over eight weeks ahead beat the league's own shares by D-139's interval; the log loss is below (a) with the paired interval over league-seasons wholly below zero, and not above (b); the calibration slope's interval contains 1, with at least nine in ten of the 95% claims and at most one in ten of the 5% claims coming true; worse than (a) in at most a third of the leagues with five seasons. Title and relegation pass or fail apart.
+4. Failing the first gate ends the work. A second look needs new seasons and is named a second look.
+5. Passing allows a further decision, not a page: stored versions that are never changed, with their inputs, strengths and seed; four weeks in secret; then a league at a time, from a season's start. Cups, leagues that split, play-off titles, leagues with an incomplete list, and leagues where the model is no better than a guess stay out until each has its own rule and its own measurement.
+6. If it is ever shown, it is the statistical model's, with its version and time. "Certain" and "impossible" come from arithmetic only.
+
+**Rejected.** *Building the tables and the nightly job now*: a store and a job for a product that may fail its first gate, and one season's 11 champions judge nothing. *Judging on this season live*: the same. *Stored match forecasts as the source*: seven days. *A mark chosen after a first run.* *The provider's own predictions or bookmakers' prices for the title*: not ours to show as the model's (rules 2 and 6).
+
+**Consequences.** `apps/model/fmip_model/season/`, `apps/model/fmip_model/backtest/season.py`, a report under `apps/model/reports/`, `docs/15-model.md`. The run writes to `fmip_lab` and the operator's report folder, never to `fmip`.
+
+---
+
+**Verdict (2026-12-29, T-2429; one run, `apps/model/reports/season-outlook/`).** 117 league seasons were judged (112 for relegation), with a drift of 0.06 a week.
+
+| Mark | Title | Relegation |
+|---|---|---|
+| 1. Matches over eight weeks ahead | met: 0.073 below the league's own shares (21,164 matches) | the same |
+| 2. Better than past seasons / than the table alone | met: −0.185 (−0.285 to −0.086) / −0.099 | met: −0.011 (−0.019 to −0.003) / −0.024 |
+| 3. Honest | **not met**: slope 1.173 (1.002 to 1.433) | met: 0.896 (0.793 to 1.031); 111 of 117 sure ones, 30 of 3,991 unlikely ones |
+| 4. Broad | met: worse in 1 of 9 leagues | met: worse in 2 of 8 |
+| | **Not passed** | **Passed** |
+
+- *The title does not go further.* Its chances were too cautious: what they called likely came true more often than they said. It missed by a hair, and the mark is not moved for that: point 4 holds, and a second look waits for seasons this run has not seen (2026/27 on).
+- *Relegation may go to a further decision*, as point 5 says, and to no page. The gain over past seasons is small (about a twentieth of the loss). On the 71 seasons before 2020/21 alone its interval reaches zero (−0.018 to 0.001), and in Portugal and Turkey past seasons did better. Whoever decides should weigh a store, a nightly job and four weeks in secret against that.
+- *Changed before the run, none of it on a judged season:* the older files are read for the run and stored nowhere; twelve deductions, clubs of awarded matches paired by hand and the marks' whole-number comparisons came from the review of the code. Five of the 148 listed seasons were left out, with their reasons in the report.
+
+---
+
+---

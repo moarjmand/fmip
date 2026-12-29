@@ -2,12 +2,14 @@ import type {
   AccuracyMetrics,
   AccuracyPoint,
   CompetitionPage,
+  CompetitionTable,
   CoverageState,
   PublicModelAccuracyResponse,
   SeasonFixture,
   SeasonSummary,
+  TableCount,
 } from '@fmip/contracts';
-import { ACCURACY_MINIMUM_MATCHES } from '@fmip/contracts';
+import { ACCURACY_MINIMUM_MATCHES, TABLE_COUNTS } from '@fmip/contracts';
 import { formatNumber, intlLocale } from '@/i18n/format';
 import { competitionQuery, stageNames } from '@/lib/competition';
 import { roundBesideStage } from '@/lib/stage-label';
@@ -915,6 +917,55 @@ export function matchesHref(
   const base = tabHref(locale, competitionId, season, 'matches');
   const tail = round === null ? `view=${view}` : `view=${view}&round=${round}`;
   return `${base}${base.includes('?') ? '&' : '?'}${tail}`;
+}
+
+/** `?table=` on the Table tab (T-2421): home, away or the last five; anything else is the whole table. */
+export function readTableParam(params: SearchParams): TableCount {
+  const raw = Array.isArray(params.table) ? params.table[0] : params.table;
+  return TABLE_COUNTS.find((counts) => counts === raw) ?? 'all';
+}
+
+/** One of the Table tab's tables, keeping the season; the whole table needs no `table`. */
+export function tableHref(
+  locale: string,
+  competitionId: string,
+  season: Pick<SeasonSummary, 'id' | 'is_current'>,
+  counts: TableCount,
+): string {
+  const base = tabHref(locale, competitionId, season, 'table');
+  return counts === 'all' ? base : `${base}&table=${counts}`;
+}
+
+/**
+ * Whether the season has part tables to switch to: a league with one table and
+ * a result in it. A league of groups or conferences has several tables, and a
+ * cup's league phase is eight matches with bands of their own.
+ */
+export function hasPartTables(
+  page: Pick<CompetitionPage, 'table' | 'group_tables' | 'conference_tables'> & {
+    competition: Pick<CompetitionPage['competition'], 'kind'>;
+  },
+): boolean {
+  return (
+    page.competition.kind === 'league' &&
+    page.group_tables === null &&
+    page.conference_tables === null &&
+    (page.table.data ?? []).some((row) => row.played > 0)
+  );
+}
+
+/**
+ * The part table that was asked for, of the season on the page, or null. An API
+ * that does not know `counts` answers with the whole table, which is never
+ * shown under a part table's name (rule 3).
+ */
+export function partTableOf(
+  answer: CompetitionTable | null,
+  counts: TableCount,
+  seasonId: string,
+): CompetitionTable['table'] | null {
+  if (answer === null || answer.counts !== counts || answer.season.id !== seasonId) return null;
+  return answer.table;
 }
 
 /** A knockout round's chip on the Table tab (T-1763): `?tab=table&stage=<key>#bracket`, keeping the season. */

@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3491), grouped by folder, with one line on
+Every file in the repository (3502), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -174,12 +174,13 @@ machine, `docs/18-handover.md`.
 - [`apps/model`](#appsmodel) — 3
 - [`apps/model/contract`](#appsmodelcontract) — 3
 - [`apps/model/fmip_model`](#appsmodelfmip-model) — 1
-- [`apps/model/fmip_model/backtest`](#appsmodelfmip-modelbacktest) — 15
+- [`apps/model/fmip_model/backtest`](#appsmodelfmip-modelbacktest) — 18
 - [`apps/model/fmip_model/inputs`](#appsmodelfmip-modelinputs) — 19
 - [`apps/model/fmip_model/model`](#appsmodelfmip-modelmodel) — 9
 - [`apps/model/fmip_model/model/candidates`](#appsmodelfmip-modelmodelcandidates) — 2
 - [`apps/model/fmip_model/model/published`](#appsmodelfmip-modelmodelpublished) — 1
 - [`apps/model/fmip_model/model/retired`](#appsmodelfmip-modelmodelretired) — 2
+- [`apps/model/fmip_model/season`](#appsmodelfmip-modelseason) — 3
 - [`apps/model/fmip_model/service`](#appsmodelfmip-modelservice) — 6
 - [`apps/model/fmip_model/training`](#appsmodelfmip-modeltraining) — 12
 - [`apps/model/reports`](#appsmodelreports) — 1
@@ -189,8 +190,9 @@ machine, `docs/18-handover.md`.
 - [`apps/model/reports/dixon-coles-elo-0.6.0`](#appsmodelreportsdixon-coles-elo-060) — 4
 - [`apps/model/reports/dixon-coles-elo-0.7.0`](#appsmodelreportsdixon-coles-elo-070) — 3
 - [`apps/model/reports/dixon-coles-elo-0.9.0`](#appsmodelreportsdixon-coles-elo-090) — 3
+- [`apps/model/reports/season-outlook`](#appsmodelreportsseason-outlook) — 2
 - [`apps/model/scripts`](#appsmodelscripts) — 1
-- [`apps/model/tests`](#appsmodeltests) — 41
+- [`apps/model/tests`](#appsmodeltests) — 44
 - [`apps/model/tests/fixtures`](#appsmodeltestsfixtures) — 1
 - [`apps/renderer`](#appsrenderer) — 5
 - [`apps/renderer/src`](#appsrenderersrc) — 5
@@ -2560,6 +2562,9 @@ machine, `docs/18-handover.md`.
 | `recalibration.py` | D-450's fitter (T-1876): the temperature and draw term, fitted once on the live record. python -m fmip_model.backtest.recalibration --export window.csv reads the development window exported read-only from production by… |
 | `recalibration_export.sql` | D-450 (T-1876): the development window of the recalibration, exported read-only from production. |
 | `report.py` | Rendering a backtest as the report the decision gate reads. |
+| `season.py` | Are the chances of the title and of relegation worth showing? |
+| `season_tables.json` | JSON data or settings. |
+| `season_tables.py` | The official final tables of past league seasons, for judging a season's outlook (T-2429, D-655). |
 | `tune.py` | Tune the constants D-029 left to the backtest, per division, out of sample (T-532). python -m fmip_model.backtest.tune --divisions E0 SP1 \\ --tune-from 2024-08-01 --tune-to 2025-06-30 \\ --test-from 2025-08-01 --test-t… |
 | `walk_forward.py` | Walk-forward evaluation: fit on the past, forecast the day, score it. |
 
@@ -2620,6 +2625,14 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `dixon-coles-elo-0.5.0.json` | JSON data or settings. |
 | `dixon-coles-elo-0.6.0.json` | JSON data or settings. |
+
+## apps/model/fmip_model/season
+
+| File | What it is |
+|---|---|
+| `__init__.py` | The rest of a league season, played many times over (T-2428, D-655). |
+| `rules.py` | How a league ranks its clubs: the tie-breaks after points, and points taken off. |
+| `simulate.py` | Playing the rest of a league season from one day's fit. |
 
 ## apps/model/fmip_model/service
 
@@ -2721,6 +2734,13 @@ machine, `docs/18-handover.md`.
 | `recalibration_2026-10-10..2026-11-17.md` | D-450 recalibration fit (T-1876) |
 | `recalibration_window_2026-10-10..2026-11-17.csv` | CSV data (fixture or reference). |
 
+## apps/model/reports/season-outlook
+
+| File | What it is |
+|---|---|
+| `report.json` | JSON data or settings. |
+| `report.md` | The chances of the title and of relegation, measured once (T-2429, D-655) |
+
 ## apps/model/scripts
 
 | File | What it is |
@@ -2733,6 +2753,7 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `test_absences.py` | Past seasons' absences as training data (T-1650, D-306). |
 | `test_backtest_inputs.py` | The input harness (T-1101, D-139): a planted effect passes the bar, no effect fails it. |
+| `test_backtest_season.py` | T-2429: the measurement of a season's outlook, on leagues made up for the purpose. |
 | `test_club_elo_retired.py` | Club Elo is retired (T-947, D-162). No new model version may read Club Elo: a committed candidate file that declares ``elo_prior: clubelo`` or ``clubelo_then_own`` -- or leaves the prior out, which inherits 0.1.0's ``cl… |
 | `test_clubelo.py` | Tests for `clubelo`. |
 | `test_coaches.py` | Coach changes from stored line-ups (T-1130, D-147). |
@@ -2766,6 +2787,8 @@ machine, `docs/18-handover.md`.
 | `test_poisson.py` | Tests for `poisson`. |
 | `test_recalibration.py` | D-450 (T-1876): the temperature and draw map, its fitter, and dixon-coles-elo@0.9.0. |
 | `test_records.py` | Our own records as training data (T-512, D-083). |
+| `test_season_rules.py` | A league's own order of clubs level on points (T-2428, D-655). |
+| `test_season_simulate.py` | The rest of a season, played many times (T-2428, D-655), on small invented leagues. |
 | `test_second_leg.py` | The second leg (T-1121, D-144): the first leg's score, only for a real two-legged tie. |
 | `test_service.py` | The service against a fake training source: the contract, the honest cases, and the golden example the apps/api contract test reads. |
 | `test_sources.py` | Tests for `sources`. |

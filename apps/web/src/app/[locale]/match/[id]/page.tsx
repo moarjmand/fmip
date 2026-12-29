@@ -286,7 +286,7 @@ export default async function MatchPage({
   // Null while no robot that is shown has picked it, so that the part is not there.
   const robotsPicked = await robots.then((r) => (r.ok && r.data.state !== 'none' ? r.data : null));
 
-  // The final score, once there is one: what the three products are set against.
+  // The final score, once there is one.
   const fixture = result.ok ? result.data.fixture : null;
   const final =
     fixture !== null && fixture.status === 'finished'
@@ -308,7 +308,10 @@ export default async function MatchPage({
   // What the model is set against (T-2005, D-479): it forecasts the ninety
   // minutes, so a match decided in extra time or on penalties is set against
   // the score after ninety, or against none when that is not stored.
+  // The founder's call and the members' picks are read at the same minute
+  // (D-317, D-647), each in its own words.
   const ninety = fixture === null ? null : modelResult(fixture);
+  const pastNinety = ninety !== null && ninety.beyond !== null;
   // The model's versions and their evaluations, and the version the Summary's
   // card is about (T-1744): the lower section explains that same version.
   const forecastData = forecasts !== null && forecasts.ok ? forecasts.data : null;
@@ -598,6 +601,7 @@ export default async function MatchPage({
                       forecasts={forecastData}
                       evaluations={evaluationData}
                       about={about}
+                      pastNinety={pastNinety}
                       home={result.data.fixture.home.name}
                       away={result.data.fixture.away.name}
                       timeZone={timeZone}
@@ -630,7 +634,8 @@ export default async function MatchPage({
                         published call matched the result. */}
                     <FounderAnalysisPanel
                       analysis={founder !== null && founder.ok ? founder.data : null}
-                      result={final}
+                      result={ninety?.final ?? null}
+                      pastNinety={pastNinety}
                       home={result.data.fixture.home.name}
                       away={result.data.fixture.away.name}
                       timeZone={timeZone}
@@ -657,7 +662,8 @@ export default async function MatchPage({
                           timeZone={timeZone}
                           locale={locale}
                           revealed={crowdRevealed(result.data.fixture, prediction !== null)}
-                          result={final}
+                          result={ninety?.final ?? null}
+                          pastNinety={pastNinety}
                           // Three numbers, pulled out here so the community panel never
                           // holds a forecast (rule 6). The comparison blueprint 4.2 asks
                           // for is a difference between two labelled answers, never a

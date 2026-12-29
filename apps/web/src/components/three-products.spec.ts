@@ -56,6 +56,15 @@ describe('the three products stay three on the page', () => {
     }
   });
 
+  it('hands the founder’s and the community’s panels the ninety minutes’ score (T-2415, D-647)', () => {
+    const page = source('../app/[locale]/match/[id]/page.tsx');
+    for (const panel of ['FounderAnalysisPanel', 'CommunityForecastPanel']) {
+      const props = new RegExp(`<${panel}\\b[\\s\\S]*?\\n\\s*/>`).exec(page)?.[0] ?? '';
+      expect(props, panel).toContain('result={ninety?.final ?? null}');
+      expect(props, panel).toContain('pastNinety={pastNinety}');
+    }
+  });
+
   it('labels the founder panel as one person’s view, so a reader cannot mistake it', () => {
     // Attribution is not decoration here. The blueprint asks that each entry be
     // signed personally, and the signature is also what separates it from the
