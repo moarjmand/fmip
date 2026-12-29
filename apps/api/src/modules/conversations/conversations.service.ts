@@ -24,6 +24,7 @@ import {
   type SendMessageRequest,
   type SharedCard,
 } from '@fmip/contracts';
+import { keptApart, keptApartIn } from '../../database/crew-contact';
 import { PG_POOL } from '../../database/database.module';
 import { LocalisedNamesService } from '../localised-names/localised-names.service';
 import { ModerationService } from '../moderation/moderation.service';
@@ -69,7 +70,8 @@ export type ConversationOutcome<T> =
         | 'invalid'
         | 'not_moderator'
         | 'owner_message'
-        | 'closed';
+        | 'closed'
+        | 'robot_not_open';
       fields?: Record<string, string>;
     };
 
@@ -181,7 +183,7 @@ export class ConversationsService {
   private readonly cards: CardStore;
 
   constructor(
-    @Inject(PG_POOL) pool: Pool,
+    @Inject(PG_POOL) private readonly pool: Pool,
     private readonly moderation: ModerationService,
     @Inject(CHAT_BUS) private readonly bus: ChatBus,
     private readonly names: LocalisedNamesService,
@@ -433,6 +435,9 @@ export class ConversationsService {
     if (!(await this.store.areFriends(viewer.id, other.id))) {
       return { ok: false, reason: 'not_friends' };
     }
+    if (await keptApart(this.pool, viewer.id, other.id)) {
+      return { ok: false, reason: 'robot_not_open' };
+    }
 
     try {
       const { id } = await this.store.openDirect(viewer.id, other.id);
@@ -596,6 +601,10 @@ export class ConversationsService {
     const row = await this.store.participation(conversationId, viewerId);
     if (row === null) return { ok: false, reason: 'not_found' };
     if (row.left) return { ok: false, reason: 'left' };
+    // Taken off the robots' list since they became friends (D-658 point 6).
+    if (await keptApartIn(this.pool, conversationId)) {
+      return { ok: false, reason: 'robot_not_open' };
+    }
 
     const replyTo = typeof body.reply_to_id === 'string' ? body.reply_to_id : null;
     if (replyTo !== null && !(await this.store.replyBelongs(conversationId, replyTo))) {

@@ -68,6 +68,10 @@ function ActionButton({
  * that a request cannot be sent and not say why. The third is the one that does
  * not lie to anybody, and it is what the API's own wording does.
  *
+ * **`robot_not_open`** is one of the site's robots and a member it does not
+ * talk with in private for now (D-658): the sentence says so, instead of a
+ * button that would be refused.
+ *
  * The block control stays available in every state, including `unavailable`. A
  * member's exit is never taken away because of something the other member did.
  * So does the report (T-1973), and for the same reason. Neither is drawn for
@@ -194,6 +198,15 @@ export function FriendControls({
         <>
           <p className="text-sm text-muted" data-testid="friend-state">
             <Said locale={locale} message="friendsPage.control.unavailable" params={{ username }} />
+          </p>
+          {block}
+        </>
+      )}
+
+      {status === 'robot_not_open' && (
+        <>
+          <p className="text-sm text-muted" data-testid="friend-state">
+            <Translated locale={locale} message="robot.notOpen" />
           </p>
           {block}
         </>

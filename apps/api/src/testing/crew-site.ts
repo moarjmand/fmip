@@ -256,7 +256,12 @@ export async function crewSite(databaseUrl: string): Promise<CrewSite> {
   const identity = app.get(IdentityService);
   return {
     as: async (person, method, url, body) => {
-      const user = await identity.userById(person.id);
+      const found = await identity.userById(person.id);
+      // As the session of one of the crew reads: it has no address to confirm (T-2454).
+      const user =
+        found !== null && crew.some((one) => one.id === person.id)
+          ? { ...found, email_verified: true }
+          : found;
       const real = identity.authenticate.bind(identity);
       identity.authenticate = () => Promise.resolve(user);
       try {

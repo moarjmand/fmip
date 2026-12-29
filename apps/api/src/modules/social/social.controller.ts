@@ -22,6 +22,7 @@ import type {
   FriendsResponse,
 } from '@fmip/contracts';
 import type { FastifyRequest } from 'fastify';
+import { robotNotOpen } from '../../database/crew-contact';
 import { IdentityService, SESSION_COOKIE, parseCookies } from '../identity/identity.service';
 import { type SocialOutcome, SocialService } from './social.service';
 
@@ -190,6 +191,8 @@ function settle(outcome: SocialOutcome): void {
         error: 'email_unverified',
         message: 'Verify your e-mail address before adding friends.',
       } satisfies ApiError);
+    case 'robot_not_open':
+      throw robotNotOpen();
     case 'rate_limited':
       // 429 rather than 400: the request was well formed and the answer is
       // "wait", not "fix it". A ceiling on volume is the only automation in

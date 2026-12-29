@@ -60,6 +60,11 @@ interface Listed {
 }
 const READS: Listed[] = [
   {
+    file: 'apps/api/src/database/crew-contact.ts',
+    reads: { conversation: 1 },
+    why: 'the two of one private conversation, by its id: whether a robot may talk with the other',
+  },
+  {
     file: 'apps/api/src/database/group-size.ts',
     reads: { group_member: 2 },
     why: 'a group’s size in two numbers: its people, and the robots beside them',

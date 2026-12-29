@@ -144,7 +144,8 @@ export class CrewJournalStore {
 
   /**
    * Who these usernames are. A person is counted by what the whole crew did to
-   * them since midnight UTC: `target.person` is written before an act is done.
+   * them since midnight UTC: `target.person` is written before an act is done, and
+   * `target.reply` where a private message answers theirs.
    */
   async know(usernames: readonly string[]): Promise<Map<string, Known>> {
     const { rows } = await this.pool.query<
@@ -155,8 +156,8 @@ export class CrewJournalStore {
               today.touched, today.answered
          FROM user_account a
          LEFT JOIN LATERAL (
-           SELECT count(*) FILTER (WHERE act = ANY ($2::text[]))::int AS touched,
-                  count(*) FILTER (WHERE act = ANY ($3::text[]))::int AS answered
+           SELECT count(*) FILTER (WHERE act = ANY ($2::text[]) AND NOT target ? 'reply')::int AS touched,
+                  count(*) FILTER (WHERE act = ANY ($3::text[]) OR target ? 'reply')::int AS answered
              FROM crew_action
             WHERE target ->> 'person' = a.id::text AND ${COUNTS}
               AND finished_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'

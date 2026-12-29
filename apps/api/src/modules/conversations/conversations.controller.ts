@@ -32,6 +32,7 @@ import type {
   OpenThreadRequest,
   RemoveMessageRequest,
 } from '@fmip/contracts';
+import { robotNotOpen } from '../../database/crew-contact';
 import { IdentityService, SESSION_COOKIE, parseCookies } from '../identity/identity.service';
 import { IncidentSwitchesService } from '../incident/incident.service';
 import { localeOf } from '../localised-names/localised-names.service';
@@ -310,6 +311,8 @@ export class ConversationsController {
           error: 'conflict',
           message: 'You can message members you are friends with.',
         } satisfies ApiError);
+      case 'robot_not_open':
+        throw robotNotOpen();
       case 'unavailable':
         throw new ConflictException({
           error: 'conflict',

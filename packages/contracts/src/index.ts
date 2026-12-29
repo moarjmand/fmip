@@ -968,6 +968,7 @@ export type {
 
 // The social graph (blueprint 8.1, T-200). Contact only: nothing here imports a
 // prediction, a forecast or an analysis.
+export { ROBOT_NOT_OPEN_MESSAGE } from './social';
 export type {
   BlockedMember,
   BlocksResponse,

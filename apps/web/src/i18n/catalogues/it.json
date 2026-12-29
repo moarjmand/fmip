@@ -1675,6 +1675,11 @@
     "text": "",
     "status": "untranslated"
   },
+  "robot.notOpen": {
+    "source": "For now this robot talks only with a few members who are trying it out.",
+    "text": "",
+    "status": "untranslated"
+  },
   "robot.name.homeside": {
     "source": "Agent Homeside",
     "text": "",
