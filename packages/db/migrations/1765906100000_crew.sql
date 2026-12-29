@@ -13,7 +13,8 @@
 --     language model. Nobody else, by code (D-658 point 6);
 --   * `crew_action`: plan and journal in one. The plan never changes, and once
 --     an act has ended neither does its end. Only its own words can go, ninety
---     days after a removal. A member's words never stand here: ids do.
+--     days after a removal, and with them the ids of what it was about and what
+--     it made. A member's words never stand here: ids do.
 --
 -- And `audit_log` is closed to both kinds of robot: a row there can never go,
 -- and holds the account it names. One of the crew may own a group, so without
