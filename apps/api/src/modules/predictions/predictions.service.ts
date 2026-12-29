@@ -3,7 +3,6 @@ import {
   FRIEND_PREDICTIONS_DAYS,
   FRIEND_PREDICTIONS_LIMIT,
   type FriendPredictionsResponse,
-  type GroupPredictionCall,
   type Prediction,
   type PredictionHistoryItem,
 } from '@fmip/contracts';
@@ -14,6 +13,7 @@ import { friendAlerts } from './internal/friend-alerts';
 import { lockReached } from './internal/lock';
 import type { HistoryQuery } from './internal/history-query';
 import {
+  type CallsOnFixture,
   PostgresPredictionStore,
   PredictionLockedError,
   PredictionRateLimitedError,
@@ -91,10 +91,7 @@ export class PredictionsService {
    * (D-060): this boundary is handed the members and reads their calls, and
    * never learns what a group is.
    */
-  callsOn(
-    fixtureId: string,
-    userIds: string[],
-  ): Promise<{ kickoffAt: Date; locked: boolean; calls: GroupPredictionCall[] } | null> {
+  callsOn(fixtureId: string, userIds: string[]): Promise<CallsOnFixture | null> {
     return this.store.callsOn(fixtureId, userIds);
   }
 

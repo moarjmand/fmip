@@ -151,6 +151,9 @@ function collectMarks(
   return { reactions: byMessage, mentions: named, pinned, removals };
 }
 
+/** `@name`: a member's, or a robot's, which is the one with hyphens (D-610); as the page links it. */
+const HANDLE = /@(agent(?:-[a-z0-9]+)+|[a-z0-9_]{3,20})/gi;
+
 /**
  * The conversations boundary (blueprint 8.3, T-221).
  *
@@ -690,9 +693,7 @@ export class ConversationsService {
     messageId: string,
     body: string,
   ): Promise<void> {
-    const named = [...body.matchAll(/@([a-z0-9_]{3,20})/gi)].map((match) =>
-      (match[1] ?? '').toLowerCase(),
-    );
+    const named = [...body.matchAll(HANDLE)].map((match) => (match[1] ?? '').toLowerCase());
     if (named.length === 0) return;
 
     const members = await this.store.participantIdsByUsername(conversationId);

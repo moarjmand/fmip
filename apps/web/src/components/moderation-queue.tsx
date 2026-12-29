@@ -7,6 +7,7 @@ import {
   MODERATION_OUTCOMES,
   ROBOT_OUTCOMES,
   SANCTION_SCOPES,
+  isCrewMember,
   isRobotMember,
   type LanguageModelState,
   type ModerationOutcome,
@@ -47,10 +48,18 @@ const OUTCOME_LABELS: Record<ModerationOutcome, string> = {
 };
 
 /** The two answers about a robot of the site (D-650), which reads neither. */
-export const ROBOT_OUTCOME_LABELS: Record<(typeof ROBOT_OUTCOMES)[number], string> = {
+const ROBOT_OUTCOME_LABELS: Record<(typeof ROBOT_OUTCOMES)[number], string> = {
   no_action: OUTCOME_LABELS.no_action,
   content_removed: 'The report holds: this robot should be hidden',
 };
+
+/** An answer about a robot: one of the crew has words to take down, one of the twelve has none. */
+export function robotOutcomeLabel(
+  username: string,
+  outcome: (typeof ROBOT_OUTCOMES)[number],
+): string {
+  return (isCrewMember(username) ? OUTCOME_LABELS : ROBOT_OUTCOME_LABELS)[outcome];
+}
 
 const SCOPE_LABELS: Record<(typeof SANCTION_SCOPES)[number], string> = {
   contact: 'Friend requests',
@@ -135,7 +144,7 @@ function Decide({ locale, subject }: { locale: string; subject: QueueSubject }) 
   const [permanent, setPermanent] = useState(false);
   const robot = isRobotMember(subject.username);
   const outcomes: [ModerationOutcome, string][] = robot
-    ? ROBOT_OUTCOMES.map((value) => [value, ROBOT_OUTCOME_LABELS[value]])
+    ? ROBOT_OUTCOMES.map((value) => [value, robotOutcomeLabel(subject.username, value)])
     : MODERATION_OUTCOMES.map((value) => [value, OUTCOME_LABELS[value]]);
 
   return (
@@ -198,9 +207,11 @@ function Decide({ locale, subject }: { locale: string; subject: QueueSubject }) 
         required
         placeholder="Say why. This is recorded with your name."
         hint={
-          robot
-            ? 'This records your answer and changes nothing on the site. A robot is hidden on the agents console; what it has already said cannot be rewritten.'
-            : 'Shown to the member on their account; your name is not. Do not name or hint at who reported them.'
+          isCrewMember(subject.username)
+            ? 'This records your answer. One of the crew is stopped on the agents console; what it wrote is taken down on its history page.'
+            : robot
+              ? 'This records your answer and changes nothing on the site. A robot is hidden on the agents console; what it has already said cannot be rewritten.'
+              : 'Shown to the member on their account; your name is not. Do not name or hint at who reported them.'
         }
       />
       <Button

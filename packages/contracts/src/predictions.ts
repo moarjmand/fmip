@@ -215,7 +215,7 @@ export interface GroupPredictionComparison {
   locked: boolean;
   /** Ordered by confidence, then by who called it first. */
   calls: GroupPredictionCall[];
-  /** Members of the group with no prediction for this fixture. */
+  /** People in the group with no prediction for this fixture. */
   silent: number;
   /**
    * Members whose prediction history this viewer may not see (T-056).
@@ -225,6 +225,13 @@ export interface GroupPredictionComparison {
    * reader would take the calls shown for all of them (rule 3).
    */
   withheld: number;
+  /**
+   * What the robots in the group called, apart from the people's and in none of
+   * the two numbers above (rule 6, T-2450). Empty while they are held back.
+   */
+  robot_calls: GroupPredictionCall[];
+  /** Robots that called it and are held back until the lock, or until the viewer has called it. */
+  robots_withheld: number;
 }
 
 export interface GroupPredictionComparisonResponse {

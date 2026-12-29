@@ -57,8 +57,6 @@ interface Listed {
   /** How many raw reads of each table. */
   reads: Partial<Record<Table, number>>;
   why: string;
-  /** The task that makes `why` true, while it is not yet. */
-  waits?: string;
 }
 const READS: Listed[] = [
   {
@@ -99,7 +97,6 @@ const READS: Listed[] = [
     file: `${MODULES}/console-members/internal/members-store.ts`,
     reads: { session: 2, followed_entity: 1, friendship: 1, group_member: 1, report: 1 },
     why: 'starts from person_account; a member’s friends are counted with people alone',
-    waits: 'T-2450',
   },
   {
     file: `${MODULES}/conversations/internal/conversations-store.ts`,
@@ -293,7 +290,6 @@ const READS: Listed[] = [
     file: `${MODULES}/social/internal/social-store.ts`,
     reads: { friendship: 4, friend_request: 4 },
     why: 'the reader’s own friends and requests, with the label; mutual friends count people',
-    waits: 'T-2450',
   },
   {
     file: `${MODULES}/social-publishing/social-publishing.service.ts`,
@@ -359,12 +355,6 @@ describe('a raw read of what members do says what it makes of the crew', () => {
     expect(READS.filter(({ why }) => why.length < 15)).toEqual([]);
     const names = READS.map(({ file }) => file);
     expect(names).toEqual([...new Set(names)]);
-  });
-
-  it('waits only for a task of the crew', () => {
-    for (const { file, waits } of READS)
-      if (waits !== undefined)
-        expect([file, waits]).toEqual([file, expect.stringMatching(/^T-24\d\d$/)]);
   });
 
   it('is proved on a file nobody listed', () => {

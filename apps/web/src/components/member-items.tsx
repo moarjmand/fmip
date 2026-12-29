@@ -8,6 +8,7 @@ import {
   type MemberItem,
   type QueuedReport,
   type RemovableItemKind,
+  isCrewMember,
   isRobotMember,
 } from '@fmip/contracts';
 import { removeItemAction } from '@/lib/moderation-actions';
@@ -180,8 +181,9 @@ export function MemberItems({
   /** The reports about them; the removal by id is offered only from one (D-512). */
   reports: QueuedReport[];
 }) {
-  // A robot writes no message and no post: nothing to take down (D-650).
-  if (isRobotMember(username.toLowerCase())) return null;
+  // The twelve write no message and no post: nothing to take down (D-650). The crew does (D-658).
+  const name = username.toLowerCase();
+  if (isRobotMember(name) && !isCrewMember(name)) return null;
   // A report a decision has already answered opens nothing more (T-2099).
   const open = reports.filter((report) => report.decision_id === null);
   return (

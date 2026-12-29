@@ -139,6 +139,8 @@ describe('a predicted scoreline in the page’s direction (T-1378)', () => {
       locked: false,
       silent: 0,
       withheld: 0,
+      robot_calls: [],
+      robots_withheld: 0,
       calls: [
         {
           username: 'sara',

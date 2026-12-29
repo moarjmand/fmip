@@ -67,8 +67,6 @@ interface Asked {
   url: () => string;
   /** What it says about people: paths, or a function of the answer. */
   people: string[] | ((answer: Answer) => unknown);
-  /** The task that makes it hold, while it does not. */
-  waits?: string;
 }
 
 /** The other routes a member's acts reach, and why the crew's change nothing of people's there. */
@@ -154,8 +152,7 @@ const ASKED: Record<string, Asked> = {
   },
   'GET /me/friends/predictions': {
     url: () => '/me/friends/predictions',
-    people: [''],
-    waits: 'T-2450',
+    people: ['predictions'],
   },
   'GET /me/friends': {
     url: () => '/me/friends',
@@ -163,17 +160,14 @@ const ASKED: Record<string, Asked> = {
       (answer['friends'] as Answer[])
         .filter((one) => !isCrewMember(String(pick(one, 'member.username'))))
         .map((one) => [pick(one, 'member.username'), one['mutual_friends']]),
-    waits: 'T-2450',
   },
   'GET /groups/:slug/fixtures/:fixtureId/predictions': {
     url: () => `/groups/${world.big}/fixtures/${world.match}/predictions`,
-    people: [''],
-    waits: 'T-2450',
+    people: ['comparison.calls', 'comparison.silent', 'comparison.withheld'],
   },
   'GET /console/members/:id': {
     url: () => `/console/members/${world.ada}`,
     people: [''],
-    waits: 'T-2450',
   },
   // Right already: the reads behind them ask for people.
   'GET /fixtures/:fixtureId/consensus': {
@@ -565,12 +559,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew’s
     const moved = [...before.keys()].filter(
       (route) => JSON.stringify(before.get(route)) !== JSON.stringify(after.get(route)),
     );
-    // What still moves is named with the task that mends it, and nothing is named that holds.
-    expect(moved.sort()).toEqual(
-      Object.keys(ASKED)
-        .filter((route) => ASKED[route]!.waits !== undefined)
-        .sort(),
-    );
+    expect(moved).toEqual([]);
   }, 300_000);
 
   it('tells people what it has to tell, and no one of the crew', async () => {
@@ -660,6 +649,91 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew’s
     const all = await open();
     await client.query('DELETE FROM report WHERE reporter_id = ANY ($1::uuid[])', [crew]);
     expect(await open()).toBe(all);
+  });
+
+  it('takes down what one of the crew wrote, and neither warns nor restricts it', async () => {
+    const app = open.at(-1)!;
+    const [name] = (
+      await client.query<{ username: string }>('SELECT username FROM user_account WHERE id = $1', [
+        crew[0],
+      ])
+    ).rows;
+    const [post] = await ids('SELECT id FROM panel_post WHERE author_id = $1 LIMIT 1', [crew[0]]);
+    // In a group: a private one is taken down only on a report of it (D-512), whoever wrote it.
+    const [words] = await ids(
+      `INSERT INTO message (conversation_id, author_id, body)
+       SELECT id, $1, 'A word.' FROM conversation WHERE group_id = $2 AND kind = 'group' RETURNING id`,
+      [crew[0], groups[0]],
+    );
+    const decide = async (outcome: string, extra: object = {}) =>
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/admin/moderation/decisions',
+          payload: {
+            subject: name!.username,
+            outcome,
+            reason: 'Read it.',
+            report_ids: [],
+            ...extra,
+          },
+        })
+      ).statusCode;
+    expect(await decide('warned')).toBe(400);
+    expect(await decide('sanctioned', { sanction: { scope: 'contact', days: 3 } })).toBe(400);
+    expect(await decide('content_removed', { item: { kind: 'panel_post', id: post } })).toBe(201);
+    expect(await decide('content_removed', { item: { kind: 'message', id: words } })).toBe(201);
+    const { rows } = await client.query(
+      `SELECT (SELECT removed_at IS NOT NULL FROM panel_post WHERE id = $1) AS post,
+              (SELECT removed_at IS NOT NULL FROM message WHERE id = $2) AS words`,
+      [post, words],
+    );
+    expect(rows).toEqual([{ post: true, words: true }]);
+  });
+
+  it('hears a person who names one of the crew in a room they share', async () => {
+    const { rows } = await client.query<{ username: string; room: string }>(
+      `SELECT u.username, c.id AS room FROM user_account u, conversation c
+        WHERE u.id = $1 AND c.group_id = $2 AND c.kind = 'group'`,
+      [crew[0], groups[0]],
+    );
+    // In the room as anybody is, by having read in it.
+    await client.query(
+      'INSERT INTO conversation_participant (conversation_id, user_id) VALUES ($1, $2)',
+      [rows[0]!.room, crew[0]],
+    );
+    const said = await open.at(-1)!.inject({
+      method: 'POST',
+      url: `/me/conversations/${rows[0]!.room}/messages`,
+      payload: { body: `What do you say, @${rows[0]!.username}?` },
+    });
+    expect(said.statusCode).toBe(201);
+    const { rows: named } = await client.query(
+      'SELECT count(*)::int AS n FROM message_mention WHERE user_id = $1',
+      [crew[0]],
+    );
+    expect(named).toEqual([{ n: 1 }]);
+  });
+
+  it('holds a crew call back in a group until the reader has called the match too', async () => {
+    const url = `/groups/${world.big}/fixtures/${world.match}/predictions`;
+    const comparison = async () =>
+      pick((await open.at(-1)!.inject({ method: 'GET', url })).json(), 'comparison') as Answer;
+    const mine = await comparison();
+    expect(mine).toMatchObject({ locked: false, silent: 0, robots_withheld: 0 });
+    expect(mine['calls']).toHaveLength(3);
+    expect(persons(mine['robot_calls'])).toEqual([]);
+    expect(mine['robot_calls']).toHaveLength(1);
+
+    // Ada's own call away: people's are shown as before, the robot's is not.
+    await client.query('SAVEPOINT uncalled');
+    await client.query('SET LOCAL session_replication_role = replica');
+    await client.query('DELETE FROM user_prediction WHERE user_id = $1 AND fixture_id = $2', [
+      world.ada,
+      world.match,
+    ]);
+    expect(await comparison()).toMatchObject({ silent: 1, robot_calls: [], robots_withheld: 1 });
+    await client.query('ROLLBACK TO SAVEPOINT uncalled');
   });
 
   it('shows one of the crew its own follow, which is not in the number', async () => {

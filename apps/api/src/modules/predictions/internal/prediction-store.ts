@@ -121,6 +121,17 @@ export class PredictionRateLimitedError extends Error {
   }
 }
 
+/** Who of a set of accounts called a match which way. */
+export interface CallsOnFixture {
+  kickoffAt: Date;
+  locked: boolean;
+  /** How many of the accounts asked about are people. */
+  people: number;
+  calls: GroupPredictionCall[];
+  /** The robots' calls, shown apart. */
+  robots: GroupPredictionCall[];
+}
+
 /** SQL for the predictions boundary (D-025). Versions are only ever inserted. */
 @Injectable()
 export class PostgresPredictionStore {
@@ -444,35 +455,42 @@ export class PostgresPredictionStore {
    * recomputed -- a comparison that scored the calls itself would be a second
    * settlement, and on the day the two disagreed there would be no saying which
    * was the product's answer (rule 8).
+   *
+   * People's calls and robots' apart, and how many of `userIds` are people: a
+   * robot is nobody who said nothing (T-2450, D-658).
    */
-  async callsOn(
-    fixtureId: string,
-    userIds: string[],
-  ): Promise<{ kickoffAt: Date; locked: boolean; calls: GroupPredictionCall[] } | null> {
+  async callsOn(fixtureId: string, userIds: string[]): Promise<CallsOnFixture | null> {
     const fixture = await this.pool.query<{ kickoff_at: Date; locked: boolean }>(
       `SELECT f.kickoff_at, ${LOCK_REACHED_SQL} AS locked FROM fixture f WHERE f.id = $1`,
       [fixtureId],
     );
     const match = fixture.rows[0];
     if (match === undefined) return null;
-    if (userIds.length === 0) {
-      return { kickoffAt: match.kickoff_at, locked: match.locked, calls: [] };
-    }
+    const { rows: counted } = await this.pool.query<{ people: number }>(
+      `SELECT count(*)::int AS people FROM person_account WHERE id = ANY($1::uuid[])`,
+      [userIds],
+    );
+    const found: CallsOnFixture = {
+      kickoffAt: match.kickoff_at,
+      locked: match.locked,
+      people: counted[0]?.people ?? 0,
+      calls: [],
+      robots: [],
+    };
 
     const { rows: predictions } = await this.pool.query<{
       id: string;
       username: string;
       display_name: string;
+      robot: boolean;
     }>(
-      `SELECT p.id, u.username, u.display_name
+      `SELECT p.id, u.username, u.display_name, u.kind <> 'person' AS robot
          FROM user_prediction p
          JOIN user_account u ON u.id = p.user_id
         WHERE p.fixture_id = $1 AND p.user_id = ANY($2::uuid[]) AND u.status = 'active'`,
       [fixtureId, userIds],
     );
-    if (predictions.length === 0) {
-      return { kickoffAt: match.kickoff_at, locked: match.locked, calls: [] };
-    }
+    if (predictions.length === 0) return found;
 
     const ids = predictions.map((row) => row.id);
     const [versions, settlements] = await Promise.all([
@@ -497,14 +515,13 @@ export class PostgresPredictionStore {
 
     const heads = new Map(versions.rows.map((row) => [row.prediction_id, row]));
     const settled = new Map(settlements.rows.map((row) => [row.prediction_id, row]));
-    const calls: GroupPredictionCall[] = [];
     for (const row of predictions) {
       const head = heads.get(row.id);
       // A prediction with no version cannot happen -- the first version is
       // written with it -- and if it ever did, the member has called nothing.
       if (head === undefined) continue;
       const settlement = settled.get(row.id);
-      calls.push({
+      (row.robot ? found.robots : found.calls).push({
         username: row.username,
         display_name: row.display_name,
         version: toVersion(head),
@@ -512,13 +529,14 @@ export class PostgresPredictionStore {
         settlement: settlement === undefined ? null : toSettlement(settlement),
       });
     }
-    calls.sort(
-      (a, b) =>
-        b.version.confidence - a.version.confidence ||
-        a.version.submitted_at.localeCompare(b.version.submitted_at) ||
-        a.username.localeCompare(b.username),
-    );
-    return { kickoffAt: match.kickoff_at, locked: match.locked, calls };
+    for (const calls of [found.calls, found.robots])
+      calls.sort(
+        (a, b) =>
+          b.version.confidence - a.version.confidence ||
+          a.version.submitted_at.localeCompare(b.version.submitted_at) ||
+          a.username.localeCompare(b.username),
+      );
+    return found;
   }
 
   /**
@@ -526,6 +544,7 @@ export class PostgresPredictionStore {
    * `since`, newest first (T-942). Three queries whatever the number of
    * friends: the calls with their fixtures and heads, the version counts, and
    * the newest settlement of each -- **read**, never recomputed (D-063).
+   * People's: the newest calls of twenty robots would leave no friend's (T-2450).
    * Whose calls these may be is the caller's to have decided already.
    */
   async recentCalls(userIds: string[], since: Date, limit: number): Promise<FriendPrediction[]> {
@@ -561,7 +580,7 @@ export class PostgresPredictionStore {
               a.team_id AS away_id, ta.name AS away_name, ta.short_name AS away_short_name,
               COALESCE(ft.home, cur.home) AS score_home, COALESCE(ft.away, cur.away) AS score_away
          FROM user_prediction p
-         JOIN user_account u ON u.id = p.user_id AND u.status = 'active'
+         JOIN person_account u ON u.id = p.user_id AND u.status = 'active'
          JOIN LATERAL (
            SELECT * FROM prediction_version pv
             WHERE pv.prediction_id = p.id

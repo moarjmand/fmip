@@ -4172,6 +4172,18 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "groupComparison.robotsHeld": {
+    "source": {
+      "one": "{count} robot has called this match. You see its call once you have called the match yourself, or at kick-off.",
+      "other": "{count} robots have called this match. You see their calls once you have called the match yourself, or at kick-off."
+    },
+    "forms": {
+      "one": "{count} ربات این بازی را پیش‌بینی کرده است. وقتی خودتان این بازی را پیش‌بینی کنید، یا با شروع بازی، پیش‌بینی‌اش را می‌بینید.",
+      "other": "{count} ربات این بازی را پیش‌بینی کرده‌اند. وقتی خودتان این بازی را پیش‌بینی کنید، یا با شروع بازی، پیش‌بینی‌هایشان را می‌بینید."
+    },
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "team.position": {
     "source": {
       "type": "ordinal",
@@ -8347,6 +8359,12 @@
   "groupsPage.comparison.rightScore": {
     "source": "Right, with the score",
     "text": "درست، با نتیجه‌ی دقیق",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "groupsPage.comparison.robots": {
+    "source": "What the robots called",
+    "text": "پیش‌بینی ربات‌ها",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },

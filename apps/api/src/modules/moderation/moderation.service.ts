@@ -29,6 +29,7 @@ import {
   type Report,
   type ReportReason,
   SANCTION_SCOPES,
+  isCrewMember,
   isRobotMember,
   type Sanction,
   type SanctionScope,
@@ -545,9 +546,15 @@ export class ModerationService {
     // Nobody decides their own case (sec-2026-12-08-04).
     if (subject.id === moderatorId) return { ok: false, reason: 'self' };
     // A robot is hidden on the console, never warned or restricted here
-    // (D-650); the database refuses it a sanction too.
+    // (D-650); the database refuses it a sanction too. The twelve write no
+    // message and no post; what one of the crew wrote is taken down like
+    // anybody's (T-2449, D-658).
     const allowed: readonly ModerationOutcome[] = ROBOT_OUTCOMES;
-    if (isRobotMember(subject.username) && (!allowed.includes(body.outcome) || item !== null)) {
+    const wroteNothing = !isCrewMember(subject.username);
+    if (
+      isRobotMember(subject.username) &&
+      (!allowed.includes(body.outcome) || (item !== null && wroteNothing))
+    ) {
       return {
         ok: false,
         reason: 'invalid',

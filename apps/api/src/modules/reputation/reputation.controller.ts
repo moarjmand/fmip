@@ -66,7 +66,7 @@ export class ReputationController {
   private async rated(username: string) {
     const user = await this.identity.userByUsername(username.toLowerCase());
     if (user === null) throw new NotFoundException(NO_USER);
-    if (user.kind === 'robot') throw new NotFoundException(NO_ROBOT_RATING);
+    if (user.kind !== 'person') throw new NotFoundException(NO_ROBOT_RATING);
     return user;
   }
 

@@ -87,13 +87,14 @@ export class SocialStore {
    * The mutual count is computed over **the viewer's own** friends intersected
    * with the other member's, which is the only form of it that does not read as
    * a window into somebody else's list: every name it could be built from is
-   * already the viewer's.
+   * already the viewer's. It counts people: a robot is befriended by
+   * everybody it may speak with, and would be in common to all (T-2450).
    */
   async friends(viewerId: string): Promise<FriendRow[]> {
     const { rows } = await this.pool.query<FriendRow>(
       `WITH mine AS (
          SELECT CASE WHEN f.low_id = $1 THEN f.high_id ELSE f.low_id END AS friend_id,
-                f.created_at
+                f.created_at, u.kind = 'person' AS person
            FROM friendship f
            JOIN user_account u
              ON u.id = CASE WHEN f.low_id = $1 THEN f.high_id ELSE f.low_id END
@@ -105,7 +106,7 @@ export class SocialStore {
               (SELECT count(*)
                  FROM friendship f2
                  JOIN mine other
-                   ON other.friend_id = CASE WHEN f2.low_id = m.friend_id
+                   ON other.person AND other.friend_id = CASE WHEN f2.low_id = m.friend_id
                                              THEN f2.high_id ELSE f2.low_id END
                 WHERE f2.low_id = m.friend_id OR f2.high_id = m.friend_id) AS mutual
          FROM mine m
