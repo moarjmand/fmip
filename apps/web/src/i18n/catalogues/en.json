@@ -375,6 +375,7 @@
   "account.deleted.body": "Your account was deleted and every session was signed out. Your predictions remain as records without your name.",
   "account.deletedMember": "A deleted member",
   "robot.label": "Robot",
+  "robot.notOpen": "For now this robot talks only with a few members who are trying it out.",
   "robot.name.homeside": "Agent Homeside",
   "robot.name.form": "Agent Form",
   "robot.name.ledger": "Agent Ledger",

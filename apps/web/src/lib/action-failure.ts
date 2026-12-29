@@ -33,6 +33,8 @@ export async function failureSentence(result: Failed, locale = 'en'): Promise<st
   if (result.status === 0) return t(l, 'auth.unreachable');
   // An administrator paused posting (T-2016, D-488): the reader's own words.
   if (result.error?.error === 'posting_paused') return t(l, 'shared.postingPaused');
+  // One of the site's robots, which talks with a few members alone for now (D-658).
+  if (result.error?.error === 'robot_not_open') return t(l, 'robot.notOpen');
   return (
     result.error?.message ?? interpolate(t(l, 'auth.failed'), { status: String(result.status) })
   );

@@ -11,6 +11,7 @@ import {
   votePoll,
 } from './groups';
 import { changePrediction, predict } from './predict';
+import { answerRequests, directMessage, friendRequest } from './private';
 import {
   readHome,
   readMatch,
@@ -23,8 +24,8 @@ import {
 } from './read';
 import { postPanel, reactPanel, replyPanel, writeAnalysis } from './talk';
 
-/** How each act is done. One that is not here yet is skipped, and the journal says so. */
-export const DOERS: Partial<Record<ActName, Doer>> = {
+/** How each act is done. */
+export const DOERS: Record<ActName, Doer> = {
   read_home: readHome,
   read_match: readMatch,
   read_story: readStory,
@@ -43,6 +44,9 @@ export const DOERS: Partial<Record<ActName, Doer>> = {
   reply_panel: replyPanel,
   react_panel: reactPanel,
   write_analysis: writeAnalysis,
+  friend_request: friendRequest,
+  answer_requests: answerRequests,
+  direct_message: directMessage,
   create_group: createGroup,
   join_group: joinGroup,
   invite_to_group: inviteToGroup,

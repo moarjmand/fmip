@@ -38,6 +38,12 @@ const AUDITED = 'what an audit row is about, written there or looked up: one acc
 const ONE_PICK = 'the versions of picks already chosen, by their ids';
 const READS: [file: string, table: Table, count: number, why: string][] = [
   [
+    'apps/api/src/database/crew-contact.ts',
+    'user_account',
+    1,
+    'whether one of two members is of the crew, and the other a person it may not talk with',
+  ],
+  [
     `${MODULES}/admin/internal/admin-store.ts`,
     'user_account',
     1,

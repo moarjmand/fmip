@@ -482,6 +482,11 @@ export interface ApiError {
     // (DATABASE_POOL_WAIT_MS). A 503 with `Retry-After`: nothing is wrong with
     // the request, the API is shedding load instead of queueing without bound.
     | 'busy'
+    // T-2460 (D-658): one of the site's robots, which talks in private with the
+    // members on a list alone for now. A 403 with a code of its own, the third
+    // stated exception to D-108: the member did nothing wrong, and the web says
+    // so in the reader's language.
+    | 'robot_not_open'
     | 'internal';
   message: string;
   /** On an `internal` error: the request id to quote when reporting it (T-071). */

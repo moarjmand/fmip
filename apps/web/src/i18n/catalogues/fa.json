@@ -2018,6 +2018,12 @@
     "status": "translated",
     "note": "The label beside a robot's name, which already begins with «ربات» (T-2365); not yet reviewed by a translator."
   },
+  "robot.notOpen": {
+    "source": "For now this robot talks only with a few members who are trying it out.",
+    "text": "این ربات فعلاً فقط با چند کاربری گفت‌وگو می‌کند که آن را امتحان می‌کنند.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "robot.name.homeside": {
     "source": "Agent Homeside",
     "text": "ربات میزبان",

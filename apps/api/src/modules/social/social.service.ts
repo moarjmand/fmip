@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Pool } from 'pg';
 import type { BlockedMember, Friend, FriendRequest, FriendStatus } from '@fmip/contracts';
+import { keptApart } from '../../database/crew-contact';
 import { PG_POOL } from '../../database/database.module';
 import { ModerationService } from '../moderation/moderation.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -30,7 +31,8 @@ export type SocialOutcome =
         | 'unavailable'
         | 'email_unverified'
         | 'restricted'
-        | 'rate_limited';
+        | 'rate_limited'
+        | 'robot_not_open';
     };
 
 /**
@@ -56,7 +58,7 @@ export class SocialService {
   private readonly store: SocialStore;
 
   constructor(
-    @Inject(PG_POOL) pool: Pool,
+    @Inject(PG_POOL) private readonly pool: Pool,
     private readonly moderation: ModerationService,
     private readonly notifications: NotificationsService,
   ) {
@@ -119,7 +121,7 @@ export class SocialService {
     const open = await this.store.openRequest(viewerId, other.id);
     if (open.sent) return 'request_sent';
     if (open.received) return 'request_received';
-    return 'none';
+    return (await keptApart(this.pool, viewerId, other.id)) ? 'robot_not_open' : 'none';
   }
 
   /** Send a friend request. Idempotent: asking twice is one open offer. */
@@ -131,6 +133,9 @@ export class SocialService {
     if (other === null) return { ok: false, reason: 'unknown_member' };
     if (other.id === viewer.id) return { ok: false, reason: 'self' };
     if (!viewer.emailVerified) return { ok: false, reason: 'email_unverified' };
+    if (await keptApart(this.pool, viewer.id, other.id)) {
+      return { ok: false, reason: 'robot_not_open' };
+    }
 
     try {
       const changed = await this.store.request(viewer.id, other.id);
@@ -173,6 +178,9 @@ export class SocialService {
     if (other === null) return { ok: false, reason: 'unknown_member' };
     if (other.id === viewer.id) return { ok: false, reason: 'self' };
     if (!viewer.emailVerified) return { ok: false, reason: 'email_unverified' };
+    if (await keptApart(this.pool, viewer.id, other.id)) {
+      return { ok: false, reason: 'robot_not_open' };
+    }
 
     try {
       const changed = await this.store.accept(viewer.id, other.id);

@@ -35,7 +35,19 @@ export interface SocialMember {
  * for tidiness, and it is the only one in this contract.
  */
 export type FriendStatus =
-  'self' | 'friends' | 'request_sent' | 'request_received' | 'blocked' | 'unavailable' | 'none';
+  | 'self'
+  | 'friends'
+  | 'request_sent'
+  | 'request_received'
+  | 'blocked'
+  | 'unavailable'
+  // One of the site's robots, which talks with the members on a list alone (D-658).
+  | 'robot_not_open'
+  | 'none';
+
+/** The English of a 403 `robot_not_open`; the web shows its own catalogue's words. */
+export const ROBOT_NOT_OPEN_MESSAGE =
+  'For now this robot talks only with a few members who are trying it out.';
 
 export interface Friend {
   member: SocialMember;
