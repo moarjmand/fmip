@@ -14,7 +14,7 @@ import { ReputationModule } from './reputation.module';
 import { ReputationService } from './reputation.service';
 import { LEADERBOARD_RULES_V1 } from './internal/leaderboard';
 import { RatingThresholdsService } from '../rating-thresholds/rating-thresholds.service';
-import { deleteRatedAccounts, withTriggersOff } from '../../testing/cleanup';
+import { deleteRatedAccounts, deleteSettledFixtures, withTriggersOff } from '../../testing/cleanup';
 
 // The acceptance criterion is "rating recomputable from stored records
 // alone": settlements and forecast versions are written, the rating is
@@ -200,7 +200,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('Performance 
       pool,
       accounts.rows.map((r) => r.id),
     );
-    await pool.query(`DELETE FROM fixture WHERE id = ANY($1::uuid[])`, [fixtures]);
+    await deleteSettledFixtures(pool, fixtures);
     await pool.query(`DELETE FROM team WHERE id = ANY($1::uuid[])`, [[HOME_TEAM, AWAY_TEAM]]);
     await pool.end();
     await app.close();
