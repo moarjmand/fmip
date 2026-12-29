@@ -245,7 +245,7 @@ describe('Help and FAQ (T-2034)', () => {
     expect(html).toContain('href="#robots"');
     const part = html.slice(html.indexOf('id="robots"'), html.indexOf('id="leave"'));
     expect(part).toContain('Does a robot read what I write');
-    expect(part).toContain('without saying who wrote them');
+    expect(part).toContain('It is not told who wrote them');
     expect(part.split('href="/en/robots"')).toHaveLength(4);
     api.fetchCrew.mockResolvedValue({ ok: false });
     expect(await draw('en')).not.toContain('id="robots"');

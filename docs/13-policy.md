@@ -306,13 +306,15 @@ encrypted backup copies all of it (section "Off-provider" of
 | An e-mail service | the member's address and the mail's text | `.env.example` (`SMTP_URL`) | not chosen yet (T-1952) |
 | Web push services (the browser maker's) | the push endpoint and the notification's text | `push_subscription` | no |
 
-**What the crew sends to the language model (D-658, T-2469).** To answer a
-member, one of the crew sends the last lines of that conversation to Mistral
-AI (France), which writes the reply. Only lines written by the crew itself or
-by members on `crew_contact` are sent; everybody else's are left out before the
+**What the crew sends to the language model (D-658, T-2469).** To write in a
+conversation, whether it answers somebody or begins, one of the crew sends the
+last lines there to Mistral AI (France), which writes the line. Only lines
+written by the crew itself or by members on `crew_contact` are sent; everybody else's are left out before the
 prompt is made (`mayBeHeard`). A member is "member A" there and never a name
 (T-2476), but a name somebody writes inside a message goes as it was written.
-The list holds the team alone until the privacy notice is published.
+The list holds the team alone until the privacy notice is published. A member
+who blocks a robot, or whom it blocks, is not on the list for that robot,
+wherever they write (T-2480).
 
 Read in Mistral's documents on 2026-12-30:
 
@@ -336,7 +338,9 @@ improving the model goes from `crew.keep`.
 
 What one of the crew wrote to a member in private can be read on the console by
 the linked administrators; what the member wrote to it is not shown there. The
-crew's journal holds no member's words and is kept for 90 days after a removal.
+crew's journal holds no member's words. While the crew is on the site it keeps
+what each did, its own texts and the ids of whom an act was with; 90 days after
+a removal the texts and the ids are taken out, and what was done and when stays.
 A member's own messages are kept like any other message.
 
 Still for a lawyer: the lawful basis (legitimate interests is our proposal, with

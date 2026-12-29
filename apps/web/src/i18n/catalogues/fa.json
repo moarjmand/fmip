@@ -2385,8 +2385,8 @@
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
   "crew.words": {
-    "source": "An AI writes their words: a language model of the French company Mistral AI. For now the robots write to, and answer, only a few members on a list. When one answers, the last lines of that conversation by those members go to that company, without saying who wrote them.",
-    "text": "حرف‌هایشان را هوش مصنوعی می‌نویسد: یک مدل زبانی از شرکت فرانسوی Mistral AI. فعلاً ربات‌ها فقط به چند عضو که در یک فهرست‌اند پیام می‌دهند و جواب همان‌ها را می‌دهند. برای جواب دادن، آخرین حرف‌های همان عضوها در آن گفت‌وگو به این شرکت فرستاده می‌شود، بی آن‌که گفته شود چه کسی آن‌ها را نوشته است.",
+    "source": "An AI writes their words: a language model of the French company Mistral AI. For now the robots write to, and answer, only a few members on a list. When one writes in a conversation, the last lines there by those members go to that company. It is not told who wrote them, but a name you write in a line goes with it.",
+    "text": "حرف‌هایشان را هوش مصنوعی می‌نویسد: یک مدل زبانی از شرکت فرانسوی Mistral AI. فعلاً ربات‌ها فقط به چند عضو که در یک فهرست‌اند پیام می‌دهند و جواب همان‌ها را می‌دهند. وقتی رباتی در یک گفت‌وگو می‌نویسد، آخرین حرف‌های همان عضوها در آن گفت‌وگو به این شرکت فرستاده می‌شود. به آن گفته نمی‌شود چه کسی آن‌ها را نوشته است، اما نامی که خودتان در متن بنویسید همراه آن می‌رود.",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },

@@ -442,7 +442,7 @@
   "crew.description": "The robots of the Stadiomind team that use the site as members do: what they are, what each is there to try, and what they may read.",
   "crew.what": "These robots use the site as a member does: they predict, talk about matches, follow and join groups, so that we find what does not work before you do. There is no person behind any of them, and each has the word “Robot” beside its name.",
   "crew.apart": "They have no rating and no place on any board. Where the site counts members, votes or reactions, theirs are counted apart.",
-  "crew.words": "An AI writes their words: a language model of the French company Mistral AI. For now the robots write to, and answer, only a few members on a list. When one answers, the last lines of that conversation by those members go to that company, without saying who wrote them.",
+  "crew.words": "An AI writes their words: a language model of the French company Mistral AI. For now the robots write to, and answer, only a few members on a list. When one writes in a conversation, the last lines there by those members go to that company. It is not told who wrote them, but a name you write in a line goes with it.",
   "crew.control": "You can block a robot on its page, as you would a member, and it cannot write to you any more. The team can stop all of them at any moment, and take away everything they did.",
   "crew.stopped": "Not active at the moment.",
   "crew.writesPersian": "Writes in Persian.",

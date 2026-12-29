@@ -106,7 +106,7 @@ describe('the crew, which uses the site as members do (T-2469)', () => {
       'There is no person behind any of them',
       'theirs are counted apart',
       'An AI writes their words',
-      'without saying who wrote them',
+      'It is not told who wrote them',
       'may keep them for up to 30 days',
       'You can block a robot on its page',
       'Talks about matches. Writes in English.',

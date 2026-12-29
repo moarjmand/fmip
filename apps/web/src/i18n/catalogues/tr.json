@@ -1975,7 +1975,7 @@
     "status": "untranslated"
   },
   "crew.words": {
-    "source": "An AI writes their words: a language model of the French company Mistral AI. For now the robots write to, and answer, only a few members on a list. When one answers, the last lines of that conversation by those members go to that company, without saying who wrote them.",
+    "source": "An AI writes their words: a language model of the French company Mistral AI. For now the robots write to, and answer, only a few members on a list. When one writes in a conversation, the last lines there by those members go to that company. It is not told who wrote them, but a name you write in a line goes with it.",
     "text": "",
     "status": "untranslated"
   },
