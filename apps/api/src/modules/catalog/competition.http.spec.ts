@@ -1,7 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { Test } from '@nestjs/testing';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
-import { DEFAULT_RANKING, type ApiError, type CompetitionPage } from '@fmip/contracts';
+import {
+  DEFAULT_RANKING,
+  TABLE_COUNTS,
+  type ApiError,
+  type CompetitionPage,
+  type CompetitionTable,
+} from '@fmip/contracts';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DatabaseModule } from '../../database/database.module';
@@ -655,6 +661,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('competition 
       expect(alone.json(), query).toEqual({
         competition: full.competition,
         season,
+        counts: 'all',
         table: full.table,
       });
     }
@@ -672,6 +679,29 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('competition 
         })
       ).statusCode,
     ).toBe(404);
+  });
+
+  it('counts the home, away or last matches alone, and says which it counted (T-2420)', async () => {
+    const table = async (query: string) =>
+      (
+        await app.inject({ method: 'GET', url: `/competitions/${COMPETITION}/table${query}` })
+      ).json<CompetitionTable>();
+    const [all, home, away, form] = await Promise.all(
+      ['', '?counts=home', '?counts=away', '?counts=form'].map(table),
+    );
+    expect([all, home, away, form].map((answer) => answer!.counts)).toEqual(TABLE_COUNTS);
+    const row = (answer: CompetitionTable, id: string) =>
+      answer.table.data!.find((r) => r.team.id === id)!;
+    expect(all!.table.data!.length).toBeGreaterThan(1);
+    for (const { team, played, points } of all!.table.data!) {
+      expect(row(home!, team.id).played + row(away!, team.id).played).toBe(played);
+      expect(row(home!, team.id).points + row(away!, team.id).points).toBe(points);
+      expect(row(form!, team.id).played).toBe(Math.min(played, 5));
+      expect(row(home!, team.id).team).toEqual(team);
+    }
+    expect(home!.table.data).not.toEqual(away!.table.data);
+    // Anything else asked for is the whole table, and says so.
+    expect(await table('?counts=neutral')).toEqual(all);
   });
 
   it('draws the knockout rounds of a cup from stored fixtures and states the undrawn ones', async () => {

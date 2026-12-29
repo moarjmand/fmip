@@ -221,6 +221,7 @@ export type {
 } from './profile';
 export {
   competitionOrderGroup,
+  TABLE_COUNTS,
   KNOCKOUT_ROUNDS,
   LEADERS_MINUTES_MAX,
   LEADERS_MINUTES_PRESETS,
@@ -234,6 +235,7 @@ export type {
   CompetitionDirectoryResponse,
   CompetitionPage,
   CompetitionTable,
+  TableCount,
   CompetitionSummary,
   CompetitionsResponse,
   CountriesResponse,

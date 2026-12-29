@@ -599,7 +599,18 @@ export interface CompetitionPage {
  */
 export type CompetitionTable = Pick<CompetitionPage, 'competition' | 'table'> & {
   season: SeasonSummary;
+  /** What the rows are counted from: `?counts=` as it was understood. */
+  counts: TableCount;
 };
+
+/**
+ * What a league table is counted from (T-2420): every match, each club's home
+ * or away matches alone, or each club's last five. Only `all` is the table the
+ * league goes by: no place in another earns or costs anything, so no zone is
+ * ever marked on one.
+ */
+export const TABLE_COUNTS = ['all', 'home', 'away', 'form'] as const;
+export type TableCount = (typeof TABLE_COUNTS)[number];
 
 // ---------------------------------------------------------------------------
 // Team page (blueprint 5.2, T-036): overview, current competitions with the
