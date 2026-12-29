@@ -16995,6 +16995,66 @@
     "text": "",
     "status": "untranslated"
   },
+  "competitionPage.tableSwitch.label": {
+    "source": "Which matches count",
+    "text": "",
+    "status": "untranslated"
+  },
+  "competitionPage.tableSwitch.all": {
+    "source": "All",
+    "text": "",
+    "status": "untranslated"
+  },
+  "competitionPage.tableSwitch.home": {
+    "source": "Home",
+    "text": "",
+    "status": "untranslated"
+  },
+  "competitionPage.tableSwitch.away": {
+    "source": "Away",
+    "text": "",
+    "status": "untranslated"
+  },
+  "competitionPage.tableSwitch.form": {
+    "source": "Last five",
+    "text": "",
+    "status": "untranslated"
+  },
+  "competitionPage.partTable.home": {
+    "source": "Home table",
+    "text": "",
+    "status": "untranslated"
+  },
+  "competitionPage.partTable.away": {
+    "source": "Away table",
+    "text": "",
+    "status": "untranslated"
+  },
+  "competitionPage.partTable.form": {
+    "source": "Table of the last five matches",
+    "text": "",
+    "status": "untranslated"
+  },
+  "competitionPage.partTable.homeNote": {
+    "source": "Only each club’s home matches count here, in the form as well. This table does not decide the league’s places.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "competitionPage.partTable.awayNote": {
+    "source": "Only each club’s away matches count here, in the form as well. This table does not decide the league’s places.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "competitionPage.partTable.formNote": {
+    "source": "Each club’s last five league matches, home and away. This table does not decide the league’s places.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "competitionPage.partTable.unreachable": {
+    "source": "This table cannot be shown right now. The other tables may still open.",
+    "text": "",
+    "status": "untranslated"
+  },
   "competitionPage.tableMissing": {
     "source": "This season’s league-phase or group table is not in our records; only its knockout rounds are.",
     "text": "",

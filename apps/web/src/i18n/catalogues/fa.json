@@ -20699,6 +20699,78 @@
     "status": "translated",
     "note": "Written by the agent from the designer's proposal for the competition's Matches tab and knockout rounds (T-1762, T-1763, D-378); for the translator."
   },
+  "competitionPage.tableSwitch.label": {
+    "source": "Which matches count",
+    "text": "بازی‌هایی که در جدول حساب می‌شوند",
+    "status": "translated",
+    "note": "not yet reviewed by a translator"
+  },
+  "competitionPage.tableSwitch.all": {
+    "source": "All",
+    "text": "همه",
+    "status": "translated",
+    "note": "not yet reviewed by a translator"
+  },
+  "competitionPage.tableSwitch.home": {
+    "source": "Home",
+    "text": "خانگی",
+    "status": "translated",
+    "note": "not yet reviewed by a translator"
+  },
+  "competitionPage.tableSwitch.away": {
+    "source": "Away",
+    "text": "بیرون از خانه",
+    "status": "translated",
+    "note": "not yet reviewed by a translator"
+  },
+  "competitionPage.tableSwitch.form": {
+    "source": "Last five",
+    "text": "پنج بازی آخر",
+    "status": "translated",
+    "note": "not yet reviewed by a translator"
+  },
+  "competitionPage.partTable.home": {
+    "source": "Home table",
+    "text": "جدول خانگی",
+    "status": "translated",
+    "note": "not yet reviewed by a translator"
+  },
+  "competitionPage.partTable.away": {
+    "source": "Away table",
+    "text": "جدول بیرون از خانه",
+    "status": "translated",
+    "note": "not yet reviewed by a translator"
+  },
+  "competitionPage.partTable.form": {
+    "source": "Table of the last five matches",
+    "text": "جدول پنج بازی آخر",
+    "status": "translated",
+    "note": "not yet reviewed by a translator"
+  },
+  "competitionPage.partTable.homeNote": {
+    "source": "Only each club’s home matches count here, in the form as well. This table does not decide the league’s places.",
+    "text": "اینجا فقط بازی‌های خانگی هر باشگاه حساب می‌شود، در فرم هم همین‌طور. این جدول جایگاه‌های لیگ را تعیین نمی‌کند.",
+    "status": "translated",
+    "note": "not yet reviewed by a translator"
+  },
+  "competitionPage.partTable.awayNote": {
+    "source": "Only each club’s away matches count here, in the form as well. This table does not decide the league’s places.",
+    "text": "اینجا فقط بازی‌های بیرون از خانه‌ی هر باشگاه حساب می‌شود، در فرم هم همین‌طور. این جدول جایگاه‌های لیگ را تعیین نمی‌کند.",
+    "status": "translated",
+    "note": "not yet reviewed by a translator"
+  },
+  "competitionPage.partTable.formNote": {
+    "source": "Each club’s last five league matches, home and away. This table does not decide the league’s places.",
+    "text": "پنج بازی آخر هر باشگاه در لیگ، خانگی و بیرون از خانه. این جدول جایگاه‌های لیگ را تعیین نمی‌کند.",
+    "status": "translated",
+    "note": "not yet reviewed by a translator"
+  },
+  "competitionPage.partTable.unreachable": {
+    "source": "This table cannot be shown right now. The other tables may still open.",
+    "text": "این جدول الان نشان داده نمی‌شود. شاید جدول‌های دیگر باز شوند.",
+    "status": "translated",
+    "note": "not yet reviewed by a translator"
+  },
   "competitionPage.tableMissing": {
     "source": "This season’s league-phase or group table is not in our records; only its knockout rounds are.",
     "text": "جدول مرحله‌ی لیگ یا گروهی این فصل در داده‌های ما نیست؛ فقط مرحله‌ی حذفی آن هست.",

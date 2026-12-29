@@ -6,6 +6,7 @@ import type {
   LeagueZone,
   LeagueZones,
   SeasonFixture,
+  TableCount,
   TableRow,
 } from '@fmip/contracts';
 import { STALE_LIVE_AFTER_MS } from '@fmip/contracts';
@@ -31,6 +32,7 @@ import {
   ModelMonths,
   ResultsCard,
   SeasonOutlookLine,
+  SwitchedTable,
   TableCard,
   TableMissingCard,
   roundTitle,
@@ -419,6 +421,74 @@ describe('the table', () => {
     expect(form).toMatch(
       /<span data-result="L" class="[^"]*">ش<\/span><span data-result="W" class="[^"]*">ب<\/span>/,
     );
+  });
+});
+
+describe('the Table tab’s switch (T-2421)', () => {
+  const zones: LeagueZones = {
+    state: 'listed',
+    teams: 20,
+    zones: [{ kind: 'champions_league', from: 1, to: 4 }],
+    sources: ['https://example.org/rules'],
+    complete: true,
+    note: null,
+    unmarked_cup_places: false,
+  };
+  const part = {
+    coverage: 'available' as const,
+    last_updated_at: '2026-10-24T18:25:00.000Z',
+    data: [row('b', 1, ['W']), row('a', 2, ['L'])],
+  };
+  const draw = (counts: TableCount, table: CompetitionPage['table'] | null, locale = 'en') =>
+    renderToStaticMarkup(
+      <SwitchedTable
+        page={page({ zones })}
+        locale={locale}
+        timeZone="UTC"
+        counts={counts}
+        table={table}
+      />,
+    );
+
+  it('is four links, the one shown marked, each with an address of its own', () => {
+    const html = draw('home', part);
+    const links = [...html.matchAll(/<a [^>]*data-testid="table-switch-(\w+)"[^>]*>/g)];
+    expect(links.map((link) => link[1])).toEqual(['all', 'home', 'away', 'form']);
+    expect(links.map((link) => link[0].includes('aria-current="true"'))).toEqual([
+      false,
+      true,
+      false,
+      false,
+    ]);
+    expect(links[0]![0]).toContain(`href="/en/competition/${ID}?tab=table"`);
+    expect(links[1]![0]).toContain(`href="/en/competition/${ID}?tab=table&amp;table=home"`);
+    expect(html).not.toMatch(PHYSICAL);
+  });
+
+  it('marks the league’s places on the whole table and on no other', () => {
+    expect(draw('all', null)).toContain('data-zone="champions_league"');
+    expect(draw('all', null)).toContain('data-testid="table-swipe"');
+    for (const counts of ['home', 'away', 'form'] as const) {
+      const html = draw(counts, part);
+      expect(html).not.toContain('data-zone=');
+      expect(html).not.toContain('Champions League');
+      // On a phone: played, difference, points and form, so no line about a swipe.
+      expect(html).not.toContain('data-testid="table-swipe"');
+      expect(text(html)).toContain('This table does not decide the league’s places.');
+      expect(html.indexOf('Team b')).toBeLessThan(html.indexOf('Team a'));
+    }
+  });
+
+  it('names the table that could not be read, and never shows the whole one for it', () => {
+    const html = draw('away', null);
+    expect(text(html)).toContain('Away table');
+    expect(html).toContain('data-testid="part-table-unreachable"');
+    expect(html).not.toContain('Team a');
+    expect(html).toContain('data-testid="table-switch-all"');
+  });
+
+  it('is in Persian on a Persian page', () => {
+    expect(text(draw('form', part, 'fa'))).toMatch(/همه.*خانگی.*بیرون از خانه.*پنج بازی آخر/);
   });
 });
 
