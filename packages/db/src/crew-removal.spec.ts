@@ -257,6 +257,36 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the removal 
         await refused(`UPDATE ${table} SET id = gen_random_uuid() WHERE ${whose} = $1`, [person]),
         table,
       ).toBe(true);
+    // Nor a new row under the id of theirs, deleted in the same statement.
+    const again: Record<string, string> = {
+      user_account: `INSERT INTO user_account
+          (id, kind, username, display_name, preferred_language, timezone, accepted_rules_version)
+        SELECT id, 'crew', 'agent-crew-door-again', 'Door Spec', 'en', 'UTC', NULL FROM gone`,
+      user_prediction: `INSERT INTO user_prediction (id, user_id, fixture_id)
+        SELECT id, $2, gen_random_uuid() FROM gone`,
+      community_analysis: `INSERT INTO community_analysis (id, author_id, fixture_id)
+        SELECT id, $2, gen_random_uuid() FROM gone`,
+      report: `INSERT INTO report (id, reporter_id, subject_type, subject_id, reason)
+        SELECT id, $2, 'message', gen_random_uuid(), 'spam' FROM gone`,
+    };
+    const whose = {
+      user_prediction: 'user_id',
+      community_analysis: 'author_id',
+      report: 'reporter_id',
+    };
+    for (const [table, insert] of Object.entries(again)) {
+      await client.query('SAVEPOINT again');
+      const column = table in whose ? whose[table as keyof typeof whose] : 'id';
+      const values = insert.includes('$2') ? [person, crew] : [person];
+      await expect(
+        client.query(
+          `WITH gone AS (DELETE FROM ${table} WHERE ${column} = $1 RETURNING id) ${insert}`,
+          values,
+        ),
+        table,
+      ).rejects.toThrow(`a new row of ${table} does not take an id that others hang on`);
+      await client.query('ROLLBACK TO SAVEPOINT again');
+    }
     await client.query(
       `CREATE TEMPORARY TABLE user_account ON COMMIT DROP AS
        SELECT id, 'crew'::text AS kind FROM public.user_account WHERE id = $1`,
@@ -266,7 +296,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the removal 
     expect(await refusedIn(rows)).toEqual(TABLES);
   });
 
-  it('refuses a rewrite and an emptying of the table as before', async () => {
+  // Emptying a table is `append-only-guards.spec.ts`: tried here, its lock would stand in the way of the specs beside it.
+  it('refuses a rewrite as before', async () => {
     const crew = await account('crew');
     const rows = await rowsOf(crew);
     await worksFor(await removal([crew]));
@@ -286,7 +317,6 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the removal 
           [rows[table]],
         ),
       ]).toEqual([table, true]);
-      expect([table, await refused(`TRUNCATE ${table} CASCADE`)]).toEqual([table, true]);
     }
   });
 
