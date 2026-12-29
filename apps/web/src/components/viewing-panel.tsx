@@ -77,25 +77,37 @@ export function ViewingPanel(props: Props) {
   const name = nameOf(locale, viewing);
   const confirmed = viewing.options.last_updated_at ?? viewing.highlights.last_updated_at;
   const source = viewing.options.data?.[0]?.source ?? viewing.highlights.data?.[0]?.source ?? null;
+  // No territory has a broadcaster for this match (T-2098): said before anything is asked of the
+  // reader, whose territory then matters only where a finished match has a highlight.
+  const none = viewing.anywhere?.options === false && state !== 'nothing_listed';
+  const clip = status === 'finished' && viewing.anywhere?.highlights === true;
+  const asks = viewing.anywhere?.options !== false || clip;
   return (
     <section className="flex flex-col gap-3" data-testid="viewing" data-state={state}>
       <h2 className="text-lg font-semibold">
         <Translated locale={locale} message="viewing.title" />
       </h2>
-      <TerritoryChooser
-        locale={locale}
-        viewing={viewing}
-        signedIn={signedIn}
-        href={href}
-        territories={territories}
-        hidden={props.hidden ?? {}}
-      />
-      {state === 'ask' && (
-        <p data-testid="viewing-ask">
-          <Translated locale={locale} message="viewing.ask" />
+      {none && (
+        <p data-testid="viewing-none">
+          <Translated locale={locale} message="viewing.none" />
         </p>
       )}
-      {state === 'not_supplied' && (
+      {asks && (
+        <TerritoryChooser
+          locale={locale}
+          viewing={viewing}
+          signedIn={signedIn}
+          href={href}
+          territories={territories}
+          hidden={props.hidden ?? {}}
+        />
+      )}
+      {state === 'ask' && asks && (
+        <p data-testid="viewing-ask">
+          <Translated locale={locale} message={none ? 'viewing.askHighlight' : 'viewing.ask'} />
+        </p>
+      )}
+      {state === 'not_supplied' && !none && (
         <p data-testid="viewing-not-supplied">
           <Sentence locale={locale} message="watch.noInfo" territory={name} />.
         </p>

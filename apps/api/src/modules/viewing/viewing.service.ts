@@ -75,12 +75,16 @@ export class ViewingService {
     const fixtures = await this.store.fixtures(ids);
     const bySeason = new Map(fixtures.map((f) => [f.id, f.season_id]));
     const ordered = ids.filter((id) => bySeason.has(id));
+    const anywhere = new Map(
+      (await this.store.anywhere(ordered)).map(({ fixture_id, ...listed }) => [fixture_id, listed]),
+    );
     if (territory.state === 'not_chosen') {
       return ordered.map((fixture_id) => ({
         fixture_id,
         territory,
         options: NOT_SUPPLIED,
         highlights: NOT_SUPPLIED,
+        anywhere: anywhere.get(fixture_id),
       }));
     }
     const code = territory.territory.code;
@@ -112,6 +116,7 @@ export class ViewingService {
           ),
           code,
         ),
+        anywhere: anywhere.get(fixture_id),
       };
     });
   }

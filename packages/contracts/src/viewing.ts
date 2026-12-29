@@ -92,6 +92,13 @@ export interface MatchViewing {
   territory: ViewingTerritory;
   options: Covered<ViewingOption[]>;
   highlights: Covered<Highlight[]>;
+  /**
+   * Whether any territory at all has a broadcaster, or a highlight on offer,
+   * listed for this match (T-2098): a match with neither is not worth asking
+   * the reader's territory for, and the page says there is no data instead
+   * (rule 3). Absent from an API built before T-2098.
+   */
+  anywhere?: { options: boolean; highlights: boolean };
 }
 
 /** What one run of the highlights feed did (T-1366, D-184). */

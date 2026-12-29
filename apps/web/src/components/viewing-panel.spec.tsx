@@ -44,6 +44,82 @@ describe('ViewingPanel line (T-1304)', () => {
   });
 });
 
+describe('a match nobody has listed a broadcaster for (T-2098)', () => {
+  const panel = (
+    anywhere: MatchViewing['anywhere'],
+    {
+      status = 'scheduled' as const,
+      territory,
+      options = NONE,
+      locale = 'en',
+    }: {
+      status?: 'scheduled' | 'finished';
+      territory?: MatchViewing['territory'];
+      options?: MatchViewing['options'];
+      locale?: string;
+    } = {},
+  ) =>
+    renderToStaticMarkup(
+      <ViewingPanel
+        variant="panel"
+        locale={locale}
+        timeZone="UTC"
+        viewing={{
+          ...viewing(),
+          options,
+          territory: territory ?? { state: 'not_chosen' },
+          ...(anywhere === undefined ? {} : { anywhere }),
+        }}
+        kickoffAt="2026-10-01T16:00:00Z"
+        status={status}
+        signedIn={false}
+        href="/en/match/f1"
+        territories={[{ code: 'IR', name: 'Iran' }]}
+      />,
+    );
+
+  it('says so first, and asks for no territory that would change nothing', () => {
+    const html = panel({ options: false, highlights: false });
+    expect(html).toContain('data-testid="viewing-none"');
+    expect(html).toContain('No broadcaster is listed for this match in our records yet.');
+    expect(html).not.toContain('data-testid="viewing-ask"');
+    expect(html).not.toContain('<select');
+    expect(panel({ options: false, highlights: false }, { locale: 'fa' })).toContain(
+      'هنوز هیچ شبکه یا سرویس پخشی',
+    );
+  });
+
+  it('still asks where a listing exists somewhere, and with an API that does not say', () => {
+    for (const anywhere of [{ options: true, highlights: false }, undefined]) {
+      const html = panel(anywhere);
+      expect(html).not.toContain('viewing-none');
+      expect(html).toContain('data-testid="viewing-ask"');
+      expect(html).toContain('<select');
+    }
+  });
+
+  it('asks for the highlight’s sake after full time, and says that is why', () => {
+    const html = panel({ options: false, highlights: true }, { status: 'finished' });
+    expect(html).toContain('data-testid="viewing-none"');
+    expect(html).toContain('An official highlight is listed for this match.');
+    expect(html).toContain('<select');
+    // Before the match there is none to look for.
+    expect(panel({ options: false, highlights: true })).not.toContain('<select');
+  });
+
+  it('leaves a covered territory’s empty list as the fact it is', () => {
+    const html = panel(
+      { options: false, highlights: false },
+      {
+        territory: viewing().territory,
+        options: { coverage: 'available', last_updated_at: '2026-10-01T10:00:00Z', data: [] },
+      },
+    );
+    expect(html).not.toContain('viewing-none');
+    expect(html).toContain('Iran');
+  });
+});
+
 describe('a highlight from the licensed feed (T-1366)', () => {
   const finished = (publisher: string | null) =>
     renderToStaticMarkup(
