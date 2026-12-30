@@ -20,7 +20,7 @@ export async function matchesFrom(moment: Moment, days: number): Promise<ScoreCa
     query: {
       from: day(lastNight),
       to: day(new Date(at + days * 86_400_000)),
-      timezone: 'UTC',
+      tz: 'UTC',
       locale: moment.persona.language,
     },
   });
