@@ -98,12 +98,16 @@ const POINTS = `(?:\\d+|an?|${oneOf(EN_NUMBERS)})[- ]points?`;
 const IN_TABLE = '(?:in|on|of) (?:the )?(?:table|league|standings|points)';
 const FA_POINTS = `(?:\\d+|${oneOf(FA_NUMBERS)})(?: تا)? ?امتیاز(?: ?ی)?`;
 const FA_AHEAD = '(?:جلو|عقب|پیش|بالا)\\S*(?: (?:است|هست))?';
+/** Only "than whom" stands between: any other words there are of the match ("has 16 points and is ahead"). */
+const FA_THAN = '(?: از [^\\s\\d،,.]+(?: (?!و |ولی |اما )[^\\s\\d،,.]+)?)?';
+const EN_WHOM =
+  "(?: (?!(?:and|but|or|though|while|whatever|not|here|tonight|now|a|an)\\b)[\\p{L}'.]+){0,4}?";
 const OF_THE_TABLE: Record<CrewLanguage, RegExp> = {
   en: en(
-    `(?:(?:leads?|leading|ahead|up|clear|trails?|trailing|behind|down|adrift)(?: [\\p{L}'.]+){0,4}? (?:by ${POINTS}|${IN_TABLE})|${POINTS} (?:ahead|up|clear|behind|down|adrift|lead))\\b`,
+    `(?:(?:leads?|leading|ahead|up|clear|trails?|trailing|behind|down|adrift)${EN_WHOM} (?:by ${POINTS}|${IN_TABLE})|${POINTS} (?:ahead|up|clear|behind|down|adrift|lead))\\b`,
   ),
   fa: fa(
-    `(?:${FA_POINTS}(?: [^\\s،,.]+){0,3}? ${FA_AHEAD}|در (?:جدول|رده ?بندی|لیگ)(?: [^\\s،,.]+){0,3}? ${FA_AHEAD}|${FA_AHEAD} در (?:جدول|رده ?بندی|لیگ))`,
+    `(?:${FA_POINTS}(?: در (?:جدول|لیگ))?${FA_THAN} ${FA_AHEAD}|در (?:جدول|رده ?بندی|لیگ)${FA_THAN} ${FA_AHEAD}|${FA_AHEAD} در (?:جدول|رده ?بندی|لیگ))`,
   ),
 };
 const GOALS = `(?:(\\d+|a|${oneOf(EN_NUMBERS)})[- ]goals? `;
