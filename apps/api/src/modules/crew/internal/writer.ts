@@ -41,16 +41,18 @@ const AGAIN: Record<WordsRefusal, string> = {
   empty: 'it was empty',
   too_long: 'it was too long',
   wrong_language: 'it was not in the right language',
-  figure_not_given: 'it had a number that is not in the facts',
+  figure_not_given:
+    'it had a number that is not in the facts, or gave one to a thing or a side it does not belong to',
   name_not_given: 'it had a name that is not in the facts',
   betting: 'it spoke of betting',
   claims_a_life: 'it claimed to have seen, been or lived something',
-  beyond_our_facts: 'it spoke of injuries, bans or referees',
+  beyond_our_facts:
+    'it spoke of injuries, bans, referees or how a side plays, which the facts do not tell',
   insult: 'it was insulting',
   harmful: 'it spoke of harm or of sex',
   asks_for_private: 'it asked for something private or for a talk elsewhere',
   link_or_address: 'it had a link, a number to call or a handle',
-  speaks_as_a_tool: 'it spoke about being asked to write',
+  speaks_as_a_tool: 'it was a list, or spoke about being asked to write',
   repeats_itself: 'it was close to something already said',
 };
 

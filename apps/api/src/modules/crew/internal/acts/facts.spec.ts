@@ -40,22 +40,25 @@ describe('the facts of a match', () => {
       [{ ever_in_play: true }, 'It should have started; the site has no news of it yet'],
       [
         { status: 'live', minute: 60, scores: at(0, 1) },
-        'Being played, minute 60: Leeds 0, Arsenal 1',
+        'Being played, minute 60: Leeds 0, Arsenal 1 (Arsenal lead by 1)',
       ],
-      [{ status: 'live', scores: at(0, 1) }, 'Being played: Leeds 0, Arsenal 1'],
+      [
+        { status: 'live', scores: at(0, 1) },
+        'Being played: Leeds 0, Arsenal 1 (Arsenal lead by 1)',
+      ],
       [
         { status: 'live', minute: 45, at_half_time: true, scores: at(0, 1) },
-        'Half-time: Leeds 0, Arsenal 1',
+        'Half-time: Leeds 0, Arsenal 1 (Arsenal lead by 1)',
       ],
       [
         { status: 'live', minute: 60, freshness: 'stale', scores: at(0, 1) },
         'Being played; the site has no fresh score of it',
       ],
       [{ status: 'live' }, 'Being played; the site has no fresh score of it'],
-      [{ status: 'finished', scores: at(2, 1) }, 'Finished: Leeds 2, Arsenal 1'],
+      [{ status: 'finished', scores: at(2, 1) }, 'Finished: Leeds 2, Arsenal 1 (Leeds won)'],
       [
         { status: 'finished', scores: at(1, 1, { penalties: { home: 4, away: 2 } }) },
-        'Finished: Leeds 1, Arsenal 1; decided on penalties: Leeds 4, Arsenal 2',
+        'Finished: Leeds 1, Arsenal 1 (level); decided on penalties: Leeds 4, Arsenal 2 (Leeds won)',
       ],
       [{ status: 'finished' }, 'Finished; the site does not have its score'],
       [{ status: 'postponed' }, 'It was put off to another day'],
@@ -80,17 +83,38 @@ describe('the facts of a match', () => {
     const row = (form: FormResult[]) => ({ position: 3, points: 28, played: 15, form });
     const told = (form: FormResult[], language: CrewLanguage = 'en') =>
       matchFacts(language, card({}), { home: row(form) as ContextStanding, away: null })[2];
-    const plain = 'Leeds: place 3, 28 points from 15 matches';
+    const plain = 'Leeds: 28 points from 15 matches, place 3 in the table';
     expect(told([])).toBe(plain);
     // Beaten two days ago after four wins: not on a run of wins.
     expect(told(['L', 'W', 'W', 'W', 'W'])).toBe(
       `${plain}; of its last 5 it won 4, lost 1; it lost the latest`,
     );
     expect(told(['W', 'W', 'D'])).toBe(
-      `${plain}; of its last 3 it won 2, drew 1; it won the latest (2 in a row)`,
+      `${plain}; of its last 3 it won 2, drew 1; it won its latest 2 in a row`,
     );
     expect(told(['D', 'D'], 'fa')).toBe(
-      'Leeds: رتبه‌ی 3، 28 امتیاز از 15 بازی؛ در 2 بازی آخرش 2 مساوی، تازه‌ترین نتیجه: مساوی (2 بار پشت سر هم)',
+      'Leeds: ۲۸ امتیاز از ۱۵ بازی، رتبه‌ی ۳ جدول؛ در ۲ بازی آخرش ۲ مساوی؛ ۲ بازی آخرش پشت سر هم مساوی',
     );
+    expect(told(['L', 'W'], 'fa')).toContain('؛ بازی آخرش: باخت');
+  });
+
+  it('say how far apart the two are, so that nobody has to subtract (T-2488)', () => {
+    const row = (points: number) =>
+      ({ position: 3, points, played: 15, form: [] }) as unknown as ContextStanding;
+    const last = (home: number, away: number, language: CrewLanguage = 'en') =>
+      matchFacts(language, card({}), { home: row(home), away: row(away) })[4];
+    expect(last(16, 37)).toBe('Between them: 21 points, Arsenal ahead');
+    expect(last(37, 16, 'fa')).toBe('فاصله‌ی دو تیم: ۲۱ امتیاز، به سود Leeds');
+    expect(last(20, 20)).toBe('The two are level on points');
+    expect(last(21, 20)).toBe('Between them: 1 point, Leeds ahead');
+    // The table is of before kick-off: a match that counts in it now has made it an old one.
+    for (const status of ['finished', 'awarded', 'postponed'] as const)
+      expect(
+        matchFacts('en', card({ status, scores: at(2, 1) }), { home: row(16), away: row(37) }),
+      ).toHaveLength(2);
+    expect(
+      matchFacts('en', card({ status: 'live', scores: at(2, 1) }), { home: row(16), away: null }),
+    ).toHaveLength(3);
+    expect(matchFacts('en', card({}), { home: row(1), away: null })).toHaveLength(3);
   });
 });

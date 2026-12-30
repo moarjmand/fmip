@@ -36,12 +36,13 @@ describe('the trial of a model', () => {
     expect(TRIAL_TASKS.find(({ id }) => id === 'en-prediction_reason-2')?.saying.facts).toEqual([
       'Match: Persepolis at home to Sepahan, Persian Gulf Pro League',
       'It has not started',
-      expect.stringContaining('Persepolis: place 3, 28 points from 15 matches'),
-      expect.stringContaining('Sepahan: place 1, 31 points from 15 matches'),
+      expect.stringContaining('Persepolis: 28 points from 15 matches, place 3 in the table'),
+      expect.stringContaining('Sepahan: 31 points from 15 matches, place 1 in the table'),
+      'Between them: 3 points, Sepahan ahead',
       'Your own pick: Persepolis to win, Persepolis 2, Sepahan 1',
     ]);
     expect(TRIAL_TASKS.find(({ id }) => id === 'en-reply-2')?.saying.facts[1]).toBe(
-      'Being played, minute 63: Persepolis 1, Sepahan 1',
+      'Being played, minute 63: Persepolis 1, Sepahan 1 (level)',
     );
   });
 

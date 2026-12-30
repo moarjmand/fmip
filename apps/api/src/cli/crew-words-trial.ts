@@ -7,6 +7,7 @@ import { DatabaseModule } from '../database/database.module';
 import { type TrialRun, runTrial, trialSheet, trialTally } from '../modules/crew/crew-trial';
 import { IntelligenceModule } from '../modules/intelligence/intelligence.module';
 import { IntelligenceService } from '../modules/intelligence/intelligence.service';
+import { leaveWhenWritten } from './leave';
 
 /**
  * How well a language model writes for the crew (T-2470, D-658 point 5).
@@ -94,10 +95,10 @@ async function main(): Promise<number> {
 
 if (require.main === module) {
   main().then(
-    (code) => process.exit(code),
+    (code) => leaveWhenWritten(code),
     (error: unknown) => {
       new Logger('crew-words-trial').error(error instanceof Error ? error.message : String(error));
-      process.exit(1);
+      leaveWhenWritten(1);
     },
   );
 }
