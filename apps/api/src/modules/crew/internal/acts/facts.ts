@@ -7,6 +7,7 @@ import type {
 } from '@fmip/contracts';
 import type { Moment } from '../moment';
 import type { CrewLanguage } from '../persona';
+import { persianDigits } from '../words';
 import type { Pick, TwoSides } from './pick';
 
 /**
@@ -43,23 +44,50 @@ function lastOf(language: CrewLanguage, form: readonly FormResult[]): string {
     .filter(([times]) => times > 0);
   if (language === 'fa')
     return (
-      `؛ در ${form.length} بازی آخرش ${tally.map(([times, word]) => `${times} ${word}`).join('، ')}، تازه‌ترین نتیجه: ${words[newest]}` +
-      (run > 1 ? ` (${run} بار پشت سر هم)` : '')
+      `؛ در ${form.length} بازی آخرش ${tally.map(([times, word]) => `${times} ${word}`).join('، ')}؛ ` +
+      (run > 1 ? `${run} بازی آخرش پشت سر هم ${words[newest]}` : `بازی آخرش: ${words[newest]}`)
     );
   return (
-    `; of its last ${form.length} it ${tally.map(([times, word]) => `${word} ${times}`).join(', ')}; it ${words[newest]} the latest` +
-    (run > 1 ? ` (${run} in a row)` : '')
+    `; of its last ${form.length} it ${tally.map(([times, word]) => `${word} ${times}`).join(', ')}; it ` +
+    (run > 1 ? `${words[newest]} its latest ${run} in a row` : `${words[newest]} the latest`)
   );
 }
 
+/** The points stand first: a place before them is read as points (T-2488). */
 function row(language: CrewLanguage, name: string, side: ContextStanding): string {
   return (
     (language === 'fa'
-      ? `${name}: رتبه‌ی ${side.position}، ${side.points} امتیاز از ${side.played} بازی`
-      : `${name}: place ${side.position}, ${side.points} points from ${side.played} matches`) +
+      ? `${name}: ${side.points} امتیاز از ${side.played} بازی، رتبه‌ی ${side.position} جدول`
+      : `${name}: ${side.points} points from ${side.played} matches, place ${side.position} in the table`) +
     lastOf(language, side.form)
   );
 }
+
+/** Between the two, worked out here: a model that subtracts is wrong one time in two. */
+function gap(language: CrewLanguage, home: string, away: string, sides: TwoSides): string | null {
+  if (sides.home === null || sides.away === null) return null;
+  const more = sides.home.points - sides.away.points;
+  if (more === 0) return language === 'fa' ? 'دو تیم هم‌امتیازند' : 'The two are level on points';
+  const ahead = more > 0 ? home : away;
+  const by = Math.abs(more);
+  return language === 'fa'
+    ? `فاصله‌ی دو تیم: ${by} امتیاز، به سود ${ahead}`
+    : `Between them: ${by} points, ${ahead} ahead`;
+}
+
+/** Who has the better of a score, said beside it: read off two figures, it is as often the other. */
+function better(language: CrewLanguage, match: ScoreCard, score: ScoreLine, over: boolean): string {
+  const more = score.home - score.away;
+  if (more === 0) return language === 'fa' ? ' (مساوی)' : ' (level)';
+  const { name } = more > 0 ? match.home : match.away;
+  if (over) return language === 'fa' ? ` (برد ${name})` : ` (${name} won)`;
+  const by = Math.abs(more);
+  return language === 'fa' ? ` (${name} ${by} گل جلو)` : ` (${name} lead by ${by})`;
+}
+
+/** Persian lines have Persian figures, so that the model writes them too. */
+const inItsFigures = (language: CrewLanguage, line: string): string =>
+  language === 'fa' ? persianDigits(line) : line;
 
 /**
  * How the match stands, for every status the site has (rules 3 and 4): what it
@@ -70,6 +98,7 @@ function standingOf(language: CrewLanguage, match: ScoreCard): string {
   const say = (en: string, fa: string): string => (language === 'fa' ? fa : en);
   const line = ({ home: h, away: a }: ScoreLine): string =>
     say(`${home.name} ${h}, ${away.name} ${a}`, `${home.name} ${h}، ${away.name} ${a}`);
+  const now = (one: ScoreLine): string => line(one) + better(language, match, one, false);
   const score = scores.current ?? scores.full_time;
   switch (status) {
     case 'scheduled':
@@ -86,12 +115,12 @@ function standingOf(language: CrewLanguage, match: ScoreCard): string {
           'در جریان است؛ سایت نتیجه‌ی تازه‌ای از آن ندارد',
         );
       if (match.at_half_time === true)
-        return say(`Half-time: ${line(score)}`, `بین دو نیمه است: ${line(score)}`);
+        return say(`Half-time: ${now(score)}`, `بین دو نیمه است: ${now(score)}`);
       return minute === null
-        ? say(`Being played: ${line(score)}`, `در جریان است: ${line(score)}`)
+        ? say(`Being played: ${now(score)}`, `در جریان است: ${now(score)}`)
         : say(
-            `Being played, minute ${minute}: ${line(score)}`,
-            `در جریان است، دقیقه‌ی ${minute}: ${line(score)}`,
+            `Being played, minute ${minute}: ${now(score)}`,
+            `در جریان است، دقیقه‌ی ${minute}: ${now(score)}`,
           );
     }
     case 'finished':
@@ -102,6 +131,7 @@ function standingOf(language: CrewLanguage, match: ScoreCard): string {
         );
       return (
         say(`Finished: ${line(score)}`, `تمام شد: ${line(score)}`) +
+        better(language, match, score, true) +
         (scores.penalties === null
           ? ''
           : say(
@@ -136,7 +166,9 @@ export function matchFacts(language: CrewLanguage, match: ScoreCard, sides: TwoS
   ];
   if (sides.home !== null) lines.push(row(language, home.name, sides.home));
   if (sides.away !== null) lines.push(row(language, away.name, sides.away));
-  return lines;
+  const between = gap(language, home.name, away.name, sides);
+  if (between !== null) lines.push(between);
+  return lines.map((one) => inItsFigures(language, one));
 }
 
 /** Its own pick of the match, so that its words are about it. */
@@ -145,9 +177,12 @@ export function pickFact(language: CrewLanguage, match: ScoreCard, pick: Pick): 
   const { score, outcome } = pick;
   const result = `${score.home}-${score.away}`;
   if (language === 'fa')
-    return outcome === 'draw'
-      ? `پیش‌بینی خودت: مساوی، ${result}`
-      : `پیش‌بینی خودت: برد ${(outcome === 'home' ? home : away).name}، ${home.name} ${score.home} و ${away.name} ${score.away}`;
+    return inItsFigures(
+      language,
+      outcome === 'draw'
+        ? `پیش‌بینی خودت: مساوی، ${result}`
+        : `پیش‌بینی خودت: برد ${(outcome === 'home' ? home : away).name}، ${home.name} ${score.home} و ${away.name} ${score.away}`,
+    );
   return outcome === 'draw'
     ? `Your own pick: a draw, ${result}`
     : `Your own pick: ${(outcome === 'home' ? home : away).name} to win, ${home.name} ${score.home}, ${away.name} ${score.away}`;

@@ -51,7 +51,7 @@ export const TRIAL_VOICES: Record<CrewLanguage, readonly CrewVoice[]> = {
       'Agent Clean Sheet',
       'ربات دروازه بسته',
       'en',
-      'Precise. Leads with one number it was given, then one thought.',
+      'Precise. Builds each line on one figure of the facts, said in a full sentence, and adds one thought.',
     ),
     voice(
       'Agent Half-Time',
@@ -90,7 +90,7 @@ export const TRIAL_VOICES: Record<CrewLanguage, readonly CrewVoice[]> = {
       'Agent Night Owl',
       'ربات شب‌بیدار',
       'fa',
-      'خودمانی و کوتاه. برای بازی‌های دیروقت حرف زیاد دارد.',
+      'خودمانی و کوتاه. آرام و بی‌عجله حرف می‌زند، با شوخی ملایم.',
     ),
   ],
 };

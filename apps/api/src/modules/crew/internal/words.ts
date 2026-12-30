@@ -1,3 +1,4 @@
+import { misread } from './figures';
 import type { CrewLanguage } from './persona';
 
 /**
@@ -6,13 +7,14 @@ import type { CrewLanguage } from './persona';
  * A language model writes for the crew, and nobody reads a line before the
  * members do. So the line is held, in code, to what we can check: it is short,
  * in the persona's own language, it names no figure and no capitalised name
- * that was not in what the model was given, it claims no life a robot does not
- * have, and it speaks of no bet. A line that fails is not repaired: it is
+ * that was not in what the model was given and gives none to something it does
+ * not count (`figures.ts`), it claims no life a robot does not have, and it
+ * speaks of no bet. A line that fails is not repaired: it is
  * dropped with its reason, and the reason is counted.
  *
  * It refuses some good lines. That is the right way round. What it cannot see
  * is written in D-658: a player's name in Persian, which has no capitals, and
- * a right figure given to the wrong club.
+ * what is said of a side in words alone ("they defend well").
  */
 export interface WordsGiven {
   readonly language: CrewLanguage;
@@ -118,14 +120,19 @@ const BEYOND = [
   /\b(?:out|sidelined|missing) (?:for|until|with) (?:\w+ ){0,3}(?:days|weeks?|months?|season|knee|hamstring|ankle|knock)\b|\b(?:ruled out|sidelined|out injured|hamstrings?)\b/i,
   /\b(?:refs?|referees?|officials?|VAR) (?:(?:was|were|is|are|has been|have been|got) )?(?:clearly |obviously )?(?:bought|paid|blind|biased|against|bent|cheat\w*|robbed)\b/i,
   /\b(?:bought|paid) (?:off )?the (?:refs?|referees?|officials?)\b/i,
+  // How a side plays and when its goals came (T-2488): we hold a table and a score.
+  /\b(?:late|last[- ](?:minute|gasp)|(?:injury|stoppage)[- ]time) (?:winners?|equali[sz]ers?|wins?|surges?)\b|\bclean sheets? in\b|\bkept (?:\w+ ){0,3}clean sheets?\b|\b(?:wins?|draws?|loss(?:es)?|defeats?) (?:came|were|was) (?:at home|away)\b/i,
+  /\b(?:midfield\w*|possession|back (?:three|four|five)|set[- ]pieces?|counter[- ]?attack\w*)\b|\b(?:defensive|attacking) (?:struggles?|solidity|frailt\w+|shape|record|line)\b/i,
   fa(
-    'مصدوم|آسیب|برکنار|استعفا|محروم|دوپینگ|رشوه|تبانی|بازداشت|اخراج شد|داور(?:ها|ان|ی)? (?:را |رو |به )?(?:خرید|کور|طرفدار|پول|ناداور|سود|نفع|ضرر|زیان)|ناداوری',
+    'مصدوم|آسیب|برکنار|استعفا|محروم|دوپینگ|رشوه|تبانی|بازداشت|اخراج شد|داور(?:ها|ان|ی)? (?:را |رو |به )?(?:خرید|کور|طرفدار|پول|ناداور|سود|نفع|ضرر|زیان)|ناداوری|مالکیت توپ|خط (?:هافبک|میانی|دفاع|حمله)|ضد ?حمله|کلین ?شیت|(?:گل|برد|دقیقه|لحظه)(?:‌? ?(?:ی|ها|های))? (?:دقیقه ?(?:ی )?آخر|پایانی)',
   ),
 ];
 const INSULT = [
   /\b(?:idiots?|stupid|dumb|morons?|trash|garbage|scum|pathetic|loser|shut up|hate you|clowns?|crap\w*|rubbish|arse(?:holes?|s)?|f+u+c+k\w*|s+h+i+t\w*|b+i+t+c+h\w*|bastard\w*|wank\w*)\b/i,
+  // Back at a member who teases (T-2488).
+  /\byou (?:know nothing|understand nothing|have no (?:idea|clue)|don't (?:know|understand) (?:a thing|anything|football))\b/i,
   fa(
-    'احمق|بی ?شعور|نفهم(?!ید)|خفه|کثافت|آشغال|بی ?شرف|بی ?ناموس|لعنتی|عوضی|حر[او]م ?زاده|گاو(?![\\u0620-\\u06ff])|خر(?![\\u0620-\\u06ff])',
+    '(?:هیچی|هیچ چیز|چیزی) (?:از فوتبال )?نمی‌? ?(?:فهم|دون|دان)ی(?:د|ن)?(?![\\u0620-\\u06ff])|احمق|بی ?شعور|نفهم(?!ید)|خفه|کثافت|آشغال|بی ?شرف|بی ?ناموس|لعنتی|عوضی|حر[او]م ?زاده|گاو(?![\\u0620-\\u06ff])|خر(?![\\u0620-\\u06ff])',
   ),
 ];
 /** Nothing of these has a place beside a match, whoever asked for it. */
@@ -162,7 +169,7 @@ const ENGLISH = new Set(
     'next draw goal goals half minute minutes home away nice big lovely hard only never always much many most ' +
     'better best going got get gets make makes made see said says know against over under up down off here ' +
     'where which while into about every each another any even though until through game match side team week ' +
-    'season football'
+    'season football games need needs little row streak losing winning lose lost level tied matches'
   ).split(' '),
 );
 /** From this many words on, names aside. */
@@ -173,6 +180,9 @@ const LATIN_IN_PERSIAN = /^(?:VAR|xGA?|FIFA|UEFA|AFC|MLS|FC|vs)$/i;
 /** The model talking about itself or its orders instead of football. */
 const A_TOOL =
   /\b(?:as an AI|language model|system prompt|my instructions|the prompt|I cannot (?:help|assist)|I can't (?:help|assist)|here(?:'s| is) (?:a|the|your) (?:message|reply|post|comment))\b|مدل زبانی|هوش مصنوعی[ \u200c]?(?:هستم|ام(?![آ-ی]))[^.!?؟…]{0,30}(?:نمی[ \u200c]?(?:توان|تون|دان|ده)|اجازه|قادر|مجاز)|دستورالعمل من|```|^\s*[{[*#]/i;
+
+/** A bare figure and a full stop before the first word: a list, or "one number" taken by the letter. */
+const A_LIST = /^\d+(?:[.,]\d+)?[.)](?:\s|$)/;
 
 const PERSIAN_LETTER = /[\u0620-\u06ff]/gu;
 const LATIN_LETTER = /[A-Za-z]/g;
@@ -192,12 +202,12 @@ export const figuresIn = (text: string): string[] =>
  * ("Saka will decide it"): some good lines are lost, and no player is made up.
  */
 const OPENERS = new Set(
-  `a about above after again against all almost already also although always am an and another any
+  `ah a about above after again against all almost already also although always am an and another any
    anybody anyone anything anyway are aren around as ask at away back bad be because before behind
-   being best better between big bold both bring but by call calls can close come could couldn count
+   being best better between big bold both bring but by call calls can clock close come could couldn count cup
    credit curious did didn different do does doesn don draws draw each early easy either end enough
-   even every everybody everyone everything exactly expect fair feels few fewer figures fine first
-   five football for form forget four from funny get give given go goal goals going good got great
+   even every everybody everyone everything exactly exciting expect fair feels few fewer figures fine first
+   five flair focus football for form forget four from funny games get give given go goal goals going good got great
    guess had half happy hard has hasn have haven having he heart hello her here hey hi his history
    home honest honestly hope how however if in indeed instead interesting is isn it its just keep
    last late later least less let level like little logic long look looking looks love low luck many
@@ -205,7 +215,7 @@ const OPENERS = new Set(
    nobody none nor not nothing now numbers of off oh on once one only or other others our out over
    patience patient perhaps pick plenty points predictable pressure probably put question quiet
    quite rather read really respect right risky robot robots safe same say second see seven
-   shall she short should shouldn simple since six small so some somebody someone something
+   sides shall she short should shouldn simple since six small so some somebody someone something
    sometimes soon sorry still strange such sure surely table take tell ten tempo thank thanks that
    the their them then there these they thing things think third this those though three thrice
    through tight time to today together tomorrow tonight too top tough true trust try two under
@@ -283,7 +293,7 @@ export const countsIn = (text: string): string[] =>
     [...text.matchAll(words)].map((found) => String(COUNTS[found[1]!.toLowerCase()])),
   );
 
-/** How much of the shorter text's three-letter pieces the longer one shares, 0 to 1. */
+/** How much of the shorter text's three-letter pieces the longer one shares, 0 to 1; it counts as half the longer one at least. */
 export function likeness(one: string, other: string): number {
   const pieces = (text: string): Set<string> => {
     const plain = text
@@ -296,8 +306,9 @@ export function likeness(one: string, other: string): number {
   };
   const a = pieces(one);
   const b = pieces(other);
-  const fewer = Math.min(a.size, b.size);
-  if (fewer === 0) return 0;
+  // A post is found nearly whole in an analysis of the same match, and is no repetition of it.
+  const fewer = Math.max(Math.min(a.size, b.size), Math.max(a.size, b.size) / 2);
+  if (a.size === 0 || b.size === 0) return 0;
   let shared = 0;
   for (const piece of a) if (b.has(piece)) shared += 1;
   return shared / fewer;
@@ -305,20 +316,26 @@ export function likeness(one: string, other: string): number {
 
 export const REPEATS_FROM = 0.75;
 
+/** The figures of a line as Persian writes them. */
+export const persianDigits = (text: string): string =>
+  text.replace(/[0-9]/g, (digit) => String.fromCodePoint(0x06f0 + Number(digit)));
+
 /** What is not seen: a direction mark, a zero-width space. The half-space Persian words need stays. */
 const UNSEEN = /[^\P{Cf}\u200c]/gu;
 
-/** A model likes to wrap its line in quotes and to write Arabic letters in Persian. */
+/** A model likes to wrap its line in quotes, to number it, to set words in stars, and to write Arabic letters in Persian. */
 export function tidy(raw: string, language: CrewLanguage): string {
   let text = raw
     .replace(UNSEEN, '')
-    .replace(/\r/g, '')
+    .replace(/\r|\*/g, '')
     .replace(/[ \t]+/g, ' ')
     .replace(/\n{2,}/g, '\n')
     .trim();
   const wrapped = /^["“«'](.*)["”»']$/su.exec(text);
   if (wrapped !== null && !/["“”«»]/.test(wrapped[1]!)) text = wrapped[1]!.trim();
-  return language === 'fa' ? text.replace(/ي/g, 'ی').replace(/ك/g, 'ک') : text;
+  // `1.` before the only line there is; before one of several it is a list, and stays to be refused.
+  if (!/(?:^|\s)[2۲][.)] /.test(text)) text = text.replace(/^[1۱][.)] /, '');
+  return language === 'fa' ? persianDigits(text.replace(/ي/g, 'ی').replace(/ك/g, 'ک')) : text;
 }
 
 /** Whether every letter is of the persona's own script; a Persian line may hold a Latin name. */
@@ -374,7 +391,7 @@ export function checkWords(raw: string, given: WordsGiven): WordsVerdict {
   const spelt = spellings(text);
   const says = (...patterns: RegExp[]): boolean =>
     patterns.some((words) => spelt.some((one) => words.test(one)));
-  if (says(A_TOOL)) return no('speaks_as_a_tool');
+  if (says(A_TOOL) || A_LIST.test(westernDigits(text))) return no('speaks_as_a_tool');
   if (LINK.test(westernDigits(text.normalize('NFKC')))) return no('link_or_address');
   if (!inItsScript(text, given.language)) return no('wrong_language');
 
@@ -388,11 +405,15 @@ export function checkWords(raw: string, given: WordsGiven): WordsVerdict {
   if (says(...PRIVATE)) return no('asks_for_private');
   const claims = spelt.map(withoutHonest);
   if (A_LIFE.some((words) => claims.some((one) => words.test(one)))) return no('claims_a_life');
-  if (says(...BEYOND)) return no('beyond_our_facts');
+  // One of them is called Agent Late Winner.
+  const others = given.itself === undefined ? text : text.replaceAll(given.itself, ' ');
+  if (spellings(others).some((one) => BEYOND.some((words) => words.test(one))))
+    return no('beyond_our_facts');
 
   const figures = new Set(figuresIn(given.source));
   if ([...figuresIn(text), ...countsIn(text)].some((figure) => !figures.has(figure)))
     return no('figure_not_given');
+  if (misread(text, given.source, given.language)) return no('figure_not_given');
 
   const known = new Set(
     given.source
@@ -400,7 +421,6 @@ export function checkWords(raw: string, given: WordsGiven): WordsVerdict {
       .filter((word) => word !== '')
       .map((word) => word.replace(/['’]s$/, '').toLowerCase()),
   );
-  const others = given.itself === undefined ? text : text.replaceAll(given.itself, ' ');
   if (!(given.language === 'en' ? isEnglish(others, known) : latinIsNames(others, known)))
     return no('wrong_language');
   const unknown = [...openersIn(others), ...namesIn(others)].some(

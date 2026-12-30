@@ -168,7 +168,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew, al
       said: 'Four wins from four.',
     });
     // What the model was given: the match, the two rows of the table and its own pick.
-    expect(model.prompts.at(-1)).toContain('Manchester United: place 1, 12 points from 4 matches');
+    expect(model.prompts.at(-1)).toContain('Manchester United: 12 points from 4 matches');
     expect(model.prompts.at(-1)).toContain('Your own pick: Manchester United to win');
     expect(model.prompts.at(-1)).not.toMatch(/forecast|community|%/i);
 
