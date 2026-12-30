@@ -1,5 +1,6 @@
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { deleteNewsSources } from '../../testing/news-sources';
 
 /**
  * The article schema, against the real database (T-141, D-061).
@@ -85,12 +86,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('article sche
   afterAll(async () => {
     // Sources cascade to articles, versions, links and corrections; stories are
     // left by design (RESTRICT), so they go by hand after their articles.
-    if (sources.length > 0) {
-      await pool.query(`DELETE FROM news_source WHERE id = ANY($1::uuid[])`, [sources]);
-    }
-    await pool.query(
-      `DELETE FROM story WHERE NOT EXISTS (SELECT 1 FROM article a WHERE a.story_id = story.id)`,
-    );
+    await deleteNewsSources(pool, sources);
     if (team !== '') await pool.query(`DELETE FROM team WHERE id = $1`, [team]);
     await pool.end();
   });

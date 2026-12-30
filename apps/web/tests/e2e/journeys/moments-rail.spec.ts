@@ -28,15 +28,19 @@ test.describe('moments rail', () => {
     // goal: the rail asks at once (with nothing being played it would
     // otherwise wait minutes). The answer is a React Server Components
     // payload: the rail as the server draws it, still empty.
-    const asked = page.waitForResponse(
-      (response) =>
-        response.request().method() === 'POST' &&
-        response.request().headers()['next-action'] !== undefined,
-    );
-    await page.evaluate(() => window.dispatchEvent(new Event('fmip:live-moved')));
-    const answer = await asked;
-    expect(answer.status()).toBe(200);
-    expect(answer.headers()['content-type']).toContain('text/x-component');
+    // Told again until it hears it: a page that has only just loaded may not listen yet.
+    await expect(async () => {
+      const asked = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' &&
+          response.request().headers()['next-action'] !== undefined,
+        { timeout: 3_000 },
+      );
+      await page.evaluate(() => window.dispatchEvent(new Event('fmip:live-moved')));
+      const answer = await asked;
+      expect(answer.status()).toBe(200);
+      expect(answer.headers()['content-type']).toContain('text/x-component');
+    }).toPass({ timeout: 20_000 });
     await expect(page.getByTestId('moments-rail')).toHaveCount(0);
   });
 });

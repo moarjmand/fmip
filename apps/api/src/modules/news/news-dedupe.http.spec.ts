@@ -10,6 +10,7 @@ import { NO_FILTERS, PostgresNewsReadStore } from './internal/news-read-store';
 import { NEWS_TRANSPORT } from './internal/news-transport';
 import { NewsIngestionService } from './news-ingestion.service';
 import { NewsModule } from './news.module';
+import { deleteNewsSources } from '../../testing/news-sources';
 
 /**
  * One report shown once, and no item that is not an article (T-1396, D-211),
@@ -108,12 +109,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('news dedupe 
   });
 
   afterAll(async () => {
-    if (sources.length > 0) {
-      await pool.query(`DELETE FROM news_source WHERE id = ANY($1::uuid[])`, [sources]);
-    }
-    await pool.query(
-      `DELETE FROM story WHERE NOT EXISTS (SELECT 1 FROM article a WHERE a.story_id = story.id)`,
-    );
+    await deleteNewsSources(pool, sources);
     await pool.query(`DELETE FROM team WHERE id = $1`, [TEAM]);
     await pool.end();
     await app.close();

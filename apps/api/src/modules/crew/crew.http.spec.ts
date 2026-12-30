@@ -35,6 +35,7 @@ import { CrewService } from './crew.service';
 import { urlOf } from './internal/caller';
 import { CrewJournalStore } from './internal/journal-store';
 import type { CrewAct, Doer, Moment } from './internal/moment';
+import { CrewWriter, NotYetError } from './internal/writer';
 
 /**
  * Acting as a member from inside the server (T-2454, D-658): a session only
@@ -604,6 +605,85 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('one of the c
         [id],
       );
       expect(await ending).toBe(0);
+    });
+
+    describe('with something to say in a minute the model was asked in', () => {
+      /** One that is told to wait the first time, and how often it began. */
+      const waits = (): { doer: Doer; began: () => number } => {
+        let began = 0;
+        return {
+          began: () => began,
+          doer: async (moment) => {
+            began += 1;
+            await moment.see({ route: 'GET /crew-probe' });
+            if (began === 1) throw new NotYetError();
+            return act('open')(moment);
+          },
+        };
+      };
+      const waiting = async (
+        doer: Doer,
+        turn: (mine: CrewService) => boolean | Promise<boolean>,
+        waits = 60_000,
+      ) => {
+        const mine = Object.assign(Object.create(crew) as CrewService, { looksUp: 1, waits });
+        const asked = vi
+          .spyOn(app.get(CrewWriter), 'itsTurn')
+          .mockImplementation(() => Promise.resolve(turn(mine)));
+        const id = await plan();
+        await mine.perform((await journal.take())!, doer);
+        const times = asked.mock.calls.length;
+        asked.mockRestore();
+        return { ...(await row(id)), times };
+      };
+
+      it('waits its turn, and then reads again what it speaks about', async () => {
+        const { doer, began } = waits();
+        let looked = 0;
+        expect(await waiting(doer, () => (looked += 1) === 3)).toMatchObject({
+          status: 'done',
+          times: 3,
+        });
+        expect(began()).toBe(2);
+        expect(seen.map((one) => one.body !== undefined && one.body !== null)).toEqual([
+          false,
+          false,
+          true,
+        ]);
+        expect((await sessions()).open).toBe(0);
+      });
+
+      it('ends the wait with a stop, and with the process', async () => {
+        const stopped = waits();
+        const stop = async (): Promise<boolean> => {
+          await client.query("UPDATE crew_member SET acting = false WHERE name = 'spec'");
+          return false;
+        };
+        expect(await waiting(stopped.doer, stop)).toMatchObject({
+          status: 'skipped',
+          reason: 'stopped',
+          times: 1,
+        });
+        await client.query("UPDATE crew_member SET acting = true WHERE name = 'spec'");
+        // Even where its turn comes in the same moment.
+        const leaves = waits();
+        const leave = (mine: CrewService): boolean => {
+          mine.leaving();
+          return true;
+        };
+        expect(await waiting(leaves.doer, leave)).toMatchObject({
+          status: 'skipped',
+          reason: 'too_soon',
+          times: 1,
+        });
+        // And with nobody's word at all, after a while.
+        const forever = waits();
+        expect(await waiting(forever.doer, () => false, 40)).toMatchObject({
+          status: 'skipped',
+          reason: 'too_soon',
+        });
+        expect([stopped.began(), leaves.began(), forever.began()]).toEqual([1, 1, 1]);
+      });
     });
 
     it('takes nothing more once the process is going down', async () => {

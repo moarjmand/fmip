@@ -7,6 +7,7 @@ import { DatabaseModule } from '../../database/database.module';
 import { CaptureMailer, MAILER } from '../identity/internal/mailer';
 import { DEFAULT_IDENTITY_OPTIONS, IDENTITY_OPTIONS } from '../identity/identity.service';
 import { NewsModule } from './news.module';
+import { deleteNewsSources } from '../../testing/news-sources';
 
 /**
  * A person's language version of an article (T-304): written as a new
@@ -168,11 +169,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('article tran
       await client.query(`SET session_replication_role = 'origin'`);
       client.release();
     }
-    await pool.query(`DELETE FROM news_source WHERE id = ANY($1::uuid[])`, [sources]);
+    await deleteNewsSources(pool, sources);
     await pool.query(`DELETE FROM entity_alias WHERE source = $1`, [`t1012-${RUN}`]);
-    await pool.query(
-      `DELETE FROM story s WHERE NOT EXISTS (SELECT 1 FROM article a WHERE a.story_id = s.id)`,
-    );
     await pool.query(`DELETE FROM user_account WHERE username LIKE $1`, [`tl_${RUN}%`]);
     await pool.end();
     await app.close();

@@ -78,6 +78,10 @@ something in the last 60 days (D-500), so the board specs that rank
 hand-written snapshots give each member one, and date the snapshot a day
 ahead so a recompute another suite runs over that pick never shadows it.
 
+**News sources of a spec.** `src/testing/news-sources.ts` (`deleteNewsSources(pool, ids)`,
+T-2485) takes a spec’s sources away with their articles and the stories left empty by
+it. Never delete every story without an article: a spec beside yours may just have made one.
+
 **A robot for a spec.** `src/testing/robot.ts` (`insertRobot(db, slug)`, T-2352,
 D-610): one account of the site's robots, in the only shape the database takes.
 A spec of a number about people puts some beside its members and expects the

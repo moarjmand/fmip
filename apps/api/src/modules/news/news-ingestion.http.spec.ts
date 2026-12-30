@@ -12,6 +12,7 @@ import { NewsClusteringService } from './news-clustering.service';
 import { NewsIngestionService } from './news-ingestion.service';
 import { NewsModule } from './news.module';
 import { StoryTypeAlertsService } from './story-type-alerts.service';
+import { deleteNewsSources } from '../../testing/news-sources';
 
 /**
  * The news job against the real schema (T-142, D-061), with every response
@@ -186,12 +187,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('news ingesti
   });
 
   afterAll(async () => {
-    if (sources.length > 0) {
-      await pool.query(`DELETE FROM news_source WHERE id = ANY($1::uuid[])`, [sources]);
-    }
-    await pool.query(
-      `DELETE FROM story WHERE NOT EXISTS (SELECT 1 FROM article a WHERE a.story_id = story.id)`,
-    );
+    await deleteNewsSources(pool, sources);
     await pool.query(`DELETE FROM user_account WHERE id = $1`, [ADMIN]);
     await pool.query(`DELETE FROM fixture WHERE id = $1`, [MATCH]);
     await pool.query(`DELETE FROM entity_alias WHERE entity_id IN ($1, $2)`, [HOME, AWAY]);
