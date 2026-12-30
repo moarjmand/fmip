@@ -32,6 +32,7 @@ type Kind =
   | 'place'
   | 'minute'
   | 'played'
+  | 'last'
   | 'run'
   | 'run:W'
   | 'run:D'
@@ -73,7 +74,7 @@ const fa = (words: string): RegExp =>
   new RegExp(`(?<![\\u0620-\\u06ff\\d.]|\\d[-–:])${words}(?![\\u0620-\\u06ff])`, 'gu');
 
 const EN_RESULT = '(win|wins|victory|victories|draw|draws|loss|losses|defeat|defeats)\\b';
-const EN_CONS = '(?:in a row|on the (?:bounce|spin|trot))\\b';
+const EN_CONS = '(?:in a row|in succession|on the (?:bounce|spin|trot)|straight|running)\\b';
 const FA_RESULT = '(برد|پیروزی|مساوی|تساوی|باخت|شکست)(?: ?(?:ی|ها|های))?';
 const FA_CONS = '(?:پیاپی|متوالی|پشت ?(?:سر ?هم|به ?پشت|پشت)|پی ?در ?پی)';
 const LAST = '(?:last|latest|past|previous)';
@@ -135,6 +136,7 @@ const WAYS: Record<CrewLanguage, readonly Way[]> = {
     { kind: 'gap', words: en(`(?:gap|difference|between them)(?: is| of|:)? ${EN1} points?\\b`) },
     { kind: 'played', words: en(`(?:from|after) ${EN} (?:games|matches)\\b`) },
     { kind: 'played', words: en(`${EN} (?:games|matches) (?:played|gone|into)\\b`) },
+    { kind: 'played', words: en(`played (?:only |just )?${EN} (?:games|matches)\\b`) },
     { kind: 'points', words: en(`${EN}[- ](?:league )?points?\\b`) },
     { kind: 'points', words: en('points:? (\\d+)') },
     {
@@ -178,7 +180,9 @@ const WAYS: Record<CrewLanguage, readonly Way[]> = {
     },
     {
       kind: runOf(2),
-      words: en(`${LAST} ${EN} (?:(?:games|matches) )?(?:(?:were|are) )?(?:all )?${EN_RESULT}`),
+      words: en(
+        `${LAST} ${EN} (?:(?:games|matches) )?(?:(?:were|are|have been|ended in|finished in) )?(?:all )?${EN_RESULT}`,
+      ),
     },
     {
       kind: runOf(2),
@@ -202,7 +206,7 @@ const WAYS: Record<CrewLanguage, readonly Way[]> = {
         `(won|drew|drawn|lost) (?:only |just )?${EN1.replace('|a|', '|')}\\b(?![-–:]\\d| (?:goals?|points?|places?|nil)\\b)`,
       ),
     },
-    { kind: 'played', words: en(`${LAST} ${EN}\\b`) },
+    { kind: 'last', words: en(`${LAST} ${EN}\\b`) },
   ],
   fa: [
     { kind: 'never', words: fa(`${FA} دقیقه (?:ی )?(?:مانده|باقی|دیگر|تا)`) },
@@ -234,7 +238,10 @@ const WAYS: Record<CrewLanguage, readonly Way[]> = {
       words: fa(`(?<!در )${FA} بازی ${FA_LAST} (?:را |رو )?(?:هم )?(برد|باخت|مساوی)(?! و )`),
     },
     { kind: 'played', words: fa(`${FA} بازی (?:کرده|انجام داده)(?: ?(?:است|اند))?`) },
-    { kind: 'played', words: fa(`(?:از|در|بعد از|پس از) ${FA} بازی`) },
+    {
+      kind: 'played',
+      words: fa(`(?:از|در|بعد از|پس از) ${FA} بازی(?! (?:آخر|اخیر|گذشته))`),
+    },
     { kind: 'points', words: fa(`${FA}(?: تا)? ?امتیاز(?: ?ی)?`) },
     { kind: 'minute', words: fa('دقیقه(?: ?ی)? (\\d+)(?: ?ام)?') },
     {
@@ -246,6 +253,12 @@ const WAYS: Record<CrewLanguage, readonly Way[]> = {
     { kind: 'place', words: fa('(\\d+) ?(?:امین|مین|ام|م)') },
     { kind: 'place', words: fa(`${FA_PLACE.replace(')', ')ین')} (?:تیم|رتبه|جایگاه)`) },
     { kind: 'place', words: fa(`${FA_PLACE} (?:جدول|لیگ)`) },
+    {
+      kind: 'place',
+      words: fa(
+        `(?<!(?:نیمه|بازی|گل|بار|هفته|روز|شب|فصل|دور)(?: ?ی)? )${FA_PLACE} (?:است|هست|هستند|ایستاده)`,
+      ),
+    },
     { kind: 'place', words: fa('صدر(?: ?(?:جدول|نشین|نشینی))?'), n: 1 },
     {
       kind: (found) => `run:${resultOf(found[2]!)}`,
@@ -274,6 +287,7 @@ const WAYS: Record<CrewLanguage, readonly Way[]> = {
       ),
       n: 1,
     },
+    { kind: 'last', words: fa(`${FA} بازی ${FA_LAST}`) },
   ],
 };
 
@@ -315,6 +329,11 @@ const holds = (facts: readonly Claim[], { kind, n }: Claim): boolean => {
     case 'L':
       // "Two wins" may be the two in a row.
       return has(kind, `run:${kind}`);
+    // "The last two" may be the two in a row, and "from five matches" the last five.
+    case 'last':
+      return has('last', 'played', 'run', 'run:W', 'run:D', 'run:L');
+    case 'played':
+      return has('played', 'last');
     default:
       return has(kind);
   }

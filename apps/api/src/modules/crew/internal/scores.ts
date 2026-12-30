@@ -11,6 +11,7 @@ import {
   sentencesOf,
   subjectBefore,
   valueOf,
+  withoutTheirDigits,
 } from './reading';
 
 /**
@@ -26,15 +27,16 @@ interface Known {
   pick: Pair | null;
 }
 
+/** Stopped, broken off or decided at a desk is over too, with no score to tell. */
 const STANDS: Record<CrewLanguage, { live: RegExp; over: RegExp; pick: RegExp }> = {
   en: {
     live: /^(?:Being played|Half-time)/,
-    over: /^Finished/,
+    over: /^(?:Finished|Its result was|It was broken off|Play was stopped)/,
     pick: /^Your own pick:/,
   },
   fa: {
     live: /^(?:در جریان است|بین دو نیمه است)/,
-    over: /^تمام شد/,
+    over: /^(?:تمام شد|نتیجه ?اش پشت میز|نیمه ?کاره|بازی متوقف)/,
     pick: /^پیش ?بینی خودت:/,
   },
 };
@@ -73,8 +75,8 @@ const EN_N = `(?:${oneOf(EN_NUMBERS.slice(0, 9))})`;
 const FA_N = `(?:\\d{1,2}|صفر|${oneOf(FA_NUMBERS.slice(0, 9))})`;
 /** Two figures of a score, in digits or in the words of the language. */
 const SCORE: Record<CrewLanguage, string> = {
-  en: `(?<![\\w.]|\\d[-–:])(\\d{1,2}|${EN_N})(?: ?[-–:] ?| (?=nil))(\\d{1,2}|nil|${EN_N})(?![\\w]|[-–:]\\d)`,
-  fa: `(?<![\\u0620-\\u06ff\\d.]|\\d[-–:])(${FA_N})(?: ?[-–:] ?| بر )(${FA_N})(?![\\u0620-\\u06ff\\d]|[-–:]\\d)`,
+  en: `(?<![\\w.]|\\d[-–:])(\\d{1,2}|${EN_N})(?: ?[-–] ?|:(?=\\d(?!\\d))| (?=nil))(\\d{1,2}|nil|${EN_N})(?![\\w]|[-–:]\\d)`,
+  fa: `(?<![\\u0620-\\u06ff\\d.]|\\d[-–:])(${FA_N})(?: ?[-–] ?|:(?=\\d(?!\\d))| بر )(${FA_N})(?![\\u0620-\\u06ff\\d]|[-–:]\\d)`,
 };
 /** A score written over, as long as it was, so that the words round it can be read. */
 const PUT = '\u0001';
@@ -91,6 +93,19 @@ const en = (words: string): RegExp => new RegExp(`\\b${words}`, 'giu');
 const fa = (words: string): RegExp =>
   new RegExp(`(?<![\\u0620-\\u06ff])${words}(?![\\u0620-\\u06ff])`, 'gu');
 const S = `${PUT}+`;
+/** Ahead or behind in the table, which is `figures.ts`'s and nothing of the score. */
+const POINTS = `(?:\\d+|an?|${oneOf(EN_NUMBERS)})[- ]points?`;
+const IN_TABLE = '(?:in|on|of) (?:the )?(?:table|league|standings|points)';
+const FA_POINTS = `(?:\\d+|${oneOf(FA_NUMBERS)})(?: تا)? ?امتیاز(?: ?ی)?`;
+const FA_AHEAD = '(?:جلو|عقب|پیش|بالا)\\S*(?: (?:است|هست))?';
+const OF_THE_TABLE: Record<CrewLanguage, RegExp> = {
+  en: en(
+    `(?:(?:leads?|leading|ahead|up|clear|trails?|trailing|behind|down|adrift)(?: [\\p{L}'.]+){0,4}? (?:by ${POINTS}|${IN_TABLE})|${POINTS} (?:ahead|up|clear|behind|down|adrift|lead))\\b`,
+  ),
+  fa: fa(
+    `(?:${FA_POINTS}(?: [^\\s،,.]+){0,3}? ${FA_AHEAD}|در (?:جدول|رده ?بندی|لیگ)(?: [^\\s،,.]+){0,3}? ${FA_AHEAD}|${FA_AHEAD} در (?:جدول|رده ?بندی|لیگ))`,
+  ),
+};
 const GOALS = `(?:(\\d+|a|${oneOf(EN_NUMBERS)})[- ]goals? `;
 const FOR = /^ (?:for|by) $/;
 const FA_OF = /^ (?:(?:به نفع|به سود|برای) )?$/;
@@ -109,6 +124,7 @@ const WAYS: Record<CrewLanguage, readonly Way[]> = {
       ),
       of: FOR,
     },
+    { words: new RegExp(`${S} (to|for)\\b`, 'giu'), of: /^ $/ },
     {
       words: en(
         `(?:are|is|sit|stay|go|'re) (?:still )?(ahead|in front|up|winning|behind|down|losing)\\b(?! (?:in the|on points|to|against|by|for|there|from))`,
@@ -130,7 +146,7 @@ const WAYS: Record<CrewLanguage, readonly Way[]> = {
       ),
       of: FA_OF,
     },
-    { words: fa('(جلوست|جلو است|پیش است|عقب است|عقبه|عقب افتاده|پیش افتاده)'), only: 'live' },
+    { words: fa('((?:جلو|پیش|عقب) (?:است|هست|هستند|افتاد|افتاده)|جلوست|عقبه)'), only: 'live' },
     {
       words: fa('(برد|برنده شد|پیروز شد|پیروزی|باخت|بازنده شد|شکست خورد)'),
       only: 'over',
@@ -186,7 +202,10 @@ export function misscored(text: string, source: string, language: CrewLanguage):
   return sentencesOf(read).some((sentence) => {
     const mentions = mentionsIn(sentence, clubs);
     const pairs: { at: number; end: number; pair: Pair }[] = [];
-    const left = sentence.replace(scores, (all: string, a: string, b: string, at: number) => {
+    const ofTheMatch = withoutTheirDigits(sentence, clubs).replace(OF_THE_TABLE[language], (all) =>
+      '\u0000'.repeat(all.length),
+    );
+    const left = ofTheMatch.replace(scores, (all: string, a: string, b: string, at: number) => {
       pairs.push({ at, end: at + all.length, pair: [valueOf(a), valueOf(b)] });
       return PUT.repeat(all.length);
     });
@@ -200,7 +219,9 @@ export function misscored(text: string, source: string, language: CrewLanguage):
     };
     const result = now === null ? null : winnerOf(now, phase === 'over' ? penalties : null);
 
-    if (LEVEL[language].test(left) && now !== null && now[0] !== now[1]) return true;
+    // Where the site has no score, nobody leads, has won or is level.
+    if (LEVEL[language].test(left) && (now === null ? phase !== 'before' : now[0] !== now[1]))
+      return true;
     for (const { words, n, word } of MARGINS[language])
       for (const found of left.matchAll(words)) {
         const goals = valueOf(found[n]!);
@@ -208,14 +229,16 @@ export function misscored(text: string, source: string, language: CrewLanguage):
         if (wrong(found[word]!, [result], subjectBefore(left, mentions, found.index))) return true;
       }
     return WAYS[language].some(({ words, only, of }) => {
-      if (only !== undefined && (only !== phase || now === null)) return false;
+      if (only !== undefined && only !== phase && (phase !== 'over' || now !== null)) return false;
       return [...left.matchAll(words)].some((found) => {
         const end = found.index + found[0].length;
         const pair = pairs.find((one) => one.at >= found.index && one.at < end)?.pair;
         const word = found[1]!;
         const wordEnd = found.index + found[0].indexOf(word) + word.length;
         const whose =
-          (of === undefined ? null : namedAfter(left, mentions, wordEnd, of)) ??
+          (of === undefined
+            ? null
+            : (namedAfter(left, mentions, wordEnd, of) ?? namedAfter(left, mentions, end, of))) ??
           subjectBefore(left, mentions, found.index + found[0].indexOf(word));
         if (pair === undefined) return wrong(word, [result], whose);
         // Nobody has won what has not begun.

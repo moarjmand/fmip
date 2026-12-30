@@ -108,7 +108,7 @@ const OBJECT_AFTER =
   /(?:\b(?:over|against|to|from|at|by|of|than|beat|beats|beating|beaten|with)|(?<![\u0620-\u06ff])(?:از|به|مقابل|برابر|بر|جلوی|با)) $/iu;
 const OBJECT_BEFORE = /^ (?:را|رو)(?![\u0620-\u06ff])/u;
 /** "Beat Leeds, who have …": from here on it is of them. */
-const AND_THEY = /^[,،]? (?:که|who|whose|which)(?!\p{L})/u;
+const AND_THEY = /^(?: ?(?:است|هست))?[,،]? (?:که|who|whose|which)(?!\p{L})/u;
 
 /** The club a word is about: the nearest one named before it that is not what it is done to. */
 export function subjectBefore(
@@ -134,5 +134,9 @@ export function namedAfter(
   between: RegExp,
 ): number | null {
   const next = mentions.find((one) => one.at >= end);
-  return next !== undefined && between.test(sentence.slice(end, next.at)) ? next.club : null;
+  return next !== undefined &&
+    between.test(sentence.slice(end, next.at)) &&
+    !OBJECT_BEFORE.test(sentence.slice(next.end))
+    ? next.club
+    : null;
 }
