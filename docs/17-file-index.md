@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3583), grouped by folder, with one line on
+Every file in the repository (3618), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -22,10 +22,11 @@ machine, `docs/18-handover.md`.
 - [`.claude/agent-memory/qa-engineer`](#claudeagent-memoryqa-engineer) — 2
 - [`.claude/agent-memory/security`](#claudeagent-memorysecurity) — 3
 - [`.claude/agent-memory/seo-search`](#claudeagent-memoryseo-search) — 2
-- [`.claude/agents`](#claudeagents) — 16
+- [`.claude/agents`](#claudeagents) — 17
 - [`.claude/hooks`](#claudehooks) — 5
 - [`.claude/skills/business-advice`](#claudeskillsbusiness-advice) — 1
 - [`.claude/skills/content-watch`](#claudeskillscontent-watch) — 2
+- [`.claude/skills/crew-watch`](#claudeskillscrew-watch) — 3
 - [`.claude/skills/daily-brief`](#claudeskillsdaily-brief) — 2
 - [`.claude/skills/data-audit`](#claudeskillsdata-audit) — 5
 - [`.claude/skills/fmip-architecture`](#claudeskillsfmip-architecture) — 3
@@ -48,7 +49,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api`](#appsapi) — 6
 - [`apps/api/backtest`](#appsapibacktest) — 22
 - [`apps/api/scripts`](#appsapiscripts) — 3
-- [`apps/api/src`](#appsapisrc) — 20
+- [`apps/api/src`](#appsapisrc) — 21
 - [`apps/api/src/cli`](#appsapisrccli) — 17
 - [`apps/api/src/database`](#appsapisrcdatabase) — 15
 - [`apps/api/src/modules/activity`](#appsapisrcmodulesactivity) — 4
@@ -85,7 +86,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/console-site/internal`](#appsapisrcmodulesconsole-siteinternal) — 4
 - [`apps/api/src/modules/conversations`](#appsapisrcmodulesconversations) — 11
 - [`apps/api/src/modules/conversations/internal`](#appsapisrcmodulesconversationsinternal) — 2
-- [`apps/api/src/modules/crew`](#appsapisrcmodulescrew) — 13
+- [`apps/api/src/modules/crew`](#appsapisrcmodulescrew) — 14
 - [`apps/api/src/modules/crew/internal`](#appsapisrcmodulescrewinternal) — 21
 - [`apps/api/src/modules/crew/internal/acts`](#appsapisrcmodulescrewinternalacts) — 13
 - [`apps/api/src/modules/data-quality`](#appsapisrcmodulesdata-quality) — 6
@@ -282,7 +283,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/[locale]/settings/data-export`](#appswebsrcapplocalesettingsdata-export) — 1
 - [`apps/web/src/app/[locale]/settings/notifications`](#appswebsrcapplocalesettingsnotifications) — 1
 - [`apps/web/src/app/[locale]/team/[id]`](#appswebsrcapplocaleteamid) — 2
-- [`apps/web/src/app/[locale]/u/[username]`](#appswebsrcapplocaleuusername) — 4
+- [`apps/web/src/app/[locale]/u/[username]`](#appswebsrcapplocaleuusername) — 5
 - [`apps/web/src/app/[locale]/u/[username]/compare`](#appswebsrcapplocaleuusernamecompare) — 1
 - [`apps/web/src/app/[locale]/verify-email`](#appswebsrcapplocaleverify-email) — 1
 - [`apps/web/src/app/[locale]/watch`](#appswebsrcapplocalewatch) — 2
@@ -295,7 +296,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/api/search/suggest`](#appswebsrcappapisearchsuggest) — 2
 - [`apps/web/src/app/brand`](#appswebsrcappbrand) — 9
 - [`apps/web/src/app/brand-card.png`](#appswebsrcappbrand-cardpng) — 1
-- [`apps/web/src/app/console`](#appswebsrcappconsole) — 149
+- [`apps/web/src/app/console`](#appswebsrcappconsole) — 162
 - [`apps/web/src/app/console/(app)`](#appswebsrcappconsoleapp) — 4
 - [`apps/web/src/app/console/(app)/[...path]`](#appswebsrcappconsoleapppath) — 1
 - [`apps/web/src/app/console/(app)/agents/[name]`](#appswebsrcappconsoleappagentsname) — 1
@@ -322,6 +323,11 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/console/(app)/requests`](#appswebsrcappconsoleapprequests) — 1
 - [`apps/web/src/app/console/(app)/robots`](#appswebsrcappconsoleapprobots) — 1
 - [`apps/web/src/app/console/(app)/robots/[name]`](#appswebsrcappconsoleapprobotsname) — 1
+- [`apps/web/src/app/console/(app)/robots/crew`](#appswebsrcappconsoleapprobotscrew) — 1
+- [`apps/web/src/app/console/(app)/robots/crew/[name]`](#appswebsrcappconsoleapprobotscrewname) — 1
+- [`apps/web/src/app/console/(app)/robots/crew/contacts`](#appswebsrcappconsoleapprobotscrewcontacts) — 1
+- [`apps/web/src/app/console/(app)/robots/crew/journal`](#appswebsrcappconsoleapprobotscrewjournal) — 1
+- [`apps/web/src/app/console/(app)/robots/crew/removal`](#appswebsrcappconsoleapprobotscrewremoval) — 1
 - [`apps/web/src/app/console/(app)/server`](#appswebsrcappconsoleappserver) — 1
 - [`apps/web/src/app/console/(app)/settings`](#appswebsrcappconsoleappsettings) — 1
 - [`apps/web/src/app/console/(app)/settings/order`](#appswebsrcappconsoleappsettingsorder) — 1
@@ -331,7 +337,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/console/(open)/login`](#appswebsrcappconsoleopenlogin) — 1
 - [`apps/web/src/app/console/competitor-pages/[id]/pictures`](#appswebsrcappconsolecompetitor-pagesidpictures) — 1
 - [`apps/web/src/app/console/competitor-pictures/[id]`](#appswebsrcappconsolecompetitor-picturesid) — 1
-- [`apps/web/src/app/console/portraits`](#appswebsrcappconsoleportraits) — 16
+- [`apps/web/src/app/console/portraits`](#appswebsrcappconsoleportraits) — 17
 - [`apps/web/src/app/console/reminders-worker`](#appswebsrcappconsolereminders-worker) — 1
 - [`apps/web/src/app/console/request-images`](#appswebsrcappconsolerequest-images) — 1
 - [`apps/web/src/app/console/request-images/[requestId]`](#appswebsrcappconsolerequest-imagesrequestid) — 1
@@ -342,11 +348,11 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/sitemaps`](#appswebsrcappsitemaps) — 1
 - [`apps/web/src/app/social-card/[id]/card.png`](#appswebsrcappsocial-cardidcardpng) — 1
 - [`apps/web/src/app/social-videos/[id]/[file]`](#appswebsrcappsocial-videosidfile) — 1
-- [`apps/web/src/components`](#appswebsrccomponents) — 379
+- [`apps/web/src/components`](#appswebsrccomponents) — 385
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
-- [`apps/web/src/lib`](#appswebsrclib) — 295
+- [`apps/web/src/lib`](#appswebsrclib) — 297
 - [`apps/web/tests/e2e`](#appswebtestse2e) — 33
 - [`apps/web/tests/e2e/budgets`](#appswebtestse2ebudgets) — 1
 - [`apps/web/tests/e2e/fixtures/match-band`](#appswebtestse2efixturesmatch-band) — 14
@@ -369,7 +375,7 @@ machine, `docs/18-handover.md`.
 - [`packages/console-publisher/src`](#packagesconsole-publishersrc) — 22
 - [`packages/contracts`](#packagescontracts) — 6
 - [`packages/contracts/glossary`](#packagescontractsglossary) — 9
-- [`packages/contracts/src`](#packagescontractssrc) — 99
+- [`packages/contracts/src`](#packagescontractssrc) — 100
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
 - [`packages/db/migrations`](#packagesdbmigrations) — 269
@@ -566,6 +572,7 @@ machine, `docs/18-handover.md`.
 | `chief-of-staff.md` | The FMIP / Stadiomind chief of staff and project manager - reads every team agent's findings and reports, the open pull requests, the task tables and the pending decisions, and writes the maintainer's one-page Persian b… |
 | `code-reviewer.md` | Reviews an FMIP / Stadiomind branch or pull request, with fresh eyes, against CLAUDE.md's non-negotiable rules and the project's known failure modes, runs the cheap checks that prove it, and returns APPROVE or CHANGES R… |
 | `content-community.md` | The FMIP / Stadiomind news editor and community moderator's assistant - watches the news feeds (fetches, failing or silent sources, image licences, football only), the moderation queue and sanctions, and the Persian tex… |
+| `crew-watch.md` | The voice of the FMIP / Stadiomind robot crew - reads the journal of the robots that use the site as members do, groups what they ran into (a refusal nobody expected, an answer that broke or came late, something written… |
 | `data-auditor.md` | Audits the correctness of FMIP / Stadiomind production data and the live site (scores after extra time, shoot-outs, league and conference tables, stage names, line-ups, duplicate entities, stale jobs, forecasts, the new… |
 | `designer.md` | The FMIP / Stadiomind product designer - draws a visible change on real data in the Stadiomind design system (desktop and phone, English and Persian, light and dark) before it is built, and reviews pages and release scr… |
 | `growth-analyst.md` | The FMIP / Stadiomind growth analyst - measures sign-up and retention funnels, weekly cohorts, follows, push and community-prediction activity from the site's own database with read-only SQL, says what is not measured (… |
@@ -585,7 +592,7 @@ machine, `docs/18-handover.md`.
 | `guard.cases.json` | JSON data or settings. |
 | `guard.mjs` | Compose options that take a value, so the value is not mistaken for the subcommand. |
 | `team-guard.cases.json` | JSON data or settings. |
-| `team-guard.mjs` | PreToolUse guard for the sixteen team agents only (T-1885, D-457 point 1). |
+| `team-guard.mjs` | PreToolUse guard for the team's agents only (T-1885, D-457 point 1). |
 | `test-guard.mjs` | Where a folder really lands, or the path itself where it does not exist. |
 
 ## .claude/skills/business-advice
@@ -600,6 +607,14 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `SKILL.md` | Content and community for FMIP / Stadiomind - the news feeds' health (fetches, failing or silent sources, image licences, football only), the moderation queue and sanctions, and the Persian text and right-to-left displa… |
 | `content-watch.sql` | The content and community agent's weekly read (T-1694, D-339), read-only through the data auditor's runner: bash .claude/skills/data-audit/run.sh .claude/skills/content-watch/content-watch.sql |
+
+## .claude/skills/crew-watch
+
+| File | What it is |
+|---|---|
+| `SKILL.md` | What the robot crew of FMIP / Stadiomind met on the site - the acts the site refused without a reason a member would understand, the answers that broke, came late or were not there on a second look, what no robot found… |
+| `crew-watch.sql` | The crew's watch (T-2467, D-658): what the robots met on the site in the last two days, read-only. |
+| `faults.mjs` | A known fault is called gone only when its route was used this often without it. |
 
 ## .claude/skills/daily-brief
 
@@ -799,6 +814,7 @@ machine, `docs/18-handover.md`.
 | `app.module.ts` | The remaining modules from `docs/02-architecture.md` are registered here as they are built. |
 | `backup-scripts.spec.ts` | The restore drill's readiness wait (T-2084). |
 | `crew-reads.spec.ts` | What the crew does, read (T-2442, D-658). |
+| `crew-watch.spec.ts` | The crew watch's queries and its matcher (T-2467, D-658) on a planted journal: `.claude/skills/crew-watch/crew-watch.sql` as it is, on the migrated schema, so a renamed column fails CI and not the morning's read; and `f… |
 | `crew-world.http.spec.ts` | The crew's world (T-2442, D-658). Six people follow, write, join, vote and save. Every route that says something about them is asked. Then three of the crew do everything a member can, more of it than the people did, an… |
 | `data-jobs-script.spec.ts` | scripts/data-jobs/data-job.sh (T-2123, D-517): the data jobs that ran only from the maintainer's PC, now on the server from systemd timers. |
 | `deploy-app-role.spec.ts` | deploy/app-role.sh (T-2270, D-563), run with the real bash against a stub `docker` that logs its arguments and the SQL it is given. |
@@ -1277,6 +1293,7 @@ machine, `docs/18-handover.md`.
 | `crew-talk.http.spec.ts` | What the crew writes beside a match (T-2458, D-658), through the whole site: with whom it speaks, when it holds its tongue, and that a shut door is shut. |
 | `crew-trial.spec.ts` | The trial of a language model for the crew (T-2470): the same sixty for each, and a sheet that names nobody. |
 | `crew-trial.ts` | How well a language model writes for the crew, measured (T-2470, D-658 point 5): sixty fixed tasks, thirty in each language, asked with the crew's own prompt, held to its own gate and given its own second try, so that t… |
+| `crew.controller.ts` | The crew for a visitor (T-2469, D-658): who of them is shown, and what each is there to try. |
 | `crew.http.spec.ts` | Acting as a member from inside the server (T-2454, D-658): a session only for the crew, a request like any member's, and what came of it written once. |
 | `crew.module.ts` | The crew's boundary (D-658). It knows who its members are and what they did, and reaches everything else as a member does, by asking the site: no other module is imported for what the crew does, and none learns that it… |
 | `crew.service.ts` | What the choices of every day are drawn from: another word, and all of them fall otherwise. |
@@ -3499,8 +3516,9 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `crew-page.spec.tsx` | The page of a robot that uses the site as a member does (T-2452, D-658), rendered whole with the API mocked. |
 | `opengraph-image.tsx` | The card a chat app shows for a member's profile link (T-520): their name, their rating and their latest settled predictions, exactly as a signed-out visitor would see them -- every request here is made without a sessio… |
-| `page.tsx` | A member's public profile (blueprint 7.2). |
+| `page.tsx` | One read for the head and the page. |
 | `profile-page.spec.tsx` | A new member's profile (T-1787, D-390; board P7-6), rendered whole with the API mocked: the member's own "Your first steps" until there is a settled pick and the three steps are done, the empty sections as one-line stat… |
 | `robot-page.spec.tsx` | A robot's own page (T-2367, D-610), rendered whole with the API mocked: its rule, record and picks, and nothing that only a person has. |
 
@@ -3640,6 +3658,18 @@ machine, `docs/18-handover.md`.
 | `console-persian.spec.tsx` | The console is Persian, with English a button away (T-1725, D-352; T-2299, D-584), and each agent page draws how the agent works. |
 | `console.css` | — |
 | `console.spec.tsx` | The agents console's web side (T-1698, D-340): served on its own host only, its cookie read back from the API's, and an open security finding shown without its detail. |
+| `crew-contact-add.tsx` | Putting a member on the list of those the crew may speak with (T-2465): by username, since a list to choose from would read every member's name here. |
+| `crew-journal.tsx` | The crew's journal on the console (T-2465, D-658): what each act was about, what came of it, and the robot's own words. |
+| `crew-page.spec.tsx` | The page of the robot crew (T-2465, D-658): whether all is well, what they did, what went wrong, and the list of members they speak with. |
+| `crew-page.tsx` | The robot crew on the console (T-2465, D-658): whether all is well, what they did today, what the site refused or broke, what the language model has left, who the twenty are, and whom they may speak with. |
+| `crew-removal-form.tsx` | Taking away what the crew did (T-2466): what goes, the preview, and the number typed back. |
+| `crew-removal-page.tsx` | Taking away what the crew did (T-2466, D-658 point 9): the one that runs, or the last and a new one. |
+| `crew-removal-words.ts` | The words of taking away what the crew did (T-2466, D-658 point 9): what goes, what of members' goes with it, and what is kept. |
+| `crew-removal.spec.tsx` | Taking away what the crew did, on the console (T-2466, D-658 point 9): the preview names every count and every group, nothing begins without its number typed back, and one that runs is shown and can only be given up. |
+| `crew-voice.spec.tsx` | What the robots say, on their own page (T-2468, D-658). |
+| `crew-voice.tsx` | The agent that speaks for the robots, and the two parts of its report that are asked for (T-2468). |
+| `crew-words.ts` | The words of the console's page of the robot crew (T-2465, D-658), in both of its languages. |
+| `crew.fixture.ts` | The crew as the command on the server makes it, its names and voices word for word, with made-up acts, members and matches (T-2465): for the specs only. |
 | `decision-form.tsx` | One option as the form draws it: a radio card with its label, what it does, and the asker's mark. |
 | `decision-view.fixture.ts` | The three data questions of 2026-12-13 (T-2137), as the publisher's `deskDecisions` turns the desk files `E:/FMIP/ops/desk/decisions/ d-2026-12-13-0{2,3,4}.json` into the snapshot: real questions, for the page's spec an… |
 | `decision-view.spec.tsx` | Tests for `decision-view`. |
@@ -3694,6 +3724,7 @@ machine, `docs/18-handover.md`.
 | `robot-words.ts` | The words of the console's page of the site's robots (T-2363, D-615), in both of its languages, and what may be done to one of them or to all. |
 | `robots-page.spec.tsx` | The page «ربات‌های سایت» (T-2363, D-615): each robot's rule and record, a record too small for a percentage only counted, and changes that say what they will do. |
 | `robots-page.tsx` | The site's robots on the console (T-2363, D-615): what each one's rule is, what it did with the matches, how that came out, and the buttons that stop them. |
+| `robots-tabs.tsx` | The site's two kinds of robot (T-2465): the twelve that predict, and the crew that uses the site. |
 | `robots.fixture.ts` | The robots as the command on the server makes them, their rules word for word, with made-up records and matches (T-2363): for the specs only. |
 | `schematic.tsx` | How one agent works, drawn on the server as SVG (T-1725, D-352): what starts it, what it reads, its method's steps and its model, what it may not do, what it leaves and who reads that, with a legend. |
 | `server-chart.tsx` | One measure over time (T-2274, D-566): a line for the mean of each bucket, a pale band up to its highest sample, the warning line where the measure has one, and a crosshair that says a point's time and values under the… |
@@ -3900,6 +3931,36 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `page.tsx` | One robot of the site (T-2363, D-615), with a page of its answers. |
 
+## apps/web/src/app/console/(app)/robots/crew
+
+| File | What it is |
+|---|---|
+| `page.tsx` | The crew (T-2465, D-658): the twenty robots that use the site as members do. |
+
+## apps/web/src/app/console/(app)/robots/crew/[name]
+
+| File | What it is |
+|---|---|
+| `page.tsx` | One of the crew (T-2465): how it stands, who it is and what it did. |
+
+## apps/web/src/app/console/(app)/robots/crew/contacts
+
+| File | What it is |
+|---|---|
+| `page.tsx` | The members the crew may speak with (T-2465, D-658 point 6). |
+
+## apps/web/src/app/console/(app)/robots/crew/journal
+
+| File | What it is |
+|---|---|
+| `page.tsx` | What all of the crew did (T-2465), the newest first. |
+
+## apps/web/src/app/console/(app)/robots/crew/removal
+
+| File | What it is |
+|---|---|
+| `page.tsx` | Taking away what the crew did (T-2466, D-658 point 9). |
+
 ## apps/web/src/app/console/(app)/server
 
 | File | What it is |
@@ -3963,6 +4024,7 @@ machine, `docs/18-handover.md`.
 | `chief-of-staff.svg` | Image asset. |
 | `code-reviewer.svg` | Image asset. |
 | `content-community.svg` | Image asset. |
+| `crew-watch.svg` | Image asset. |
 | `data-auditor.svg` | Image asset. |
 | `designer.svg` | Image asset. |
 | `growth-analyst.svg` | Image asset. |
@@ -4102,6 +4164,8 @@ machine, `docs/18-handover.md`.
 | `conversation-controls.tsx` | The composer (blueprint 8.3, T-224). A plain form over a server action (`sendMessageAction`): it works without JavaScript, and there is **no socket behind it** — T-230 is the transport, and this surface is correct befor… |
 | `conversation.spec.ts` | The conversation surface's guards (T-224). |
 | `conversation.tsx` | A member's call on a shared prediction card, in words. |
+| `crew-list.tsx` | What each is there to try, by the word of its persona (`MISSIONS`); one the site has no sentence for goes without. |
+| `crew-profile.tsx` | One of the robots that use the site as a member does (T-2452, D-658), at `/u/agent-crew-…`: what it is, before anything it says of itself; a follow for everybody; friendship and messages for the members on its list, and… |
 | `data-export.spec.ts` | Download my data on the page (T-846, D-158). |
 | `data-quality-admin.spec.tsx` | The data-quality page (T-821): open findings by check and competition, linked, reviewable. |
 | `data-quality-admin.tsx` | Data-quality findings over the stored feed (T-820, T-821): when each check last ran, open findings per competition and check, and each open finding with links to the match or team it names. |
@@ -4348,9 +4412,12 @@ machine, `docs/18-handover.md`.
 | `remember-cookie.tsx` | Sets one cookie once the page it is on has been shown (T-1163): how a notice meant to be read once is not shown again. |
 | `report-member.spec.tsx` | «گزارش» / "Report" (T-1973): beside Block on a member's profile and on each row of /friends, and on somebody else's message in a conversation; never for a guest, never on the member's own profile. |
 | `report-member.tsx` | «گزارش» / "Report" (T-1973; the platform rules: "anybody can report a member. |
+| `robot-notice.spec.tsx` | Tests for `robot-notice`. |
+| `robot-notice.tsx` | The sentence a conversation needs before its box, or null where no robot that writes is in it. |
 | `robot-parts.tsx` | A score inside a robot's sentence stays on one line. |
 | `robot-profile.tsx` | One of the site's robots (T-2367, D-610) at `/u/agent-…`: its rule, its record, its picks and what it said of each. |
 | `robot-standing.spec.tsx` | A robot is never rated and was never an approved contributor (D-658), so no page says of one that it is "not rated yet" or "formerly approved" (T-2473). |
+| `robots-beside.tsx` | The robots beside a count of people (T-2472, D-658 point 3): ", 3 robots". |
 | `rules-prompt.tsx` | The ask (T-931, D-113): a newer version of the platform rules is published and the member has not accepted it. |
 | `save-article.spec.tsx` | Saved articles on the web (T-842): a save control on the news cards and the story page, and a Saved list under Following that shows the publisher's headline and link only (D-061), says so when a publisher was dropped, a… |
 | `save-article.tsx` | The save control on a news card and the story page (T-842): a plain form over a server action, so it works without script. |
@@ -4406,6 +4473,7 @@ machine, `docs/18-handover.md`.
 | `translated.tsx` | One message, rendered with the truth about where it came from (T-151). |
 | `translation-desk.spec.tsx` | The translator's desk (T-1013): the form in Arabic, right to left (rule 7); the headline alone for a headline-only source (PL016); no review form for the author; each check beside its field; and the glossary shown, neve… |
 | `translation-desk.tsx` | The translator's desk for one article (T-1013): the publisher's words, the glossary terms they use, the write form and the review form over T-304's API, with each automatic check (T-1012) beside the field it concerns. *… |
+| `two-numbers.spec.tsx` | People and robots are two numbers wherever a page counts members, votes, reactions or posts (T-2472, D-658 point 3): never one sum, and nothing about robots where there is none. |
 | `use-hydrated.ts` | False on the server and while the page hydrates, true from the render right after: React reads the server snapshot while hydrating and the client one once it has. |
 | `venue-card.spec.tsx` | The ground's card on the match page (T-1438, D-229): what the source says about the ground, a fact it did not give left out rather than drawn as zero, and one sentence when it gave none -- not yet fetched, or not descri… |
 | `venue-card.tsx` | The ground's card on the match page (T-1438, D-229): its picture from our own origin, name and city, capacity, surface and address, with the coverage of those facts beside the title. |
@@ -4541,6 +4609,8 @@ machine, `docs/18-handover.md`.
 | `console-competitor-actions.ts` | What a person changes on the page of competitors (T-2376 to T-2378, D-620), as server actions: each posts to the API with the console's cookie. |
 | `console-competitors.ts` | What the page of competitors reads (T-2376, D-620). |
 | `console-cookie.spec.ts` | The console's cookie in the browser: one only the console's own host can set (T-2418). |
+| `console-crew-actions.ts` | Stopping and starting the crew, and the list of those it may speak with (T-2465, D-658), as a server action. |
+| `console-crew-removal-actions.ts` | Taking away what the crew did, from the console (T-2466, D-658 point 9): the preview, the start with its number typed back, and giving up what is left. |
 | `console-headers.ts` | The response headers of every agents-console route (T-1881, D-340, D-341): never framed, never cached, never indexed, no referrer, and an enforced content policy that names only what the console loads. |
 | `console-host.ts` | The agents console's host (D-340): `CONSOLE_HOST`, e.g. |
 | `console-lang-action.ts` | The console's language for this browser (T-2299, D-584): a choice of display, so it needs no session and no audit. |
@@ -5182,6 +5252,7 @@ machine, `docs/18-handover.md`.
 | `coverage.spec.ts` | Tests for `coverage`. |
 | `coverage.ts` | Coverage states. Not every competition has the same data depth. Rule 3 in `CLAUDE.md`: when data is missing the API says so explicitly. It never returns an empty module that looks populated, and never invents a value. |
 | `crew-member.spec.ts` | Who is a robot, and which of the two kinds, is read off the username (D-610, D-658). |
+| `crew.ts` | The robots that use the site as members do (D-658), as a visitor may know of them (T-2469). |
 | `data-quality.ts` | Data-quality checks over the stored feed (T-820, E82, D-097). |
 | `entry-points.spec.ts` | The browser gets ES modules, Node gets CommonJS (T-1730, D-356). |
 | `failure-counts.ts` | API errors and job failures, counted (T-803): 5xx responses per route template and failed or stalled BullMQ jobs per queue, in UTC-hour buckets, kept for thirty days. |
