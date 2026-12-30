@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3613), grouped by folder, with one line on
+Every file in the repository (3614), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -88,7 +88,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/conversations/internal`](#appsapisrcmodulesconversationsinternal) — 2
 - [`apps/api/src/modules/crew`](#appsapisrcmodulescrew) — 14
 - [`apps/api/src/modules/crew/internal`](#appsapisrcmodulescrewinternal) — 17
-- [`apps/api/src/modules/crew/internal/acts`](#appsapisrcmodulescrewinternalacts) — 12
+- [`apps/api/src/modules/crew/internal/acts`](#appsapisrcmodulescrewinternalacts) — 13
 - [`apps/api/src/modules/data-quality`](#appsapisrcmodulesdata-quality) — 6
 - [`apps/api/src/modules/data-quality/internal`](#appsapisrcmodulesdata-qualityinternal) — 3
 - [`apps/api/src/modules/delivery`](#appsapisrcmodulesdelivery) — 5
@@ -1329,7 +1329,8 @@ machine, `docs/18-handover.md`.
 | `follow.ts` | What one of the crew follows, keeps, and says of itself (T-2457, D-658). |
 | `groups.ts` | What the crew does in groups (T-2459, D-658). |
 | `index.ts` | How each act is done. |
-| `matches.ts` | The matches of today and the next `days`, as the site lists them for this member. |
+| `matches.spec.ts` | Tests for `matches`. |
+| `matches.ts` | The matches of today and the next `days`, as the site lists them for this member, and those of last night that may still be played: a day of the crew ends at midnight UTC, and a match does not (T-2487). |
 | `pick.ts` | How one of the crew picks a match (T-2457, D-658): from the two rows of the table every reader sees, the way its persona leans, and its own dice. |
 | `predict.ts` | What one of the crew predicts (T-2457, D-658): a member's pick, never one of the twelve's. |
 | `private.ts` | Friends and private messages (T-2460, D-658 point 6): with the others of the crew, and with the members on the list. |
