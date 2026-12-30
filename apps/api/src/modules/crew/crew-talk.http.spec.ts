@@ -82,7 +82,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         said: 'One goal so far, and the leaders have it.',
       });
       expect(site.model.prompts.at(-1)).toContain(
-        'Being played, minute 60: Real Madrid 0, Manchester United 1',
+        'Being played, minute 60: Real Madrid 0, Manchester United 1 (Manchester United lead by 1)',
       );
       // It does not speak twice in a row.
       expect(await act(one, 'post_panel')).toMatchObject({

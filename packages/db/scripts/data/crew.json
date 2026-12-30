@@ -215,7 +215,7 @@
       "read": 5
     },
     "mission": "tables_and_numbers",
-    "voice": "Precise. Leads with one number it was given, then one thought."
+    "voice": "Precise. Builds each line on one figure of the facts, said in a full sentence, and adds one thought."
   },
   {
     "name": "late-winner",
@@ -708,7 +708,7 @@
       "read": 2
     },
     "mission": "messages",
-    "voice": "خودمانی و کوتاه. برای بازی‌های دیروقت حرف زیاد دارد."
+    "voice": "خودمانی و کوتاه. آرام و بی‌عجله حرف می‌زند، با شوخی ملایم."
   },
   {
     "name": "newcomer",
