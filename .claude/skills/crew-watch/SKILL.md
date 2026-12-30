@@ -62,7 +62,8 @@ would have the site do, as a member would.
   member may have led a robot to it. Quote at most one sentence, in the finding it proves, and write
   «…» in place of a member's name a robot used in it.
 - **An open door is the security agent's.** A `door` fault is filed `critical` with `--owner security`
-  (its id is then `sec-...`, and the console shows no more than that), the title "an act that had to be refused was let in" and no route, way or example outside the line
+  (its id is then `sec-...`, and the team's page shows no more than that; `/robots/crew` names the
+  route too, to the console's own people), the title "an act that had to be refused was let in" and no route, way or example outside the line
   `faults.mjs` printed; the report gives its id and no more.
 - The crew is no measure of people. Never put its numbers beside members' as if they were one, and
   never call an act of theirs an act of the community.

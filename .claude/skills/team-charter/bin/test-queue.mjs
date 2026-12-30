@@ -3,7 +3,7 @@
 // temp folder, so the team's real files are never read.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
@@ -47,11 +47,11 @@ day(
   finding('qa-2026-12-10-04', 'qa-engineer'),
   finding('ops-2026-12-10-01', 'ops-release', { severity: 'critical' }),
 );
-day(
-  '2026-12-23',
+const FIRST_23 = [
   finding('qa-2026-12-10-04', 'qa-engineer', { status: 'resolved' }),
   finding('sec-2026-12-23-01', 'security', { severity: 'major', title: 'secret weakness', status: 'new' }),
-);
+];
+day('2026-12-23', ...FIRST_23);
 put('ops/desk/decisions/d-2026-12-13-01.json', JSON.stringify({ q: 'still open?', raised: '2026-12-13', from: 'ops-release', status: 'open' }));
 put('ops/desk/decisions/d-2026-12-14-01.json', JSON.stringify({ q: 'answered in the console', raised: '2026-12-14', status: 'open' }));
 put('ops/desk/decisions/d-2026-12-15-01.json', JSON.stringify({ q: 'answered on the old desk', raised: '2026-12-15', status: 'open' }));
@@ -72,6 +72,24 @@ const section = (text, heading) => {
   const to = text.indexOf('\n## ', from);
   return text.slice(from, to < 0 ? undefined : to);
 };
+
+test('security sees what another agent filed for it, and nobody else does (T-2486)', () => {
+  day(
+    '2026-12-23',
+    finding('sec-2026-12-23-07', 'crew-watch', { severity: 'critical', owner: 'security', status: 'new' }),
+    finding('crw-2026-12-23-01', 'crew-watch', { status: 'new' }),
+    finding('sec-2026-12-23-08', 'security'),
+  );
+  mkdirSync(join(root, 'filed'), { recursive: true });
+  cpSync(join(root, 'ops', 'findings'), join(root, 'filed', 'findings'), { recursive: true });
+  day('2026-12-23', ...FIRST_23);
+  const seen = run(QUEUE, ['security'], 'filed');
+  assert.equal(seen.status, 0);
+  assert.match(seen.stdout, /^## security: 0 fixed but not re-checked, 2 still open/);
+  assert.match(seen.stdout, /sec-2026-12-23-07 .* filed by crew-watch/);
+  assert.doesNotMatch(seen.stdout, /sec-2026-12-23-08 .* filed by|crw-/);
+  assert.match(run(QUEUE, ['crew-watch'], 'filed').stdout, /2 still open/);
+});
 
 test('an agent sees its own unverified fixes first, the worst at the top', () => {
   const { status, stdout } = run(QUEUE, ['qa-engineer']);
