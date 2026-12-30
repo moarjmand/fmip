@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   type WordsGiven,
   type WordsRefusal,
+  REPEATS_FROM,
   checkWords,
   figuresIn,
   likeness,
@@ -198,6 +199,17 @@ describe('the words of the crew', () => {
 
   it('take off the quotes a model puts round its line, and the Arabic letters', () => {
     expect(checkWords('"Arsenal by one."', EN)).toEqual({ ok: true, text: 'Arsenal by one.' });
+    // It numbers its only line, and sets words in stars (T-2488).
+    expect(checkWords('1. **41** points for *Arsenal*.', EN)).toEqual({
+      ok: true,
+      text: '41 points for Arsenal.',
+    });
+    expect(refused('1. Arsenal by one. 2. Leeds by none.', EN)).toBe('speaks_as_a_tool');
+    expect(refused('41. That is a lot of points.', EN)).toBe('speaks_as_a_tool');
+    expect(checkWords('پرسپولیس 28 امتیاز دارد.', FA)).toEqual({
+      ok: true,
+      text: 'پرسپولیس ۲۸ امتیاز دارد.',
+    });
     expect(checkWords('«پرسپوليس يك گل بهتر است.»', FA)).toEqual({
       ok: true,
       text: 'پرسپولیس یک گل بهتر است.',
@@ -213,5 +225,13 @@ describe('the words of the crew', () => {
     ]);
     expect(likeness('one two three', 'one two three')).toBe(1);
     expect(likeness('', 'one two three')).toBe(0);
+    // A post is no repetition of an analysis that has the same facts in it.
+    const post = 'Arsenal have the better of the table';
+    expect(
+      likeness(
+        post,
+        `${post}, and that is only where a story begins: how much of it holds for ninety minutes is what nobody can read there, me least of all, and this evening begins`,
+      ),
+    ).toBeLessThan(REPEATS_FROM);
   });
 });
