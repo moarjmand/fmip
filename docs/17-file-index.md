@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3581), grouped by folder, with one line on
+Every file in the repository (3583), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -86,7 +86,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/conversations`](#appsapisrcmodulesconversations) — 11
 - [`apps/api/src/modules/conversations/internal`](#appsapisrcmodulesconversationsinternal) — 2
 - [`apps/api/src/modules/crew`](#appsapisrcmodulescrew) — 13
-- [`apps/api/src/modules/crew/internal`](#appsapisrcmodulescrewinternal) — 19
+- [`apps/api/src/modules/crew/internal`](#appsapisrcmodulescrewinternal) — 21
 - [`apps/api/src/modules/crew/internal/acts`](#appsapisrcmodulescrewinternalacts) — 13
 - [`apps/api/src/modules/data-quality`](#appsapisrcmodulesdata-quality) — 6
 - [`apps/api/src/modules/data-quality/internal`](#appsapisrcmodulesdata-qualityinternal) — 3
@@ -1297,8 +1297,10 @@ machine, `docs/18-handover.md`.
 | `plan.ts` | What one of the crew sets out to do in a day (T-2455, D-658 point 5): which acts, in which order and when, from its persona, the date and a seed, and from nothing else. |
 | `prompt.spec.ts` | What the model is told for the crew (T-2456, D-658). |
 | `prompt.ts` | What the language model is told when one of the crew has something to say (T-2456, D-658). |
+| `reading.ts` | How the facts and the texts of the crew are read by the two checks of their figures (T-2488): in one spelling, with the numbers that are written in words, and with the two clubs of the match found by name. |
 | `removal-steps.ts` | What goes: what the crew did, or that and their accounts. |
 | `rules.ts` | What the crew may not do however its day was planned (T-2455, D-658): with whom it may speak, how much of a conversation may be its own, and how much of the language model it may use. |
+| `scores.ts` | Whether a text has the score, and who leads or has won, as the facts have them (T-2488): "Leeds won 2-1" has every figure right and the wrong winner. |
 | `words-store.ts` | How many of its own texts, and of the whole crew's, a new one is held against. |
 | `words.spec.ts` | The gate of the crew's words (T-2456, D-658). |
 | `words.ts` | The gate every word of the crew passes before it is posted (T-2456, D-658). |

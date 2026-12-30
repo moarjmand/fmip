@@ -58,7 +58,7 @@ describe('the facts of a match', () => {
       [{ status: 'finished', scores: at(2, 1) }, 'Finished: Leeds 2, Arsenal 1 (Leeds won)'],
       [
         { status: 'finished', scores: at(1, 1, { penalties: { home: 4, away: 2 } }) },
-        'Finished: Leeds 1, Arsenal 1 (level); decided on penalties: Leeds 4, Arsenal 2',
+        'Finished: Leeds 1, Arsenal 1 (level); decided on penalties: Leeds 4, Arsenal 2 (Leeds won)',
       ],
       [{ status: 'finished' }, 'Finished; the site does not have its score'],
       [{ status: 'postponed' }, 'It was put off to another day'],
@@ -106,6 +106,15 @@ describe('the facts of a match', () => {
     expect(last(16, 37)).toBe('Between them: 21 points, Arsenal ahead');
     expect(last(37, 16, 'fa')).toBe('فاصله‌ی دو تیم: ۲۱ امتیاز، به سود Leeds');
     expect(last(20, 20)).toBe('The two are level on points');
+    expect(last(21, 20)).toBe('Between them: 1 point, Leeds ahead');
+    // The table is of before kick-off: a match that counts in it now has made it an old one.
+    for (const status of ['finished', 'awarded', 'postponed'] as const)
+      expect(
+        matchFacts('en', card({ status, scores: at(2, 1) }), { home: row(16), away: row(37) }),
+      ).toHaveLength(2);
+    expect(
+      matchFacts('en', card({ status: 'live', scores: at(2, 1) }), { home: row(16), away: null }),
+    ).toHaveLength(3);
     expect(matchFacts('en', card({}), { home: row(1), away: null })).toHaveLength(3);
   });
 });

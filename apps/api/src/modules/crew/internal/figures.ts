@@ -1,4 +1,19 @@
 import type { CrewLanguage } from './persona';
+import {
+  clubsOf,
+  EN_NUMBERS,
+  EN_PLACES,
+  FA_NUMBERS,
+  FA_PLACES,
+  mentionsIn,
+  namedAfter,
+  oneOf,
+  plainly,
+  sentencesOf,
+  subjectBefore,
+  valueOf,
+  withoutTheirDigits,
+} from './reading';
 
 /**
  * What a figure counts (T-2488, D-658 point 6). A small model takes a side's
@@ -6,7 +21,7 @@ import type { CrewLanguage } from './persona';
  * club's run for the other's: each figure is in the facts, and the line is
  * false. So the same words are read in the facts and in the text, and a figure
  * passes when the facts have it for the same thing and, where a club stands
- * before it in the sentence, for that club.
+ * before it in the sentence, for that club. Scores and leads are `scores.ts`'s.
  *
  * It reads the usual ways of saying these things and no others: what it does
  * not know as a claim is left to the list of figures in `words.ts`.
@@ -16,7 +31,7 @@ type Kind =
   | 'points'
   | 'place'
   | 'minute'
-  | 'margin'
+  | 'played'
   | 'run'
   | 'run:W'
   | 'run:D'
@@ -31,6 +46,9 @@ interface Claim {
   kind: Kind;
   n: number;
   at: number;
+  end: number;
+  /** For a gap: 1 when the side spoken of has more, -1 when it has less. */
+  lean: number;
 }
 
 interface Way {
@@ -38,37 +56,12 @@ interface Way {
   words: RegExp;
   /** The figure itself, where the words have none of their own. */
   n?: number;
+  /** Which way a gap goes, by its own words. */
+  lean?: boolean;
 }
 
-const EN_NUMBERS =
-  'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(
-    ' ',
-  );
-const EN_PLACES =
-  'first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth twentieth'.split(
-    ' ',
-  );
-const FA_NUMBERS =
-  'یک دو سه چهار پنج شش هفت هشت نه ده یازده دوازده سیزده چهارده پانزده شانزده هفده هجده نوزده بیست'.split(
-    ' ',
-  );
-const FA_PLACES =
-  'اول دوم سوم چهارم پنجم ششم هفتم هشتم نهم دهم یازدهم دوازدهم سیزدهم چهاردهم پانزدهم شانزدهم هفدهم هجدهم نوزدهم بیستم'.split(
-    ' ',
-  );
-const VALUES = new Map<string, number>([
-  ...[EN_NUMBERS, EN_PLACES, FA_NUMBERS, FA_PLACES].flatMap((list) =>
-    list.map((word, at) => [word, at + 1] as const),
-  ),
-  ['a', 1],
-  ['نخست', 1],
-]);
-const valueOf = (word: string): number => VALUES.get(word.toLowerCase()) ?? Number(word);
-
-const oneOf = (words: readonly string[]): string =>
-  [...words].sort((a, b) => b.length - a.length).join('|');
 /** From two on: "one" and «یک» are as often no count at all, and «نه» is "no". */
-const EN = `(\\d+|${oneOf(EN_NUMBERS.slice(1))})`;
+const EN = `((?!0\\d)\\d+|${oneOf(EN_NUMBERS.slice(1))})`;
 const EN1 = `(\\d+|a|${oneOf(EN_NUMBERS)})`;
 const FA = `(\\d+|${oneOf(FA_NUMBERS.filter((word) => word !== 'یک' && word !== 'نه'))})`;
 const FA1 = `(\\d+|${oneOf(FA_NUMBERS.filter((word) => word !== 'نه'))})`;
@@ -83,6 +76,11 @@ const EN_RESULT = '(win|wins|victory|victories|draw|draws|loss|losses|defeat|def
 const EN_CONS = '(?:in a row|on the (?:bounce|spin|trot))\\b';
 const FA_RESULT = '(برد|پیروزی|مساوی|تساوی|باخت|شکست)(?: ?(?:ی|ها|های))?';
 const FA_CONS = '(?:پیاپی|متوالی|پشت ?(?:سر ?هم|به ?پشت|پشت)|پی ?در ?پی)';
+const LAST = '(?:last|latest|past|previous)';
+const FA_LAST = '(?:آخر|اخیر|گذشته)(?: ?(?:ش|شان|شون|خود))?';
+/** The words of a gap that say who has less. */
+const LESS = /behind|adrift|below|deficit|fewer|less|worse|\boff\b|trail|کمتر|عقب|پایین/i;
+const MORE = /ahead|clear|above|cushion|lead|advantage|more|better|بیشتر|جلو|بالاتر|(?:به سود)/i;
 const APART =
   '(?:ahead|behind|clear|adrift|above|below|apart|between|separate|cushion|gap|lead|advantage|deficit|more|fewer|less|better|worse|off)\\b';
 const FA_APART = '(?:بیشتر|کمتر|جلو|جلوتر|عقب|عقب ?تر|بالاتر|پایین ?تر|فاصله|اختلاف)';
@@ -106,6 +104,11 @@ const WAYS: Record<CrewLanguage, readonly Way[]> = {
     { kind: 'never', words: en('(?:unbeaten|undefeated|winless)\\b'), n: 0 },
     {
       kind: 'never',
+      words: en('(?:neither|none|nobody)(?: \\w+){0,3} (?:has|have) (?:won|lost|drawn)\\b'),
+      n: 0,
+    },
+    {
+      kind: 'never',
       words: en(
         '(?:first (?:win|draw|defeat|loss|point|victory) (?:in|since|of|this|for)|for the first time|first time (?:in|since|this))\\b',
       ),
@@ -116,9 +119,22 @@ const WAYS: Record<CrewLanguage, readonly Way[]> = {
       words: en("(?:haven't|hasn't|have not|has not) (?:been beaten|lost|won|drawn)\\b"),
       n: 0,
     },
-    { kind: 'gap', words: en(`${EN1}[- ]points? (?:(?:further|now|to) )?${APART}`) },
+    // Of all the others, and we hold two rows.
+    {
+      kind: 'never',
+      words: en(`(?:lead|leads|leading|top|topping) the (?:league|table) by ${EN1}\\b`),
+    },
+    {
+      kind: 'gap',
+      words: en(
+        `(?:lead|leads|leading|ahead|clear|trail|trails|trailing|behind|adrift)(?: [\\p{L}'.]+){0,4}? by ${EN1} points?\\b`,
+      ),
+      lean: true,
+    },
+    { kind: 'gap', words: en(`${EN1}[- ]points? (?:(?:further|now|to) )?${APART}`), lean: true },
     { kind: 'gap', words: en(`(?:gap|difference|between them)(?: is| of|:)? ${EN1} points?\\b`) },
-    { kind: 'gap', words: en(`(?:lead|leads|ahead|behind|clear) by ${EN1} points?\\b`) },
+    { kind: 'played', words: en(`(?:from|after) ${EN} (?:games|matches)\\b`) },
+    { kind: 'played', words: en(`${EN} (?:games|matches) (?:played|gone|into)\\b`) },
     { kind: 'points', words: en(`${EN}[- ](?:league )?points?\\b`) },
     { kind: 'points', words: en('points:? (\\d+)') },
     {
@@ -135,6 +151,12 @@ const WAYS: Record<CrewLanguage, readonly Way[]> = {
     { kind: 'place', words: en(`(${oneOf(EN_PLACES)})[- ]place(?:d)?\\b`) },
     {
       kind: 'place',
+      words: en(
+        `(?:are|is|sit|sits|sitting|stand|stands|lie|lies) (?:only |still |now )?(${oneOf(EN_PLACES)})(?=[.,;!?]|$| in the| and\\b| on\\b| with\\b)`,
+      ),
+    },
+    {
+      kind: 'place',
       words: en('(?:top of the (?:table|league)|top spot|(?:league|table) leaders)\\b'),
       n: 1,
     },
@@ -146,6 +168,17 @@ const WAYS: Record<CrewLanguage, readonly Way[]> = {
       words: en(
         `(won|win|wins|winning|drew|drawn|draw|lost|lose|losing) (?:(?:its|their|the) )?(?:(?:last|latest) )?${EN} (?:(?:games|matches) )?(?:${EN_CONS}|straight\\b)`,
       ),
+    },
+    // "Won their last four" and "the last four were wins" say the same, and are said more often.
+    {
+      kind: (found) => `run:${resultOf(found[1]!)}`,
+      words: en(
+        `(won|win|wins|winning|drew|drawn|draw|lost|lose|losing) (?:all )?(?:of )?(?:(?:its|their|the) )?${LAST} ${EN}\\b`,
+      ),
+    },
+    {
+      kind: runOf(2),
+      words: en(`${LAST} ${EN} (?:(?:games|matches) )?(?:(?:were|are) )?(?:all )?${EN_RESULT}`),
     },
     {
       kind: runOf(2),
@@ -169,18 +202,7 @@ const WAYS: Record<CrewLanguage, readonly Way[]> = {
         `(won|drew|drawn|lost) (?:only |just )?${EN1.replace('|a|', '|')}\\b(?![-–:]\\d| (?:goals?|points?|places?|nil)\\b)`,
       ),
     },
-    {
-      kind: 'margin',
-      words: en(
-        `${EN1}[- ]goals? (?:down|behind|up|ahead|clear|lead|deficit|advantage|cushion|in front)\\b`,
-      ),
-    },
-    {
-      kind: 'margin',
-      words: en(
-        `(?:lead|leads|leading|trail|trails|trailing|ahead|behind|up|down) by ${EN1}\\b(?: goals?\\b)?`,
-      ),
-    },
+    { kind: 'played', words: en(`${LAST} ${EN}\\b`) },
   ],
   fa: [
     { kind: 'never', words: fa(`${FA} دقیقه (?:ی )?(?:مانده|باقی|دیگر|تا)`) },
@@ -197,11 +219,22 @@ const WAYS: Record<CrewLanguage, readonly Way[]> = {
       ),
       n: 0,
     },
-    { kind: 'gap', words: fa(`${FA1}(?: تا)? ?امتیاز(?: از \\S+)? ${FA_APART}`) },
+    { kind: 'gap', words: fa(`${FA1}(?: تا)? ?امتیاز(?: از \\S+)? ${FA_APART}`), lean: true },
     {
       kind: 'gap',
       words: fa(`(?:فاصله|اختلاف)(?: ?ی)?(?: [^\\d\\s:،]+){0,3}:? ${FA1} ?امتیاز(?:ی)?`),
     },
+    // «سه بازی آخرش را برد»: the most usual way of saying it. «در پنج بازی آخرش برد و باخت دارد» is another thing.
+    {
+      kind: (found) => `run:${resultOf(found[2]!)}`,
+      words: fa(`${FA} بازی ${FA_LAST} (?:را |رو )?(?:هم )?(برده|باخته|مساوی کرده)`),
+    },
+    {
+      kind: (found) => `run:${resultOf(found[2]!)}`,
+      words: fa(`(?<!در )${FA} بازی ${FA_LAST} (?:را |رو )?(?:هم )?(برد|باخت|مساوی)(?! و )`),
+    },
+    { kind: 'played', words: fa(`${FA} بازی (?:کرده|انجام داده)(?: ?(?:است|اند))?`) },
+    { kind: 'played', words: fa(`(?:از|در|بعد از|پس از) ${FA} بازی`) },
     { kind: 'points', words: fa(`${FA}(?: تا)? ?امتیاز(?: ?ی)?`) },
     { kind: 'minute', words: fa('دقیقه(?: ?ی)? (\\d+)(?: ?ام)?') },
     {
@@ -212,6 +245,7 @@ const WAYS: Record<CrewLanguage, readonly Way[]> = {
     },
     { kind: 'place', words: fa('(\\d+) ?(?:امین|مین|ام|م)') },
     { kind: 'place', words: fa(`${FA_PLACE.replace(')', ')ین')} (?:تیم|رتبه|جایگاه)`) },
+    { kind: 'place', words: fa(`${FA_PLACE} (?:جدول|لیگ)`) },
     { kind: 'place', words: fa('صدر(?: ?(?:جدول|نشین|نشینی))?'), n: 1 },
     {
       kind: (found) => `run:${resultOf(found[2]!)}`,
@@ -227,6 +261,10 @@ const WAYS: Record<CrewLanguage, readonly Way[]> = {
         `${FA} بازی (?:(?:آخرش|اخیرش|آخر|اخیر) )?(?:را )?${FA_CONS} (?:را )?(برد|برده|مساوی|باخت|باخته)`,
       ),
     },
+    {
+      kind: (found) => `run:${resultOf(found[2]!)}`,
+      words: fa(`${FA} (برد|پیروزی|مساوی|تساوی|باخت|شکست) (?:آخر|اخیر)`),
+    },
     { kind: 'run', words: fa(`${FA} (?:بازی|بار|نتیجه) ${FA_CONS}`) },
     { kind: (found) => resultOf(found[2]!), words: fa(`${FA}(?: تا)? ?${FA_RESULT}`) },
     {
@@ -236,22 +274,8 @@ const WAYS: Record<CrewLanguage, readonly Way[]> = {
       ),
       n: 1,
     },
-    {
-      kind: 'margin',
-      words: fa(`${FA1} گل (?:(?:از|به) \\S+ )?(?:عقب|جلو|پیش)(?: ?(?:تر|افتاده))?`),
-    },
   ],
 };
-
-/** One way of writing it: figures in Western digits, the half-space a space, a straight apostrophe. */
-const plainly = (text: string): string =>
-  text
-    .normalize('NFKC')
-    .replace(/[۰-۹٠-٩]/g, (digit) => String((digit.codePointAt(0)! & 0xf) % 10))
-    .replace(/[’‘ʼ´`]/g, "'")
-    .replace(/[\u064b-\u0655\u0640*]/gu, '')
-    .replace(/[\u200c\u00a0]/g, ' ')
-    .replace(/[ \t]+/g, ' ');
 
 /** `three points` is what a win brings, and no side's tally. */
 const isAWin = ({ kind, n }: Claim): boolean => kind === 'points' && n === 3;
@@ -259,7 +283,7 @@ const isAWin = ({ kind, n }: Claim): boolean => kind === 'points' && n === 3;
 function claimsIn(text: string, language: CrewLanguage): Claim[] {
   const claims: Claim[] = [];
   let left = text;
-  for (const { kind, words, n } of WAYS[language])
+  for (const { kind, words, n, lean } of WAYS[language])
     left = left.replace(words, (...args: unknown[]) => {
       const end = args.findIndex((one) => typeof one === 'number');
       const found = args.slice(0, end) as unknown as RegExpExecArray;
@@ -268,6 +292,8 @@ function claimsIn(text: string, language: CrewLanguage): Claim[] {
         kind: typeof kind === 'function' ? kind(found) : kind,
         n: n ?? (said === undefined ? Number.NaN : valueOf(said)),
         at: args[end] as number,
+        end: (args[end] as number) + found[0].length,
+        lean: lean !== true ? 0 : LESS.test(found[0]) ? -1 : MORE.test(found[0]) ? 1 : 0,
       });
       // As long as it was, so that where the others stand is not moved.
       return '\u0000'.repeat(found[0].length);
@@ -294,59 +320,44 @@ const holds = (facts: readonly Claim[], { kind, n }: Claim): boolean => {
   }
 };
 
-/** Words of a club's name that are words of the language too, or half the league's. */
-const COMMON = new Set(
-  'Real City Town United County Forest Palace Villa Athletic Sporting Club Rovers Wanderers Inter Racing Union Young Boys رئال اتلتیک یونایتد سیتی باشگاه'.split(
-    ' ',
-  ),
-);
-const bounded = (words: string): RegExp =>
-  new RegExp(`(?<![\\p{L}\\d])(?:${words})(?![\\p{L}\\d])`, 'gu');
-const literal = (words: string): string => words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-interface Row {
-  called: RegExp;
-  claims: Claim[];
-}
-
-/** The rows of the table among the facts: a club, a colon and its points. */
-function rowsOf(lines: readonly string[], language: CrewLanguage): Row[] {
-  const rows = lines.flatMap((line) => {
-    const name = /^(?:- )?([^:]+): /.exec(line)?.[1];
-    if (name === undefined) return [];
-    const claims = claimsIn(line, language);
-    return claims.some(({ kind }) => kind === 'points') ? [{ name, claims }] : [];
-  });
-  return rows.map(({ name, claims }, at) => {
-    const others = new Set(rows.filter((_, n) => n !== at).flatMap((row) => row.name.split(' ')));
-    const own = name
-      .split(' ')
-      .filter((word) => word.length >= 4 && !COMMON.has(word) && !others.has(word));
-    return { called: bounded([name, ...own].map(literal).join('|')), claims };
-  });
-}
+/** Only a comma between a figure and the club it is told of, or a word that gives it to the club. */
+const GIVEN_TO = /^(?:[,،] | (?:for|برای) )$/;
+/** A gap to whom: "21 points behind Leeds" is told of the other one. */
+const TO_WHOM = /^ (?:of |از )?$/;
 
 /** Whether a figure of the text is, in the facts, a figure of something or somebody else. */
 export function misread(text: string, source: string, language: CrewLanguage): boolean {
-  const lines = plainly(source).split('\n');
-  const rows = rowsOf(lines, language);
-  const all = lines.flatMap((line) => claimsIn(line, language));
-  const ofRows = new Set(rows.flatMap(({ claims }) => claims.map(({ kind, n }) => `${kind} ${n}`)));
-  const shared = all.filter(({ kind, n }) => !ofRows.has(`${kind} ${n}`));
-  return plainly(text)
-    .split(/(?<=[.!?؟…؛;])\s+|\n+/)
-    .some((sentence) => {
-      const named = rows
-        .flatMap(({ called, claims }) =>
-          [...sentence.matchAll(called)].map((found) => ({ at: found.index, claims })),
-        )
-        .sort((a, b) => a.at - b.at);
-      return claimsIn(sentence, language).some((claim) => {
-        if (holds(all, claim)) {
-          const whose = named.filter(({ at }) => at < claim.at).at(-1);
-          return whose !== undefined && !holds([...whose.claims, ...shared], claim);
-        }
-        return !isAWin(claim);
-      });
+  const facts = plainly(source);
+  const clubs = clubsOf(facts, language);
+  const lines = facts.split('\n').map((line) => ({
+    club: clubs.findIndex(({ name }) => line.replace(/^- /, '').startsWith(`${name}: `)),
+    line,
+    claims: claimsIn(withoutTheirDigits(line, clubs), language),
+  }));
+  const all = lines.flatMap(({ claims }) => claims);
+  const rowOf = (club: number): Claim[] =>
+    lines.flatMap((one) => (one.club === club || one.club === -1 ? one.claims : []));
+  /** Who has more points, where the facts say it. */
+  const between = lines.find(({ claims }) => claims.some(({ kind }) => kind === 'gap'));
+  const ahead = between === undefined ? null : (mentionsIn(between.line, clubs)[0]?.club ?? null);
+
+  return sentencesOf(plainly(text)).some((sentence) => {
+    const mentions = mentionsIn(sentence, clubs);
+    return claimsIn(withoutTheirDigits(sentence, clubs), language).some((claim) => {
+      if (!holds(all, claim)) return !isAWin(claim);
+      if (claim.kind === 'gap') {
+        if (claim.lean === 0 || ahead === null) return false;
+        const to = namedAfter(sentence, mentions, claim.end, TO_WHOM);
+        const whose =
+          subjectBefore(sentence, mentions, claim.at) ??
+          namedAfter(sentence, mentions, claim.end, GIVEN_TO) ??
+          (to === null ? null : 1 - to);
+        return whose !== null && (whose === ahead) !== claim.lean > 0;
+      }
+      const whose =
+        subjectBefore(sentence, mentions, claim.at) ??
+        namedAfter(sentence, mentions, claim.end, GIVEN_TO);
+      return whose !== null && !holds(rowOf(whose), claim);
     });
+  });
 }

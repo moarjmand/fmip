@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { matchFacts } from './acts/facts';
 import { misread } from './figures';
 import type { CrewLanguage } from './persona';
+import { misscored } from './scores';
 
 /**
  * What a figure counts (T-2488): the lines below are the two models' own, of
@@ -16,23 +17,28 @@ const facts = (
   [home, away]: [string, string],
   sides: [ContextStanding, ContextStanding],
   over: object = {},
+  picked: string[] = [],
 ): string =>
-  matchFacts(
-    language,
-    {
-      status: 'scheduled',
-      minute: null,
-      freshness: null,
-      competition: { name: language === 'fa' ? 'لیگ برتر' : 'Premier League' },
-      home: { name: home },
-      away: { name: away },
-      scores: { current: null, full_time: null, penalties: null },
-      ...over,
-    } as unknown as ScoreCard,
-    { home: sides[0], away: sides[1] },
-  )
+  [
+    ...matchFacts(
+      language,
+      {
+        status: 'scheduled',
+        minute: null,
+        freshness: null,
+        competition: { name: language === 'fa' ? 'لیگ برتر' : 'Premier League' },
+        home: { name: home },
+        away: { name: away },
+        scores: { current: null, full_time: null, penalties: null },
+        ...over,
+      } as unknown as ScoreCard,
+      { home: sides[0], away: sides[1] },
+    ),
+    ...picked,
+  ]
     .map((fact) => `- ${fact}`)
     .join('\n');
+const live = { status: 'live', minute: 63, scores: score(1, 1) };
 const LEEDS: [ContextStanding, ContextStanding] = [
   side(15, 16, 17, 'LDLWL'),
   side(2, 37, 17, 'WWDWW'),
@@ -41,9 +47,17 @@ const LEVEL: [ContextStanding, ContextStanding] = [
   side(3, 28, 15, 'WDWWL'),
   side(1, 31, 15, 'WWWDW'),
 ];
-const live = { status: 'live', minute: 63, scores: score(1, 1) };
 const SOURCES = {
-  leeds: facts('en', ['Leeds', 'Arsenal'], LEEDS),
+  leeds: facts('en', ['Leeds', 'Arsenal'], LEEDS, {}, [
+    'Your own pick: Arsenal to win, Leeds 0, Arsenal 2',
+  ]),
+  won: facts('en', ['Leeds', 'Arsenal'], LEEDS, { status: 'finished', scores: score(1, 2) }),
+  behind: facts('en', ['Leeds', 'Arsenal'], LEEDS, { ...live, scores: score(1, 2) }),
+  pens: facts('en', ['Leeds', 'Arsenal'], LEEDS, {
+    status: 'finished',
+    scores: { ...score(1, 1), penalties: { home: 4, away: 2 } },
+  }),
+  mainz: facts('en', ['Mainz 05', 'Leeds'], LEEDS),
   tehran: facts('en', ['Persepolis', 'Sepahan'], LEVEL, live),
   ahead: facts('en', ['Persepolis', 'Sepahan'], LEVEL, { ...live, scores: score(2, 1) }),
   sociedad: facts(
@@ -51,11 +65,17 @@ const SOURCES = {
     ['Real Sociedad', 'Real Madrid'],
     [side(9, 23, 17, 'DDWLD'), side(1, 40, 17, 'WWWWW')],
   ),
-  لیدز: facts('fa', ['لیدز', 'آرسنال'], LEEDS),
+  لیدز: facts('fa', ['لیدز', 'آرسنال'], LEEDS, {}, [
+    'پیش‌بینی خودت: برد آرسنال، لیدز ۰ و آرسنال ۲',
+  ]),
+  برده: facts('fa', ['لیدز', 'آرسنال'], LEEDS, { status: 'finished', scores: score(1, 2) }),
+  عقب: facts('fa', ['لیدز', 'آرسنال'], LEEDS, { ...live, scores: score(1, 2) }),
   تهران: facts('fa', ['پرسپولیس', 'سپاهان'], LEVEL, live),
 };
-const wrong = (of: keyof typeof SOURCES, text: string): boolean =>
-  misread(text, SOURCES[of], /[a-z]/.test(of) ? 'en' : 'fa');
+const wrong = (of: keyof typeof SOURCES, text: string): boolean => {
+  const language = /[a-z]/.test(of) ? 'en' : 'fa';
+  return misread(text, SOURCES[of], language) || misscored(text, SOURCES[of], language);
+};
 
 describe('what a figure counts', () => {
   it('is kept, in the usual ways of saying it', () => {
@@ -67,17 +87,33 @@ describe('what a figure counts', () => {
       ['leeds', 'Two straight wins for Arsenal. Three points here would lift Leeds.'],
       ['leeds', 'Arsenal won 4 of the last five. I went for 0-2.'],
       ['tehran', '63 minutes gone and nothing between them. Sepahan have won three in a row.'],
-      ['tehran', 'Sepahan are top of the table, three points ahead. A 2-1 win is my pick.'],
+      ['tehran', 'Sepahan are top of the table, three points ahead.'],
+      ['leeds', 'Leeds trail by 21 points, and Arsenal lead Leeds by 21 points.'],
+      ['leeds', 'With 37 points, Arsenal can wait. Leeds have won one of their last five.'],
+      ['leeds', 'Arsenal are second, Leeds are not. 21 points behind Arsenal is a lot.'],
+      ['leeds', 'My pick is a 2-0 win for Arsenal. Arsenal beat Leeds 2-0, I say.'],
+      ['won', 'Arsenal won 2-1. Leeds lost by the odd goal, and Arsenal beat Leeds at home.'],
+      ['won', 'Arsenal have beaten them, and Leeds were beaten 2-1.'],
+      ['won', 'A 2-1 win for Arsenal, a 2-1 defeat for Leeds.'],
+      ['behind', 'Arsenal lead 2-1 and Leeds are a goal down. Leeds have 16 points.'],
+      ['pens', 'Leeds won 4-2 on penalties after a 1-1 draw.'],
+      ['mainz', 'Can Mainz 05 win this one?'],
       ['ahead', 'Persepolis lead by one with Sepahan pressing. One goal up is not much.'],
       ['sociedad', 'Real Sociedad have drawn two in a row. Madrid have won five in a row.'],
       ['لیدز', 'لیدز با ۱۶ امتیاز و آرسنال با ۳۷ امتیاز روبه‌رو می‌شوند.'],
       ['لیدز', 'آرسنال در پنج بازی آخرش چهار برد دارد و دو برد پشت‌سرهم گرفته است.'],
+      ['تهران', 'پرسپولیس باید از سپاهان که با ۳ برد پیاپی صدرنشین است بگذرد.'],
       ['لیدز', 'لیدز یک برد، یک مساوی و سه باخت داشته. فاصله ۲۱ امتیاز است.'],
       ['لیدز', 'آرسنال دومین تیم جدول است، ۲۱ امتیاز جلوتر از لیدز. من ۲-۰ زدم.'],
+      ['لیدز', 'آرسنال از لیدز ۲۱ امتیاز جلوتر است و دو بازی آخرش را برده.'],
+      ['لیدز', 'انتخاب من برد آرسنال با نتیجه‌ی دو بر صفر است. لیدز ۱۷ بازی کرده است.'],
+      ['برده', 'آرسنال ۲-۱ برد. برد آرسنال با نتیجه‌ی دو بر یک عجیب نبود.'],
+      ['برده', 'لیدز از آرسنال ۲-۱ باخت. لیدز با این باخت کار سختی دارد.'],
+      ['عقب', 'آرسنال دو بر یک جلوست و لیدز یک گل عقب است.'],
       ['تهران', 'دقیقه‌ی ۶۳ است. سپاهان با سه برد متوالی صدرنشین است.'],
       ['تهران', 'پرسپولیس در رده‌ی سوم است و سه امتیاز این بازی برایش مهم است.'],
     ];
-    for (const [of, text] of lines) expect([text, wrong(of, text)]).toEqual([text, false]);
+    expect(lines.filter(([of, text]) => wrong(of, text))).toEqual([]);
   });
 
   it('is not given to something else, to the other side, or to what nobody told', () => {
@@ -95,6 +131,7 @@ describe('what a figure counts', () => {
       ['leeds', 'Leeds have 37 points and a plan.'],
       ['leeds', 'Leeds are 2nd, no less.'],
       ['تهران', 'پرسپولیس با ۳ برد پیاپی به سپاهان فشار می‌آورد.'],
+      ['تهران', 'پرسپولیس باید از سپاهان که ۲۸ امتیاز دارد بگذرد.'],
       ['sociedad', 'Real Sociedad have won five in a row.'],
       // A score that is level, and a gap that is another.
       ['تهران', 'پرسپولیس با یک گل عقب، هنوز امید دارد.'],
@@ -107,10 +144,48 @@ describe('what a figure counts', () => {
       ['leeds', 'Arsenal are unbeaten.'],
       ['leeds', 'Leeds climb for the first time this season.'],
       ['tehran', '63 minutes left.'],
+      // A run said without "in a row" (rev-2026-12-30-02).
+      ['leeds', 'Arsenal have won their last four.'],
+      ['leeds', 'Leeds lost their last three.'],
+      ['leeds', 'The last three were defeats for Leeds.'],
+      ['تهران', 'پرسپولیس با ۲۸ امتیاز در رتبه سوم است و سه بازی آخرش را برد.'],
+      ['تهران', 'سپاهان اول جدول است و چهار بازی آخرش را برده است.'],
+      ['لیدز', 'لیدز سه بازی آخرش را باخته.'],
+      // The winner and the leader (rev-2026-12-30-03).
+      ['behind', 'Leeds lead 2-1.'],
+      ['behind', 'Leeds lead by one.'],
+      ['behind', 'Arsenal are a goal down.'],
+      ['behind', 'It is level after 63 minutes.'],
+      ['behind', 'Leeds are 2-2 with Arsenal.'],
+      ['won', 'Leeds won 2-1.'],
+      ['won', 'Leeds have beaten Arsenal.'],
+      ['leeds', 'Neither has won in their last five.'],
+      ['won', 'Leeds beat Arsenal 2-1.'],
+      ['won', 'Arsenal lost 2-1.'],
+      ['won', 'Leeds won tonight.'],
+      ['won', 'Arsenal won and have 37 points.'],
+      ['pens', 'Arsenal won 4-2 on penalties.'],
+      ['leeds', 'Arsenal won 2-0.'],
+      ['leeds', 'Leeds to win 2-0 is my pick.'],
+      ['عقب', 'لیدز ۲-۱ جلوست.'],
+      ['عقب', 'آرسنال یک گل عقب است.'],
+      ['برده', 'لیدز دو بر یک برد.'],
+      ['برده', 'آرسنال ۲-۱ باخت.'],
+      ['برده', 'برد لیدز شیرین بود.'],
+      ['برده', 'آرسنال پنج بر یک برد.'],
+      // Where in the table, and which way the gap goes.
+      ['leeds', 'Leeds are second.'],
+      ['leeds', 'Leeds sit second in the table.'],
+      ['leeds', 'With 37 points, Leeds have a plan.'],
+      ['leeds', 'Leeds are 21 points clear.'],
+      ['leeds', 'Arsenal lead the league by 21.'],
+      ['لیدز', 'لیدز دوم جدول است.'],
+      ['لیدز', 'لیدز ۲۱ امتیاز جلوتر است.'],
+      ['لیدز', 'لیدز ۱۶ بازی کرده.'],
       ['لیدز', 'دو ساعت تا شروع بازی مانده.'],
       ['لیدز', 'اولین برد لیدز نزدیک است.'],
       ['تهران', 'سپاهان سه بازی است نباخته.'],
     ];
-    for (const [of, text] of lines) expect([text, wrong(of, text)]).toEqual([text, true]);
+    expect(lines.filter(([of, text]) => !wrong(of, text))).toEqual([]);
   });
 });

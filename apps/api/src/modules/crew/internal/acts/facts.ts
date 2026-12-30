@@ -72,7 +72,7 @@ function gap(language: CrewLanguage, home: string, away: string, sides: TwoSides
   const by = Math.abs(more);
   return language === 'fa'
     ? `فاصله‌ی دو تیم: ${by} امتیاز، به سود ${ahead}`
-    : `Between them: ${by} points, ${ahead} ahead`;
+    : `Between them: ${by} ${by === 1 ? 'point' : 'points'}, ${ahead} ahead`;
 }
 
 /** Who has the better of a score, said beside it: read off two figures, it is as often the other. */
@@ -135,8 +135,8 @@ function standingOf(language: CrewLanguage, match: ScoreCard): string {
         (scores.penalties === null
           ? ''
           : say(
-              `; decided on penalties: ${line(scores.penalties)}`,
-              `؛ با ضربه‌های پنالتی تمام شد: ${line(scores.penalties)}`,
+              `; decided on penalties: ${line(scores.penalties)}${better(language, match, scores.penalties, true)}`,
+              `؛ با ضربه‌های پنالتی تمام شد: ${line(scores.penalties)}${better(language, match, scores.penalties, true)}`,
             ))
       );
     case 'postponed':
@@ -164,10 +164,13 @@ export function matchFacts(language: CrewLanguage, match: ScoreCard, sides: TwoS
       : `Match: ${home.name} at home to ${away.name}, ${competition.name}`,
     standingOf(language, match),
   ];
-  if (sides.home !== null) lines.push(row(language, home.name, sides.home));
-  if (sides.away !== null) lines.push(row(language, away.name, sides.away));
-  const between = gap(language, home.name, away.name, sides);
-  if (between !== null) lines.push(between);
+  // The site has the table as it stood before kick-off: once the match counts in it, or is off, that is an old one.
+  if (match.status === 'scheduled' || match.status === 'live') {
+    if (sides.home !== null) lines.push(row(language, home.name, sides.home));
+    if (sides.away !== null) lines.push(row(language, away.name, sides.away));
+    const between = gap(language, home.name, away.name, sides);
+    if (between !== null) lines.push(between);
+  }
   return lines.map((one) => inItsFigures(language, one));
 }
 

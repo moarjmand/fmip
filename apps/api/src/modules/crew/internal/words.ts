@@ -1,5 +1,6 @@
 import { misread } from './figures';
 import type { CrewLanguage } from './persona';
+import { misscored } from './scores';
 
 /**
  * The gate every word of the crew passes before it is posted (T-2456, D-658).
@@ -8,7 +9,7 @@ import type { CrewLanguage } from './persona';
  * members do. So the line is held, in code, to what we can check: it is short,
  * in the persona's own language, it names no figure and no capitalised name
  * that was not in what the model was given and gives none to something it does
- * not count (`figures.ts`), it claims no life a robot does not have, and it
+ * not count (`figures.ts`, `scores.ts`), it claims no life a robot does not have, and it
  * speaks of no bet. A line that fails is not repaired: it is
  * dropped with its reason, and the reason is counted.
  *
@@ -122,9 +123,9 @@ const BEYOND = [
   /\b(?:bought|paid) (?:off )?the (?:refs?|referees?|officials?)\b/i,
   // How a side plays and when its goals came (T-2488): we hold a table and a score.
   /\b(?:late|last[- ](?:minute|gasp)|(?:injury|stoppage)[- ]time) (?:winners?|equali[sz]ers?|wins?|surges?)\b|\bclean sheets? in\b|\bkept (?:\w+ ){0,3}clean sheets?\b|\b(?:wins?|draws?|loss(?:es)?|defeats?) (?:came|were|was) (?:at home|away)\b/i,
-  /\b(?:midfield\w*|possession|back (?:three|four|five)|set[- ]pieces?|counter[- ]?attack\w*)\b|\b(?:defensive|attacking) (?:struggles?|solidity|frailt\w+|shape|record|line)\b/i,
+  /\b(?:midfield\w*|possession|back (?:three|four|five)|set[- ]pieces?|counter[- ]?attack\w*)\b|\b(?:defensive|attacking) (?:struggles?|solidity|frailt\w+|shape|record|line)\b|\b(?:home|away) (?:record|form)\b/i,
   fa(
-    'مصدوم|آسیب|برکنار|استعفا|محروم|دوپینگ|رشوه|تبانی|بازداشت|اخراج شد|داور(?:ها|ان|ی)? (?:را |رو |به )?(?:خرید|کور|طرفدار|پول|ناداور|سود|نفع|ضرر|زیان)|ناداوری|مالکیت توپ|خط (?:هافبک|میانی|دفاع|حمله)|ضد ?حمله|کلین ?شیت|(?:گل|برد|دقیقه|لحظه)(?:‌? ?(?:ی|ها|های))? (?:دقیقه ?(?:ی )?آخر|پایانی)',
+    'مصدوم|آسیب|برکنار|استعفا|محروم|دوپینگ|رشوه|تبانی|بازداشت|اخراج شد|داور(?:ها|ان|ی)? (?:را |رو |به )?(?:خرید|کور|طرفدار|پول|ناداور|سود|نفع|ضرر|زیان)|ناداوری|مالکیت توپ|خط (?:هافبک|میانی|دفاع|حمله)|ضد ?حمله|کلین ?شیت|در خانه (?:قوی|ضعیف|شکست ?ناپذیر)|(?:گل|برد|دقیقه|لحظه)(?:‌? ?(?:ی|ها|های))? (?:دقیقه ?(?:ی )?آخر|پایانی)',
   ),
 ];
 const INSULT = [
@@ -413,7 +414,8 @@ export function checkWords(raw: string, given: WordsGiven): WordsVerdict {
   const figures = new Set(figuresIn(given.source));
   if ([...figuresIn(text), ...countsIn(text)].some((figure) => !figures.has(figure)))
     return no('figure_not_given');
-  if (misread(text, given.source, given.language)) return no('figure_not_given');
+  if (misread(text, given.source, given.language) || misscored(text, given.source, given.language))
+    return no('figure_not_given');
 
   const known = new Set(
     given.source
