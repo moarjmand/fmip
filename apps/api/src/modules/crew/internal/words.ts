@@ -20,6 +20,8 @@ export interface WordsGiven {
   readonly max: number;
   /** Everything the model was given to write from: its figures and names are the only ones allowed. */
   readonly source: string;
+  /** The robot's own name, which it may say: all of it, and no word of it alone. */
+  readonly itself?: string;
   /** What this robot said lately: a line close to one of them is refused. */
   readonly lately: readonly string[];
 }
@@ -398,9 +400,10 @@ export function checkWords(raw: string, given: WordsGiven): WordsVerdict {
       .filter((word) => word !== '')
       .map((word) => word.replace(/['’]s$/, '').toLowerCase()),
   );
-  if (!(given.language === 'en' ? isEnglish(text, known) : latinIsNames(text, known)))
+  const others = given.itself === undefined ? text : text.replaceAll(given.itself, ' ');
+  if (!(given.language === 'en' ? isEnglish(others, known) : latinIsNames(others, known)))
     return no('wrong_language');
-  const unknown = [...openersIn(text), ...namesIn(text)].some(
+  const unknown = [...openersIn(others), ...namesIn(others)].some(
     (name) =>
       !PLAIN_CAPITALS.has(name) &&
       name.split(/[^\p{L}'’]+/u).some((part) => part !== '' && !known.has(part.toLowerCase())),

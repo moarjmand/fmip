@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3577), grouped by folder, with one line on
+Every file in the repository (3578), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -173,7 +173,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/observability`](#appsapisrcobservability) — 6
 - [`apps/api/src/pictures`](#appsapisrcpictures) — 6
 - [`apps/api/src/security`](#appsapisrcsecurity) — 4
-- [`apps/api/src/testing`](#appsapisrctesting) — 10
+- [`apps/api/src/testing`](#appsapisrctesting) — 11
 - [`apps/api/src/text`](#appsapisrctext) — 6
 - [`apps/model`](#appsmodel) — 3
 - [`apps/model/contract`](#appsmodelcontract) — 3
@@ -2588,6 +2588,7 @@ machine, `docs/18-handover.md`.
 | `console-owner.spec.ts` | Tests for `console-owner`. |
 | `console-owner.ts` | How long a hook may wait for its turn: the other file holds the owner for all of its tests, on a slow machine too. |
 | `crew-site.ts` | The whole site for the crew's acts (T-2457, D-658): a league with a table, a match tomorrow, one being played, a story, some people, and two of the crew. |
+| `news-sources.ts` | Takes away the news sources a spec made, with the articles that go with them, and the stories nothing is left in. |
 | `one-pool.ts` | A pool that is one connection, whose own transactions are steps inside ours. |
 | `raw-reads.ts` | The raw reads of a table in the code, by file and line (T-2355, T-2442). |
 | `robot.ts` | One robot account for a spec (T-2352, D-610): the only shape the database takes, with no e-mail address, country or accepted rules. |

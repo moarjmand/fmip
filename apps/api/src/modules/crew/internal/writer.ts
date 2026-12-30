@@ -1,11 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { setTimeout as wait } from 'node:timers/promises';
 import type { Completion, CompletionRequest } from '../../intelligence/intelligence.port';
 import { IntelligenceService } from '../../intelligence/intelligence.service';
 import type { CrewWords } from './journal-store';
 import type { Persona } from './persona';
 import { CREW_PROMPT_VERSION, type CrewPlace, type CrewSaying, crewPrompt } from './prompt';
-import { mayAskModel, mayBeHeard, SECONDS_BETWEEN_CALLS } from './rules';
+import { mayAskModel, mayBeHeard } from './rules';
 import { checkWords, type WordsRefusal } from './words';
 import { CrewWordsStore } from './words-store';
 
@@ -24,6 +23,15 @@ export interface ToSay {
 }
 
 export type Written = { ok: true; words: CrewWords } | { ok: false; reason: string };
+
+/**
+ * The model has been asked in this minute already. Thrown and not returned: who
+ * wants to speak waits its turn and then reads again what it speaks about.
+ */
+export class NotYetError extends Error {}
+
+/** What was read this long ago is no longer said: a goal may have fallen since. */
+const FRESH_MS = 30_000;
 
 /** Once more with the reason, and then the act goes without words or not at all. */
 const TRIES = 2;
@@ -96,6 +104,7 @@ export async function askForWords(
             language: saying.voice.language,
             max: saying.max,
             source: asked.source,
+            itself: asked.itself,
             lately,
           })
         : { ok: false, reason: answer.stop === 'max_tokens' ? 'too_long' : 'empty' };
@@ -123,11 +132,16 @@ export class CrewWriter {
     private readonly store: CrewWordsStore,
   ) {}
 
-  /** The pause between two calls; a spec makes it short. */
-  pause = (seconds: number): Promise<void> => wait(seconds * 1000).then(() => undefined);
+  /** Whether a text may begin now, or what else there is to say about it. */
+  async itsTurn(): Promise<boolean> {
+    return mayAskModel(await this.store.modelUse()) !== 'too_soon';
+  }
 
+  /** The words, or why there are none; throws `NotYetError` before anything is asked. */
   async write(what: ToSay): Promise<Written> {
     if (this.intelligence.describe().absent) return { ok: false, reason: 'no_model' };
+    const since = Date.now();
+    let calls = 0;
     const { crew, contact } = await this.store.heard(what.name);
     const talk = mayBeHeard(what.talk ?? [], crew, contact).map((line) => ({
       who: line.author_id,
@@ -145,9 +159,13 @@ export class CrewWriter {
       },
       await this.store.lately(what.name),
       async (request) => {
-        const no = await this.mayAsk();
+        const no = mayAskModel(await this.store.modelUse(), calls);
+        if (no === 'too_soon' && calls === 0) throw new NotYetError();
         if (no !== null) return no;
+        calls += 1;
         const answer = await this.intelligence.complete(request);
+        // One that took its time speaks of a match as it was.
+        if (Date.now() - since > FRESH_MS) return 'model_failed';
         if (answer.outcome === 'completed') return answer.completion;
         return answer.outcome === 'absent' ? 'no_model' : 'model_failed';
       },
@@ -168,14 +186,5 @@ export class CrewWriter {
         tokens_out: sum('tokens_out'),
       },
     };
-  }
-
-  /** Waits out the pause between two calls; any other ceiling is the answer. */
-  private async mayAsk(): Promise<string | null> {
-    const use = await this.store.modelUse();
-    const no = mayAskModel(use);
-    if (no !== 'too_soon') return no;
-    await this.pause(SECONDS_BETWEEN_CALLS - (use.since ?? 0));
-    return null;
   }
 }

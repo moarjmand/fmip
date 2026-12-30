@@ -96,7 +96,6 @@ export function mayBeHeard<L extends Line>(
 export const CALLS_A_DAY = 120;
 export const TOKENS_A_DAY = 150_000;
 export const FAILURES_IN_A_ROW = 5;
-export const SECONDS_BETWEEN_CALLS = 10;
 
 export interface ModelUse {
   /** Calls to the model today, the failed ones too. */
@@ -104,15 +103,22 @@ export interface ModelUse {
   tokens: number;
   /** How many of the newest calls failed, one after another. */
   failures: number;
-  /** Seconds since the newest one; null when there was none today. */
-  since: number | null;
+  /** Calls for anything in the last sixty seconds, the site's own among them. */
+  minute: number;
 }
 
+/**
+ * The plan answers two calls in any minute, whoever makes them (measured on
+ * 2026-12-29 over fifteen days: with two answered in the last minute, 261 of 284
+ * failed). A text begins in a minute nobody has asked in, so that a reader's
+ * question has the other call; only its own second try, `tries`, may take that.
+ */
 export function mayAskModel(
   use: ModelUse,
+  tries = 0,
 ): 'no_calls_left' | 'no_tokens_left' | 'model_failing' | 'too_soon' | null {
   if (use.calls >= CALLS_A_DAY) return 'no_calls_left';
   if (use.tokens >= TOKENS_A_DAY) return 'no_tokens_left';
   if (use.failures >= FAILURES_IN_A_ROW) return 'model_failing';
-  return use.since !== null && use.since < SECONDS_BETWEEN_CALLS ? 'too_soon' : null;
+  return use.minute > tries ? 'too_soon' : null;
 }

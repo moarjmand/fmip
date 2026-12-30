@@ -14,13 +14,16 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew in 
   let site: CrewSite;
   let one: CrewMemberOfSpec;
   let other: CrewMemberOfSpec;
-  let audited = 0;
-  const audit = async (): Promise<number> =>
-    (await site.client.query<{ n: number }>('SELECT count(*)::int AS n FROM audit_log')).rows[0]!.n;
+  /** The lines of this spec's own transaction: the specs beside it write and delete theirs meanwhile. */
+  const audit = async (): Promise<string[]> =>
+    (
+      await site.client.query<{ action: string }>(
+        'SELECT action FROM audit_log WHERE created_at = now()',
+      )
+    ).rows.map((row) => row.action);
   beforeAll(async () => {
     site = await crewSite(DATABASE_URL!);
     [one, other] = site.crew;
-    audited = await audit();
   }, 240_000);
   afterAll(() => site?.close());
 
@@ -181,7 +184,14 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew in 
     expect(seen).toMatchObject({ member_count: 1, robot_count: 2 });
     const { polls } = await page<{ polls: GroupPoll[] }>(`/groups/${slug}/polls`);
     expect(polls[0]).toMatchObject({ my_vote: null });
-    expect(await audit()).toBe(audited);
+    expect(await audit()).toEqual([]);
+    // Which it would see: a line of a person's here is one of this transaction's.
+    await site.client.query(
+      `INSERT INTO audit_log (actor_id, action, target_type, target_id, reason)
+       VALUES ($1::uuid, 'spec.line', 'user', $1::uuid::text, 'spec')`,
+      [ada.id],
+    );
+    expect(await audit()).toEqual(['spec.line']);
   });
 
   it('is silent in a shared group after a member it is blocked with, and goes to none of theirs (T-2481)', async () => {
