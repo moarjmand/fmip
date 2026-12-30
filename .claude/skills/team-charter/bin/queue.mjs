@@ -82,7 +82,7 @@ if (rest.length > 0) {
     );
   }
   if (rest.length > limits['--rest']) {
-    out.push(`- … ${rest.length - limits['--rest']} more: finding.mjs list --agent ${agent} --status alive`);
+    out.push(`- … ${rest.length - limits['--rest']} more: queue.mjs ${agent} --rest ${rest.length}`);
   }
 }
 process.stdout.write(`${out.join('\n')}\n`);
