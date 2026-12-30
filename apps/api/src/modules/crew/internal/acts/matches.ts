@@ -4,19 +4,31 @@ import { shuffled } from '../moment';
 
 const day = (at: Date): string => at.toISOString().slice(0, 10);
 
-/** The matches of today and the next `days`, as the site lists them for this member. */
+/** A match that began this long ago may still be played, extra time and penalties with it. */
+const PLAYED_MS = 4 * 3_600_000;
+
+/**
+ * The matches of today and the next `days`, as the site lists them for this
+ * member, and those of last night that may still be played: a day of the crew
+ * ends at midnight UTC, and a match does not (T-2487).
+ */
 export async function matchesFrom(moment: Moment, days: number): Promise<ScoreCard[]> {
-  const to = new Date(moment.now.getTime() + days * 86_400_000);
+  const at = moment.now.getTime();
+  const lastNight = new Date(at - PLAYED_MS);
   const answer = await moment.see<ScoresResponse>({
     route: 'GET /scores',
     query: {
-      from: day(moment.now),
-      to: day(to),
+      from: day(lastNight),
+      to: day(new Date(at + days * 86_400_000)),
       timezone: 'UTC',
       locale: moment.persona.language,
     },
   });
-  return [...answer.pinned, ...answer.groups.flatMap((group) => group.fixtures)];
+  const midnight = Date.parse(day(moment.now));
+  const since = Math.min(midnight, lastNight.getTime());
+  return [...answer.pinned, ...answer.groups.flatMap((group) => group.fixtures)].filter(
+    (match) => Date.parse(match.kickoff_at) >= since,
+  );
 }
 
 /** How much a match is this one's: its teams most, then its competitions, and seldom any other. */
