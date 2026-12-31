@@ -1053,7 +1053,8 @@ export interface AutomationState {
 /**
  * What happens to a kind's run. A clean post is one approved with no edit and
  * published with no error: only `published` with `edited: false` counts.
- * - `edited`, `rejected`, `publish_error` (refused or no answer) reset the run;
+ * - `edited`, `rejected`, `publish_error` (refused, or unanswered for an hour)
+ *   reset the run; no answer alone changes nothing until the post is settled (D-660);
  * - `publish_error` and `kill_switch` lower an automatic kind to `approval`;
  * - `kill_switch` keeps the run: the kind stays eligible and the maintainer
  *   may raise it again once publishing resumes.

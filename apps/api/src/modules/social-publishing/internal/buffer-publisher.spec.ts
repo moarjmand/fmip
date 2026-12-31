@@ -574,7 +574,7 @@ describe('the Buffer publisher', () => {
       });
     }
 
-    it('for a timeout after sending (15 s, here shortened)', async () => {
+    it('for a timeout after sending (90 s, here shortened)', async () => {
       const inner = stubBuffer();
       const hanging = (async (url: unknown, init?: RequestInit) => {
         const op = /(?:query|mutation)\s+(\w+)/.exec(String(init?.body))?.[1];
@@ -583,7 +583,7 @@ describe('the Buffer publisher', () => {
           init?.signal?.addEventListener('abort', () => reject(init.signal!.reason));
         });
       }) as typeof fetch;
-      const { buffer } = publisher(hanging, { timeoutMs: 20 });
+      const { buffer } = publisher(hanging, { postTimeoutMs: 20 });
       const error = await failureOf(buffer.publish(X));
       expect(error).not.toBeInstanceOf(SocialRefusal);
       expect(error.message).toMatch(/did not answer/);
@@ -743,11 +743,14 @@ describe('the Buffer publisher with a clip (T-1941)', () => {
       }
       return inner.fetch(url as string, init);
     }) as typeof fetch;
-    const options = { timeoutMs: 20, videoTimeoutMs: 500, minGapMs: 0 };
+    const options = { timeoutMs: 20, postTimeoutMs: 500, minGapMs: 0 };
     expect(await publisher(slow, options).buffer.publish(X_VIDEO)).toEqual({
       providerRef: 'buf-slow',
     });
-    expect(await failureOf(publisher(slow, options).buffer.publish(X))).toBeInstanceOf(Error);
+    // A card is read from our origin the same way, so it is waited for as long (T-2495).
+    expect(await publisher(slow, options).buffer.publish(X)).toEqual({ providerRef: 'buf-slow' });
+    const short = { ...options, postTimeoutMs: 20 };
+    expect(await failureOf(publisher(slow, short).buffer.publish(X))).toBeInstanceOf(Error);
   });
 
   it('sends X the 4:5 clip by its address, with no metadata', async () => {
