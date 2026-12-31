@@ -213,7 +213,7 @@ const NONE_OF_THEM: Record<CrewLanguage, readonly { words: RegExp; against?: tru
   en: [
     {
       words: en(
-        `(?:(?:(?:have|has|had|did|do|does)(?:n't| not)|(?:have|has|had) still not|never|yet to|failed to|without)(?: \\p{L}+)? (?:scor(?:ed?|ing)|(?:a|any) goals?)|(?:have|has|got|with) no goals?|scored (?:nothing|no goals?))\\b(?: (more|again|another|enough|many|much|since|as|an? (?:second|third|equali[sz]er)|conceded|from|for|by|against|${EN_TIMES.slice(1, -1)})\\b)?`,
+        `(?:(?:(?:have|has|had|did|do|does)(?:n't| not)|(?:have|has|had) still not|never|yet to|failed to|without)(?: (?!conced|allow)\\p{L}+)? (?:scor(?:ed?|ing)|(?:a|any) goals?)|(?:have|has|got|with) no goals?|scored (?:nothing|no goals?))\\b(?: (more|again|another|enough|many|much|since|as|an? (?:second|third|equali[sz]er)|conceded|from|for|by|against|${EN_TIMES.slice(1, -1)})\\b)?`,
       ),
     },
     {
@@ -308,7 +308,7 @@ function scorerBefore(sentence: string, mentions: readonly Mention[], at: number
   return RIGHT_AFTER.test(sentence.slice(last.end, at)) &&
     !JOINED.test(sentence.slice(other.end, last.at)) &&
     !AT_THEIRS.test(sentence.slice(0, last.at))
-    ? last.club
+    ? subjectBefore(sentence, mentions, at)
     : null;
 }
 
