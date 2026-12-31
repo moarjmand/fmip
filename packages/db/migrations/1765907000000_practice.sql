@@ -152,7 +152,8 @@ CREATE TABLE practice_coming (
   -- In the edition's order, null where nothing is known.
   numbers      jsonb NOT NULL CHECK (
                  jsonb_typeof(numbers) = 'array' AND octet_length(numbers::text) <= 8192
-                 AND NOT jsonb_path_exists(numbers, '$[*] ? (@.type() != "number" && @.type() != "null")')),
+                 AND NOT jsonb_path_exists(numbers,
+                   'strict $[*] ? (!(@.type() == "null" || (@.type() == "number" && @.abs() < 1000)))')),
   made_at      timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT practice_coming_once UNIQUE (edition_id, fixture_id, match_day)
 );
@@ -451,9 +452,10 @@ BEGIN
     JOIN practice_coming c ON c.id = p.coming_id
     JOIN fixture f ON f.id = c.fixture_id
     LEFT JOIN fixture_participant h ON h.fixture_id = f.id AND h.side = 'home'
+    LEFT JOIN fixture_participant a ON a.fixture_id = f.id AND a.side = 'away'
    WHERE f.status = 'finished' AND one ->> 1 IN ('0', '1', '2')
      AND c.match_day = (f.kickoff_at AT TIME ZONE 'UTC')::date
-     AND h.team_id IS DISTINCT FROM c.away_team_id
+     AND h.team_id IS DISTINCT FROM c.away_team_id AND a.team_id IS DISTINCT FROM c.home_team_id
      AND p.made_at < least(f.kickoff_at, coalesce(f.first_live_at, f.kickoff_at));
   IF counted <> NEW.matches THEN
     RAISE EXCEPTION 'a verdict counts % matches, and % of them have a forecast made in time', NEW.matches, counted

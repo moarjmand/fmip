@@ -395,9 +395,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
     );
     const other = await match(120);
     expect(await refused(COMING, [edition, other, '[0.1]'])).toBe('23514 practice_coming_numbers');
-    expect(await refused(COMING, [edition, other, '[0.1,"x"]'])).toBe(
-      '23514 practice_coming_numbers_check',
-    );
+    for (const wrong of ['[0.1,"x"]', '[[0.1,0.2],null]', '[1e400,0]'])
+      expect(await refused(COMING, [edition, other, wrong]), wrong).toBe(
+        '23514 practice_coming_numbers_check',
+      );
 
     const id = await setting();
     expect(await refused(FORECAST, [id, row, 0.4])).toBe('23514 practice_forecast_whole');
