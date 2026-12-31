@@ -65,6 +65,7 @@ const gatewayOptions: ChatGatewayOptions = {
   ...DEFAULT_CHAT_GATEWAY_OPTIONS,
   allowedOrigins: [WEB_ORIGIN],
   heartbeatMs: 150,
+  sessionCheckMs: 1_000,
   maxSubscriptions: 1,
   maxSocketsPerMember: 3,
   maxUnreadBytes: 256 * 1024,
@@ -389,6 +390,21 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('chat gateway
     } finally {
       asked.mockRestore();
     }
+  });
+
+  it('does not wait for ever for a session, and lets go of who it cannot check (T-2494)', async () => {
+    const client = await connect(ada);
+    await client.next('ready');
+    const asked = vi
+      .spyOn(app.get(IdentityService), 'authenticate')
+      .mockImplementation(() => new Promise(() => undefined));
+    try {
+      expect(await client.closed(8_000)).toBe(CHAT_CLOSE.GOING_AWAY);
+      expect(asked.mock.calls.length).toBe(3);
+    } finally {
+      asked.mockRestore();
+    }
+    await (await connect(ada)).next('ready');
   });
 
   it('stays up when the line breaks during the handshake (T-2493)', async () => {

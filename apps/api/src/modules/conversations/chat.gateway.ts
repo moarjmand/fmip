@@ -57,6 +57,8 @@ export interface ChatGatewayOptions {
   allowedOrigins: string[];
   /** How often liveness and the session behind each socket are re-checked. */
   heartbeatMs: number;
+  /** How long the look-up of one session may take at a heartbeat; later counts as no answer (T-2494). */
+  sessionCheckMs: number;
   /** How many conversations one socket may hold at once. */
   maxSubscriptions: number;
   /**
@@ -76,6 +78,7 @@ export interface ChatGatewayOptions {
 
 export const DEFAULT_CHAT_GATEWAY_OPTIONS: Omit<ChatGatewayOptions, 'allowedOrigins'> = {
   heartbeatMs: 30_000,
+  sessionCheckMs: 5_000,
   maxSubscriptions: 100,
   maxSocketsPerMember: 10,
   maxUnreadBytes: 1024 * 1024,
@@ -684,8 +687,12 @@ export class ChatGateway implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   private async checkSession(connection: Connection): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('no answer in time')), this.options.sessionCheckMs);
+    });
     try {
-      const user = await this.identity.authenticate(connection.sessionToken);
+      const user = await Promise.race([this.identity.authenticate(connection.sessionToken), late]);
       connection.unknown = 0;
       if (user === null) this.close(connection, CHAT_CLOSE.UNAUTHENTICATED, 'session ended');
     } catch (error) {
@@ -697,6 +704,8 @@ export class ChatGateway implements OnApplicationBootstrap, OnModuleDestroy {
       this.log.error('chat session check failed', {
         detail: error instanceof Error ? error.message : String(error),
       });
+    } finally {
+      clearTimeout(timer);
     }
   }
 }
