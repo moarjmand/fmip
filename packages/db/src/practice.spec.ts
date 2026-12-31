@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -179,10 +180,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
       [id, ids],
     );
     await elsewhere(() =>
-      client.query(
-        `UPDATE fixture SET status = 'finished', kickoff_at = clock_timestamp() WHERE id = ANY ($1)`,
-        [fixtures],
-      ),
+      client.query(`UPDATE fixture SET status = 'finished' WHERE id = ANY ($1)`, [fixtures]),
     );
     return ids;
   }
@@ -434,7 +432,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
     );
     const own = '23514 practice_verdict_evidence_own';
     // Made up, counted twice, not played yet, or forecast after it began.
-    expect(await refused(VERDICT, verdict(id, [...evidence.slice(1), 'made up']))).toBe(own);
+    expect(await refused(VERDICT, verdict(id, [...evidence.slice(1), randomUUID()]))).toBe(own);
+    expect(await refused(VERDICT, verdict(id, [...evidence.slice(1), 'made up']))).toBe('22P02');
     expect(await refused(VERDICT, verdict(id, [...evidence.slice(1), evidence[1]!]))).toBe(own);
     const ahead = await coming(await match(120));
     await client.query(FORECAST, [id, ahead, 0.5]);

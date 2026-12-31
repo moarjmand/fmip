@@ -428,8 +428,10 @@ $$;
 CREATE TRIGGER practice_forecast_before_kickoff
   BEFORE INSERT ON practice_forecast FOR EACH ROW EXECUTE FUNCTION practice_forecast_before_kickoff();
 
+-- Without nested loops: where the planner takes these tables for empty, a
+-- thousand matches would be compared each with each, for ten seconds and more.
 CREATE FUNCTION practice_verdict_of_running() RETURNS trigger
-  LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
+  LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp SET enable_nestloop = off AS $$
 DECLARE
   needed  integer;
   counted integer;
@@ -445,13 +447,13 @@ BEGIN
   -- the same way round.
   SELECT count(DISTINCT c.fixture_id) INTO counted
     FROM jsonb_array_elements(NEW.evidence) one
-    JOIN practice_forecast p ON p.setting_id = NEW.setting_id AND p.coming_id::text = one ->> 0
+    JOIN practice_forecast p ON p.setting_id = NEW.setting_id AND p.coming_id = (one ->> 0)::uuid
     JOIN practice_coming c ON c.id = p.coming_id
     JOIN fixture f ON f.id = c.fixture_id
+    LEFT JOIN fixture_participant h ON h.fixture_id = f.id AND h.side = 'home'
    WHERE f.status = 'finished' AND one ->> 1 IN ('0', '1', '2')
      AND c.match_day = (f.kickoff_at AT TIME ZONE 'UTC')::date
-     AND NOT EXISTS (SELECT 1 FROM fixture_participant p
-                      WHERE p.fixture_id = f.id AND p.side = 'home' AND p.team_id = c.away_team_id)
+     AND h.team_id IS DISTINCT FROM c.away_team_id
      AND p.made_at < least(f.kickoff_at, coalesce(f.first_live_at, f.kickoff_at));
   IF counted <> NEW.matches THEN
     RAISE EXCEPTION 'a verdict counts % matches, and % of them have a forecast made in time', NEW.matches, counted
