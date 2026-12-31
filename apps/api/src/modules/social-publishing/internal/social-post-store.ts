@@ -516,8 +516,9 @@ export class PostgresSocialPostStore {
    * waits for what settles it (D-660). A refusal before anything was
    * sent (`notSent`: no channel, the provider unreachable, a rate limit, a
    * text over the limit, or `stopped` after the claim) gives the slot back
-   * and keeps the run (T-1839, D-427 point 6 as amended); a job-approved post
-   * whose kind is no longer automatic goes back to a person.
+   * and keeps the run (T-1839, D-427 point 6 as amended). A job-approved post
+   * that did not go out, for whatever reason, goes back to a person when its
+   * kind is no longer automatic (T-2497).
    */
   async finish(
     id: string,
@@ -579,12 +580,9 @@ export class PostgresSocialPostStore {
           clean_run: event === null ? auto.clean_run : runAfter(auto, event),
         },
       });
-      if (event !== null) {
-        await this.applyRun(c, auto, event);
-      } else if (post.approved_by_name === SOCIAL_AUTOMATION_ACTOR && auto.level !== 'automatic') {
-        // Lowered (by the kill switch) while it was being sent: back to a person, as its peers went.
-        await this.backToPerson(c, kind, `${kind} is no longer automatic`);
-      }
+      if (event !== null) await this.applyRun(c, auto, event);
+      // Lowered (by the kill switch) while it was being sent: back to a person, as its peers went.
+      if (answer.state !== 'published') await this.ofLoweredKind(c, auto, post);
       return answer.state;
     });
   }
@@ -837,7 +835,8 @@ export class PostgresSocialPostStore {
    * A person settles a post the network never answered for, from Buffer:
    * `published` (with Buffer's reference) or `refused` (its slot given back).
    * The run hears of it only now (D-660): a post that went out is clean, a
-   * refused one an error.
+   * refused one an error, and the job's own goes back to a person when its
+   * kind is no longer automatic (T-2497).
    */
   async settle(
     id: string,
@@ -888,6 +887,7 @@ export class PostgresSocialPostStore {
         next: { state: to.state, clean_run: runAfter(auto, settledAs(to.state, post)) },
       });
       await this.applyRun(c, auto, settledAs(to.state, post));
+      if (to.state === 'refused') await this.ofLoweredKind(c, auto, post);
       return null;
     });
   }
@@ -1211,14 +1211,7 @@ export class PostgresSocialPostStore {
         },
       });
       await this.applyRun(c, auto, event);
-      if (
-        to.state === 'refused' &&
-        post.approved_by_name === SOCIAL_AUTOMATION_ACTOR &&
-        auto.level !== 'automatic'
-      ) {
-        // Its kind was lowered while it stood unanswered: to a person, as `finish` does.
-        await this.backToPerson(c, kind, `${kind} is no longer automatic`);
-      }
+      if (to.state === 'refused') await this.ofLoweredKind(c, auto, post);
       return true;
     });
     return outcome.ok ? outcome.value : false;
@@ -1430,6 +1423,21 @@ export class PostgresSocialPostStore {
         auto.kind,
         next.clean_run,
       ]);
+    }
+  }
+
+  /**
+   * A job's post that did not go out, and whose kind was lowered while it was
+   * being sent or stood unanswered: nobody would send it again, so it goes to
+   * a person.
+   */
+  private async ofLoweredKind(
+    c: PoolClient,
+    auto: AutomationRow,
+    post: SocialPostRecord,
+  ): Promise<void> {
+    if (post.approved_by_name === SOCIAL_AUTOMATION_ACTOR && auto.level !== 'automatic') {
+      await this.backToPerson(c, auto.kind, `${auto.kind} is no longer automatic`);
     }
   }
 
