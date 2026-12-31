@@ -1,12 +1,12 @@
 -- The crew's watch (T-2467, D-658): what the robots met on the site in the last two days, read-only.
 -- Run it through the data auditor's read-only runner and keep the output for faults.mjs:
 --   bash .claude/skills/data-audit/run.sh .claude/skills/crew-watch/crew-watch.sql > <scratchpad>/crew.txt
--- It reads the crew's own five tables and no other (test-skill-scripts.mjs holds it to that): no
+-- It reads the crew's own five tables and no other (crew-watch.spec.ts, below, holds it to that): no
 -- member's account, message or prediction. The journal holds no member's words. A robot's own words are
 -- printed only for a match's public conversation and its analyses; what it wrote to one member or in a
 -- group is counted, never shown, and neither are the ids of whom or what an act was about.
 -- "Two days" is the last 48 hours by when an act ended. Days are UTC, as the crew's plan has them.
--- apps/api/src/crew-watch.spec.ts runs this file on a planted journal.
+-- apps/api/src/crew-watch.spec.ts reads this file and runs it on a planted journal.
 \pset format unaligned
 \pset tuples_only on
 \pset fieldsep ' | '
