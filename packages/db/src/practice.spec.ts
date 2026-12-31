@@ -17,13 +17,11 @@ const PLAIN = [
   ['outcome', 1],
   ['base_home', 4],
   ['base_away', 4],
-  ['start_home', 4],
-  ['start_away', 4],
-  ['alone_home', 4],
-  ['alone_away', 4],
-  ['family:shots:home', 4],
-  ['family:shots:away', 4],
+  ['number:shots:1', 4],
+  ['number:shots:2', 4],
 ] as const;
+/** One half-year and the coming matches: two numbers and a constant, for each side. */
+const SUMS = Buffer.alloc(2 * 6 * (6 + 2) * 8);
 
 describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice tables', () => {
   let client: Client;
@@ -70,13 +68,13 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
 
   const anEdition = (number: number): Promise<string> =>
     one(
-      `INSERT INTO practice_edition (number, recipe, families, competitions, periods, fit, first_day,
+      `INSERT INTO practice_edition (number, recipe, families, competitions, periods, fit, sums, first_day,
                                      last_day, learned_to, matches, records_sha256, content_sha256,
                                      built_at, built_by, reason)
-       VALUES ($1, 'practice-table@1.0.0', '[{"key":"shots","version":1,"covered":0.8}]',
-               ARRAY[gen_random_uuid()], ARRAY['2025/2'], '{}', '2025-07-01', '2025-12-31',
+       VALUES ($1, 'practice-table@1.0.0', '[{"key":"shots","version":1,"numbers":2,"covered":0.8}]',
+               ARRAY[gen_random_uuid()], ARRAY['2025/2'], '{}', $4, '2025-07-01', '2025-12-31',
                '2025-12-31', 3, $2, $3, '2001-01-01', 'the spec', 'the spec') RETURNING id`,
-      [number, HASH('a'), HASH('b')],
+      [number, HASH('a'), HASH('b'), SUMS],
     );
   const column = `INSERT INTO practice_column (edition_id, name, width, bytes) VALUES ($1, $2, $3, $4)`;
   async function whole(id: string): Promise<void> {
@@ -92,9 +90,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
   }
 
   const RUN = `INSERT INTO practice_run (number, edition_id, question, question_sha256, method, matches,
-                                         gain, spread, bar, answer, result, run_by, run_at)
+                                         weeks, gain, spread, bar, answer, result, run_by, run_at)
     VALUES ((SELECT coalesce(max(number), 0) + $5 FROM practice_run), $1, '{"dials":{"shots":50}}', $3,
-            'practice-run@1', 3, $4, 1, 1.96, 'no_difference', '{}', $2, '2001-01-01') RETURNING id`;
+            'practice-run@1', 3000, 50, $4, 1, 1.96, 'no_difference', '{}', $2, '2001-01-01') RETURNING id`;
   const run = (letter = 'c'): Promise<string> => one(RUN, [edition, person, HASH(letter), 0.5, 1]);
 
   const SETTING = `INSERT INTO practice_setting (run_id, place, name, reason, matches_needed, level, frozen_by)
@@ -133,13 +131,13 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
       [fixtures],
     );
   /** With a kick-off of its own, which the database does not believe. */
-  const COMING = `INSERT INTO practice_coming (edition_id, fixture_id, through_day, kickoff_at, home_team_id,
-                    away_team_id, base_home, base_away, start_home, start_away, alone_home, alone_away,
-                    effects, made_at)
-    VALUES ($1, $2, (now() AT TIME ZONE 'UTC')::date - $3::int, '2099-06-01T12:00Z', gen_random_uuid(),
-            gen_random_uuid(), 0.4, 0, 0.4, 0, 0.5, -0.1, '{"shots":[0.1,-0.1]}', '2001-01-01') RETURNING id`;
-  const coming = (fixture: string, daysBefore = 1, of = edition): Promise<string> =>
-    one(COMING, [of, fixture, daysBefore]);
+  const COMING = `INSERT INTO practice_coming (edition_id, fixture_id, match_day, kickoff_at, home_team_id,
+                    away_team_id, base_home, base_away, numbers, made_at)
+    VALUES ($1, $2, '2099-06-01', '2099-06-01T12:00Z', gen_random_uuid(), gen_random_uuid(), 0.4, 0, $3,
+            '2001-01-01') RETURNING id`;
+  const NUMBERS = '[0.1,null]';
+  const coming = (fixture: string, of = edition): Promise<string> =>
+    one(COMING, [of, fixture, NUMBERS]);
   const FORECAST = `INSERT INTO practice_forecast (setting_id, coming_id, p_home, p_draw, p_away)
     VALUES ($1, $2, $3, 0.25, 0.25)`;
   const VERDICT = `INSERT INTO practice_verdict (setting_id, through_day, matches, gain, low, high, answer,
@@ -154,7 +152,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
   ): unknown[] => [id, evidence.length, low, answer, evidence];
   /** A thousand matches forecast by the setting, then played. */
   async function played(id: string): Promise<string[]> {
-    const last = await match(600);
+    const last = await match(120);
     // The matches come and are played without their notices, which are not asked here.
     const { rows: made } = await elsewhere(() =>
       client.query<{ id: string }>(
@@ -169,9 +167,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
     const fixtures = made.map((row) => row.id);
     await elsewhere(() => sides(fixtures));
     const { rows } = await client.query<{ id: string }>(
-      `INSERT INTO practice_coming (edition_id, fixture_id, through_day, base_home, base_away,
-                                    start_home, start_away, alone_home, alone_away, effects)
-       SELECT $1, f, (now() AT TIME ZONE 'UTC')::date - 1, 0, 0, 0, 0, 0, 0, '{}'
+      `INSERT INTO practice_coming (edition_id, fixture_id, base_home, base_away, numbers)
+       SELECT $1, f, 0, 0, '[0,0]'
          FROM unnest($2::uuid[]) f RETURNING id`,
       [edition, fixtures],
     );
@@ -233,29 +230,45 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
     expect(await refused(column, [other, 'day', 4, Buffer.alloc(12)])).toBe('23001');
   });
 
-  it('take no column nobody knows, and no family without a name', async () => {
+  it('take no column nobody knows, and no family that does not say what it is', async () => {
     for (const [name, answer] of [
       ['price_home', 'taken'],
       ['site_away', 'taken'],
-      ['family:form:home', '23514 practice_column_known'],
+      ['number:shots:3', '23514 practice_column_known'],
+      ['number:form:1', '23514 practice_column_known'],
       ['anything', '23514 practice_column_known'],
       ['fixture', '23514 practice_column_known'],
     ] as const)
       expect(await refused(column, [edition, name, 4, Buffer.alloc(12)]), name).toBe(answer);
-    const nameless = await one(
-      `INSERT INTO practice_edition (number, recipe, families, competitions, periods, fit, first_day,
-                                     last_day, learned_to, matches, records_sha256, content_sha256,
-                                     built_by, reason)
-       SELECT 900002, recipe, '[{"version":1}]', competitions, periods, fit, first_day, last_day,
-              learned_to, matches, records_sha256, content_sha256, built_by, reason
-         FROM practice_edition WHERE id = $1 RETURNING id`,
-      [edition],
-    );
-    for (const [name, width] of PLAIN.filter(([name]) => !name.startsWith('family')))
-      await client.query(column, [nameless, name, width, Buffer.alloc(3 * width)]);
-    expect(await refused('SET CONSTRAINTS practice_edition_whole IMMEDIATE')).toBe(
-      '23514 practice_edition_whole',
-    );
+    const own = '{"key":"shots","version":1,"numbers":2}';
+    for (const [families, sums] of [
+      ['[{"version":1,"numbers":2}]', SUMS],
+      ['[{"key":"shots","version":1}]', SUMS],
+      ['[7]', SUMS],
+      [`[${own},${own}]`, SUMS],
+      [`[${own}]`, SUMS.subarray(8)],
+    ] as const) {
+      await client.query('SAVEPOINT half');
+      const half = await one(
+        `INSERT INTO practice_edition (number, recipe, families, competitions, periods, fit, sums, first_day,
+                                       last_day, learned_to, matches, records_sha256, content_sha256,
+                                       built_by, reason)
+         SELECT 900002, recipe, $2, competitions, periods, fit, $3, first_day, last_day, learned_to,
+                matches, records_sha256, content_sha256, built_by, reason
+           FROM practice_edition WHERE id = $1 RETURNING id`,
+        [edition, families, sums],
+      );
+      for (const [name, width] of PLAIN)
+        if (
+          !name.startsWith('number') ||
+          (families.includes('"key"') && families.includes('"numbers"'))
+        )
+          await client.query(column, [half, name, width, Buffer.alloc(3 * width)]);
+      expect(await refused('SET CONSTRAINTS practice_edition_whole IMMEDIATE'), families).toBe(
+        '23514 practice_edition_whole',
+      );
+      await client.query('ROLLBACK TO SAVEPOINT half');
+    }
   });
 
   it('number the runs one after the other, and take a question once', async () => {
@@ -297,9 +310,25 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
         ]),
         question.slice(0, 20),
       ).toBe('23514 practice_run_question_check');
-    expect(await refused(RUN, [edition, person, HASH('d'), 1.97, 1])).toBe(
-      '23514 practice_run_answer',
-    );
+    const say = (answer: string, matches: number, weeks: number, gain: number) =>
+      refused(RUN.replace('3000, 50', `${matches}, ${weeks}`).replace('no_difference', answer), [
+        edition,
+        person,
+        HASH('d'),
+        gain,
+        1,
+      ]);
+    for (const [answer, matches, weeks, gain] of [
+      ['better', 2500, 40, 1.97],
+      ['worse', 2500, 40, -1.97],
+      ['no_difference', 2500, 40, 1.96],
+      ['too_few', 2499, 40, 50],
+      ['too_few', 2500, 39, 50],
+    ] as const) {
+      expect(await say(answer, matches, weeks, gain), answer).toBe('taken');
+      const another = answer === 'better' ? 'no_difference' : 'better';
+      expect(await say(another, matches, weeks, gain), answer).toBe('23514 practice_run_answer');
+    }
   });
 
   it('hold five running settings, each run in one place, and end one once', async () => {
@@ -346,11 +375,12 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
     expect(await refused(SETTING, [sixth, 1, person, 1000])).toBe('taken');
   });
 
-  it('take nothing about a match that has begun, nor of a day that is not over', async () => {
-    const next = await match(600);
+  it('take nothing about a match that has begun, nor before its eve is over', async () => {
+    const next = await match(120);
     const row = await coming(next);
     const { rows: kept } = await client.query<{ own: boolean }>(
-      `SELECT c.kickoff_at = f.kickoff_at AND c.home_team_id = h.team_id AND c.away_team_id = a.team_id AS own
+      `SELECT c.kickoff_at = f.kickoff_at AND c.match_day = (f.kickoff_at AT TIME ZONE 'UTC')::date
+              AND c.home_team_id = h.team_id AND c.away_team_id = a.team_id AS own
          FROM practice_coming c
          JOIN fixture f ON f.id = c.fixture_id
          JOIN fixture_participant h ON h.fixture_id = f.id AND h.side = 'home'
@@ -359,11 +389,16 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
       [row],
     );
     expect(kept).toEqual([{ own: true }]);
-    expect(await refused(COMING, [edition, await match(-1), 1])).toBe('PL001');
-    expect(await refused(COMING, [edition, await match(600, 'live'), 1])).toBe('PL001');
-    expect(await refused(COMING, [edition, await match(600, 'cancelled'), 1])).toBe('PL001');
-    expect(await refused(COMING, [edition, await match(600), 0])).toBe(
-      '23514 practice_coming_whole_days',
+    expect(await refused(COMING, [edition, await match(-1), NUMBERS])).toBe('PL001');
+    expect(await refused(COMING, [edition, await match(120, 'live'), NUMBERS])).toBe('PL001');
+    expect(await refused(COMING, [edition, await match(120, 'cancelled'), NUMBERS])).toBe('PL001');
+    expect(await refused(COMING, [edition, await match(3 * 24 * 60), NUMBERS])).toBe(
+      '23514 practice_coming_eve',
+    );
+    const other = await match(120);
+    expect(await refused(COMING, [edition, other, '[0.1]'])).toBe('23514 practice_coming_numbers');
+    expect(await refused(COMING, [edition, other, '[0.1,"x"]'])).toBe(
+      '23514 practice_coming_numbers_check',
     );
 
     const id = await setting();
@@ -381,8 +416,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
   it('take no forecast of another edition or of a setting that has ended', async () => {
     const other = await anEdition(900_004);
     const id = await setting();
-    const theirs = await coming(await match(600), 1, other);
-    const ours = await coming(await match(600));
+    const theirs = await coming(await match(120), other);
+    const ours = await coming(await match(120));
     expect(await refused(FORECAST, [id, theirs, 0.5])).toBe('23514 practice_forecast_own');
     await client.query(
       `UPDATE practice_setting SET ended_at = now(), ended_by = $2, ended_why = 'stopped' WHERE id = $1`,
@@ -401,17 +436,25 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
     // Made up, counted twice, not played yet, or forecast after it began.
     expect(await refused(VERDICT, verdict(id, [...evidence.slice(1), 'made up']))).toBe(own);
     expect(await refused(VERDICT, verdict(id, [...evidence.slice(1), evidence[1]!]))).toBe(own);
-    const ahead = await coming(await match(600));
+    const ahead = await coming(await match(120));
     await client.query(FORECAST, [id, ahead, 0.5]);
     expect(await refused(VERDICT, verdict(id, [...evidence.slice(1), ahead]))).toBe(own);
-    await client.query('SAVEPOINT earlier');
-    await client.query(
-      `UPDATE fixture SET kickoff_at = now() - interval '1 hour'
-        WHERE id = (SELECT fixture_id FROM practice_coming WHERE id = $1)`,
-      [evidence[0]],
-    );
-    expect(await refused(VERDICT, verdict(id, evidence))).toBe(own);
-    await client.query('ROLLBACK TO SAVEPOINT earlier');
+    // Nor a match that began earlier than was thought, was played on another
+    // day, or was turned round.
+    const its = `(SELECT fixture_id FROM practice_coming WHERE id = $1)`;
+    for (const changes of [
+      [`UPDATE fixture SET kickoff_at = now() - interval '1 second' WHERE id = ${its}`],
+      [`UPDATE fixture SET kickoff_at = kickoff_at + interval '1 day' WHERE id = ${its}`],
+      [
+        `DELETE FROM fixture_participant WHERE side = 'home' AND fixture_id = ${its}`,
+        `UPDATE fixture_participant SET side = 'home' WHERE fixture_id = ${its}`,
+      ],
+    ]) {
+      await client.query('SAVEPOINT changed');
+      for (const change of changes) await elsewhere(() => client.query(change, [evidence[0]]));
+      expect(await refused(VERDICT, verdict(id, evidence)), changes[0]).toBe(own);
+      await client.query('ROLLBACK TO SAVEPOINT changed');
+    }
 
     expect(await refused(VERDICT, verdict(id, evidence, -1, 'better'))).toBe(
       '23514 practice_verdict_answer',
@@ -424,7 +467,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
     );
     expect(rows).toEqual([{ ended: true, ended_by: null, ended_why: 'verdict' }]);
     expect(await refused(VERDICT, verdict(id, evidence))).toBe('23514 practice_verdict_due');
-    const late = await coming(await match(600));
+    const late = await coming(await match(120));
     expect(await refused(FORECAST, [id, late, 0.5])).toBe('23514 practice_forecast_own');
     const stopped = await setting(2, 'd');
     await client.query(

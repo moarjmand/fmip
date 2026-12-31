@@ -8,11 +8,11 @@
 -- a console session. No row is a member's.
 --
 --   * `practice_edition` and `practice_column`: one fixed version of the
---     table of past matches, and the fit for the coming ones;
+--     table of past matches, and the sums a run fits its kinds of data from;
 --   * `practice_run`: one press of the button, numbered without a gap, since
 --     the bar a gain must clear rises with the count;
 --   * `practice_setting`: a run somebody froze, in one of five places;
---   * `practice_coming`: each kind of data's effect on a match to come;
+--   * `practice_coming`: the same numbers for a match to come;
 --   * `practice_forecast`: what a frozen setting said of it, before kick-off;
 --   * `practice_verdict`: the one judgement of a frozen setting.
 --
@@ -27,17 +27,23 @@ CREATE TABLE practice_edition (
   number          integer NOT NULL UNIQUE CHECK (number > 0),
   -- The version of the code that made it.
   recipe          text NOT NULL CHECK (recipe ~ '^practice-table@[0-9]+\.[0-9]+\.[0-9]+$'),
-  -- What a match may know: results of the UTC days before its own. "After the
-  -- line-ups are announced" would be a second value.
+  -- What a match may know: matches that kicked off before 21:00 UTC on the eve
+  -- of its own UTC day. "After the line-ups" would be a second value.
   cutoff          text NOT NULL DEFAULT 'day_before' CHECK (cutoff IN ('day_before')),
-  -- [{key, version, covered}]: the kinds of data, and the share of matches with a value.
+  -- [{key, version, numbers, covered}]: the kinds of data, how many numbers each
+  -- is made of, and the share of matches with one.
   families        jsonb NOT NULL CHECK (jsonb_typeof(families) = 'array' AND jsonb_array_length(families) BETWEEN 1 AND 40
                                                  AND octet_length(families::text) <= 8192),
   -- What the numbers in the columns `competition` and `period` stand for.
   competitions    uuid[] NOT NULL CHECK (cardinality(competitions) BETWEEN 1 AND 255),
-  periods         text[] NOT NULL CHECK (cardinality(periods) BETWEEN 1 AND 255),
-  -- Each half-year's means, spreads and weights, and the fit for coming matches.
+  periods         text[] NOT NULL CHECK (cardinality(periods) BETWEEN 1 AND 255 AND octet_length(periods::text) <= 8192),
+  -- For each half-year, and then for coming matches: the last day learned from,
+  -- and what turns a match's own numbers into the ones stored here.
   fit             jsonb NOT NULL CHECK (jsonb_typeof(fit) = 'object' AND octet_length(fit::text) <= 1048576),
+  -- For each of the same: the weights of strength alone, and the first and second
+  -- derivatives of the loss there over all numbers, as 8-byte floats. A run solves
+  -- the weights of just the kinds of data that are on from these.
+  sums            bytea NOT NULL CHECK (octet_length(sums) <= 4194304),
   first_day       date NOT NULL,
   last_day        date NOT NULL,
   -- The last day the fit for coming matches learned from.
@@ -48,8 +54,8 @@ CREATE TABLE practice_edition (
   built_at        timestamptz NOT NULL DEFAULT now(),
   -- The transaction that made it, and the only one that adds a column to it.
   built_in        xid8 NOT NULL DEFAULT pg_current_xact_id(),
-  built_by        text NOT NULL CHECK (char_length(btrim(built_by)) BETWEEN 1 AND 60),
-  reason          text NOT NULL CHECK (char_length(btrim(reason)) BETWEEN 1 AND 300),
+  built_by        text NOT NULL CHECK (btrim(built_by) <> '' AND char_length(built_by) <= 60),
+  reason          text NOT NULL CHECK (btrim(reason) <> '' AND char_length(reason) <= 300),
   CONSTRAINT practice_edition_days CHECK (first_day <= last_day AND last_day <= learned_to)
 );
 
@@ -64,6 +70,7 @@ CREATE TABLE practice_column (
 );
 -- Packing saves about 8% and is paid at every reading.
 ALTER TABLE practice_column ALTER COLUMN bytes SET STORAGE EXTERNAL;
+ALTER TABLE practice_edition ALTER COLUMN sums SET STORAGE EXTERNAL;
 
 CREATE TABLE practice_run (
   id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -71,6 +78,7 @@ CREATE TABLE practice_run (
   number           integer NOT NULL UNIQUE CHECK (number > 0),
   edition_id       uuid NOT NULL REFERENCES practice_edition (id) ON DELETE RESTRICT,
   -- {dials: {kind: 0..150}, competitions: [uuid] or null, periods: [text] or null}
+  -- A kind at 0 is not in the fit at all.
   question         jsonb NOT NULL CHECK (
                      jsonb_typeof(question) = 'object' AND question ? 'dials'
                      AND jsonb_typeof(question -> 'dials') = 'object' AND octet_length(question::text) <= 16384),
@@ -78,14 +86,15 @@ CREATE TABLE practice_run (
   -- The version of the arithmetic and of the interval.
   method           text NOT NULL CHECK (method ~ '^practice-run@[0-9]+$'),
   matches          integer NOT NULL CHECK (matches > 0),
+  weeks            integer NOT NULL CHECK (weeks > 0),
   -- Points (0.001 of log loss) better than strength alone, and their standard error.
   gain             double precision NOT NULL,
   spread           double precision NOT NULL,
   -- How many standard errors a gain had to clear at this number.
   bar              double precision NOT NULL,
-  answer           text NOT NULL CHECK (answer IN ('better', 'worse', 'no_difference')),
+  answer           text NOT NULL CHECK (answer IN ('better', 'worse', 'no_difference', 'too_few')),
   result           jsonb NOT NULL CHECK (jsonb_typeof(result) = 'object' AND octet_length(result::text) <= 65536),
-  note             text CHECK (note IS NULL OR char_length(btrim(note)) BETWEEN 1 AND 200),
+  note             text CHECK (btrim(note) <> '' AND char_length(note) <= 200),
   run_by           uuid NOT NULL REFERENCES console_user (id) ON DELETE RESTRICT,
   run_at           timestamptz NOT NULL DEFAULT now(),
   -- The same question asked again is the same run.
@@ -93,10 +102,12 @@ CREATE TABLE practice_run (
   CONSTRAINT practice_run_numbers CHECK (
     gain NOT IN ('NaN', 'Infinity', '-Infinity')
     AND spread >= 0 AND spread < 'Infinity' AND bar >= 0 AND bar < 'Infinity'),
-  -- The answer is what its own numbers say, and nothing else.
-  CONSTRAINT practice_run_answer CHECK (answer = CASE
-    WHEN gain - bar * spread > 0 THEN 'better'
-    WHEN gain + bar * spread < 0 THEN 'worse' ELSE 'no_difference' END)
+  -- The answer is what its own numbers say, and nothing else. A method that
+  -- judges by another rule brings that rule here in its own migration.
+  CONSTRAINT practice_run_answer CHECK (method = 'practice-run@1' AND answer = CASE
+    WHEN matches < 2500 OR weeks < 40 THEN 'too_few'
+    WHEN gain - bar * spread > 0 AND gain >= 1 THEN 'better'
+    WHEN gain + bar * spread < 0 AND gain <= -1 THEN 'worse' ELSE 'no_difference' END)
 );
 
 -- A frozen run. Its dials and its edition are the run's, and are not copied.
@@ -104,8 +115,8 @@ CREATE TABLE practice_setting (
   id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   run_id          uuid NOT NULL REFERENCES practice_run (id) ON DELETE RESTRICT,
   place           smallint NOT NULL CHECK (place BETWEEN 1 AND 5),
-  name            text NOT NULL CHECK (char_length(btrim(name)) BETWEEN 1 AND 60),
-  reason          text NOT NULL CHECK (char_length(btrim(reason)) BETWEEN 1 AND 300),
+  name            text NOT NULL CHECK (btrim(name) <> '' AND char_length(name) <= 60),
+  reason          text NOT NULL CHECK (btrim(reason) <> '' AND char_length(reason) <= 300),
   -- Both are fixed here: a test is never made longer, nor its verdict easier.
   matches_needed  integer NOT NULL CHECK (matches_needed BETWEEN 1000 AND 10000),
   level           double precision NOT NULL CHECK (level > 0 AND level <= 0.05),
@@ -114,41 +125,36 @@ CREATE TABLE practice_setting (
   -- By its verdict (nobody's name) or by a person who stopped it.
   ended_at        timestamptz,
   ended_by        uuid REFERENCES console_user (id) ON DELETE RESTRICT,
-  ended_why       text CHECK (ended_why IS NULL OR char_length(btrim(ended_why)) BETWEEN 1 AND 300),
+  ended_why       text CHECK (btrim(ended_why) <> '' AND char_length(ended_why) <= 300),
   CONSTRAINT practice_setting_end CHECK (
     (ended_at IS NULL) = (ended_why IS NULL) AND (ended_at IS NOT NULL OR ended_by IS NULL))
 );
 CREATE UNIQUE INDEX practice_setting_place_idx ON practice_setting (place) WHERE ended_at IS NULL;
 CREATE UNIQUE INDEX practice_setting_run_idx ON practice_setting (run_id) WHERE ended_at IS NULL;
 
--- Each kind of data's effect on a match to come, by an edition's last fit.
+-- A match to come as an edition's last fit sees it.
 CREATE TABLE practice_coming (
   id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   edition_id   uuid NOT NULL REFERENCES practice_edition (id) ON DELETE RESTRICT,
   fixture_id   uuid NOT NULL REFERENCES fixture (id) ON DELETE RESTRICT,
-  -- The last UTC day whose results it read.
-  through_day  date NOT NULL,
-  -- This and the two sides are the match's own at that moment, whatever the
-  -- writer sends.
+  -- This, the kick-off and the two sides are the match's own at that moment,
+  -- whatever the writer sends. The day is the UTC one of the kick-off: a match
+  -- moved to another day gets a row of that day, and this one counts nowhere.
+  match_day    date NOT NULL,
   kickoff_at   timestamptz NOT NULL,
   -- Who was at home then, so that a match turned round later is not judged as
   -- if in a mirror. Not a key: a club may be merged into another one later.
   home_team_id uuid NOT NULL,
   away_team_id uuid NOT NULL,
-  base_home    double precision NOT NULL,
-  base_away    double precision NOT NULL,
-  start_home   double precision NOT NULL,
-  start_away   double precision NOT NULL,
-  alone_home   double precision NOT NULL,
-  alone_away   double precision NOT NULL,
-  -- {kind: [home, away]}, or null where the match has no value.
-  effects      jsonb NOT NULL CHECK (jsonb_typeof(effects) = 'object' AND octet_length(effects::text) <= 4096),
+  -- The league's usual rates, as log-odds against the draw.
+  base_home    double precision NOT NULL CHECK (abs(base_home) < 100),
+  base_away    double precision NOT NULL CHECK (abs(base_away) < 100),
+  -- In the edition's order, null where nothing is known.
+  numbers      jsonb NOT NULL CHECK (
+                 jsonb_typeof(numbers) = 'array' AND octet_length(numbers::text) <= 8192
+                 AND NOT jsonb_path_exists(numbers, '$[*] ? (@.type() != "number" && @.type() != "null")')),
   made_at      timestamptz NOT NULL DEFAULT now(),
-  CONSTRAINT practice_coming_once UNIQUE (edition_id, fixture_id, through_day),
-  CONSTRAINT practice_coming_earlier_days CHECK (through_day < (kickoff_at AT TIME ZONE 'UTC')::date),
-  CONSTRAINT practice_coming_numbers CHECK (
-    abs(base_home) < 100 AND abs(base_away) < 100 AND abs(start_home) < 100
-    AND abs(start_away) < 100 AND abs(alone_home) < 100 AND abs(alone_away) < 100)
+  CONSTRAINT practice_coming_once UNIQUE (edition_id, fixture_id, match_day)
 );
 CREATE INDEX practice_coming_fixture_idx ON practice_coming (fixture_id);
 
@@ -207,18 +213,28 @@ $$;
 CREATE TRIGGER practice_edition_stamp
   BEFORE INSERT ON practice_edition FOR EACH ROW EXECUTE FUNCTION practice_edition_stamp();
 
+-- How many numbers the kinds of data are made of; null when one does not say,
+-- or is there twice.
+CREATE FUNCTION practice_numbers(families jsonb) RETURNS integer
+  LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT CASE WHEN bool_and(coalesce(
+           f ->> 'key' ~ '^[a-z][a-z0-9_]{0,30}$' AND f ->> 'version' ~ '^[1-9][0-9]{0,3}$'
+           AND f ->> 'numbers' ~ '^[1-9]$', false)) AND count(DISTINCT f ->> 'key') = count(*)
+         THEN sum((f ->> 'numbers')::integer)::integer END
+    FROM jsonb_array_elements(families) f
+$$;
+
 -- The columns an edition has: those it must, and the lines it may lack.
 CREATE FUNCTION practice_column_names(families jsonb) RETURNS TABLE (name text, width integer, needed boolean)
   LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public, pg_temp AS $$
   VALUES ('fixture', 16, true), ('day', 4, true),
          ('competition', 1, true), ('period', 1, true), ('outcome', 1, true)
   UNION ALL
-  SELECT line || side, 4, line IN ('base', 'start', 'alone')
-    FROM unnest(ARRAY['base', 'start', 'alone', 'price', 'site']) line,
-         unnest(ARRAY['_home', '_away']) side
+  SELECT line || side, 4, line = 'base'
+    FROM unnest(ARRAY['base', 'price', 'site']) line, unnest(ARRAY['_home', '_away']) side
   UNION ALL
-  SELECT 'family:' || (f ->> 'key') || ':' || side, 4, true
-    FROM jsonb_array_elements(families) f, unnest(ARRAY['home', 'away']) side
+  SELECT 'number:' || (f ->> 'key') || ':' || n, 4, true
+    FROM jsonb_array_elements(families) f, generate_series(1, (f ->> 'numbers')::integer) n
 $$;
 
 CREATE FUNCTION practice_column_fits() RETURNS trigger
@@ -255,15 +271,18 @@ CREATE FUNCTION practice_edition_whole() RETURNS trigger
   LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
   missing text;
+  -- Two sides, each with a weight for every number and a constant.
+  weights integer := 2 * (practice_numbers(NEW.families) + 1);
 BEGIN
-  SELECT string_agg(wanted.name, ', ' ORDER BY wanted.name) INTO missing
-    FROM practice_column_names(NEW.families) wanted
-   WHERE wanted.needed
-     AND NOT EXISTS (SELECT 1 FROM practice_column c WHERE c.edition_id = NEW.id AND c.name = wanted.name);
-  IF missing IS NULL AND EXISTS (
-       SELECT 1 FROM jsonb_array_elements(NEW.families) f
-        WHERE f ->> 'key' IS NULL OR f ->> 'key' !~ '^[a-z][a-z0-9_]{0,30}$') THEN
-    missing := 'the key of a family';
+  IF weights IS NULL THEN
+    missing := 'the key, version or numbers of a family';
+  ELSIF octet_length(NEW.sums) <> (cardinality(NEW.periods) + 1) * weights * (weights + 2) * 8 THEN
+    missing := 'the sums of every half-year and of the coming matches';
+  ELSE
+    SELECT string_agg(wanted.name, ', ' ORDER BY wanted.name) INTO missing
+      FROM practice_column_names(NEW.families) wanted
+     WHERE wanted.needed
+       AND NOT EXISTS (SELECT 1 FROM practice_column c WHERE c.edition_id = NEW.id AND c.name = wanted.name);
   END IF;
   IF missing IS NOT NULL THEN
     RAISE EXCEPTION 'edition % is not whole, it lacks: %', NEW.number, missing
@@ -343,7 +362,8 @@ CREATE TRIGGER practice_setting_ends_once
 -- Nothing about a match is written once it has begun. The clock is read at the
 -- row, not at the start of the transaction, so a long one cannot slip through.
 -- ---------------------------------------------------------------------------
-CREATE FUNCTION refuse_practice_after_kickoff(match uuid) RETURNS void
+-- The kick-off it was held to is given back, so that nobody reads another one.
+CREATE FUNCTION refuse_practice_after_kickoff(match uuid) RETURNS timestamptz
   LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
   f_kickoff    timestamptz;
@@ -357,22 +377,28 @@ BEGIN
     RAISE EXCEPTION 'the match has begun (kick-off %, status %)', f_kickoff, f_status
       USING ERRCODE = 'PL001', HINT = 'kick-off has passed by the database clock, or the match has been in play';
   END IF;
+  RETURN f_kickoff;
 END;
 $$;
 
 CREATE FUNCTION practice_coming_before_kickoff() RETURNS trigger
   LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  PERFORM refuse_practice_after_kickoff(NEW.fixture_id);
+  NEW.kickoff_at := refuse_practice_after_kickoff(NEW.fixture_id);
   NEW.made_at := clock_timestamp();
-  NEW.kickoff_at := (SELECT f.kickoff_at FROM fixture f WHERE f.id = NEW.fixture_id);
+  NEW.match_day := (NEW.kickoff_at AT TIME ZONE 'UTC')::date;
   NEW.home_team_id := (SELECT p.team_id FROM fixture_participant p
                         WHERE p.fixture_id = NEW.fixture_id AND p.side = 'home');
   NEW.away_team_id := (SELECT p.team_id FROM fixture_participant p
                         WHERE p.fixture_id = NEW.fixture_id AND p.side = 'away');
-  IF NEW.through_day >= (NEW.made_at AT TIME ZONE 'UTC')::date THEN
-    RAISE EXCEPTION 'the day % is not over: a coming row reads whole days', NEW.through_day
-      USING ERRCODE = 'check_violation', CONSTRAINT = 'practice_coming_whole_days';
+  IF NEW.made_at < (NEW.match_day::timestamp AT TIME ZONE 'UTC') - interval '3 hours' THEN
+    RAISE EXCEPTION 'the eve of % is not over: a row reads every match before 21:00 UTC of it', NEW.match_day
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'practice_coming_eve';
+  END IF;
+  IF jsonb_array_length(NEW.numbers) IS DISTINCT FROM
+     (SELECT practice_numbers(e.families) FROM practice_edition e WHERE e.id = NEW.edition_id) THEN
+    RAISE EXCEPTION 'a row has as many numbers as its edition'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'practice_coming_numbers';
   END IF;
   RETURN NEW;
 END;
@@ -415,13 +441,17 @@ BEGIN
       USING ERRCODE = 'check_violation', CONSTRAINT = 'practice_verdict_due';
   END IF;
   -- One forecast of its own a match, made before the match was in play by
-  -- everything known of it now, and every match played to its end.
+  -- everything known of it now; and the match played to its end, on that day and
+  -- the same way round.
   SELECT count(DISTINCT c.fixture_id) INTO counted
     FROM jsonb_array_elements(NEW.evidence) one
     JOIN practice_forecast p ON p.setting_id = NEW.setting_id AND p.coming_id::text = one ->> 0
     JOIN practice_coming c ON c.id = p.coming_id
     JOIN fixture f ON f.id = c.fixture_id
    WHERE f.status = 'finished' AND one ->> 1 IN ('0', '1', '2')
+     AND c.match_day = (f.kickoff_at AT TIME ZONE 'UTC')::date
+     AND NOT EXISTS (SELECT 1 FROM fixture_participant p
+                      WHERE p.fixture_id = f.id AND p.side = 'home' AND p.team_id = c.away_team_id)
      AND p.made_at < least(f.kickoff_at, coalesce(f.first_live_at, f.kickoff_at));
   IF counted <> NEW.matches THEN
     RAISE EXCEPTION 'a verdict counts % matches, and % of them have a forecast made in time', NEW.matches, counted
@@ -487,13 +517,13 @@ CREATE TRIGGER practice_verdict_no_truncate
 COMMENT ON TABLE practice_edition IS
   'One fixed version of the forecast practice table and its fits (T-2499, D-662). Apart from the site''s model; never changed.';
 COMMENT ON TABLE practice_column IS
-  'A column of a practice edition: one value a match, packed as bytes. A missing value is NaN.';
+  'A column of a practice edition: one value a match, packed as little-endian bytes. A missing value is NaN.';
 COMMENT ON TABLE practice_run IS
   'One counted try on past matches, numbered without a gap (D-662 point 3).';
 COMMENT ON TABLE practice_setting IS
   'A frozen run that coming matches judge, in one of five shared places (D-662 point 4).';
 COMMENT ON TABLE practice_coming IS
-  'Each kind of data''s effect on a match to come, from results of earlier UTC days, written before kick-off.';
+  'A match to come as a practice edition sees it, from matches before 21:00 UTC on its eve, written before kick-off.';
 COMMENT ON TABLE practice_forecast IS
   'A frozen setting''s forecast of a match, written before kick-off and never changed. Not the site''s forecast.';
 COMMENT ON TABLE practice_verdict IS
@@ -522,4 +552,5 @@ DROP FUNCTION practice_run_next();
 DROP FUNCTION practice_edition_whole();
 DROP FUNCTION practice_column_fits();
 DROP FUNCTION practice_column_names(jsonb);
+DROP FUNCTION practice_numbers(jsonb);
 DROP FUNCTION practice_edition_stamp();
