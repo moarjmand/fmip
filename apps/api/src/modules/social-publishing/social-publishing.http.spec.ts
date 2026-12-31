@@ -1219,6 +1219,27 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         previous: { clean_run: 0 },
         next: { state: 'published', clean_run: 1 },
       });
+
+      // The job's other post, unanswered while its kind was lowered, had not gone out: a person's again.
+      await withTriggersOff(pool, async (c) => {
+        await c.query(
+          `UPDATE social_post
+              SET state = 'unknown', slot = 5, post_day = '2001-02-03',
+                  claimed_at = '2001-02-03T12:00:00Z', approved_by_name = 'automation',
+                  approved_at = '2001-02-03T11:00:00Z'
+            WHERE id = $1`,
+          [other.id],
+        );
+      });
+      expect((await social.settle(other.id, teammate, { state: 'refused' }, 'not there')).ok).toBe(
+        true,
+      );
+      expect(await social.get(other.id)).toMatchObject({
+        state: 'pending_approval',
+        approved_by_name: null,
+        slot: null,
+      });
+      expect(await verdictRun()).toEqual({ level: 'approval', clean_run: 0 });
     });
 
     it('the kill switch lowers an automatic kind keeping its run; nothing is claimed while stopped', async () => {
