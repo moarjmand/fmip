@@ -579,12 +579,9 @@ export class PostgresSocialPostStore {
           clean_run: event === null ? auto.clean_run : runAfter(auto, event),
         },
       });
-      if (event !== null) {
-        await this.applyRun(c, auto, event);
-      } else if (post.approved_by_name === SOCIAL_AUTOMATION_ACTOR && auto.level !== 'automatic') {
-        // Lowered (by the kill switch) while it was being sent: back to a person, as its peers went.
-        await this.backToPerson(c, kind, `${kind} is no longer automatic`);
-      }
+      if (event !== null) await this.applyRun(c, auto, event);
+      // Lowered (by the kill switch) while it was being sent: back to a person, as its peers went.
+      if (answer.state !== 'published') await this.ofLoweredKind(c, auto, post);
       return answer.state;
     });
   }
@@ -1428,9 +1425,9 @@ export class PostgresSocialPostStore {
   }
 
   /**
-   * A job's post found refused after its kind was lowered while it stood
-   * unanswered: nobody would send it again, so it goes to a person, as
-   * `finish` does with one lowered while it was being sent.
+   * A job's post that did not go out, and whose kind was lowered while it was
+   * being sent or stood unanswered: nobody would send it again, so it goes to
+   * a person.
    */
   private async ofLoweredKind(
     c: PoolClient,

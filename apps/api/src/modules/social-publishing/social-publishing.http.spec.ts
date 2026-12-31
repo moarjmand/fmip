@@ -1639,6 +1639,31 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         next: { clean_run: 0 },
       });
       expect((await social.get(post.id))!.slot).toBeNull();
+
+      // The job's own post, refused by the network after its kind was lowered: a person's again.
+      expect((await social.claim(post.id, 4)).ok).toBe(true);
+      await withTriggersOff(pool, async (c) => {
+        await c.query(
+          `UPDATE social_post
+              SET approved_by = NULL, approved_by_name = 'automation'
+            WHERE id = $1`,
+          [post.id],
+        );
+      });
+      expect(
+        (
+          await social.finish(post.id, {
+            state: 'refused',
+            error: 'buffer refused (InvalidInputError)',
+          })
+        ).ok,
+      ).toBe(true);
+      expect(await social.get(post.id)).toMatchObject({
+        state: 'pending_approval',
+        approved_by_name: null,
+        slot: null,
+      });
+      expect(await verdictRun()).toEqual({ level: 'approval', clean_run: 0 });
     });
 
     it('holds a raise to automatic to a reason of its own in the database too', async () => {
