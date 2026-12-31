@@ -1974,4 +1974,3 @@ Accepted · 2026-12-29 · T-2422 · The third wave of the design review of 2026-
 **Rejected.** *Taking a picture of every site once, slowly*: the clauses are about the means, not the number. *Leaving the thirty as they were*: the console would go on asking people for pictures its own rule (D-620 point 2) refuses.
 
 **Consequences.** 27 pictures were added on 2026-12-31: ours 14, Varzesh3 9, Tarafdari 4. They go after 180 days like any other.
-||||||| 479efeccc
