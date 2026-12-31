@@ -54,6 +54,8 @@ interface Row {
   video?: string;
   /** T-2149: the post's address, and its lookups. */
   url?: string | null;
+  /** T-2495: it stood unanswered for an hour, so its kind's run ended. */
+  lost?: boolean;
   lookedUp?: Date[];
 }
 
@@ -161,6 +163,14 @@ function world(clock: { now: Date }) {
         Object.assign(row, { state: 'refused', slot: null, post_day: null, claimed_at: null });
       }
       return true;
+    },
+    // What it does to the kind's run is the SQL's (social-publishing.http.spec).
+    unansweredTooLong: async (before: Date) => {
+      const lost = [...rows.values()].filter(
+        (r) => r.state === 'unknown' && !r.lost && (r.claimed_at ?? before) < before,
+      );
+      for (const r of lost) r.lost = true;
+      return lost.length;
     },
   } as unknown as PostgresSocialPostStore;
 
@@ -415,6 +425,26 @@ describe('the social posts job', () => {
     expect(s.rows.get('a')).toMatchObject({ state: 'unknown', slot: 2 });
     expect(await s.publish('x', at('16:30'))).toEqual({ kind: 'nothing' });
     expect(s.publisher.sent).toHaveLength(1);
+  });
+
+  it('counts a post as an error only once it stood unanswered for an hour (T-2495, D-660)', async () => {
+    const s = setup([
+      () => {
+        throw new Error('buffer did not answer: TimeoutError');
+      },
+    ]);
+    s.add('a');
+    await s.publish('x', at('12:05'));
+    s.publisher.found = () => ({ found: 'pending' });
+    await s.scheduler.reconcile(at('12:10'));
+    await s.scheduler.reconcile(at('13:05'));
+    expect(s.rows.get('a')!.lost).toBeUndefined();
+    // Buffer cannot be asked: the hour still ends.
+    s.publisher.found = () => {
+      throw new Error('buffer rate limit');
+    };
+    await s.scheduler.reconcile(at('13:10'));
+    expect(s.rows.get('a')).toMatchObject({ state: 'unknown', lost: true });
   });
 
   it('settles an unknown post from what Buffer lists, with no person (T-2149)', async () => {

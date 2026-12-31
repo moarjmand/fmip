@@ -39,10 +39,16 @@ export const SOCIAL_PUBLISHING_JOB = 'social-tick';
 export const SOCIAL_PUBLISHING_SCHEDULE = '*/5 * * * *';
 /**
  * A claim with no answer recorded after this long is `unknown`: the publisher
- * gives up after 15 s, so a claim this old lost its process between the call
+ * gives up after 90 s, so a claim this old lost its process between the call
  * and the record, and nothing says whether the post went out.
  */
 export const SOCIAL_STALE_CLAIM_MS = 10 * 60 * 1000;
+/**
+ * A post nothing has settled this long after its claim counts as an error of
+ * its kind (D-660). Buffer is asked every five minutes meanwhile; the seven
+ * late answers of December 2026 were all settled at the first asking.
+ */
+export const SOCIAL_UNANSWERED_MS = 60 * 60 * 1000;
 /**
  * A network known to be at fault is asked about again this long after the last
  * look, whether or not a post waits (T-2395, D-642). A fault may stand for
@@ -364,7 +370,8 @@ export class SocialPublishingScheduler implements OnModuleInit, OnApplicationShu
    * `published` with Buffer's id, address and time, or `refused` when Buffer
    * holds it as an error. A post Buffer still lists as queued waits. A post
    * published normally gets its address the same way. After 48 hours with
-   * nothing found the console's form is the fallback.
+   * nothing found the console's form is the fallback. One still unanswered an
+   * hour after its claim ends its kind's clean run (D-660).
    */
   async reconcile(now = new Date()): Promise<ReconcileReport> {
     const report: ReconcileReport = { published: 0, refused: 0, urls: 0, waiting: 0, failed: 0 };
@@ -431,6 +438,13 @@ export class SocialPublishingScheduler implements OnModuleInit, OnApplicationShu
       } else {
         report.waiting += 1;
       }
+    }
+    const lost = await this.store.unansweredTooLong(new Date(now.getTime() - SOCIAL_UNANSWERED_MS));
+    if (lost > 0) {
+      this.log.warn('social posts are still unanswered after an hour', {
+        event: 'social.unanswered',
+        count: lost,
+      });
     }
     return report;
   }

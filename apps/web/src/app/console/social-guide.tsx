@@ -671,8 +671,8 @@ export function SocialGuide() {
             <List>
               <li>
                 {t(
-                  'برای هر نوع پست شمارنده‌ای هست: «پست پاک پشت‌سرهم». پست پاک یعنی بدون ویرایش تأیید و بدون خطا منتشر شده. رد کردن، ویرایش یا خطای ارسال شمارنده را صفر می‌کند.',
-                  'Each type of post has a counter: “clean posts in a row”. A clean post is one approved without editing and published without an error. A rejection, an edit or a sending error resets the counter to zero.',
+                  'برای هر نوع پست شمارنده‌ای هست: «پست پاک پشت‌سرهم». پست پاک یعنی بدون ویرایش تأیید و بدون خطا منتشر شده. رد کردن، ویرایش یا خطای ارسال شمارنده را صفر می‌کند. جواب دیر Buffer خطا نیست: شمارنده می‌ماند تا معلوم شود پست رفته است؛ اگر رفته باشد پاک حساب می‌شود، و اگر تا یک ساعت معلوم نشود خطا.',
+                  'Each type of post has a counter: “clean posts in a row”. A clean post is one approved without editing and published without an error. A rejection, an edit or a sending error resets the counter to zero. A late answer from Buffer is no error: the counter waits until it is known whether the post went out. If it did, it is clean; if nobody knows after an hour, it is an error.',
                 )}
               </li>
               <li>

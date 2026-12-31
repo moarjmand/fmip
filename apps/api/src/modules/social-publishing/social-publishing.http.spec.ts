@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Logger } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
@@ -48,6 +50,11 @@ import {
   goalsOf,
   sitePercent,
 } from './social-publishing.service';
+
+const RECOUNT = join(
+  __dirname,
+  '../../../../../packages/db/migrations/1765906300000_social-clean-run-recount.sql',
+);
 
 /**
  * T-1838 against the real schema: the candidate job drafts the three kinds
@@ -1129,7 +1136,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       ).rejects.toThrow(/social_post_automation_only_clean/);
     });
 
-    it("lets the job approve an automatic kind's clean post; an error lowers the kind as automation, audited", async () => {
+    it("lets the job approve an automatic kind's clean post; one unanswered for an hour lowers the kind as automation, audited", async () => {
       // The late match's evaluation arrives: its verdict is now due, and the kind is automatic.
       await new EvaluationService(new PostgresEvaluationStore(pool)).evaluateFixture(f.late);
       const report = await social.draftCandidates(NOW);
@@ -1145,10 +1152,27 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         { actor_id: null, actor_name: 'automation', action: 'social.approve' },
       ]);
 
-      // No answer from the network: `unknown`, the slot kept, the kind lowered by `automation`.
+      // No answer from the network: `unknown`, the slot kept, and the run waits (D-660).
       expect((await social.claim(auto.id, 3)).ok).toBe(true);
       expect((await social.finish(auto.id, { state: 'unknown', error: 'timeout' })).ok).toBe(true);
+      expect(await verdictRun()).toEqual({ level: 'automatic', clean_run: 14 });
+      const store = moduleRef.get(PostgresSocialPostStore);
+      await store.unansweredTooLong(new Date(Date.now() - 3_600_000));
+      expect(await verdictRun()).toEqual({ level: 'automatic', clean_run: 14 });
+      // Nobody knows after an hour: an error, once, and the kind is lowered by `automation`.
+      const hourLater = new Date(Date.now() + 60_000);
+      expect(await store.unansweredTooLong(hourLater)).toBeGreaterThanOrEqual(1);
       expect(await verdictRun()).toEqual({ level: 'approval', clean_run: 0 });
+      expect((await audits(auto.id)).at(-1)).toMatchObject({
+        actor_id: null,
+        actor_name: 'automation',
+        action: 'social.unanswered',
+        previous: { state: 'unknown', clean_run: 14 },
+        next: { state: 'unknown', clean_run: 0 },
+      });
+      const before = (await audits(auto.id)).length;
+      await store.unansweredTooLong(hourLater);
+      expect(await audits(auto.id)).toHaveLength(before);
       const lowering = (await audits('model_verdict')).at(-1)!;
       expect(lowering).toMatchObject({
         actor_id: null,
@@ -1162,7 +1186,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       const other = await live(f.late, 'model_verdict', 'x');
       expect(other).toMatchObject({ state: 'pending_approval', approved_by_name: null });
       expect((await audits(other.id)).at(-1)).toMatchObject({ action: 'social.withdraw' });
-      // A person settles the unknown post from Buffer; it stays not clean.
+      // A person settles the unknown post from Buffer: it had gone out, so it is clean.
       expect(
         await social.settle(auto.id, teammate, { state: 'published', providerRef: '' }, 'seen'),
       ).toEqual({
@@ -1179,7 +1203,13 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
           )
         ).ok,
       ).toBe(true);
-      expect((await verdictRun()).clean_run).toBe(0);
+      expect(await verdictRun()).toEqual({ level: 'approval', clean_run: 1 });
+      expect((await audits(auto.id)).at(-1)).toMatchObject({
+        actor_id: teammate.id,
+        action: 'social.settle',
+        previous: { clean_run: 0 },
+        next: { state: 'published', clean_run: 1 },
+      });
     });
 
     it('the kill switch lowers an automatic kind keeping its run; nothing is claimed while stopped', async () => {
@@ -2077,6 +2107,15 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect(await due('13:06')).toEqual([b!.id]);
       expect((await due('13:10')).sort()).toEqual([a!.id, b!.id].sort());
 
+      const resultRun = async () =>
+        (
+          await pool.query<{ clean_run: number }>(
+            `SELECT clean_run FROM social_automation WHERE kind = 'result'`,
+          )
+        ).rows[0]!.clean_run;
+      await pool.query(`UPDATE social_automation SET clean_run = 6 WHERE kind = 'result'`);
+      expect([a!.edited_from, b!.edited_from]).toEqual([null, null]);
+
       // Sent: published with Buffer's id, address and time, the old error gone, audited as automation.
       expect(
         await store.settleFromProvider(
@@ -2102,8 +2141,16 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         actor_id: null,
         actor_name: 'automation',
         action: 'social.settle',
-        previous: { state: 'unknown', slot: 4, last_error: 'buffer did not answer' },
+        previous: {
+          state: 'unknown',
+          slot: 4,
+          last_error: 'buffer did not answer',
+          clean_run: 6,
+        },
+        next: { state: 'published', clean_run: 7 },
       });
+      // A late answer is no error: the post went out unedited, so it is clean (D-660).
+      expect(await resultRun()).toBe(7);
       // Settled once: no second time, and no address set again.
       expect(
         await store.settleFromProvider(
@@ -2140,6 +2187,65 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         slot: null,
         post_day: null,
       });
+      expect(await resultRun()).toBe(0);
+    });
+
+    it('the migration gives back the counts late answers cost, once, and never a level (T-2495)', async () => {
+      const recount = readFileSync(RECOUNT, 'utf8').split(/^-- Down Migration$/m)[0]!;
+      const target = (await live(f.byFixture, 'result', 'instagram')).id;
+      const c = await pool.connect();
+      try {
+        await c.query('BEGIN');
+        const run = async () =>
+          (
+            await c.query<{ level: string; clean_run: number }>(
+              `SELECT level, clean_run FROM social_automation WHERE kind = 'result'`,
+            )
+          ).rows[0]!;
+        const rows = async () =>
+          (
+            await c.query<{ previous: unknown; next: unknown }>(
+              `SELECT previous, next FROM console_audit
+                WHERE action = 'social.recount' AND target_id = 'result'`,
+            )
+          ).rows;
+        const act = (day: number, action: string, state: string, reason = 'x') =>
+          c.query(
+            `INSERT INTO console_audit (actor_name, action, target_type, target_id, reason, next, created_at)
+             VALUES ('automation', $1, 'social_post', $2, $3, $4, $5)`,
+            [action, target, reason, { state }, new Date(Date.UTC(2090, 0, day))],
+          );
+        const before = await rows();
+        await c.query(`UPDATE social_automation SET clean_run = 0 WHERE kind = 'result'`);
+        const { level } = await run();
+        // A clean post, then a refusal by the network: only what follows it counts.
+        await act(1, 'social.finish', 'published');
+        await act(2, 'social.finish', 'refused', 'the network refused it');
+        await act(3, 'social.finish', 'published');
+        // Answered late, then found published; and a refusal before anything was sent.
+        await act(4, 'social.finish', 'unknown');
+        await act(5, 'social.settle', 'published');
+        await act(6, 'social.finish', 'refused', 'nothing was sent');
+        await c.query(recount);
+        expect(await run()).toEqual({ level, clean_run: 2 });
+        const after = await rows();
+        expect(after).toHaveLength(before.length + 1);
+        expect(after).toContainEqual({ previous: { clean_run: 0 }, next: { clean_run: 2 } });
+        // Again, or where the count is already higher: nothing.
+        await c.query(recount);
+        await c.query(`UPDATE social_automation SET clean_run = 9 WHERE kind = 'result'`);
+        await c.query(recount);
+        expect(await run()).toEqual({ level, clean_run: 9 });
+        expect(await rows()).toHaveLength(before.length + 1);
+        // A rejection ends it.
+        await c.query(`UPDATE social_automation SET clean_run = 0 WHERE kind = 'result'`);
+        await act(7, 'social.reject', 'rejected');
+        await c.query(recount);
+        expect(await run()).toEqual({ level, clean_run: 0 });
+      } finally {
+        await c.query('ROLLBACK');
+        c.release();
+      }
     });
 
     it('lets either console person set how many posts a day each network takes, audited; drafts stay (T-2276)', async () => {

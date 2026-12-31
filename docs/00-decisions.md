@@ -1939,3 +1939,23 @@ Accepted · 2026-12-29 · T-2422 · The third wave of the design review of 2026-
 **Consequences.** `ApiError.error` gains `robot_not_open`. A fourth exception needs its own decision.
 
 ---
+
+## D-660 — A social post Buffer answers late counts as what it turns out to be, not as an error
+
+**Status:** Accepted · 2026-12-31 (the maintainer's choice) · **Tasks:** T-2495 · Amends D-427 point 6 · Follows D-523
+
+**Context.** The maintainer opened "Change level" and found "Automatic" locked for every kind. A kind becomes eligible after 14 clean posts in a row, and D-427 ended the run when the network did not answer in time, whatever was found later. Buffer reads the picture or the clip from our server before it answers, and seven times between 14 and 31 December it took longer than we wait. All seven posts had gone out within a minute, and the job found each in Buffer's list five minutes later (D-523), yet each had already set its kind's count to zero. Without those resets the verdict posts would have stood at 21 and the forecast clips at 15.
+
+**Decision.**
+1. No answer (`unknown`) changes neither the run nor the level. The run waits until the post is settled, by the job from Buffer's list or by a person.
+2. Settled as published, the post counts like any other: one more if nobody edited it. Settled as refused, it is a publishing error: the run ends and an automatic kind goes back to approval.
+3. A post nobody has settled an hour after its claim is a publishing error too, once, audited as `social.unanswered`. So a kind that is automatic never goes on for more than an hour over an answer nobody has seen. If the post is settled later, that settlement counts by point 2.
+4. Making a post waits 90 seconds for its answer, for a card as for a clip. Every other request to Buffer waits 15.
+5. The counts the old rule cost are worked out again from `console_audit`, once, by a migration. It raises a count or leaves it, and never touches a level. Each count it changes has its audit row (`social.recount`).
+6. The rest of D-427 stands: 14 in a row, a reset by an edit, a rejection or a refusal, only the owner raises a kind, with a reason, and the database holds the 14.
+
+**Rejected.** *Lowering the 14*: the number was not the fault. *Only waiting longer*: a dropped connection would still end a run over a post that went out. *Letting an unanswered post never count*: an automatic kind would go on publishing while nobody knows what became of the last one.
+
+**Consequences.** Two kinds become eligible at the release. The console says how many more clean posts a locked kind needs, and what counts as one.
+
+---

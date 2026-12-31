@@ -175,6 +175,15 @@ const isConstraint = (error: unknown, code: string, constraint: string): boolean
 const runAfter = (row: AutomationRow, event: RunEvent): number =>
   afterEvent({ level: row.level, clean_run: row.clean_run }, event).next.clean_run;
 
+/** What an unanswered post turned out to be, once it is settled (D-660). */
+const settledAs = (state: 'published' | 'refused', post: SocialPostRecord): RunEvent =>
+  state === 'published'
+    ? { type: 'published', edited: post.edited_from !== null }
+    : { type: 'publish_error' };
+
+/** The audit's name for a post that stayed unanswered too long; one row a post. */
+const UNANSWERED = 'social.unanswered';
+
 /**
  * What the publisher records for a claimed post. `notSent` marks a refusal
  * before anything was sent (`stopped`: the kill switch landed after the
@@ -501,9 +510,10 @@ export class PostgresSocialPostStore {
   /**
    * What the network answered for a claimed post, and its effect on the
    * kind's run (`afterEvent`): published counts as clean unless the post is
-   * an edit; refused by the network (the slot given back) or no answer
-   * (`unknown`, the slot kept) is a publishing error, which resets the run
-   * and lowers an automatic kind, audited. A refusal before anything was
+   * an edit; refused by the network (the slot given back) is a publishing
+   * error, which resets the run and lowers an automatic kind, audited. No
+   * answer (`unknown`, the slot kept) says nothing of the post yet, so the run
+   * waits for what settles it (D-660). A refusal before anything was
    * sent (`notSent`: no channel, the provider unreachable, a rate limit, a
    * text over the limit, or `stopped` after the claim) gives the slot back
    * and keeps the run (T-1839, D-427 point 6 as amended); a job-approved post
@@ -523,7 +533,7 @@ export class PostgresSocialPostStore {
       const event: RunEvent | null =
         answer.state === 'published'
           ? { type: 'published', edited: post.edited_from !== null }
-          : notSent !== null
+          : notSent !== null || answer.state === 'unknown'
             ? null
             : { type: 'publish_error' };
       if (answer.state === 'published') {
@@ -826,7 +836,8 @@ export class PostgresSocialPostStore {
   /**
    * A person settles a post the network never answered for, from Buffer:
    * `published` (with Buffer's reference) or `refused` (its slot given back).
-   * Either way the run stays reset: the post was not clean.
+   * The run hears of it only now (D-660): a post that went out is clean, a
+   * refused one an error.
    */
   async settle(
     id: string,
@@ -839,6 +850,7 @@ export class PostgresSocialPostStore {
     const kind = await this.kindOf(id);
     if (kind === null) return { ok: false, refusal: 'not_found' };
     return this.tx(async (c) => {
+      const auto = await this.lockAutomation(c, kind, 'UPDATE');
       const post = await this.lockPost(c, id);
       if (post.state !== 'unknown') throw new Refused('not_unknown');
       if (reason.trim() === '') throw new Refused('reason_required');
@@ -867,9 +879,15 @@ export class PostgresSocialPostStore {
         targetType: 'social_post',
         targetId: id,
         reason: reason.trim(),
-        previous: { state: post.state, post_day: post.post_day, slot: post.slot },
-        next: { state: to.state },
+        previous: {
+          state: post.state,
+          post_day: post.post_day,
+          slot: post.slot,
+          clean_run: auto.clean_run,
+        },
+        next: { state: to.state, clean_run: runAfter(auto, settledAs(to.state, post)) },
       });
+      await this.applyRun(c, auto, settledAs(to.state, post));
       return null;
     });
   }
@@ -1129,7 +1147,8 @@ export class PostgresSocialPostStore {
    * An `unknown` post settled from what Buffer lists (T-2149): `published`
    * with Buffer's id, address and time, or `refused` (Buffer holds it as an
    * error; the slot is given back). No person: audited as `automation` with
-   * the previous state. False when the post is no longer `unknown`.
+   * the previous state. The kind's run takes it as `settle` does (D-660).
+   * False when the post is no longer `unknown`.
    */
   async settleFromProvider(
     id: string,
@@ -1138,9 +1157,13 @@ export class PostgresSocialPostStore {
       | { state: 'refused'; providerRef: string },
     now: Date,
   ): Promise<boolean> {
+    const kind = await this.kindOf(id);
+    if (kind === null) return false;
     const outcome = await this.tx(async (c) => {
+      const auto = await this.lockAutomation(c, kind, 'UPDATE');
       const post = await this.lockPost(c, id);
-      if (post?.state !== 'unknown') return false;
+      if (post.state !== 'unknown') return false;
+      const event = settledAs(to.state, post);
       if (to.state === 'published') {
         await c.query(
           `UPDATE social_post
@@ -1178,15 +1201,55 @@ export class PostgresSocialPostStore {
           post_day: post.post_day,
           slot: post.slot,
           last_error: post.last_error,
+          clean_run: auto.clean_run,
         },
-        next:
-          to.state === 'published'
+        next: {
+          ...(to.state === 'published'
             ? { state: 'published', provider_ref: to.providerRef, provider_url: to.url }
-            : { state: 'refused' },
+            : { state: 'refused' }),
+          clean_run: runAfter(auto, event),
+        },
       });
+      await this.applyRun(c, auto, event);
       return true;
     });
     return outcome.ok ? outcome.value : false;
+  }
+
+  /**
+   * Posts claimed before `before` that nothing has settled are errors after
+   * all, once each (D-660): the kind's run ends and an automatic kind is
+   * lowered. The post itself stays `unknown`. How many there were.
+   */
+  async unansweredTooLong(before: Date): Promise<number> {
+    const { rows } = await this.pool.query<{ id: string; kind: SocialPostKind }>(
+      `SELECT p.id, p.kind FROM social_post p
+        WHERE p.state = 'unknown' AND p.claimed_at < $1
+          AND NOT EXISTS (SELECT 1 FROM console_audit a
+                           WHERE a.action = '${UNANSWERED}' AND a.target_id = p.id::text)
+        ORDER BY p.claimed_at`,
+      [before.toISOString()],
+    );
+    for (const { id, kind } of rows) {
+      await this.tx(async (c) => {
+        const auto = await this.lockAutomation(c, kind, 'UPDATE');
+        const post = await this.lockPost(c, id);
+        if (post.state !== 'unknown') return;
+        const event: RunEvent = { type: 'publish_error' };
+        await this.audit.write(c, {
+          actorId: null,
+          actorName: SOCIAL_AUTOMATION_ACTOR,
+          action: UNANSWERED,
+          targetType: 'social_post',
+          targetId: id,
+          reason: 'nobody knows yet whether it went out',
+          previous: { state: post.state, clean_run: auto.clean_run },
+          next: { state: post.state, clean_run: runAfter(auto, event) },
+        });
+        await this.applyRun(c, auto, event);
+      });
+    }
+    return rows.length;
   }
 
   /** Per network, the newest publication and the newest attempt (a claim or its outcome), for `/health/social`. */

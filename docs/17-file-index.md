@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3618), grouped by folder, with one line on
+Every file in the repository (3619), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -378,7 +378,7 @@ machine, `docs/18-handover.md`.
 - [`packages/contracts/src`](#packagescontractssrc) — 100
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 269
+- [`packages/db/migrations`](#packagesdbmigrations) — 270
 - [`packages/db/scripts`](#packagesdbscripts) — 16
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 4
 - [`packages/db/seed`](#packagesdbseed) — 7
@@ -5606,6 +5606,7 @@ machine, `docs/18-handover.md`.
 | `1765906000000_crew-account.sql` | A third kind of account, the crew, closed by default (T-2441, D-658). |
 | `1765906100000_crew.sql` | The crew, who it may speak with, and everything it does (T-2451, D-658). |
 | `1765906200000_crew-removal.sql` | The door by which the crew's own rows can go (T-2462, D-658 point 9). |
+| `1765906300000_social-clean-run-recount.sql` | The clean runs of the social posts, counted again (T-2495, D-660). |
 
 ## packages/db/scripts
 
