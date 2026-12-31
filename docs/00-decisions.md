@@ -1546,7 +1546,7 @@ Accepted · 2026-12-28 · T-2363 · Carries out D-610 point 10
 
 ## D-620 — The console's page of competitors: pictures taken by people, kept privately for a set time; no automatic capture without a site's written permission
 
-Accepted · 2026-12-27 · T-2370 to T-2378 · Follows D-340, D-357, D-454, D-575 · The business adviser's paper of the day is not legal advice; how the pictures come in is confirmed by the maintainer with the page's screenshots, before it is deployed
+Accepted · 2026-12-27 · T-2370 to T-2378 · Follows D-340, D-357, D-454, D-575 · Amended by D-661 · The business adviser's paper of the day is not legal advice; how the pictures come in is confirmed by the maintainer with the page's screenshots, before it is deployed
 
 **Context.** The maintainer asked for a console page with pictures of competitors' sites and social accounts, seen one by one, side by side and in time, for the console's two people. The business adviser read the terms on 2026-12-27: seven of fourteen sites forbid automatic access or copying, two more refuse programs, none of the other five gives clear permission, and every social network forbids it. The server has 2 cores and about 1.75 GB available, a clip render peaks at 859 MB, and the off-provider backup holds 6.46 of 10 GB and never deletes.
 
@@ -1939,3 +1939,21 @@ Accepted · 2026-12-29 · T-2422 · The third wave of the design review of 2026-
 **Consequences.** `ApiError.error` gains `robot_not_open`. A fourth exception needs its own decision.
 
 ---
+
+---
+
+## D-661 — The first pictures of competitors are taken by the engineering session by hand, from two sites whose terms do not forbid it; thirty pages become links only
+
+**Status:** Accepted · 2026-12-31 (the maintainer's request) · **Tasks:** T-2496 · Amends D-620 points 1, 2 and 5 · The business adviser's paper of the day is not legal advice
+
+**Context.** The maintainer asked the engineering session to take the pictures of the competitors' page itself. D-620 had them taken by people and named no program. The business adviser read the terms again, this time asking who holds the camera: most of these sites forbid any automated means, and a browser driven by a program is one even for a single picture. Only Varzesh3 and Tarafdari showed no such bar. The same reading found that some sites also forbid a copy taken by a person.
+
+**Decision.**
+1. On the maintainer's request the engineering session may take a picture in its own browser, one page at a time, of our own site, of Varzesh3 (no address with a query) and of Tarafdari (nothing under `/sites/default/files/`). Signed out, cookies declined, no terms accepted, no names, faces or messages of users and no writers' names, and through the console's own form, where the maintainer had signed in himself.
+2. It takes none of any other site, of a social network or of a store, and none of a site that answers a program with a refusal or a robot test. A person adds those that are `by_hand`.
+3. Nothing is taken on a schedule, by a script on the server or by an agent of the team. D-620 stands on that, on embedding, on signing in and on agents not reading the pictures.
+4. Thirty pages become `link_only`, by a migration with an audit row each. Twenty-two because the terms, read that day, reach a person's copy: Superbru 2, Sports Mole 5, GOAL 5 and the App Store 10, also for competitors whose own site is `by_hand`. Eight because a search index says so of terms we could not open: 365Scores 6, Forebet 1, WhoScored 1. A person who reads those terms may set a page back on the page itself.
+
+**Rejected.** *Taking a picture of every site once, slowly*: the clauses are about the means, not the number. *Leaving the thirty as they were*: the console would go on asking people for pictures its own rule (D-620 point 2) refuses.
+
+**Consequences.** 27 pictures were added on 2026-12-31: ours 14, Varzesh3 9, Tarafdari 4. They go after 180 days like any other.
