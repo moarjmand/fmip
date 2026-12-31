@@ -1,3 +1,4 @@
+-- Up Migration
 -- The clean runs of the social posts, counted again (T-2495, D-660).
 --
 -- Until now a post the network answered late ended its kind's run, although it
