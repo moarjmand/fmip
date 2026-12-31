@@ -31,7 +31,10 @@ export function CrewContactAdd({ choices }: { choices: Choices }) {
   if (choices.total === 0)
     return (
       <p className="text-sm text-muted">
-        {t('همه‌ی عضوهای فعال سایت در فهرست‌اند.', 'Every active member of the site is on the list.')}
+        {t(
+          'همه‌ی عضوهای فعال سایت در فهرست‌اند.',
+          'Every active member of the site is on the list.',
+        )}
       </p>
     );
   return (
@@ -190,7 +193,12 @@ function AddForm({ choices, close }: { choices: Choices; close: () => void }) {
         <p aria-live="polite" className="text-xs text-muted">
           {picked.length === 0
             ? t('هنوز کسی انتخاب نشده است.', 'Nobody is chosen yet.')
-            : t(`${t.n(picked.length)} نفر انتخاب شده‌اند.`, `${t.n(picked.length)} chosen.`)}
+            : t(
+                picked.length === 1
+                  ? 'یک نفر انتخاب شده است.'
+                  : `${t.n(picked.length)} نفر انتخاب شده‌اند.`,
+                `${t.n(picked.length)} chosen.`,
+              )}
         </p>
       </fieldset>
       <label className="flex flex-col gap-1">

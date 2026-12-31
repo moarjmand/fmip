@@ -8,6 +8,7 @@ import type {
 } from '@fmip/contracts';
 import { CONSOLE_CREW_ALL, CONSOLE_CREW_REMOVING } from '@fmip/contracts/console';
 import { crewDone } from '@/app/console/crew-words';
+import { nameIsolate } from '@/components/score';
 import type { CrewAct, SiteChangeState } from '@/app/console/site-offers';
 import { storedReason } from '@/app/console/site-words';
 import { consoleCall } from './console-api';
@@ -28,6 +29,9 @@ const field = (form: FormData, name: string): string => {
   const value = form.get(name);
   return typeof value === 'string' ? value : '';
 };
+
+/** A username in a sentence, isolated: its sign stays in front of it in Persian too. */
+const handle = (username: string): string => nameIsolate(`@${username}`);
 
 const PATHS: Record<CrewAct, (target: string) => string> = {
   'crew-stop': (name) => `members/${name}/stop`,
@@ -112,17 +116,20 @@ async function addContacts(form: FormData, section: string, t: ConsoleT): Promis
       { method: 'POST', body: { reason } },
     );
     if (result.status === 401) redirect(await consoleUrl('/login'));
-    if (result.ok) added.push(`@${result.data.username}`);
+    if (result.ok) added.push(handle(result.data.username));
     else if (result.status === 404)
       troubles.push(
         t(
-          `عضو فعالی با نام کاربری @${username} نیست. ربات‌ها فقط با عضوهای فعال حرف می‌زنند.`,
-          `There is no active member called @${username}. The robots speak with active members alone.`,
+          `عضو فعالی با نام کاربری ${handle(username)} نیست. ربات‌ها فقط با عضوهای فعال حرف می‌زنند.`,
+          `There is no active member called ${handle(username)}. The robots speak with active members alone.`,
         ),
       );
     else if (result.status === 409)
       troubles.push(
-        t(`@${username} از پیش در فهرست است.`, `@${username} is on the list already.`),
+        t(
+          `${handle(username)} از پیش در فهرست است.`,
+          `${handle(username)} is on the list already.`,
+        ),
       );
     else {
       // The ceiling, the right or the reason: the next would be told the same.
@@ -135,7 +142,10 @@ async function addContacts(form: FormData, section: string, t: ConsoleT): Promis
       ? null
       : added.length === 1
         ? t(`${added[0]} به فهرست افزوده شد.`, `${added[0]} is on the list now.`)
-        : t(`${added.join('، ')} به فهرست افزوده شدند.`, `${added.join(', ')} are on the list now.`);
+        : t(
+            `${added.join('، ')} به فهرست افزوده شدند.`,
+            `${added.join(', ')} are on the list now.`,
+          );
   if (words !== null) revalidatePath('/console', 'layout');
   if (troubles.length === 0) return said(null, words);
   return said([words, ...troubles].filter((one) => one !== null).join(' '), null);
@@ -149,8 +159,8 @@ function doneWords(
 ): string {
   if ('username' in made)
     return t(
-      `@${made.username} از فهرست برداشته شد.`,
-      `@${made.username} is off the list now.`,
+      `${handle(made.username)} از فهرست برداشته شد.`,
+      `${handle(made.username)} is off the list now.`,
     );
   return crewDone(
     act === 'crew-start' ? 'crew-start' : 'crew-stop',

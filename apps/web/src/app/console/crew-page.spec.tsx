@@ -353,7 +353,9 @@ describe('its pages (T-2465)', () => {
       'ربات‌ها فقط با هم حرف می‌زنند',
     );
     expect(
-      buttons(draw(<CrewContacts data={crewContactsAnswer({ acting: 'not_linked', choices: null })} />)),
+      buttons(
+        draw(<CrewContacts data={crewContactsAnswer({ acting: 'not_linked', choices: null })} />),
+      ),
     ).toEqual([]);
   });
 
@@ -452,16 +454,20 @@ describe('a change of the crew (T-2465)', () => {
 
   it('adds each of the chosen, and says what was done beside what was refused', async () => {
     const path = (name: string) => `crew/contacts/${name}/add`;
+    // Without the marks that keep each name's sign in front of it.
+    const plain = (words: string | null) => words?.replace(/[\u2066-\u2069]/g, '');
     for (const name of ['one', 'two', 'three'])
       world.answers[path(name)] = ok({ username: name, listed: true });
     const both = await send({ do: 'crew-contact-add' }, ['one', 'two']);
-    expect(both).toMatchObject({ error: null, done: '@one، @two به فهرست افزوده شدند.' });
+    expect(both.error).toBeNull();
+    expect(both.done).toContain('\u2068@one\u2069');
+    expect(plain(both.done)).toBe('@one، @two به فهرست افزوده شدند.');
     expect(world.asked.map((one) => one.path)).toEqual([path('one'), path('two')]);
     expect(world.read).toBe(1);
     world.answers[path('two')] = { ok: false, status: 409, error: null };
     const some = await send({ do: 'crew-contact-add' }, ['one', 'two', 'three']);
     expect(some.done).toBeNull();
-    expect(some.error).toBe('@one، @three به فهرست افزوده شدند. @two از پیش در فهرست است.');
+    expect(plain(some.error)).toBe('@one، @three به فهرست افزوده شدند. @two از پیش در فهرست است.');
     // Past the hour's ceiling the next would be told the same.
     world.answers[path('two')] = { ok: false, status: 429, error: null };
     world.asked = [];
@@ -476,11 +482,11 @@ describe('a change of the crew (T-2465)', () => {
     const path = 'crew/contacts/sample_member/add';
     const add = (target: string) => send({ do: 'crew-contact-add', target });
     world.answers[path] = ok({ username: 'sample_member', listed: true });
-    expect((await add(' @sample_member ')).done).toContain('@sample_member به فهرست افزوده شد.');
+    expect((await add(' @sample_member ')).done).toMatch(/@sample_member\S* به فهرست افزوده شد\./);
     world.answers[path] = { ok: false, status: 409, error: null };
     expect(await add('sample_member')).toMatchObject({ conflict: false, done: null });
     world.answers[path] = { ok: false, status: 404, error: null };
-    expect((await add('sample_member')).error).toContain('عضو فعالی با نام کاربری @sample_member نیست');
+    expect((await add('sample_member')).error).toMatch(/با نام کاربری \S*@sample_member\S* نیست/);
     world.asked = [];
     expect((await add('someone@example.test')).error).toContain('نه ایمیل');
     expect((await send({ do: 'crew-remove-all', target: 'all' })).error).not.toBeNull();
