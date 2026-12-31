@@ -40,8 +40,7 @@ export async function changeCrew(_: SiteChangeState, form: FormData): Promise<Si
   const t = await consoleT();
   const act = field(form, 'do') as CrewAct;
   const section = field(form, 'section');
-  // A username is typed as it is read, with its sign; the site keeps them all in small letters.
-  const target = field(form, 'target').trim().replace(/^@/, '').toLowerCase();
+  const target = field(form, 'target');
   const refused = (error: string, conflict = false): SiteChangeState => ({
     error,
     done: null,
@@ -51,14 +50,7 @@ export async function changeCrew(_: SiteChangeState, form: FormData): Promise<Si
   const path = Object.hasOwn(PATHS, act) ? PATHS[act] : undefined;
   if (path === undefined)
     return refused(t('کنسول این کار را نمی‌شناسد.', 'The console does not know this action.'));
-  const adding = act === 'crew-contact-add';
-  if (adding && !/^[A-Za-z0-9_-]{1,64}$/.test(target))
-    return refused(
-      t(
-        'نام کاربری عضو را همان‌طور که در سایت است بنویسید، نه ایمیل یا نام نمایشی‌اش را.',
-        'Write the member’s username as it is on the site, not their e-mail address or display name.',
-      ),
-    );
+  if (act === 'crew-contact-add') return addContacts(form, section, t);
   const result = await consoleCall<ConsoleCrewChangedResponse | ConsoleCrewContactChangedResponse>(
     `crew/${path(encodeURIComponent(target))}`,
     {
@@ -70,15 +62,6 @@ export async function changeCrew(_: SiteChangeState, form: FormData): Promise<Si
     },
   );
   if (result.status === 401) redirect(await consoleUrl('/login'));
-  if (adding && result.status === 404)
-    return refused(
-      t(
-        'عضو فعالی با این نام کاربری نیست. ربات‌ها فقط با عضوهای فعال حرف می‌زنند.',
-        'There is no active member of that username. The robots speak with active members alone.',
-      ),
-    );
-  if (adding && result.status === 409)
-    return refused(t('این عضو از پیش در فهرست است.', 'That member is on the list already.'));
   if (!result.ok && result.error?.message === CONSOLE_CREW_REMOVING)
     return refused(
       t(
@@ -92,6 +75,72 @@ export async function changeCrew(_: SiteChangeState, form: FormData): Promise<Si
   return { error: null, done: doneWords(act, target, result.data, t), section, conflict: false };
 }
 
+/**
+ * Each of the chosen members is one change with an audit of its own, one after
+ * the other: what was done before a refusal stays done, and is said with it.
+ */
+async function addContacts(form: FormData, section: string, t: ConsoleT): Promise<SiteChangeState> {
+  // A username is typed as it is read, with its sign; the site keeps them all in small letters.
+  const chosen = new Set(
+    form
+      .getAll('target')
+      .map((one) => (typeof one === 'string' ? one.trim().replace(/^@/, '').toLowerCase() : ''))
+      .filter((one) => one !== ''),
+  );
+  const said = (error: string | null, done: string | null): SiteChangeState => ({
+    error,
+    done,
+    section,
+    conflict: false,
+  });
+  if (chosen.size === 0)
+    return said(t('دست‌کم یک عضو را انتخاب کنید.', 'Choose at least one member.'), null);
+  if ([...chosen].some((one) => !/^[a-z0-9_-]{1,64}$/.test(one)))
+    return said(
+      t(
+        'نام کاربری عضو را همان‌طور که در سایت است بنویسید، نه ایمیل یا نام نمایشی‌اش را.',
+        'Write the member’s username as it is on the site, not their e-mail address or display name.',
+      ),
+      null,
+    );
+  const reason = storedReason(field(form, 'reason'));
+  const added: string[] = [];
+  const troubles: string[] = [];
+  for (const username of chosen) {
+    const result = await consoleCall<ConsoleCrewContactChangedResponse>(
+      `crew/${PATHS['crew-contact-add'](encodeURIComponent(username))}`,
+      { method: 'POST', body: { reason } },
+    );
+    if (result.status === 401) redirect(await consoleUrl('/login'));
+    if (result.ok) added.push(`@${result.data.username}`);
+    else if (result.status === 404)
+      troubles.push(
+        t(
+          `عضو فعالی با نام کاربری @${username} نیست. ربات‌ها فقط با عضوهای فعال حرف می‌زنند.`,
+          `There is no active member called @${username}. The robots speak with active members alone.`,
+        ),
+      );
+    else if (result.status === 409)
+      troubles.push(
+        t(`@${username} از پیش در فهرست است.`, `@${username} is on the list already.`),
+      );
+    else {
+      // The ceiling, the right or the reason: the next would be told the same.
+      troubles.push(refusal(result.status, result.error, t));
+      break;
+    }
+  }
+  const words =
+    added.length === 0
+      ? null
+      : added.length === 1
+        ? t(`${added[0]} به فهرست افزوده شد.`, `${added[0]} is on the list now.`)
+        : t(`${added.join('، ')} به فهرست افزوده شدند.`, `${added.join(', ')} are on the list now.`);
+  if (words !== null) revalidatePath('/console', 'layout');
+  if (troubles.length === 0) return said(null, words);
+  return said([words, ...troubles].filter((one) => one !== null).join(' '), null);
+}
+
 function doneWords(
   act: CrewAct,
   target: string,
@@ -99,9 +148,10 @@ function doneWords(
   t: ConsoleT,
 ): string {
   if ('username' in made)
-    return made.listed
-      ? t(`@${made.username} به فهرست افزوده شد.`, `@${made.username} is on the list now.`)
-      : t(`@${made.username} از فهرست برداشته شد.`, `@${made.username} is off the list now.`);
+    return t(
+      `@${made.username} از فهرست برداشته شد.`,
+      `@${made.username} is off the list now.`,
+    );
   return crewDone(
     act === 'crew-start' ? 'crew-start' : 'crew-stop',
     {

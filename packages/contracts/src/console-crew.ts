@@ -207,10 +207,21 @@ export interface ConsoleCrewContact {
   active: boolean;
   added: ConsoleSiteMark;
 }
+/** An active member who is not on the list yet. */
+export interface ConsoleCrewChoice {
+  username: string;
+  display_name: string;
+}
 export interface ConsoleCrewContactsResponse {
   generated_at: string;
   acting: ConsoleSiteActing;
   contacts: ConsoleCrewContact[];
+  /** Whom one may choose from, for whoever may change the list; null for anybody else. */
+  choices: {
+    /** By username, the first of them where the site has more. */
+    members: ConsoleCrewChoice[];
+    total: number;
+  } | null;
 }
 
 /** Stopping, a change of the list, and giving a removal up: why. */

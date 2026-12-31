@@ -86,7 +86,9 @@ export class ConsoleCrewService {
 
   async contacts(by: ConsoleMe): Promise<ConsoleCrewContactsResponse> {
     const [read, contacts] = await Promise.all([this.read(by), this.crew.contacts()]);
-    return { ...read, contacts };
+    // Who is on the site is asked for by whoever may choose among them alone.
+    const choices = read.acting === 'ready' ? await this.crew.contactChoices() : null;
+    return { ...read, contacts, choices };
   }
 
   async stop(

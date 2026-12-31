@@ -250,6 +250,13 @@ export const crewContactsAnswer = (
       added: { at: before(60 * 48), by: 'sample_admin', reason: 'روز اول' },
     },
   ],
+  choices: {
+    members: [
+      { username: 'another_member', display_name: 'عضو دیگر' },
+      { username: 'third_member', display_name: 'عضو سوم' },
+    ],
+    total: 2,
+  },
   ...over,
 });
 

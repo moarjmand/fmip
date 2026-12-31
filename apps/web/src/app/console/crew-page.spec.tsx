@@ -33,13 +33,24 @@ const world = vi.hoisted(() => ({
   answers: {} as Record<string, unknown>,
   asked: [] as { path: string; body: unknown }[],
   read: 0,
+  open: null as string | null,
 }));
 
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
-vi.mock('react', async (original) => ({
-  ...(await original<typeof ReactModule>()),
-  useActionState: () => [world.state, () => undefined, false],
-}));
+vi.mock('react', async (original) => {
+  const react = await original<typeof ReactModule>();
+  return {
+    ...react,
+    useActionState: () => [world.state, () => undefined, false],
+    // Which form is open is pressed in a browser, and is given here.
+    useState: (first: unknown) =>
+      react.useState(
+        first !== null && typeof first === 'object' && 'under' in first
+          ? { ...first, open: world.open }
+          : first,
+      ),
+  };
+});
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: () => undefined }),
   notFound: () => {
@@ -106,6 +117,7 @@ const journal = (over: Parameters<typeof crewActsAnswer>[0] = {}, lang: ConsoleL
   draw(<CrewJournal data={crewActsAnswer(over)} view={WHOLE} path="/x" />, lang);
 
 beforeEach(() => {
+  world.open = null;
   world.state = NOTHING;
   world.answers = {};
   world.asked = [];
@@ -341,7 +353,7 @@ describe('its pages (T-2465)', () => {
       'ربات‌ها فقط با هم حرف می‌زنند',
     );
     expect(
-      buttons(draw(<CrewContacts data={crewContactsAnswer({ acting: 'not_linked' })} />)),
+      buttons(draw(<CrewContacts data={crewContactsAnswer({ acting: 'not_linked', choices: null })} />)),
     ).toEqual([]);
   });
 
@@ -364,8 +376,9 @@ describe('its pages (T-2465)', () => {
 });
 
 describe('a change of the crew (T-2465)', () => {
-  const send = (fields: Record<string, string>) => {
+  const send = (fields: Record<string, string>, more: string[] = []) => {
     const form = new FormData();
+    for (const one of more) form.append('target', one);
     for (const [name, value] of Object.entries({
       reason: 'روز اول',
       section: 'crew-all',
@@ -414,6 +427,51 @@ describe('a change of the crew (T-2465)', () => {
     expect(said.conflict).toBe(false);
   });
 
+  it('offers the members by username, and nobody to whoever may not add one', () => {
+    const { choices } = crewContactsAnswer();
+    world.open = 'crew-contact-add';
+    const html = draw(<CrewContacts data={crewContactsAnswer()} />);
+    expect(html.match(/type="checkbox"/g)).toHaveLength(2);
+    expect(text(html)).toContain('@another_member عضو دیگر');
+    expect(text(html)).toContain('هنوز کسی انتخاب نشده است.');
+    // A handful is read at a glance; more get a field to find one by.
+    expect(html).not.toContain('type="search"');
+    const many = Array.from({ length: 9 }, (_, i) => ({ username: `m${i}`, display_name: 'ع' }));
+    const longer = draw(
+      <CrewContacts data={crewContactsAnswer({ choices: { members: many, total: 300 } })} />,
+    );
+    expect(longer).toContain('type="search"');
+    expect(text(longer)).toContain('۹ نفر از ۳۰۰ نفر آمده‌اند.');
+    expect(choices!.members).toHaveLength(2);
+    const none = draw(
+      <CrewContacts data={crewContactsAnswer({ choices: { members: [], total: 0 } })} />,
+    );
+    expect(text(none)).toContain('همه‌ی عضوهای فعال سایت در فهرست‌اند.');
+    expect(buttons(none)).not.toContain('افزودن عضو…');
+  });
+
+  it('adds each of the chosen, and says what was done beside what was refused', async () => {
+    const path = (name: string) => `crew/contacts/${name}/add`;
+    for (const name of ['one', 'two', 'three'])
+      world.answers[path(name)] = ok({ username: name, listed: true });
+    const both = await send({ do: 'crew-contact-add' }, ['one', 'two']);
+    expect(both).toMatchObject({ error: null, done: '@one، @two به فهرست افزوده شدند.' });
+    expect(world.asked.map((one) => one.path)).toEqual([path('one'), path('two')]);
+    expect(world.read).toBe(1);
+    world.answers[path('two')] = { ok: false, status: 409, error: null };
+    const some = await send({ do: 'crew-contact-add' }, ['one', 'two', 'three']);
+    expect(some.done).toBeNull();
+    expect(some.error).toBe('@one، @three به فهرست افزوده شدند. @two از پیش در فهرست است.');
+    // Past the hour's ceiling the next would be told the same.
+    world.answers[path('two')] = { ok: false, status: 429, error: null };
+    world.asked = [];
+    await send({ do: 'crew-contact-add' }, ['two', 'three']);
+    expect(world.asked).toHaveLength(1);
+    world.asked = [];
+    expect((await send({ do: 'crew-contact-add' })).error).toContain('دست‌کم یک عضو');
+    expect(world.asked).toEqual([]);
+  });
+
   it('takes a username as it is read, and says why one is not put on the list', async () => {
     const path = 'crew/contacts/sample_member/add';
     const add = (target: string) => send({ do: 'crew-contact-add', target });
@@ -422,7 +480,7 @@ describe('a change of the crew (T-2465)', () => {
     world.answers[path] = { ok: false, status: 409, error: null };
     expect(await add('sample_member')).toMatchObject({ conflict: false, done: null });
     world.answers[path] = { ok: false, status: 404, error: null };
-    expect((await add('sample_member')).error).toContain('عضو فعالی با این نام کاربری نیست');
+    expect((await add('sample_member')).error).toContain('عضو فعالی با نام کاربری @sample_member نیست');
     world.asked = [];
     expect((await add('someone@example.test')).error).toContain('نه ایمیل');
     expect((await send({ do: 'crew-remove-all', target: 'all' })).error).not.toBeNull();

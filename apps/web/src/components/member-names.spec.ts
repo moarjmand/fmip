@@ -73,6 +73,7 @@ const FIELDS: Record<string, Rule> = {
   // list of those it may speak with, whom an administrator looks up there.
   'console-crew.ts:ConsoleCrewMember.display_name': { exempt: ROBOTS },
   'console-crew.ts:ConsoleCrewContact.display_name': { exempt: CONSOLE_MEMBERS },
+  'console-crew.ts:ConsoleCrewChoice.display_name': { exempt: CONSOLE_MEMBERS },
   'console-site.ts:ConsoleSiteStory.source': { exempt: 'a news publisher, not a member' },
   // The business model canvas (T-1856): the console accounts that change it, shown
   // only in the agents console; a card's source is a document or a decision, never a person.
