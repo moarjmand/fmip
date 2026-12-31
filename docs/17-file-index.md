@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3620), grouped by folder, with one line on
+Every file in the repository (3622), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -378,11 +378,11 @@ machine, `docs/18-handover.md`.
 - [`packages/contracts/src`](#packagescontractssrc) — 100
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 271
+- [`packages/db/migrations`](#packagesdbmigrations) — 272
 - [`packages/db/scripts`](#packagesdbscripts) — 16
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 4
 - [`packages/db/seed`](#packagesdbseed) — 7
-- [`packages/db/src`](#packagesdbsrc) — 36
+- [`packages/db/src`](#packagesdbsrc) — 37
 - [`packages/ingestion`](#packagesingestion) — 5
 - [`packages/ingestion/bakeoff`](#packagesingestionbakeoff) — 3
 - [`packages/ingestion/scripts`](#packagesingestionscripts) — 2
@@ -5608,6 +5608,7 @@ machine, `docs/18-handover.md`.
 | `1765906200000_crew-removal.sql` | The door by which the crew's own rows can go (T-2462, D-658 point 9). |
 | `1765906300000_social-clean-run-recount.sql` | The clean runs of the social posts, counted again (T-2495, D-660). |
 | `1765906400000_competitor-link-only.sql` | The competitors' pages whose terms forbid a person's copy too become `link_only` (T-2496, D-661), as D-620 point 2 has it: the live link stays, and no picture is added. |
+| `1765907000000_practice.sql` | The practice page of the forecast model (T-2499, D-662): a person sets how much of each kind of data's learned effect is used, tries it on past matches, and may freeze a setting that coming matches then judge. |
 
 ## packages/db/scripts
 
@@ -5682,6 +5683,7 @@ machine, `docs/18-handover.md`.
 | `person-candidates.spec.ts` | T-1864 (D-446 points 2 and 4): `person_duplicate_candidates()`, the function the data-quality check and `catalog.mjs --person-candidates` both read, and the operator's commands `--merge-people` (one pair, a batch file,… |
 | `person-merge.spec.ts` | `merge_person` and `merge_person_undo` (T-1863, D-446), against the real schema. |
 | `person-rename.spec.ts` | `catalog.mjs --rename-person` / `--rename-persons` (T-2020, D-487): a person's name put right by an administrator, audited with the previous value, all or nothing, never a mapping or a merge; and `--adopt-people` holds… |
+| `practice.spec.ts` | The tables of the practice page (T-2499, D-662): a run cannot leave the count, an edition is whole and closed, a frozen setting ends once, and nothing about a match is written once it has begun, whoever writes it. |
 | `robot-guards.spec.ts` | A robot has a place in few tables, and somebody decided which (T-2351, D-610). |
 | `robot.spec.ts` | The robots' tables and the command that makes them (T-2358, D-610): only from the list, only by an administrator with a reason, born stopped and hidden, and what they did never rewritten. |
 | `round-stage-twins.spec.ts` | The round rule -- the season's stage named as a match's round or as its first words, the longest name first -- is written three times (T-2010, rev-2026-12-02-02): `IngestStore.stageId` (what every poll derives), `catalo… |

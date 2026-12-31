@@ -1,0 +1,431 @@
+-- Up Migration
+-- The practice page of the forecast model (T-2499, D-662): a person sets how
+-- much of each kind of data's learned effect is used, tries it on past
+-- matches, and may freeze a setting that coming matches then judge.
+--
+-- Everything here is apart from the site's own forecasts. Nothing outside the
+-- module `practice` reads these tables, and nothing in them is served without
+-- a console session. No row is a member's.
+--
+--   * `practice_edition` and `practice_column`: one fixed version of the
+--     table of past matches, and the fit for the coming ones;
+--   * `practice_run`: one press of the button, numbered without a gap, since
+--     the bar a gain must clear rises with the count;
+--   * `practice_setting`: a run somebody froze, in one of five places;
+--   * `practice_coming`: each kind of data's effect on a match to come;
+--   * `practice_forecast`: what a frozen setting said of it, before kick-off;
+--   * `practice_verdict`: the one judgement of a frozen setting.
+--
+-- All are append-only but for the one end of a setting. Every time is the
+-- database's own clock, whatever the writer sends.
+
+-- New tables; the keys to `fixture` and `console_user` take a short lock there.
+SET LOCAL lock_timeout = '5s';
+
+CREATE TABLE practice_edition (
+  id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  number          integer NOT NULL UNIQUE CHECK (number > 0),
+  -- The version of the code that made it.
+  recipe          text NOT NULL CHECK (recipe ~ '^practice-table@[0-9]+\.[0-9]+\.[0-9]+$'),
+  -- What a match may know: results of the UTC days before its own. "After the
+  -- line-ups are announced" would be a second value.
+  cutoff          text NOT NULL DEFAULT 'day_before' CHECK (cutoff IN ('day_before')),
+  -- [{key, version, covered}]: the kinds of data, and the share of matches with a value.
+  families        jsonb NOT NULL CHECK (jsonb_typeof(families) = 'array' AND jsonb_array_length(families) > 0),
+  -- What the numbers in the columns `competition` and `period` stand for.
+  competitions    uuid[] NOT NULL CHECK (cardinality(competitions) > 0),
+  periods         text[] NOT NULL CHECK (cardinality(periods) > 0),
+  -- Each half-year's means, spreads and weights, and the fit for coming matches.
+  fit             jsonb NOT NULL CHECK (jsonb_typeof(fit) = 'object'),
+  first_day       date NOT NULL,
+  last_day        date NOT NULL,
+  -- The last day the fit for coming matches learned from.
+  learned_to      date NOT NULL,
+  matches         integer NOT NULL CHECK (matches > 0),
+  records_sha256  text NOT NULL CHECK (records_sha256 ~ '^[0-9a-f]{64}$'),
+  content_sha256  text NOT NULL CHECK (content_sha256 ~ '^[0-9a-f]{64}$'),
+  built_at        timestamptz NOT NULL DEFAULT now(),
+  built_by        text NOT NULL CHECK (btrim(built_by) <> ''),
+  reason          text NOT NULL CHECK (char_length(btrim(reason)) BETWEEN 1 AND 300),
+  CONSTRAINT practice_edition_days CHECK (first_day <= last_day AND last_day <= learned_to)
+);
+
+-- One column of an edition: a value a match, in the edition's order.
+CREATE TABLE practice_column (
+  edition_id  uuid NOT NULL REFERENCES practice_edition (id) ON DELETE RESTRICT,
+  name        text NOT NULL CHECK (name ~ '^[a-z][a-z_]*$' OR name ~ '^family:[a-z][a-z_]*:(home|away)$'),
+  -- Bytes a value: 1 a small number, 4 a 32-bit one, 16 a match's id.
+  width       smallint NOT NULL CHECK (width IN (1, 4, 16)),
+  bytes       bytea NOT NULL,
+  PRIMARY KEY (edition_id, name)
+);
+-- Packing saves about 8% and is paid at every reading.
+ALTER TABLE practice_column ALTER COLUMN bytes SET STORAGE EXTERNAL;
+
+CREATE TABLE practice_run (
+  id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  -- One count, for both people and every edition, league and period.
+  number           integer NOT NULL UNIQUE CHECK (number > 0),
+  edition_id       uuid NOT NULL REFERENCES practice_edition (id) ON DELETE RESTRICT,
+  -- {dials: {kind: 0..150}, competitions: [uuid] or null, periods: [text] or null}
+  question         jsonb NOT NULL CHECK (jsonb_typeof(question -> 'dials') = 'object'),
+  question_sha256  text NOT NULL CHECK (question_sha256 ~ '^[0-9a-f]{64}$'),
+  -- The version of the arithmetic and of the interval.
+  method           text NOT NULL CHECK (method ~ '^practice-run@[0-9]+$'),
+  matches          integer NOT NULL CHECK (matches > 0),
+  -- Points (0.001 of log loss) better than strength alone, and their standard error.
+  gain             double precision NOT NULL,
+  spread           double precision NOT NULL,
+  -- What a gain had to clear at this number.
+  bar              double precision NOT NULL,
+  -- `too_few`: under the number of matches that gets an answer.
+  answer           text NOT NULL CHECK (answer IN ('better', 'worse', 'no_difference', 'too_few')),
+  result           jsonb NOT NULL CHECK (jsonb_typeof(result) = 'object'),
+  note             text CHECK (note IS NULL OR char_length(btrim(note)) BETWEEN 1 AND 200),
+  run_by           uuid NOT NULL REFERENCES console_user (id) ON DELETE RESTRICT,
+  run_at           timestamptz NOT NULL DEFAULT now(),
+  -- The same question asked again is the same run.
+  CONSTRAINT practice_run_question_once UNIQUE (edition_id, method, question_sha256),
+  CONSTRAINT practice_run_numbers CHECK (
+    gain NOT IN ('NaN', 'Infinity', '-Infinity')
+    AND spread >= 0 AND spread < 'Infinity' AND bar >= 0 AND bar < 'Infinity')
+);
+
+-- A frozen run. Its dials and its edition are the run's, and are not copied.
+CREATE TABLE practice_setting (
+  id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  run_id          uuid NOT NULL REFERENCES practice_run (id) ON DELETE RESTRICT,
+  place           smallint NOT NULL CHECK (place BETWEEN 1 AND 5),
+  name            text NOT NULL CHECK (char_length(btrim(name)) BETWEEN 1 AND 60),
+  reason          text NOT NULL CHECK (char_length(btrim(reason)) BETWEEN 1 AND 300),
+  -- Both are fixed here: a test is never made longer, nor its verdict easier.
+  matches_needed  integer NOT NULL CHECK (matches_needed BETWEEN 1000 AND 10000),
+  level           double precision NOT NULL CHECK (level > 0 AND level <= 0.05),
+  frozen_by       uuid NOT NULL REFERENCES console_user (id) ON DELETE RESTRICT,
+  frozen_at       timestamptz NOT NULL DEFAULT now(),
+  -- By its verdict (nobody's name) or by a person who stopped it.
+  ended_at        timestamptz,
+  ended_by        uuid REFERENCES console_user (id) ON DELETE RESTRICT,
+  ended_why       text CHECK (ended_why IS NULL OR char_length(btrim(ended_why)) BETWEEN 1 AND 300),
+  CONSTRAINT practice_setting_end CHECK (
+    (ended_at IS NULL) = (ended_why IS NULL) AND (ended_at IS NOT NULL OR ended_by IS NULL))
+);
+CREATE UNIQUE INDEX practice_setting_place_idx ON practice_setting (place) WHERE ended_at IS NULL;
+CREATE UNIQUE INDEX practice_setting_run_idx ON practice_setting (run_id) WHERE ended_at IS NULL;
+
+-- Each kind of data's effect on a match to come, by an edition's last fit.
+CREATE TABLE practice_coming (
+  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  edition_id   uuid NOT NULL REFERENCES practice_edition (id) ON DELETE RESTRICT,
+  fixture_id   uuid NOT NULL REFERENCES fixture (id) ON DELETE RESTRICT,
+  -- The last UTC day whose results it read.
+  through_day  date NOT NULL,
+  -- The kick-off as it stood when the match was read.
+  kickoff_at   timestamptz NOT NULL,
+  base_home    double precision NOT NULL,
+  base_away    double precision NOT NULL,
+  start_home   double precision NOT NULL,
+  start_away   double precision NOT NULL,
+  alone_home   double precision NOT NULL,
+  alone_away   double precision NOT NULL,
+  -- {kind: [home, away]}, or null where the match has no value.
+  effects      jsonb NOT NULL CHECK (jsonb_typeof(effects) = 'object'),
+  made_at      timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT practice_coming_once UNIQUE (edition_id, fixture_id, through_day),
+  CONSTRAINT practice_coming_earlier_days CHECK (through_day < (kickoff_at AT TIME ZONE 'UTC')::date),
+  CONSTRAINT practice_coming_numbers CHECK (
+    abs(base_home) < 100 AND abs(base_away) < 100 AND abs(start_home) < 100
+    AND abs(start_away) < 100 AND abs(alone_home) < 100 AND abs(alone_away) < 100)
+);
+CREATE INDEX practice_coming_fixture_idx ON practice_coming (fixture_id);
+
+-- What a frozen setting said of a match, written before it began.
+CREATE TABLE practice_forecast (
+  setting_id  uuid NOT NULL REFERENCES practice_setting (id) ON DELETE RESTRICT,
+  coming_id   uuid NOT NULL REFERENCES practice_coming (id) ON DELETE RESTRICT,
+  p_home      double precision NOT NULL CHECK (p_home > 0 AND p_home < 1),
+  p_draw      double precision NOT NULL CHECK (p_draw > 0 AND p_draw < 1),
+  p_away      double precision NOT NULL CHECK (p_away > 0 AND p_away < 1),
+  made_at     timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (setting_id, coming_id),
+  CONSTRAINT practice_forecast_whole CHECK (abs(p_home + p_draw + p_away - 1) < 0.000001)
+);
+CREATE INDEX practice_forecast_coming_idx ON practice_forecast (coming_id);
+
+-- The one judgement of a frozen setting.
+CREATE TABLE practice_verdict (
+  setting_id   uuid PRIMARY KEY REFERENCES practice_setting (id) ON DELETE RESTRICT,
+  -- The first whole UTC day by which enough matches had a result.
+  through_day  date NOT NULL,
+  matches      integer NOT NULL CHECK (matches > 0),
+  gain         double precision NOT NULL,
+  low          double precision NOT NULL,
+  high         double precision NOT NULL,
+  answer       text NOT NULL CHECK (answer IN ('better', 'worse', 'no_difference')),
+  method       text NOT NULL CHECK (method ~ '^practice-verdict@[0-9]+$'),
+  result       jsonb NOT NULL CHECK (jsonb_typeof(result) = 'object'),
+  -- [[coming_id, outcome]]: what it counted, so that it can be worked out
+  -- again after a result is corrected.
+  evidence     jsonb NOT NULL,
+  made_at      timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT practice_verdict_range CHECK (
+    low > '-Infinity' AND low <= gain AND gain <= high AND high < 'Infinity'),
+  CONSTRAINT practice_verdict_evidence CHECK (
+    jsonb_typeof(evidence) = 'array' AND jsonb_array_length(evidence) = matches)
+);
+
+-- ---------------------------------------------------------------------------
+-- An edition is whole when it is committed, and closed after that.
+-- ---------------------------------------------------------------------------
+CREATE FUNCTION practice_edition_stamp() RETURNS trigger
+  LANGUAGE plpgsql AS $$
+BEGIN
+  NEW.built_at := clock_timestamp();
+  RETURN NEW;
+END;
+$$;
+CREATE TRIGGER practice_edition_stamp
+  BEFORE INSERT ON practice_edition FOR EACH ROW EXECUTE FUNCTION practice_edition_stamp();
+
+CREATE FUNCTION practice_column_fits() RETURNS trigger
+  LANGUAGE plpgsql AS $$
+DECLARE
+  rows_of integer;
+  built   timestamptz;
+BEGIN
+  SELECT e.matches, e.built_at INTO rows_of, built FROM practice_edition e WHERE e.id = NEW.edition_id;
+  IF built < now() THEN
+    RAISE EXCEPTION 'edition % is closed: a column of it is written with it, or in a new edition', NEW.edition_id
+      USING ERRCODE = 'restrict_violation';
+  END IF;
+  IF octet_length(NEW.bytes) <> rows_of * NEW.width THEN
+    RAISE EXCEPTION 'column % has % bytes, not % of % each', NEW.name, octet_length(NEW.bytes), rows_of, NEW.width
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'practice_column_length';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+CREATE TRIGGER practice_column_fits
+  BEFORE INSERT ON practice_column FOR EACH ROW EXECUTE FUNCTION practice_column_fits();
+
+CREATE FUNCTION practice_edition_whole() RETURNS trigger
+  LANGUAGE plpgsql AS $$
+DECLARE
+  missing text;
+BEGIN
+  SELECT string_agg(wanted.name, ', ' ORDER BY wanted.name) INTO missing
+    FROM (
+      SELECT unnest(ARRAY['fixture', 'day', 'competition', 'period', 'outcome', 'base_home', 'base_away',
+                          'start_home', 'start_away', 'alone_home', 'alone_away']) AS name
+      UNION ALL
+      SELECT 'family:' || (f ->> 'key') || ':' || side
+        FROM jsonb_array_elements(NEW.families) f, unnest(ARRAY['home', 'away']) side
+    ) wanted
+   WHERE NOT EXISTS (SELECT 1 FROM practice_column c WHERE c.edition_id = NEW.id AND c.name = wanted.name);
+  IF missing IS NOT NULL THEN
+    RAISE EXCEPTION 'edition % is not whole, it lacks: %', NEW.number, missing
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'practice_edition_whole';
+  END IF;
+  RETURN NULL;
+END;
+$$;
+CREATE CONSTRAINT TRIGGER practice_edition_whole
+  AFTER INSERT ON practice_edition DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW EXECUTE FUNCTION practice_edition_whole();
+
+-- ---------------------------------------------------------------------------
+-- A run takes the next number, so none can be left out of the count.
+-- ---------------------------------------------------------------------------
+CREATE FUNCTION practice_run_next() RETURNS trigger
+  LANGUAGE plpgsql AS $$
+DECLARE
+  next_number integer;
+BEGIN
+  SELECT coalesce(max(r.number), 0) + 1 INTO next_number FROM practice_run r;
+  IF NEW.number <> next_number THEN
+    RAISE EXCEPTION 'run % is not the next one, which is %', NEW.number, next_number
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'practice_run_next';
+  END IF;
+  NEW.run_at := clock_timestamp();
+  RETURN NEW;
+END;
+$$;
+CREATE TRIGGER practice_run_next
+  BEFORE INSERT ON practice_run FOR EACH ROW EXECUTE FUNCTION practice_run_next();
+
+-- ---------------------------------------------------------------------------
+-- A setting starts running, ends once, and never changes otherwise.
+-- ---------------------------------------------------------------------------
+CREATE FUNCTION practice_setting_starts() RETURNS trigger
+  LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.ended_at IS NOT NULL THEN
+    RAISE EXCEPTION 'a setting is frozen before it ends'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'practice_setting_starts';
+  END IF;
+  NEW.frozen_at := clock_timestamp();
+  RETURN NEW;
+END;
+$$;
+CREATE TRIGGER practice_setting_starts
+  BEFORE INSERT ON practice_setting FOR EACH ROW EXECUTE FUNCTION practice_setting_starts();
+
+CREATE FUNCTION practice_setting_ends_once() RETURNS trigger
+  LANGUAGE plpgsql AS $$
+BEGIN
+  IF OLD.ended_at IS NOT NULL OR NEW.ended_at IS NULL
+     OR to_jsonb(NEW) - 'ended_at' - 'ended_by' - 'ended_why'
+        <> to_jsonb(OLD) - 'ended_at' - 'ended_by' - 'ended_why' THEN
+    RAISE EXCEPTION 'a frozen setting changes only by its one end'
+      USING ERRCODE = 'restrict_violation';
+  END IF;
+  IF NEW.ended_by IS NULL
+     AND NOT EXISTS (SELECT 1 FROM practice_verdict v WHERE v.setting_id = NEW.id) THEN
+    RAISE EXCEPTION 'a setting without a verdict is stopped by a person'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'practice_setting_ended_by';
+  END IF;
+  NEW.ended_at := clock_timestamp();
+  RETURN NEW;
+END;
+$$;
+CREATE TRIGGER practice_setting_ends_once
+  BEFORE UPDATE ON practice_setting FOR EACH ROW EXECUTE FUNCTION practice_setting_ends_once();
+
+-- ---------------------------------------------------------------------------
+-- Nothing about a match is written once it has begun. The clock is read at the
+-- row, not at the start of the transaction, so a long one cannot slip through.
+-- ---------------------------------------------------------------------------
+CREATE FUNCTION refuse_practice_after_kickoff(match uuid) RETURNS void
+  LANGUAGE plpgsql AS $$
+DECLARE
+  f_kickoff    timestamptz;
+  f_first_live timestamptz;
+  f_status     text;
+BEGIN
+  SELECT f.kickoff_at, f.first_live_at, f.status INTO f_kickoff, f_first_live, f_status
+    FROM fixture f WHERE f.id = match;
+  IF f_kickoff IS NULL OR clock_timestamp() >= f_kickoff
+     OR prediction_lock_reached(f_kickoff, f_first_live, f_status) THEN
+    RAISE EXCEPTION 'the match has begun (kick-off %, status %)', f_kickoff, f_status
+      USING ERRCODE = 'PL001', HINT = 'kick-off has passed by the database clock, or the match has been in play';
+  END IF;
+END;
+$$;
+
+CREATE FUNCTION practice_coming_before_kickoff() RETURNS trigger
+  LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM refuse_practice_after_kickoff(NEW.fixture_id);
+  NEW.made_at := clock_timestamp();
+  RETURN NEW;
+END;
+$$;
+CREATE TRIGGER practice_coming_before_kickoff
+  BEFORE INSERT ON practice_coming FOR EACH ROW EXECUTE FUNCTION practice_coming_before_kickoff();
+
+CREATE FUNCTION practice_forecast_before_kickoff() RETURNS trigger
+  LANGUAGE plpgsql AS $$
+DECLARE
+  match uuid;
+BEGIN
+  SELECT c.fixture_id INTO match
+    FROM practice_coming c
+    JOIN practice_setting s ON s.id = NEW.setting_id AND s.ended_at IS NULL
+    JOIN practice_run r ON r.id = s.run_id AND r.edition_id = c.edition_id
+   WHERE c.id = NEW.coming_id;
+  IF match IS NULL THEN
+    RAISE EXCEPTION 'the setting has ended, or the row is of another edition'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'practice_forecast_own';
+  END IF;
+  PERFORM refuse_practice_after_kickoff(match);
+  NEW.made_at := clock_timestamp();
+  RETURN NEW;
+END;
+$$;
+CREATE TRIGGER practice_forecast_before_kickoff
+  BEFORE INSERT ON practice_forecast FOR EACH ROW EXECUTE FUNCTION practice_forecast_before_kickoff();
+
+CREATE FUNCTION practice_verdict_of_running() RETURNS trigger
+  LANGUAGE plpgsql AS $$
+DECLARE
+  needed integer;
+BEGIN
+  SELECT s.matches_needed INTO needed
+    FROM practice_setting s WHERE s.id = NEW.setting_id AND s.ended_at IS NULL FOR UPDATE;
+  IF needed IS NULL OR NEW.matches < needed THEN
+    RAISE EXCEPTION 'a verdict is on a running setting, after all its % matches', needed
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'practice_verdict_due';
+  END IF;
+  NEW.made_at := clock_timestamp();
+  RETURN NEW;
+END;
+$$;
+CREATE TRIGGER practice_verdict_of_running
+  BEFORE INSERT ON practice_verdict FOR EACH ROW EXECUTE FUNCTION practice_verdict_of_running();
+
+-- ---------------------------------------------------------------------------
+-- Append-only.
+-- ---------------------------------------------------------------------------
+CREATE TRIGGER practice_edition_immutable
+  BEFORE UPDATE OR DELETE ON practice_edition FOR EACH ROW EXECUTE FUNCTION refuse_change();
+CREATE TRIGGER practice_edition_no_truncate
+  BEFORE TRUNCATE ON practice_edition FOR EACH STATEMENT EXECUTE FUNCTION refuse_change();
+CREATE TRIGGER practice_column_immutable
+  BEFORE UPDATE OR DELETE ON practice_column FOR EACH ROW EXECUTE FUNCTION refuse_change();
+CREATE TRIGGER practice_column_no_truncate
+  BEFORE TRUNCATE ON practice_column FOR EACH STATEMENT EXECUTE FUNCTION refuse_change();
+CREATE TRIGGER practice_run_immutable
+  BEFORE UPDATE OR DELETE ON practice_run FOR EACH ROW EXECUTE FUNCTION refuse_change();
+CREATE TRIGGER practice_run_no_truncate
+  BEFORE TRUNCATE ON practice_run FOR EACH STATEMENT EXECUTE FUNCTION refuse_change();
+CREATE TRIGGER practice_setting_kept
+  BEFORE DELETE ON practice_setting FOR EACH ROW EXECUTE FUNCTION refuse_change();
+CREATE TRIGGER practice_setting_no_truncate
+  BEFORE TRUNCATE ON practice_setting FOR EACH STATEMENT EXECUTE FUNCTION refuse_change();
+CREATE TRIGGER practice_coming_immutable
+  BEFORE UPDATE OR DELETE ON practice_coming FOR EACH ROW EXECUTE FUNCTION refuse_change();
+CREATE TRIGGER practice_coming_no_truncate
+  BEFORE TRUNCATE ON practice_coming FOR EACH STATEMENT EXECUTE FUNCTION refuse_change();
+CREATE TRIGGER practice_forecast_immutable
+  BEFORE UPDATE OR DELETE ON practice_forecast FOR EACH ROW EXECUTE FUNCTION refuse_change();
+CREATE TRIGGER practice_forecast_no_truncate
+  BEFORE TRUNCATE ON practice_forecast FOR EACH STATEMENT EXECUTE FUNCTION refuse_change();
+CREATE TRIGGER practice_verdict_immutable
+  BEFORE UPDATE OR DELETE ON practice_verdict FOR EACH ROW EXECUTE FUNCTION refuse_change();
+CREATE TRIGGER practice_verdict_no_truncate
+  BEFORE TRUNCATE ON practice_verdict FOR EACH STATEMENT EXECUTE FUNCTION refuse_change();
+
+COMMENT ON TABLE practice_edition IS
+  'One fixed version of the forecast practice table and its fits (T-2499, D-662). Apart from the site''s model; never changed.';
+COMMENT ON TABLE practice_column IS
+  'A column of a practice edition: one value a match, packed as bytes. A missing value is NaN.';
+COMMENT ON TABLE practice_run IS
+  'One counted try on past matches, numbered without a gap (D-662 point 3).';
+COMMENT ON TABLE practice_setting IS
+  'A frozen run that coming matches judge, in one of five shared places (D-662 point 4).';
+COMMENT ON TABLE practice_coming IS
+  'Each kind of data''s effect on a match to come, from results of earlier UTC days, written before kick-off.';
+COMMENT ON TABLE practice_forecast IS
+  'A frozen setting''s forecast of a match, written before kick-off and never changed. Not the site''s forecast.';
+COMMENT ON TABLE practice_verdict IS
+  'The one judgement of a frozen setting, with the matches it counted.';
+
+-- Down Migration
+
+DROP TABLE practice_verdict;
+DROP TABLE practice_forecast;
+DROP TABLE practice_coming;
+DROP TABLE practice_setting;
+DROP TABLE practice_run;
+DROP TABLE practice_column;
+DROP TABLE practice_edition;
+DROP FUNCTION practice_verdict_of_running();
+DROP FUNCTION practice_forecast_before_kickoff();
+DROP FUNCTION practice_coming_before_kickoff();
+DROP FUNCTION refuse_practice_after_kickoff(uuid);
+DROP FUNCTION practice_setting_ends_once();
+DROP FUNCTION practice_setting_starts();
+DROP FUNCTION practice_run_next();
+DROP FUNCTION practice_edition_whole();
+DROP FUNCTION practice_column_fits();
+DROP FUNCTION practice_edition_stamp();
