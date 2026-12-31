@@ -18,7 +18,7 @@ import {
   type ChatServerFrame,
 } from '@fmip/contracts';
 import { Pool } from 'pg';
-import { WebSocket, WebSocketServer } from 'ws';
+import { WebSocket, WebSocketServer, type ServerOptions } from 'ws';
 import { PG_POOL } from '../../database/database.module';
 import { IdentityService, SESSION_COOKIE, parseCookies } from '../identity/identity.service';
 import { runAsRequest } from '../../database/request-scope';
@@ -60,6 +60,13 @@ export interface ChatGatewayOptions {
   /** How many conversations one socket may hold at once. */
   maxSubscriptions: number;
   /**
+   * How many sockets one member may hold at once on this instance (T-2491): one for each open
+   * conversation page. The next handshake is answered with 429; the page tries again by itself.
+   */
+  maxSocketsPerMember: number;
+  /** How much one socket may leave unread before it is hung up on (T-2493): the page comes back and catches up. */
+  maxUnreadBytes: number;
+  /**
    * How long a burst of writes about one fixture is collapsed before the card
    * goes out. A goal is three writes -- score, incident, minute -- inside a few
    * milliseconds, and a reader wants one updated card, not three.
@@ -70,6 +77,8 @@ export interface ChatGatewayOptions {
 export const DEFAULT_CHAT_GATEWAY_OPTIONS: Omit<ChatGatewayOptions, 'allowedOrigins'> = {
   heartbeatMs: 30_000,
   maxSubscriptions: 100,
+  maxSocketsPerMember: 10,
+  maxUnreadBytes: 1024 * 1024,
   cardDebounceMs: 300,
 };
 
@@ -79,6 +88,23 @@ export const DEFAULT_CHAT_GATEWAY_OPTIONS: Omit<ChatGatewayOptions, 'allowedOrig
  * larger one closes the socket with 1009.
  */
 export const MAX_CLIENT_FRAME_BYTES = 16 * 1024;
+
+/**
+ * In how many pieces one message may come (T-2491). A browser sends its hundred bytes whole; the
+ * library's own limits (16384 fragments, 262144 chunks) let one unfinished message hold megabytes.
+ * More of either closes the socket with 1008. The types of `ws` do not name the two options yet.
+ */
+export const MAX_CLIENT_FRAGMENTS = 16;
+/** How many frames of one client may wait for their answer (T-2493): the page sends one when it opens. */
+export const MAX_WAITING_FRAMES = 20;
+
+/** After how many heartbeats in a row without an answer about its session a socket is let go (T-2493). */
+const MAX_UNKNOWN_CHECKS = 3;
+
+const PIECES: ServerOptions & { maxFragments: number; maxBufferedChunks: number } = {
+  maxFragments: MAX_CLIENT_FRAGMENTS,
+  maxBufferedChunks: 64,
+};
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -106,6 +132,11 @@ interface Connection {
    */
   sessionToken: string;
   subscriptions: Set<string>;
+  /** The frames taken and not yet answered: one is answered at a time, in the order they came. */
+  answering: Promise<void>;
+  waiting: number;
+  /** Heartbeats in a row at which its session could not be looked up. */
+  unknown: number;
   /** Cleared before each ping, set by the pong; a socket that misses one goes. */
   alive: boolean;
 }
@@ -149,8 +180,14 @@ export class ChatGateway implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly server = new WebSocketServer({
     noServer: true,
     maxPayload: MAX_CLIENT_FRAME_BYTES,
+    ...PIECES,
   });
   private readonly connections = new Set<Connection>();
+  /**
+   * Sockets not yet closed, by member. Not read from `connections`: a socket leaves that set when we
+   * begin to hang up on it, and its memory goes only when it has closed.
+   */
+  private readonly held = new Map<string, number>();
   private readonly store: ConversationsStore;
   private heartbeat: ReturnType<typeof setInterval> | null = null;
   private attachedTo: Server | null = null;
@@ -158,6 +195,8 @@ export class ChatGateway implements OnApplicationBootstrap, OnModuleDestroy {
   private unwatchFixtures: (() => void) | null = null;
   private readonly pendingCards = new Map<string, ReturnType<typeof setTimeout>>();
   private closing = false;
+  /** Whether a round of session look-ups is still under way: the next one waits for a later heartbeat. */
+  private checking = false;
   /** Counters since boot, for `GET /health/chat` (T-233). */
   private readonly counts = { delivered: 0, dropped: 0, unauthenticated: 0, origin: 0 };
   private readonly latencies: number[] = [];
@@ -277,7 +316,12 @@ export class ChatGateway implements OnApplicationBootstrap, OnModuleDestroy {
     http.on('upgrade', this.upgrade);
     this.attachedTo = http;
     this.heartbeat = setInterval(() => {
-      void this.sweep();
+      // Nobody waits for a sweep, so a failure that got out of it would end the process.
+      void this.sweep().catch((error: unknown) => {
+        this.log.error('chat sweep failed', {
+          detail: error instanceof Error ? error.message : String(error),
+        });
+      });
     }, this.options.heartbeatMs);
 
     // Every instance hears every broadcast and delivers the ones its own
@@ -376,6 +420,10 @@ export class ChatGateway implements OnApplicationBootstrap, OnModuleDestroy {
   // -------------------------------------------------------------------------
 
   private readonly upgrade = (request: IncomingMessage, socket: Duplex, head: Buffer): void => {
+    // The server hands the socket over without a listener of its own, and a line that breaks while
+    // the session is looked up would be an error nobody hears: it ends the process.
+    socket.on('error', () => socket.destroy());
+
     // This gateway is the only upgrade listener on the server, so an upgrade it
     // does not answer would hang until the socket timed out. Say no instead.
     const path = (request.url ?? '').split('?')[0];
@@ -421,6 +469,14 @@ export class ChatGateway implements OnApplicationBootstrap, OnModuleDestroy {
       return;
     }
 
+    // Counted here and opened below with nothing awaited between, so handshakes that arrive together
+    // cannot all pass.
+    if ((this.held.get(user.id) ?? 0) >= this.options.maxSocketsPerMember) {
+      this.log.warn('chat socket refused: too many for one member');
+      refuse(socket, 429, 'Too Many Requests');
+      return;
+    }
+
     this.server.handleUpgrade(request, socket, head, (ws) => {
       this.open(ws, { id: user.id, username: user.username }, token);
     });
@@ -433,24 +489,50 @@ export class ChatGateway implements OnApplicationBootstrap, OnModuleDestroy {
       username: user.username,
       sessionToken: token,
       subscriptions: new Set(),
+      answering: Promise.resolve(),
+      waiting: 0,
+      unknown: 0,
       alive: true,
     };
     this.connections.add(connection);
+    this.held.set(user.id, (this.held.get(user.id) ?? 0) + 1);
+    socket.once('close', () => {
+      const left = (this.held.get(user.id) ?? 1) - 1;
+      if (left > 0) this.held.set(user.id, left);
+      else this.held.delete(user.id);
+    });
 
     socket.on('pong', () => {
       connection.alive = true;
     });
     socket.on('message', (data: unknown, isBinary: boolean) => {
+      // The library still reads what a socket we are closing had sent.
+      if (socket.readyState !== WebSocket.OPEN) return;
       if (isBinary) {
         this.close(connection, CHAT_CLOSE.BAD_PROTOCOL, 'this protocol is text');
         return;
       }
-      void runAsRequest(() => this.handle(connection, String(data))).catch((error: unknown) => {
-        this.log.error('chat socket frame failed', {
-          detail: error instanceof Error ? error.message : String(error),
+      if (connection.waiting >= MAX_WAITING_FRAMES) {
+        this.log.warn('chat socket closed: too many frames at once');
+        this.close(connection, CHAT_CLOSE.BAD_PROTOCOL, 'too many frames at once');
+        return;
+      }
+      connection.waiting += 1;
+      connection.answering = connection.answering
+        .then(() =>
+          socket.readyState === WebSocket.OPEN
+            ? runAsRequest(() => this.handle(connection, String(data)))
+            : undefined,
+        )
+        .catch((error: unknown) => {
+          this.log.error('chat socket frame failed', {
+            detail: error instanceof Error ? error.message : String(error),
+          });
+          this.send(connection, { type: 'error', message: 'That could not be handled.' });
+        })
+        .finally(() => {
+          connection.waiting -= 1;
         });
-        this.send(connection, { type: 'error', message: 'That could not be handled.' });
-      });
     });
     const forget = (): void => {
       this.connections.delete(connection);
@@ -558,12 +640,21 @@ export class ChatGateway implements OnApplicationBootstrap, OnModuleDestroy {
 
   private send(connection: Connection, frame: ChatServerFrame): void {
     if (connection.socket.readyState !== WebSocket.OPEN) return;
+    // What it does not read is held here, in our memory.
+    if (connection.socket.bufferedAmount > this.options.maxUnreadBytes) {
+      this.log.warn('chat socket closed: too much left unread');
+      this.connections.delete(connection);
+      connection.socket.terminate();
+      return;
+    }
     connection.socket.send(JSON.stringify(frame));
   }
 
   private close(connection: Connection, code: number, reason: string): void {
     this.connections.delete(connection);
-    connection.socket.close(code, reason);
+    // One that began to close and never finished would not be asked again.
+    if (connection.socket.readyState === WebSocket.OPEN) connection.socket.close(code, reason);
+    else connection.socket.terminate();
   }
 
   /**
@@ -572,6 +663,8 @@ export class ChatGateway implements OnApplicationBootstrap, OnModuleDestroy {
    * all — a member who logs out should not keep a delivery channel open.
    */
   private async sweep(): Promise<void> {
+    // Everybody is asked for a sign of life first: a slow look-up must not eat into the time a
+    // socket has for its pong.
     for (const connection of [...this.connections]) {
       if (!connection.alive) {
         this.connections.delete(connection);
@@ -580,11 +673,30 @@ export class ChatGateway implements OnApplicationBootstrap, OnModuleDestroy {
       }
       connection.alive = false;
       connection.socket.ping();
+    }
+    if (this.checking) return;
+    this.checking = true;
+    try {
+      for (const connection of [...this.connections]) await this.checkSession(connection);
+    } finally {
+      this.checking = false;
+    }
+  }
 
+  private async checkSession(connection: Connection): Promise<void> {
+    try {
       const user = await this.identity.authenticate(connection.sessionToken);
-      if (user === null) {
-        this.close(connection, CHAT_CLOSE.UNAUTHENTICATED, 'session ended');
-      }
+      connection.unknown = 0;
+      if (user === null) this.close(connection, CHAT_CLOSE.UNAUTHENTICATED, 'session ended');
+    } catch (error) {
+      // Not known is not ended, so it is asked again at the next heartbeat; but not for ever: the
+      // member may have logged out meanwhile. The page comes back when we can say who it is.
+      connection.unknown += 1;
+      if (connection.unknown >= MAX_UNKNOWN_CHECKS)
+        this.close(connection, CHAT_CLOSE.GOING_AWAY, 'session could not be checked');
+      this.log.error('chat session check failed', {
+        detail: error instanceof Error ? error.message : String(error),
+      });
     }
   }
 }

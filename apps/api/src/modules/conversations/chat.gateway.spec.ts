@@ -8,15 +8,17 @@ import {
   MESSAGE_PAGE_SIZE,
   type Message,
 } from '@fmip/contracts';
+import { createConnection } from 'node:net';
 import { Pool } from 'pg';
 import { WebSocket } from 'ws';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DatabaseModule } from '../../database/database.module';
 import { IdentityModule } from '../identity/identity.module';
 import {
   DEFAULT_IDENTITY_OPTIONS,
   IDENTITY_OPTIONS,
   type IdentityOptions,
+  IdentityService,
 } from '../identity/identity.service';
 import { CaptureMailer, MAILER } from '../identity/internal/mailer';
 import { SocialModule } from '../social/social.module';
@@ -25,7 +27,9 @@ import {
   ChatGateway,
   type ChatGatewayOptions,
   DEFAULT_CHAT_GATEWAY_OPTIONS,
+  MAX_CLIENT_FRAGMENTS,
   MAX_CLIENT_FRAME_BYTES,
+  MAX_WAITING_FRAMES,
 } from './chat.gateway';
 import { ConversationsModule } from './conversations.module';
 
@@ -62,6 +66,8 @@ const gatewayOptions: ChatGatewayOptions = {
   allowedOrigins: [WEB_ORIGIN],
   heartbeatMs: 150,
   maxSubscriptions: 1,
+  maxSocketsPerMember: 3,
+  maxUnreadBytes: 256 * 1024,
 };
 
 function cookieValue(setCookie: string | string[] | undefined): string {
@@ -305,6 +311,127 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('chat gateway
     await large.next('ready');
     large.socket.send(' '.repeat(MAX_CLIENT_FRAME_BYTES + 1));
     expect(await large.closed()).toBe(1009);
+  });
+
+  it('hangs up on a message that comes in more pieces than a client has reason to send (T-2491)', async () => {
+    const inPieces = async (who: string, pieces: number): Promise<Client> => {
+      const client = await connect(who);
+      await client.next('ready');
+      for (let n = 1; n < pieces; n += 1) client.socket.send(' ', { fin: false });
+      client.socket.send(' ', { fin: true });
+      return client;
+    };
+    const few = await inPieces(ada, MAX_CLIENT_FRAGMENTS);
+    expect(await few.next('error')).toMatchObject({ type: 'error' });
+
+    const many = await inPieces(bo, MAX_CLIENT_FRAGMENTS + 1);
+    expect(await many.closed()).toBe(1008);
+  });
+
+  it('holds only so many sockets for one member, and takes a new one when one has closed (T-2491)', async () => {
+    // All at once: a count read before the handshake is finished would let every one of them in.
+    const asked = await Promise.allSettled(Array.from({ length: 6 }, () => connect(stranger)));
+    const held = asked.flatMap((one) => (one.status === 'fulfilled' ? [one.value] : []));
+    expect(held).toHaveLength(3);
+    for (const one of asked)
+      if (one.status === 'rejected') expect(String(one.reason)).toMatch(/429/);
+    // Another member's sockets are not counted with these.
+    await (await connect(ada)).next('ready');
+
+    held[0]?.socket.close();
+    await held[0]?.closed();
+    await vi.waitFor(async () => (await connect(stranger)).next('ready'), { timeout: 4_000 });
+  });
+
+  it('stays up when a session cannot be looked up, and asks again (T-2493)', async () => {
+    const client = await connect(ada);
+    await client.next('ready');
+    const asked = vi
+      .spyOn(app.get(IdentityService), 'authenticate')
+      .mockRejectedValueOnce(new Error('no database'))
+      .mockRejectedValueOnce(new Error('no database'));
+    try {
+      await vi.waitFor(() => expect(asked.mock.calls.length).toBeGreaterThan(2), {
+        timeout: 4_000,
+      });
+    } finally {
+      asked.mockRestore();
+    }
+    // A failure that got out would have ended the process; vitest fails the run for one.
+    client.send({ type: 'subscribe', conversation_id: room });
+    await client.next('subscribed');
+
+    // Three in a row, and nobody can say any more whether this member is still signed in.
+    vi.spyOn(app.get(IdentityService), 'authenticate').mockRejectedValue(new Error('no database'));
+    try {
+      expect(await client.closed()).toBe(CHAT_CLOSE.GOING_AWAY);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('does not take a slow look-up for a silent socket (T-2493)', async () => {
+    const client = await connect(ada);
+    await client.next('ready');
+    const real = app.get(IdentityService).authenticate.bind(app.get(IdentityService));
+    const asked = vi
+      .spyOn(app.get(IdentityService), 'authenticate')
+      .mockImplementation(async (token) => {
+        await new Promise((resolve) => setTimeout(resolve, 4 * gatewayOptions.heartbeatMs));
+        return real(token);
+      });
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 8 * gatewayOptions.heartbeatMs));
+      // One round at a time, and the socket is still there.
+      expect(asked.mock.calls.length).toBeLessThan(4);
+      client.send({ type: 'subscribe', conversation_id: room });
+      await client.next('subscribed');
+    } finally {
+      asked.mockRestore();
+    }
+  });
+
+  it('stays up when the line breaks during the handshake (T-2493)', async () => {
+    let answer = (): void => undefined;
+    const asked = vi
+      .spyOn(app.get(IdentityService), 'authenticate')
+      .mockImplementation(() => new Promise((resolve) => (answer = () => resolve(null))));
+    try {
+      const { port } = new URL(socketUrl);
+      const line = createConnection({ port: Number(port), host: '127.0.0.1' });
+      line.on('error', () => undefined);
+      line.write(
+        `GET ${CHAT_SOCKET_PATH} HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n` +
+          'Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n',
+      );
+      await vi.waitFor(() => expect(asked).toHaveBeenCalled(), { timeout: 4_000 });
+      line.resetAndDestroy();
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      answer();
+    } finally {
+      asked.mockRestore();
+    }
+    await (await connect(bo)).next('ready');
+  });
+
+  it('hangs up on a client that asks and does not wait, or is told and does not read (T-2493)', async () => {
+    const hasty = await connect(bo);
+    await hasty.next('ready');
+    for (let n = 0; n < 4 * MAX_WAITING_FRAMES; n += 1)
+      hasty.send({ type: 'subscribe', conversation_id: room });
+    expect(await hasty.closed()).toBe(CHAT_CLOSE.BAD_PROTOCOL);
+
+    const deaf = await connect(ada);
+    await deaf.next('ready');
+    deaf.send({ type: 'subscribe', conversation_id: room });
+    await deaf.next('subscribed');
+    deaf.socket.pause();
+    const event = anEvent('x'.repeat(128 * 1024));
+    let told = 0;
+    while (told < 400 && (await gateway.deliver(room, event)) > 0) told += 1;
+    expect(told).toBeGreaterThan(1);
+    expect(told).toBeLessThan(400);
+    expect(gateway.connectionCount).toBe(0);
   });
 
   it('subscribes a participant and tells it where the conversation has got to', async () => {

@@ -6,9 +6,50 @@ import type { CrewLanguage } from './persona';
  * words, and with the two clubs of the match found by name.
  */
 
+const TENS: Readonly<Record<string, number>> = {
+  twenty: 20,
+  thirty: 30,
+  forty: 40,
+  fifty: 50,
+  sixty: 60,
+  seventy: 70,
+  eighty: 80,
+  ninety: 90,
+  بیست: 20,
+  سی: 30,
+  چهل: 40,
+  پنجاه: 50,
+  شصت: 60,
+  هفتاد: 70,
+  هشتاد: 80,
+  نود: 90,
+};
+const EN_ONES = 'one|two|three|four|five|six|seven|eight|nine';
+const FA_ONES = 'یک|دو|سه|چهار|پنج|شش|هفت|هشت|نه';
+const EN_TENS = new RegExp(
+  `(?<!\\w-)\\b(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety(?! minutes?\\b))(?:[- ](${EN_ONES}))?(?![\\w]|-\\w)`,
+  'gi',
+);
+const FA_TENS = new RegExp(
+  `(?<![\\u0620-\\u06ff]|پنجاه )(بیست|سی|چهل|پنجاه|شصت|هفتاد|هشتاد|نود(?! دقیقه))(?:[ \\u200c]?و[ \\u200c]?(${FA_ONES}))?(?![\\u0620-\\u06ff]| و | پنجاه)`,
+  'gu',
+);
+/**
+ * "Twenty-one" and «شصت و سه» in digits: read a word at a time, the first is a
+ * one and the second a three. "Ninety minutes" is a match and no figure of one.
+ */
+export const tensInDigits = (text: string): string =>
+  [EN_TENS, FA_TENS].reduce(
+    (left, words) =>
+      left.replace(words, (_, tens: string, ones?: string) =>
+        String(TENS[tens.toLowerCase()]! + (ones === undefined ? 0 : valueOf(ones))),
+      ),
+    text,
+  );
+
 /** One way of writing it: figures in Western digits, the half-space a space, a straight apostrophe. */
 export const plainly = (text: string): string =>
-  text
+  tensInDigits(text)
     .normalize('NFKC')
     .replace(/[۰-۹٠-٩]/g, (digit) => String((digit.codePointAt(0)! & 0xf) % 10))
     .replace(/[’‘ʼ´`]/g, "'")
