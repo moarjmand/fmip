@@ -157,7 +157,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the writer',
       words: {
         said: 'Second place suits Arsenal.',
         model: 'spec-1',
-        prompt_version: 'crew@5',
+        prompt_version: 'crew@6',
         tokens_in: 300,
         tokens_out: 20,
       },

@@ -343,6 +343,11 @@ const holds = (facts: readonly Claim[], { kind, n }: Claim): boolean => {
 const GIVEN_TO = /^(?:[,،] | (?:for|برای) )$/;
 /** A gap to whom: "21 points behind Leeds" is told of the other one. */
 const TO_WHOM = /^ (?:of |از )?$/;
+/** What is said of a side's place or its last matches, where the facts have no row of a table. */
+const OF_A_TABLE: Record<CrewLanguage, RegExp> = {
+  en: /\b(?:(?:recent|current|good|better|best|poor|strong|stronger|identical) (?:form|runs?|results|record)|in form|last (?:few|five|\d) (?:games|matches)|(?:top|bottom|above|below|higher|lower)\b.{0,16}\b(?:table|league|standings))\b/iu,
+  fa: /(?<![\u0620-\u06ff])(?:رتبه|صدر|(?:روند|فرم|عملکرد|نتایج|آمادگی)(?: ?ی)? (?:بهتر|بیشتر|اخیر|خوب|قوی|ضعیف)|بازی ?(?:ها)?(?: ?ی)? (?:آخر|اخیر))/u,
+};
 
 /** Whether a figure of the text is, in the facts, a figure of something or somebody else. */
 export function misread(text: string, source: string, language: CrewLanguage): boolean {
@@ -360,7 +365,13 @@ export function misread(text: string, source: string, language: CrewLanguage): b
   const between = lines.find(({ claims }) => claims.some(({ kind }) => kind === 'gap'));
   const ahead = between === undefined ? null : (mentionsIn(between.line, clubs)[0]?.club ?? null);
 
-  return sentencesOf(plainly(text)).some((sentence) => {
+  const read = plainly(text);
+  if (
+    !all.some(({ kind }) => kind === 'place' || kind === 'points') &&
+    OF_A_TABLE[language].test(read)
+  )
+    return true;
+  return sentencesOf(read).some((sentence) => {
     const mentions = mentionsIn(sentence, clubs);
     return claimsIn(withoutTheirDigits(sentence, clubs), language).some((claim) => {
       if (!holds(all, claim)) return !isAWin(claim);
