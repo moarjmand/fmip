@@ -83,6 +83,13 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
     for (const [name, width] of PLAIN)
       await client.query(column, [id, name, width, Buffer.alloc(3 * width)]);
   }
+  /** Rows as another transaction left them: the guards are off for it, in this session only. */
+  async function elsewhere<T>(work: () => Promise<T>): Promise<T> {
+    await client.query(`SET LOCAL session_replication_role = 'replica'`);
+    const made = await work();
+    await client.query(`SET LOCAL session_replication_role = 'origin'`);
+    return made;
+  }
 
   const RUN = `INSERT INTO practice_run (number, edition_id, question, question_sha256, method, matches,
                                          gain, spread, bar, answer, result, run_by, run_at)
@@ -106,31 +113,86 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
        VALUES (gen_random_uuid(), $1, 'spec', '2099-01-01', '2099-12-31') RETURNING id`,
       [competition],
     );
-    return one(
+    const id = await one(
       `INSERT INTO fixture (id, season_id, kickoff_at, status)
        VALUES (gen_random_uuid(), $1, now() + make_interval(mins => $2), $3) RETURNING id`,
       [season, minutes, status],
     );
+    await sides([id]);
+    return id;
   }
-  const COMING = `INSERT INTO practice_coming (edition_id, fixture_id, through_day, kickoff_at, base_home,
-                    base_away, start_home, start_away, alone_home, alone_away, effects, made_at)
-    SELECT $1, f.id, (f.kickoff_at AT TIME ZONE 'UTC')::date - $3::int, f.kickoff_at, 0.4, 0, 0.4, 0, 0.5,
-           -0.1, '{"shots":[0.1,-0.1]}', '2001-01-01'
-      FROM fixture f WHERE f.id = $2 RETURNING id`;
+  /** The same two teams in every match: the tables never ask who they are. */
+  const sides = (fixtures: string[]) =>
+    client.query(
+      `WITH two AS (
+         INSERT INTO team (name, kind, gender)
+         VALUES ('Practice home', 'club', 'men'), ('Practice away', 'club', 'men') RETURNING id, name)
+       INSERT INTO fixture_participant (fixture_id, team_id, side)
+       SELECT f, two.id, CASE two.name WHEN 'Practice home' THEN 'home' ELSE 'away' END
+         FROM unnest($1::uuid[]) f, two`,
+      [fixtures],
+    );
+  /** With a kick-off of its own, which the database does not believe. */
+  const COMING = `INSERT INTO practice_coming (edition_id, fixture_id, through_day, kickoff_at, home_team_id,
+                    away_team_id, base_home, base_away, start_home, start_away, alone_home, alone_away,
+                    effects, made_at)
+    VALUES ($1, $2, (now() AT TIME ZONE 'UTC')::date - $3::int, '2099-06-01T12:00Z', gen_random_uuid(),
+            gen_random_uuid(), 0.4, 0, 0.4, 0, 0.5, -0.1, '{"shots":[0.1,-0.1]}', '2001-01-01') RETURNING id`;
   const coming = (fixture: string, daysBefore = 1, of = edition): Promise<string> =>
     one(COMING, [of, fixture, daysBefore]);
   const FORECAST = `INSERT INTO practice_forecast (setting_id, coming_id, p_home, p_draw, p_away)
     VALUES ($1, $2, $3, 0.25, 0.25)`;
   const VERDICT = `INSERT INTO practice_verdict (setting_id, through_day, matches, gain, low, high, answer,
                                                  method, result, evidence)
-    SELECT $1, '2099-01-01', $2::int, 0, -1, 1, 'no_difference', 'practice-verdict@1', '{}',
-           coalesce(jsonb_agg(jsonb_build_array(g, 0)), '[]') FROM generate_series(1, $2::int) g`;
+    SELECT $1, '2099-01-01', $2::int, 0, $3, 1, $4, 'practice-verdict@1', '{}',
+           (SELECT coalesce(jsonb_agg(jsonb_build_array(e.id, 0)), '[]') FROM unnest($5::text[]) e (id))`;
+  const verdict = (
+    id: string,
+    evidence: string[],
+    low = -1,
+    answer = 'no_difference',
+  ): unknown[] => [id, evidence.length, low, answer, evidence];
+  /** A thousand matches forecast by the setting, then played. */
+  async function played(id: string): Promise<string[]> {
+    const last = await match(600);
+    // The matches come and are played without their notices, which are not asked here.
+    const { rows: made } = await elsewhere(() =>
+      client.query<{ id: string }>(
+        `WITH more AS (
+         INSERT INTO fixture (id, season_id, kickoff_at, status)
+         SELECT gen_random_uuid(), f.season_id, f.kickoff_at, 'scheduled'
+           FROM fixture f, generate_series(1, 1000) WHERE f.id = $1 RETURNING id)
+       SELECT id FROM more`,
+        [last],
+      ),
+    );
+    const fixtures = made.map((row) => row.id);
+    await elsewhere(() => sides(fixtures));
+    const { rows } = await client.query<{ id: string }>(
+      `INSERT INTO practice_coming (edition_id, fixture_id, through_day, base_home, base_away,
+                                    start_home, start_away, alone_home, alone_away, effects)
+       SELECT $1, f, (now() AT TIME ZONE 'UTC')::date - 1, 0, 0, 0, 0, 0, 0, '{}'
+         FROM unnest($2::uuid[]) f RETURNING id`,
+      [edition, fixtures],
+    );
+    const ids = rows.map((row) => row.id);
+    await client.query(
+      `INSERT INTO practice_forecast (setting_id, coming_id, p_home, p_draw, p_away)
+       SELECT $1, c, 0.5, 0.25, 0.25 FROM unnest($2::uuid[]) c`,
+      [id, ids],
+    );
+    await elsewhere(() =>
+      client.query(
+        `UPDATE fixture SET status = 'finished', kickoff_at = clock_timestamp() WHERE id = ANY ($1)`,
+        [fixtures],
+      ),
+    );
+    return ids;
+  }
 
   it('refuse a change, a deletion and an emptying, but for the one end of a setting', async () => {
     const id = await setting();
-    const row = await coming(await match(600));
-    await client.query(FORECAST, [id, row, 0.5]);
-    await client.query(VERDICT, [id, 1000]);
+    await client.query(VERDICT, verdict(id, await played(id)));
     for (const [table, change] of [
       ['practice_edition', `reason = 'another'`],
       ['practice_column', `width = 4`],
@@ -159,11 +221,41 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
     await whole(half);
     expect(await refused('SET CONSTRAINTS practice_edition_whole IMMEDIATE')).toBe('taken');
 
-    // One committed earlier: written here without the triggers, a day old.
-    await client.query(`SET LOCAL session_replication_role = 'replica'`);
-    const old = await anEdition(900_003);
-    await client.query(`SET LOCAL session_replication_role = 'origin'`);
-    expect(await refused(column, [old, 'day', 4, Buffer.alloc(12)])).toBe('23001');
+    // One that another transaction made, before this one or during it.
+    const other = await elsewhere(async () => {
+      const id = await anEdition(900_003);
+      await client.query(
+        `UPDATE practice_edition SET built_in = '3', built_at = now() + interval '1 day' WHERE id = $1`,
+        [id],
+      );
+      return id;
+    });
+    expect(await refused(column, [other, 'day', 4, Buffer.alloc(12)])).toBe('23001');
+  });
+
+  it('take no column nobody knows, and no family without a name', async () => {
+    for (const [name, answer] of [
+      ['price_home', 'taken'],
+      ['site_away', 'taken'],
+      ['family:form:home', '23514 practice_column_known'],
+      ['anything', '23514 practice_column_known'],
+      ['fixture', '23514 practice_column_known'],
+    ] as const)
+      expect(await refused(column, [edition, name, 4, Buffer.alloc(12)]), name).toBe(answer);
+    const nameless = await one(
+      `INSERT INTO practice_edition (number, recipe, families, competitions, periods, fit, first_day,
+                                     last_day, learned_to, matches, records_sha256, content_sha256,
+                                     built_by, reason)
+       SELECT 900002, recipe, '[{"version":1}]', competitions, periods, fit, first_day, last_day,
+              learned_to, matches, records_sha256, content_sha256, built_by, reason
+         FROM practice_edition WHERE id = $1 RETURNING id`,
+      [edition],
+    );
+    for (const [name, width] of PLAIN.filter(([name]) => !name.startsWith('family')))
+      await client.query(column, [nameless, name, width, Buffer.alloc(3 * width)]);
+    expect(await refused('SET CONSTRAINTS practice_edition_whole IMMEDIATE')).toBe(
+      '23514 practice_edition_whole',
+    );
   });
 
   it('number the runs one after the other, and take a question once', async () => {
@@ -177,10 +269,37 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
     expect(await refused(RUN, [edition, person, HASH('c'), 0.5, 1])).toBe(
       '23505 practice_run_question_once',
     );
-    expect(await refused(RUN, [edition, person, HASH('d'), 'NaN', 1])).toBe(
-      '23514 practice_run_numbers',
-    );
+    expect(
+      await refused(RUN.replace("'no_difference'", "'better'"), [
+        edition,
+        person,
+        HASH('d'),
+        'NaN',
+        1,
+      ]),
+    ).toBe('23514 practice_run_numbers');
     expect(await refused(RUN, [edition, person, HASH('d'), 0.5, 1])).toBe('taken');
+    // What was asked is in it, and the answer is its own numbers'.
+    for (const question of [
+      '{}',
+      '[]',
+      '7',
+      '{"dials":[]}',
+      `{"dials":{"a":"${'x'.repeat(16_384)}"}}`,
+    ])
+      expect(
+        await refused(RUN.replace('{"dials":{"shots":50}}', question), [
+          edition,
+          person,
+          HASH('d'),
+          0.5,
+          1,
+        ]),
+        question.slice(0, 20),
+      ).toBe('23514 practice_run_question_check');
+    expect(await refused(RUN, [edition, person, HASH('d'), 1.97, 1])).toBe(
+      '23514 practice_run_answer',
+    );
   });
 
   it('hold five running settings, each run in one place, and end one once', async () => {
@@ -205,6 +324,16 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
       '23514 practice_setting_ended_by',
     );
     expect(await refused(END, [first, person, null])).toBe('23514 practice_setting_end');
+    // Nor does anything slip by as its last digits, however numbers are written.
+    await client.query('SET LOCAL extra_float_digits = -13');
+    expect(
+      await refused(END.replace('SET ended_at', 'SET level = 0.0100001, ended_at'), [
+        first,
+        person,
+        'a better idea',
+      ]),
+    ).toBe('23001');
+    await client.query('SET LOCAL extra_float_digits = 1');
     await client.query(END, [first, person, 'a better idea']);
     expect(await refused(END, [first, person, 'again'])).toBe('23001');
     expect(
@@ -217,13 +346,24 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
     expect(await refused(SETTING, [sixth, 1, person, 1000])).toBe('taken');
   });
 
-  it('take nothing about a match that has begun, nor a day it was played on', async () => {
-    const row = await coming(await match(600));
+  it('take nothing about a match that has begun, nor of a day that is not over', async () => {
+    const next = await match(600);
+    const row = await coming(next);
+    const { rows: kept } = await client.query<{ own: boolean }>(
+      `SELECT c.kickoff_at = f.kickoff_at AND c.home_team_id = h.team_id AND c.away_team_id = a.team_id AS own
+         FROM practice_coming c
+         JOIN fixture f ON f.id = c.fixture_id
+         JOIN fixture_participant h ON h.fixture_id = f.id AND h.side = 'home'
+         JOIN fixture_participant a ON a.fixture_id = f.id AND a.side = 'away'
+        WHERE c.id = $1`,
+      [row],
+    );
+    expect(kept).toEqual([{ own: true }]);
     expect(await refused(COMING, [edition, await match(-1), 1])).toBe('PL001');
     expect(await refused(COMING, [edition, await match(600, 'live'), 1])).toBe('PL001');
     expect(await refused(COMING, [edition, await match(600, 'cancelled'), 1])).toBe('PL001');
     expect(await refused(COMING, [edition, await match(600), 0])).toBe(
-      '23514 practice_coming_earlier_days',
+      '23514 practice_coming_whole_days',
     );
 
     const id = await setting();
@@ -251,32 +391,69 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
     expect(await refused(FORECAST, [id, ours, 0.5])).toBe('23514 practice_forecast_own');
   });
 
-  it('take a verdict once, on a running setting and all its matches', async () => {
+  it('take a verdict once, on a running setting and forecasts of its own made in time', async () => {
     const id = await setting();
-    expect(await refused(VERDICT, [id, 999])).toBe('23514 practice_verdict_due');
-    await client.query(VERDICT, [id, 1000]);
-    expect(await refused(VERDICT, [id, 1000])).toMatch(/^23505/);
+    const evidence = await played(id);
+    expect(await refused(VERDICT, verdict(id, evidence.slice(1)))).toBe(
+      '23514 practice_verdict_due',
+    );
+    const own = '23514 practice_verdict_evidence_own';
+    // Made up, counted twice, not played yet, or forecast after it began.
+    expect(await refused(VERDICT, verdict(id, [...evidence.slice(1), 'made up']))).toBe(own);
+    expect(await refused(VERDICT, verdict(id, [...evidence.slice(1), evidence[1]!]))).toBe(own);
+    const ahead = await coming(await match(600));
+    await client.query(FORECAST, [id, ahead, 0.5]);
+    expect(await refused(VERDICT, verdict(id, [...evidence.slice(1), ahead]))).toBe(own);
+    await client.query('SAVEPOINT earlier');
     await client.query(
-      `UPDATE practice_setting SET ended_at = now(), ended_why = 'its verdict' WHERE id = $1`,
+      `UPDATE fixture SET kickoff_at = now() - interval '1 hour'
+        WHERE id = (SELECT fixture_id FROM practice_coming WHERE id = $1)`,
+      [evidence[0]],
+    );
+    expect(await refused(VERDICT, verdict(id, evidence))).toBe(own);
+    await client.query('ROLLBACK TO SAVEPOINT earlier');
+
+    expect(await refused(VERDICT, verdict(id, evidence, -1, 'better'))).toBe(
+      '23514 practice_verdict_answer',
+    );
+    await client.query(VERDICT, verdict(id, evidence));
+    // Judged, it has ended without a person, and neither says nor hears more.
+    const { rows } = await client.query(
+      `SELECT ended_at IS NOT NULL AS ended, ended_by, ended_why FROM practice_setting WHERE id = $1`,
       [id],
     );
+    expect(rows).toEqual([{ ended: true, ended_by: null, ended_why: 'verdict' }]);
+    expect(await refused(VERDICT, verdict(id, evidence))).toBe('23514 practice_verdict_due');
+    const late = await coming(await match(600));
+    expect(await refused(FORECAST, [id, late, 0.5])).toBe('23514 practice_forecast_own');
     const stopped = await setting(2, 'd');
     await client.query(
       `UPDATE practice_setting SET ended_at = now(), ended_by = $2, ended_why = 'stopped' WHERE id = $1`,
       [stopped, person],
     );
-    expect(await refused(VERDICT, [stopped, 1000])).toBe('23514 practice_verdict_due');
+    expect(await refused(VERDICT, verdict(stopped, evidence))).toBe('23514 practice_verdict_due');
+  });
+
+  it('look their own tables up, not one a session made for itself', async () => {
+    await run();
+    await client.query('CREATE TEMP TABLE practice_run (number integer) ON COMMIT DROP');
+    await client.query('SET LOCAL search_path = pg_temp, public');
+    expect(
+      await refused(RUN.replace('INTO practice_run', 'INTO public.practice_run'), [
+        edition,
+        person,
+        HASH('d'),
+        0.5,
+        1,
+      ]),
+    ).toBe('23514 practice_run_next');
   });
 
   it('stamp every time themselves, whatever the writer sends', async () => {
     const id = await setting();
-    const row = await coming(await match(600));
-    await client.query(FORECAST, [id, row, 0.5]);
-    await client.query(VERDICT, [id, 1000]);
-    await client.query(
-      `UPDATE practice_setting SET ended_at = '2001-01-01', ended_why = 'its verdict' WHERE id = $1`,
-      [id],
-    );
+    const evidence = await played(id);
+    const row = evidence[0]!;
+    await client.query(VERDICT, verdict(id, evidence));
     const { rows } = await client.query<{ own: boolean }>(
       `SELECT bool_and(t >= now()) AS own FROM (
          SELECT built_at AS t FROM practice_edition WHERE id = $1
