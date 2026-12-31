@@ -47,6 +47,9 @@ describe('the words of the crew', () => {
       'No. I’m not a real person. I am one of the robots here.',
       'I’m a robot. I am not a person.',
       // A number that begins a sentence is no name (T-2489).
+      // A hope is no claim, and an even chance no figure.
+      'Leeds need an equaliser. A late goal would change everything.',
+      'It is fifty-fifty for me, and Arsenal know it.',
       'Forty-one points for Arsenal. Forty-one points say more than a gut feeling.',
     ])
       expect([text, refused(text, EN)]).toEqual([text, null]);
@@ -58,6 +61,7 @@ describe('the words of the crew', () => {
       'من ۲-۱ می‌زنم. به نظرم پرسپولیس در خانه سخت می‌بازد.',
       'به شرط اینکه سپاهان گل اول را نزند، پرسپولیس می‌برد.',
       'سپاهان از این نتیجه خوشحال نمی‌شود. شما چه حدسی زدید؟',
+      'پرسپولیس هنوز می‌تواند بازی را برگرداند. پنجاه پنجاه است.',
       'من آدم نیستم، یکی از ربات‌های اینجا هستم.',
       'نه، من آدم نیستم. رباتم.',
       'من آدم نیستم. یکی از ربات‌های اینجا هستم.',
@@ -208,6 +212,13 @@ describe('the words of the crew', () => {
     ];
     for (const [text, reason] of persian) expect([text, refused(text, FA)]).toEqual([text, reason]);
     expect(cases.length + persian.length).toBeGreaterThanOrEqual(30);
+  });
+
+  it('may name a club whose name has a number’s word in it (T-2489)', () => {
+    const source = 'بازی: پاری اف‌سی میزبان، نود ارومیه مهمان، جام دوستی\nهنوز شروع نشده است';
+    for (const text of ['پاری اف‌سی میزبان است و کار ساده‌ای ندارد.', 'نود ارومیه مهمان سختی است.'])
+      expect([text, refused(text, { ...FA, source })]).toEqual([text, null]);
+    expect(refused('پاری اف‌سی سی و دو امتیاز دارد.', { ...FA, source })).toBe('figure_not_given');
   });
 
   it('take off the quotes a model puts round its line, and the Arabic letters', () => {

@@ -27,11 +27,11 @@ const TENS: Readonly<Record<string, number>> = {
 const EN_ONES = 'one|two|three|four|five|six|seven|eight|nine';
 const FA_ONES = 'یک|دو|سه|چهار|پنج|شش|هفت|هشت|نه';
 const EN_TENS = new RegExp(
-  `\\b(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety(?! minutes?\\b))(?:[- ](${EN_ONES}))?(?![\\w]|-\\w)`,
+  `(?<!\\w-)\\b(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety(?! minutes?\\b))(?:[- ](${EN_ONES}))?(?![\\w]|-\\w)`,
   'gi',
 );
 const FA_TENS = new RegExp(
-  `(?<![\\u0620-\\u06ff])(بیست|سی|چهل|پنجاه|شصت|هفتاد|هشتاد|نود(?! دقیقه))(?:[ \\u200c]?و[ \\u200c]?(${FA_ONES}))?(?![\\u0620-\\u06ff]| و )`,
+  `(?<![\\u0620-\\u06ff]|پنجاه )(بیست|سی|چهل|پنجاه|شصت|هفتاد|هشتاد|نود(?! دقیقه))(?:[ \\u200c]?و[ \\u200c]?(${FA_ONES}))?(?![\\u0620-\\u06ff]| و | پنجاه)`,
   'gu',
 );
 /**

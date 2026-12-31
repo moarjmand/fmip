@@ -276,7 +276,7 @@ const WAYS: Record<CrewLanguage, readonly Way[]> = {
     },
     {
       kind: (found) => `run:${resultOf(found[2]!)}`,
-      words: fa(`${FA} (برد|پیروزی|مساوی|تساوی|باخت|شکست) (?:آخر|اخیر)`),
+      words: fa(`${FA} (برد|پیروزی|مساوی|تساوی|باخت|شکست) ${FA_LAST}`),
     },
     { kind: 'run', words: fa(`${FA} (?:بازی|بار|نتیجه) ${FA_CONS}`) },
     { kind: (found) => resultOf(found[2]!), words: fa(`${FA}(?: تا)? ?${FA_RESULT}`) },
@@ -367,6 +367,7 @@ export function misread(text: string, source: string, language: CrewLanguage): b
 
   const read = plainly(text);
   if (
+    clubs.length > 0 &&
     !all.some(({ kind }) => kind === 'place' || kind === 'points') &&
     OF_A_TABLE[language].test(read)
   )

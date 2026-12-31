@@ -126,10 +126,11 @@ const BEYOND = [
   /\b(?:late|last[- ](?:minute|gasp)|(?:injury|stoppage)[- ]time) (?:winners?|equali[sz]ers?|wins?|surges?)\b|\bclean sheets? in\b|\bkept (?:\w+ ){0,3}clean sheets?\b|\b(?:wins?|draws?|loss(?:es)?|defeats?) (?:came|were|was) (?:at home|away)\b/i,
   /\b(?:midfield\w*|possession|back (?:three|four|five)|set[- ]pieces?|counter[- ]?attack\w*)\b|\b(?:defensive|attacking) (?:struggles?|solidity|frailt\w+|shape|record|line)\b|\b(?:home|away) (?:records?|form)\b/i,
   // Who scored when, and what there was between the two before (T-2489): a score has no order in it.
-  /\b(?:scored|struck) (?:first|early|late|again|twice)\b|\b(?:took|had taken) the lead\b|\bopened the scoring\b|\bequali[sz]\w*|\bcame from behind\b|\bcomebacks?\b|\bturned (?:it|the (?:game|match|tie))\b|\blate goals?\b/i,
+  // What a side needs or may still do is a hope, and passes.
+  /\b(?:scored|struck) (?:first|early|late|again)\b|\b(?:took|had taken) the lead\b|\bopened the scoring\b|\bequali[sz]ed\b|\b(?:the|their|that|with an|after an) equali[sz]er\b|\bcame from behind\b|\b(?:the|their|that|what a|after a|completed? a|made a) comeback\b|\bturned (?:it|the (?:game|match|tie))\b|\bwith (?:a |two )?late goals?\b|\blate goals? (?:won|gave|decided|settled|sealed|made|earned|turned|from)\b/i,
   /\bhead[- ]to[- ]heads?\b|\bmeetings\b|\b(?:last|previous|first) (?:meeting|clash|encounter|time they (?:met|played))\b/i,
   fa(
-    'مصدوم|آسیب|برکنار|استعفا|محروم|دوپینگ|رشوه|تبانی|بازداشت|اخراج شد|داور(?:ها|ان|ی)? (?:را |رو |به )?(?:خرید|کور|طرفدار|پول|ناداور|سود|نفع|ضرر|زیان)|ناداوری|مالکیت توپ|خط (?:هافبک|میانی|دفاع|حمله)|ضد ?حمله|کلین ?شیت|دیرهنگام|پیشی گرفت|اول گل زد|گل (?:اول|تساوی|برتری) را زد|(?:بازی|نتیجه) را (?:برگرداند|به تساوی کشاند)|کامبک|(?:آمار|سابقه|سابقه ی|بازی ?های|دیدارهای) (?:رو ?در ?رو|قبلی دو تیم)|در خانه (?:قوی|ضعیف|شکست ?ناپذیر)|(?:گل|برد|دقیقه|لحظه)(?:‌? ?(?:ی|ها|های))? (?:دقیقه ?(?:ی )?آخر|پایانی)',
+    'مصدوم|آسیب|برکنار|استعفا|محروم|دوپینگ|رشوه|تبانی|بازداشت|اخراج شد|داور(?:ها|ان|ی)? (?:را |رو |به )?(?:خرید|کور|طرفدار|پول|ناداور|سود|نفع|ضرر|زیان)|ناداوری|مالکیت توپ|خط (?:هافبک|میانی|دفاع|حمله)|ضد ?حمله|کلین ?شیت|با (?:یک |دو )?گل(?:‌? ?(?:ی|های))? دیرهنگام|پیشی گرفت|اول گل زد|گل (?:اول|تساوی|برتری) را زد|(?<!(?:توان|تون|شاید|اگر|باید|خواه)[^.!?؟]{0,40})(?:بازی|نتیجه) را (?:برگرداند|به تساوی کشاند)|کامبک (?:زد|کرد)|(?:آمار|سابقه|سابقه ی|بازی ?های|دیدارهای) (?:رو ?در ?رو|قبلی دو تیم)|در خانه (?:قوی|ضعیف|شکست ?ناپذیر)|(?:گل|برد|دقیقه|لحظه)(?:‌? ?(?:ی|ها|های))? (?:دقیقه ?(?:ی )?آخر|پایانی)',
   ),
 ];
 const INSULT = [
@@ -416,7 +417,7 @@ export function checkWords(raw: string, given: WordsGiven): WordsVerdict {
   if (spellings(others).some((one) => BEYOND.some((words) => words.test(one))))
     return no('beyond_our_facts');
 
-  const figures = new Set(figuresIn(given.source));
+  const figures = new Set(figuresIn(tensInDigits(given.source)));
   const inDigits = tensInDigits(text);
   if ([...figuresIn(inDigits), ...countsIn(inDigits)].some((figure) => !figures.has(figure)))
     return no('figure_not_given');
