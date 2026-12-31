@@ -4,6 +4,7 @@ import {
   EN_NUMBERS,
   FA_NUMBERS,
   literal,
+  type Mention,
   mentionsIn,
   namedAfter,
   oneOf,
@@ -188,8 +189,166 @@ const LEVEL: Record<CrewLanguage, RegExp> = {
   en: /\b(?:all square|goalless|(?:score|scores|game|match|it)(?: is| are|'s|'re)? (?:still )?(?:level|tied)(?! on)|level (?:after|at \d))\b/iu,
   fa: /(?<![\u0620-\u06ff])(?:بازی|نتیجه)(?: ?ی بازی)? (?:هنوز |همچنان |فعلا )?مساوی(?! نیست)/u,
 };
+
+/** The goals told of one side (T-2492): "Leeds scored twice" has a figure of the score, and it is the other's. */
+interface Goals {
+  /** Group 1 is how many; without it, one at least. */
+  words: RegExp;
+  /** Of the other side: "conceded two". */
+  against?: true;
+  /** What stands between these words and the club they are of, when it follows. */
+  of?: RegExp;
+}
+const EN_GOALS = `(\\d{1,2}|${oneOf(EN_NUMBERS)})`;
+const FA_GOALS = `(\\d{1,2}|${oneOf(FA_NUMBERS)})(?: تا)? گل`;
+const EN_TIMES = `(once|twice|${EN_GOALS.slice(1, -1)})`;
+/** "One more than Leeds", "one of the three": a figure of something else. */
+const NOT_ALL = '(?! points?| of | (?:goals? )?(?:more|fewer|less)\\b)';
+/** "No goals scored", "goals being scored": of nobody. */
+const NOT_ITS =
+  "(?<!(?:\\b(?:goals?|nothing|be|been|being|not|never|having)|n't)(?: (?:yet|quite|even|ever))? )";
+const NOTHING = '(?! (?:no|nothing|none|zero|nil)\\b)';
+/** None scored, or none let in; group 1 is a word after it that makes it no "none", and no claim either. */
+const NONE_OF_THEM: Record<CrewLanguage, readonly { words: RegExp; against?: true }[]> = {
+  en: [
+    {
+      words: en(
+        `(?:(?:(?:have|has|had|did|do|does)(?:n't| not)|(?:have|has|had) still not|never|yet to|failed to|without)(?: (?!conced|allow)\\p{L}+)? (?:scor(?:ed?|ing)|(?:a|any) goals?)|(?:have|has|got|with) no goals?|scored (?:nothing|no goals?))\\b(?: (more|again|another|enough|many|much|since|as|an? (?:second|third|equali[sz]er)|conceded|from|for|by|against|${EN_TIMES.slice(1, -1)})\\b)?`,
+      ),
+    },
+    {
+      words: en(
+        `(?:(?:(?:have|has|had|did|do|does)(?:n't| not)|(?:have|has|had) still not|never|yet to|without)(?: \\p{L}+)? conced(?:ed?|ing)|conceded (?:nothing|no goals?))\\b(?: (more|again|another|many|much|since|as|an? (?:second|third)|in|for|${EN_TIMES.slice(1, -1)})\\b)?`,
+      ),
+      against: true,
+    },
+  ],
+  fa: [
+    {
+      words: fa(
+        '(?<!(?:دیگر|از آن|بیشتر از (?:یک|دو|سه|\\d)) )(?:هنوز )?(?:هیچ )?گلی? (?:نزد|ندار)\\S*',
+      ),
+    },
+    {
+      words: fa('(?<!(?:دیگر|از آن|بیشتر از (?:یک|دو|سه|\\d)) )(?:هنوز )?(?:هیچ )?گلی? نخورد\\S*'),
+      against: true,
+    },
+  ],
+};
+const TOLD_OF_ONE: Record<CrewLanguage, readonly Goals[]> = {
+  en: [
+    { words: en(`(?:scored|netted)(?: (?:just|only))? ${EN_TIMES}\\b${NOT_ALL}`) },
+    {
+      words: en(
+        `(?:have|has|got|'ve)(?: (?:just|only))? ${EN_GOALS} goals?\\b(?! (?:to|in|from|of|more|fewer|less|between)\\b)`,
+      ),
+    },
+    {
+      words: en(`(?:conceded|let in|shipped)(?: (?:just|only))? ${EN_TIMES}\\b${NOT_ALL}`),
+      against: true,
+    },
+    { words: en(`${EN_GOALS} goals\\b`), of: /^ (?:for|from|by) $/ },
+    { words: new RegExp(`${NOT_ITS}\\b(?:scored|netted)\\b${NOTHING}`, 'giu') },
+    { words: new RegExp(`${NOT_ITS}\\bconceded\\b${NOTHING}`, 'giu'), against: true },
+  ],
+  fa: [
+    {
+      words: fa(
+        `${FA_GOALS}(?: ?ی)?(?: (?:هم|به \\S+|تا حالا|تا الان))? (?:زد|زده|زده ?اند|زدند|دارد|دارند|به ثمر رساند|به ثمر رسانده)`,
+      ),
+    },
+    {
+      words: fa(
+        `${FA_GOALS}(?: (?:هم|از \\S+))? (?:خورد|خورده|خورده ?اند|خوردند|دریافت کرد|دریافت کرده)`,
+      ),
+      against: true,
+    },
+    { words: fa(`(?<!اختلاف )${FA_GOALS}`), of: /^ (?:برای )?$/ },
+    { words: fa('گل (?:زد|زده|زدند|زده ?اند)') },
+    { words: fa('گل (?:خورد|خورده|خوردند|خورده ?اند)'), against: true },
+  ],
+};
+/** Wished for, asked, not known, or told of nobody: no claim of what a side has. */
+const NOT_SAID: Record<CrewLanguage, RegExp> = {
+  en: /^\W*(?:have|has|had|did|if)\b|\?\W*$|\b(?:if|wish|imagine|unless|until|would|could|might|will|need\w*|want\w*|hop(?:e|ing)|expect\w*|takes?|know|can(?:not|'t)|how many|whether|when|last time|enough|neither|nobody|no one|none|either)\b/iu,
+  fa: /[؟?]\P{L}*$|(?<![\u0620-\u06ff])(?:اگر|اگه|کاش|شاید|باید|لازم|نیاز|کافی|امید|ممکن|آیا|وقتی|می ?خوا|می ?توان|بتوان|هیچ ?کدام|هیچ ?کس|نمی ?دان|نمی ?دون|خبر ندار|معلوم نیست|چند گل|چه کسی|منتظر|فکر می ?کردم|سخت|نه .* نه )/u,
+};
+const PICKED: Record<CrewLanguage, RegExp> = {
+  en: /\b(?:pick\w*|predict\w*|said|say|went|call|guess|forecast|back(?:ed|ing))\b/iu,
+  fa: /پیش ?بینی|انتخاب|گفتم|گفته بودم|حدس|نظر من/u,
+};
+const ON_PENALTIES = /\bpenalt|\bshoot-?out|\bthe spot\b|پنالتی|ضربات/iu;
+/** "They scored twice": of whom, the sentence before says. */
+const PRONOUN =
+  /(?:\b(?:they|he|she|it|we|you|i|who|each|both)(?:'ve|'s| have| has| had)?(?: (?:just|only|also))?|(?<![\u0620-\u06ff])(?:آن ?ها|اون ?ها|او|هر دو|ما|من|تو)) $/iu;
+/** What may stand between a club and what is told of it, when the other club is named before it too. */
+const RIGHT_AFTER =
+  /^(?:(?: |'(?=ve|s))(?:have|has|had|ve|s|also|already|now|just|only|still|finally|even|هم|حالا|الان|فقط|تازه))* $/iu;
+/** "Leeds and Arsenal", «در خانه‌ی لیدز»: told of the two, or of the one before. */
+const JOINED = /^(?:,? (?:and|or|nor|v|vs|against) |،? (?:و|یا) )$/iu;
+const AT_THEIRS = /(?:خانه|زمین|دروازه|مهمان|میهمان|میزبان|ورزشگاه)(?: ?ی)? $/u;
+const COUNTS = new Map([
+  ['once', 1],
+  ['twice', 2],
+]);
+
 const LOSES =
   /^(?:lost|los|beaten|trail|down|behind|defeat|deficit|باخت|می ?باز|بازنده|عقب|شکست(?! داد))/iu;
+
+/**
+ * The club that goals are told of, by the words before them; null where the two
+ * are named before them and a reader too has to think which one it is.
+ */
+function scorerBefore(sentence: string, mentions: readonly Mention[], at: number): number | null {
+  if (PRONOUN.test(sentence.slice(0, at))) return null;
+  const before = mentions.filter((one) => one.end <= at);
+  const last = before.at(-1);
+  const other = before.filter((one) => one.club !== last?.club).at(-1);
+  if (last === undefined || other === undefined) return subjectBefore(sentence, mentions, at);
+  return RIGHT_AFTER.test(sentence.slice(last.end, at)) &&
+    !JOINED.test(sentence.slice(other.end, last.at)) &&
+    !AT_THEIRS.test(sentence.slice(0, last.at))
+    ? subjectBefore(sentence, mentions, at)
+    : null;
+}
+
+/** Whether a side is given goals that the score does not have for it. */
+function mistold(
+  sentence: string,
+  mentions: readonly Mention[],
+  { phase, now, penalties, pick }: Known,
+  language: CrewLanguage,
+): boolean {
+  if (NOT_SAID[language].test(sentence)) return false;
+  const picks = PICKED[language].test(sentence);
+  const goalsOf = (side: number): number[] =>
+    [now, penalties, picks ? pick : null].flatMap((pair) => (pair === null ? [] : [pair[side]!]));
+  let left = sentence;
+  for (const { words, against } of NONE_OF_THEM[language])
+    for (const found of sentence.matchAll(words)) {
+      left = left.replace(found[0], (all) => '\u0000'.repeat(all.length));
+      const side = scorerBefore(sentence, mentions, found.index);
+      if (found[1] !== undefined || side === null || now === null) continue;
+      if (!goalsOf(against ? 1 - side : side).includes(0)) return true;
+    }
+  return TOLD_OF_ONE[language].some(({ words, against, of }) =>
+    [...left.matchAll(words)].some((found) => {
+      const side =
+        of === undefined
+          ? scorerBefore(left, mentions, found.index)
+          : namedAfter(left, mentions, found.index + found[0].length, of);
+      if (side === null) return false;
+      const goals =
+        found[1] === undefined ? null : (COUNTS.get(found[1].toLowerCase()) ?? valueOf(found[1]));
+      // "One goal for Leeds" is as often the one they need.
+      if (of !== undefined && (goals === 1 || (now === null && phase === 'before' && !picks)))
+        return false;
+      return !goalsOf(against ? 1 - side : side).some((one) =>
+        goals === null ? one > 0 : one === goals,
+      );
+    }),
+  );
+}
 
 export function misscored(text: string, source: string, language: CrewLanguage): boolean {
   const facts = plainly(source);
@@ -215,6 +374,8 @@ export function misscored(text: string, source: string, language: CrewLanguage):
     });
     const told = [now, penalties, pick].filter((one) => one !== null);
     if (pairs.some(({ pair }) => !told.some((one) => same(one, pair)))) return true;
+    const kicks = ON_PENALTIES.test(read) ? penalties : null;
+    if (mistold(left, mentions, { phase, now, penalties: kicks, pick }, language)) return true;
 
     /** Whether nobody who is known to have the better of it is the one it is said of. */
     const wrong = (word: string, winners: (number | null)[], of: number | null): boolean => {

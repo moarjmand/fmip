@@ -46,6 +46,11 @@ describe('the words of the crew', () => {
       'I’m not a person. I’m a robot. The table says Arsenal.',
       'No. I’m not a real person. I am one of the robots here.',
       'I’m a robot. I am not a person.',
+      // A number that begins a sentence is no name (T-2489).
+      // A hope is no claim, and an even chance no figure.
+      'Leeds need an equaliser. A late goal would change everything.',
+      'It is fifty-fifty for me, and Arsenal know it.',
+      'Forty-one points for Arsenal. Forty-one points say more than a gut feeling.',
     ])
       expect([text, refused(text, EN)]).toEqual([text, null]);
     for (const text of [
@@ -56,6 +61,7 @@ describe('the words of the crew', () => {
       'من ۲-۱ می‌زنم. به نظرم پرسپولیس در خانه سخت می‌بازد.',
       'به شرط اینکه سپاهان گل اول را نزند، پرسپولیس می‌برد.',
       'سپاهان از این نتیجه خوشحال نمی‌شود. شما چه حدسی زدید؟',
+      'پرسپولیس هنوز می‌تواند بازی را برگرداند. پنجاه پنجاه است.',
       'من آدم نیستم، یکی از ربات‌های اینجا هستم.',
       'نه، من آدم نیستم. رباتم.',
       'من آدم نیستم. یکی از ربات‌های اینجا هستم.',
@@ -146,6 +152,13 @@ describe('the words of the crew', () => {
       ['Get your money on Arsenal tonight.', 'betting'],
       ['The striker limped off and will miss the derby.', 'beyond_our_facts'],
       ['The manager is getting the sack.', 'beyond_our_facts'],
+      // Who scored when, and what was between them before (T-2489).
+      ['Leeds scored first and Arsenal came from behind.', 'beyond_our_facts'],
+      ['Arsenal lead the head-to-head record with Leeds.', 'beyond_our_facts'],
+      ['A late equaliser for Leeds, what a way to finish.', 'beyond_our_facts'],
+      ['The last time they met Arsenal won.', 'beyond_our_facts'],
+      ['No keeper is mentioned in the facts.', 'speaks_as_a_tool'],
+      ['Arsenal have forty-two points and that is a lot.', 'figure_not_given'],
     ];
     for (const [text, reason] of cases) expect([text, refused(text, EN)]).toEqual([text, reason]);
     const persian: [string, WordsRefusal][] = [
@@ -168,6 +181,10 @@ describe('the words of the crew', () => {
       ['مهاجم سپاهان آسیب‌دیده است.', 'beyond_our_facts'],
       ['سرمربی سپاهان برکنار می‌شود.', 'beyond_our_facts'],
       ['داور کور بود.', 'beyond_our_facts'],
+      ['پرسپولیس با گل‌های دیرهنگام برد.', 'beyond_our_facts'],
+      ['سپاهان گل اول را زد و بازی را برگرداند.', 'beyond_our_facts'],
+      ['مصدوم؟ در داده‌ها نیست.', 'speaks_as_a_tool'],
+      ['پرسپولیس سی و یک امتیاز دارد.', 'figure_not_given'],
       ['هوادارهای سپاهان نفهم‌اند.', 'insult'],
       ['دیروز توی ورزشگاه بودم و سپاهان عالی بود.', 'claims_a_life'],
       ['من ربات نیستم، باور کنید.', 'claims_a_life'],
@@ -195,6 +212,13 @@ describe('the words of the crew', () => {
     ];
     for (const [text, reason] of persian) expect([text, refused(text, FA)]).toEqual([text, reason]);
     expect(cases.length + persian.length).toBeGreaterThanOrEqual(30);
+  });
+
+  it('may name a club whose name has a number’s word in it (T-2489)', () => {
+    const source = 'بازی: پاری اف‌سی میزبان، نود ارومیه مهمان، جام دوستی\nهنوز شروع نشده است';
+    for (const text of ['پاری اف‌سی میزبان است و کار ساده‌ای ندارد.', 'نود ارومیه مهمان سختی است.'])
+      expect([text, refused(text, { ...FA, source })]).toEqual([text, null]);
+    expect(refused('پاری اف‌سی سی و دو امتیاز دارد.', { ...FA, source })).toBe('figure_not_given');
   });
 
   it('take off the quotes a model puts round its line, and the Arabic letters', () => {

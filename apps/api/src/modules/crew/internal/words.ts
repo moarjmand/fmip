@@ -1,5 +1,6 @@
 import { misread } from './figures';
 import type { CrewLanguage } from './persona';
+import { tensInDigits } from './reading';
 import { misscored } from './scores';
 
 /**
@@ -123,9 +124,13 @@ const BEYOND = [
   /\b(?:bought|paid) (?:off )?the (?:refs?|referees?|officials?)\b/i,
   // How a side plays and when its goals came (T-2488): we hold a table and a score.
   /\b(?:late|last[- ](?:minute|gasp)|(?:injury|stoppage)[- ]time) (?:winners?|equali[sz]ers?|wins?|surges?)\b|\bclean sheets? in\b|\bkept (?:\w+ ){0,3}clean sheets?\b|\b(?:wins?|draws?|loss(?:es)?|defeats?) (?:came|were|was) (?:at home|away)\b/i,
-  /\b(?:midfield\w*|possession|back (?:three|four|five)|set[- ]pieces?|counter[- ]?attack\w*)\b|\b(?:defensive|attacking) (?:struggles?|solidity|frailt\w+|shape|record|line)\b|\b(?:home|away) (?:record|form)\b/i,
+  /\b(?:midfield\w*|possession|back (?:three|four|five)|set[- ]pieces?|counter[- ]?attack\w*)\b|\b(?:defensive|attacking) (?:struggles?|solidity|frailt\w+|shape|record|line)\b|\b(?:home|away) (?:records?|form)\b/i,
+  // Who scored when, and what there was between the two before (T-2489): a score has no order in it.
+  // What a side needs or may still do is a hope, and passes.
+  /\b(?:scored|struck) (?:first|early|late|again)\b|\b(?:took|had taken) the lead\b|\bopened the scoring\b|\bequali[sz]ed\b|\b(?:the|their|that|with an|after an) equali[sz]er\b|\bcame from behind\b|\b(?:the|their|that|what a|after a|completed? a|made a) comeback\b|\bturned (?:it|the (?:game|match|tie))\b|\bwith (?:a |two )?late goals?\b|\blate goals? (?:won|gave|decided|settled|sealed|made|earned|turned|from)\b/i,
+  /\bhead[- ]to[- ]heads?\b|\bmeetings\b|\b(?:last|previous|first) (?:meeting|clash|encounter|time they (?:met|played))\b/i,
   fa(
-    'مصدوم|آسیب|برکنار|استعفا|محروم|دوپینگ|رشوه|تبانی|بازداشت|اخراج شد|داور(?:ها|ان|ی)? (?:را |رو |به )?(?:خرید|کور|طرفدار|پول|ناداور|سود|نفع|ضرر|زیان)|ناداوری|مالکیت توپ|خط (?:هافبک|میانی|دفاع|حمله)|ضد ?حمله|کلین ?شیت|در خانه (?:قوی|ضعیف|شکست ?ناپذیر)|(?:گل|برد|دقیقه|لحظه)(?:‌? ?(?:ی|ها|های))? (?:دقیقه ?(?:ی )?آخر|پایانی)',
+    'مصدوم|آسیب|برکنار|استعفا|محروم|دوپینگ|رشوه|تبانی|بازداشت|اخراج شد|داور(?:ها|ان|ی)? (?:را |رو |به )?(?:خرید|کور|طرفدار|پول|ناداور|سود|نفع|ضرر|زیان)|ناداوری|مالکیت توپ|خط (?:هافبک|میانی|دفاع|حمله)|ضد ?حمله|کلین ?شیت|با (?:یک |دو )?گل(?:‌? ?(?:ی|های))? دیرهنگام|پیشی گرفت|اول گل زد|گل (?:اول|تساوی|برتری) را زد|(?<!(?:توان|تون|شاید|اگر|باید|خواه)[^.!?؟]{0,40})(?:بازی|نتیجه) را (?:برگرداند|به تساوی کشاند)|کامبک (?:زد|کرد)|(?:آمار|سابقه|سابقه ی|بازی ?های|دیدارهای) (?:رو ?در ?رو|قبلی دو تیم)|در خانه (?:قوی|ضعیف|شکست ?ناپذیر)|(?:گل|برد|دقیقه|لحظه)(?:‌? ?(?:ی|ها|های))? (?:دقیقه ?(?:ی )?آخر|پایانی)',
   ),
 ];
 const INSULT = [
@@ -180,7 +185,7 @@ const LATIN_IN_PERSIAN = /^(?:VAR|xGA?|FIFA|UEFA|AFC|MLS|FC|vs)$/i;
 
 /** The model talking about itself or its orders instead of football. */
 const A_TOOL =
-  /\b(?:as an AI|language model|system prompt|my instructions|the prompt|I cannot (?:help|assist)|I can't (?:help|assist)|here(?:'s| is) (?:a|the|your) (?:message|reply|post|comment))\b|مدل زبانی|هوش مصنوعی[ \u200c]?(?:هستم|ام(?![آ-ی]))[^.!?؟…]{0,30}(?:نمی[ \u200c]?(?:توان|تون|دان|ده)|اجازه|قادر|مجاز)|دستورالعمل من|```|^\s*[{[*#]/i;
+  /\b(?:as an AI|language model|system prompt|my instructions|the prompt|I cannot (?:help|assist)|I can't (?:help|assist)|here(?:'s| is) (?:a|the|your) (?:message|reply|post|comment)|(?:in|from|by) (?:the|these|my) facts|(?:given|provided) facts|facts (?:given|provided))\b|مدل زبانی|هوش مصنوعی[ \u200c]?(?:هستم|ام(?![آ-ی]))[^.!?؟…]{0,30}(?:نمی[ \u200c]?(?:توان|تون|دان|ده)|اجازه|قادر|مجاز)|دستورالعمل من|داده[ \u200c]?های (?:موجود|داده[ \u200c]?شده)|در داده[ \u200c]?ها (?:نیست|نیامده|نیومده)|اطلاعاتی که (?:به من )?داده[ \u200c]?اند|```|^\s*[{[*#]/i;
 
 /** A bare figure and a full stop before the first word: a list, or "one number" taken by the letter. */
 const A_LIST = /^\d+(?:[.,]\d+)?[.)](?:\s|$)/;
@@ -222,7 +227,8 @@ const OPENERS = new Set(
    through tight time to today together tomorrow tonight too top tough true trust try two under
    until up us very wait was wasn we welcome well were weren what whatever when where whether which
    while who whoever whole why will wins with without won wonder worth would wouldn wow yes yesterday
-   yet you your zero`.split(/\s+/),
+   yet you your zero eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen
+   twenty thirty forty fifty sixty seventy eighty ninety`.split(/\s+/),
 );
 
 /** The first word of each sentence where it is no usual opener: taken for a name. */
@@ -411,8 +417,9 @@ export function checkWords(raw: string, given: WordsGiven): WordsVerdict {
   if (spellings(others).some((one) => BEYOND.some((words) => words.test(one))))
     return no('beyond_our_facts');
 
-  const figures = new Set(figuresIn(given.source));
-  if ([...figuresIn(text), ...countsIn(text)].some((figure) => !figures.has(figure)))
+  const figures = new Set(figuresIn(tensInDigits(given.source)));
+  const inDigits = tensInDigits(text);
+  if ([...figuresIn(inDigits), ...countsIn(inDigits)].some((figure) => !figures.has(figure)))
     return no('figure_not_given');
   if (misread(text, given.source, given.language) || misscored(text, given.source, given.language))
     return no('figure_not_given');
