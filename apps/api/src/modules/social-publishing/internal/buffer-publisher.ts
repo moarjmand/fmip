@@ -81,7 +81,7 @@ import { fitsNetwork, videoMisfit } from './social-rules';
  * 10-post queue a channel (buffer.com pricing, not in the API docs), so a
  * post is sent with `shareNow` at its slot, one at a time, and the queue is
  * never filled ahead. One request at a time, at most one every two seconds;
- * a 15-second timeout; a 429 is a refusal at the pause it names, and nothing
+ * a 15-second timeout, 90 for making a post; a 429 is a refusal at the pause it names, and nothing
  * is asked until it has passed. The channel for a network is looked up
  * (at most hourly) rather than configured: exactly one connected, unlocked
  * channel of that service, or a refusal.
@@ -98,11 +98,12 @@ import { fitsNetwork, videoMisfit } from './social-rules';
  */
 
 /**
- * A video post's creation (T-2148): Buffer reads the clip from our origin
- * before it answers, which took longer than 15 s on 2026-12-14 at 19:00 UTC
- * (both networks' posts went `unknown` while Buffer was still fetching).
+ * A post's creation (T-2148, T-2495): Buffer reads the clip or the card from
+ * our origin before it answers, which took longer than 15 s for two clips on
+ * 2026-12-14 and for five cards from 16 to 31 December. All seven had gone out
+ * within a minute, and stood as `unknown` meanwhile.
  */
-export const BUFFER_VIDEO_TIMEOUT_MS = 90_000;
+export const BUFFER_POST_TIMEOUT_MS = 90_000;
 export const BUFFER_CHANNELS_TTL_MS = 60 * 60 * 1000;
 /** The account's organizations are kept this long: a read of the channels is then one request (T-2395). */
 export const BUFFER_ORGANIZATIONS_TTL_MS = 24 * 60 * 60 * 1000;
@@ -182,8 +183,8 @@ function assetOf(post: SocialPublication): Record<string, unknown> {
 }
 
 export interface BufferOptions extends BufferClientOptions {
-  /** A video post's creation; `BUFFER_VIDEO_TIMEOUT_MS` unless a spec says otherwise. */
-  videoTimeoutMs?: number;
+  /** A post's creation; `BUFFER_POST_TIMEOUT_MS` unless a spec says otherwise. */
+  postTimeoutMs?: number;
   channelsTtlMs?: number;
   /** The one client the posts and the readings share; without it the publisher makes its own. */
   client?: BufferClient;
@@ -237,7 +238,7 @@ export class BufferPublisher implements SocialPublisher {
   readonly provider = BUFFER_PROVIDER;
   private readonly client: BufferClient;
   private readonly timeoutMs: number;
-  private readonly videoTimeoutMs: number;
+  private readonly postTimeoutMs: number;
   private readonly channelsTtlMs: number;
   private readonly clock: () => number;
   /** Every publish runs after the one before it, its channel lookup with it. */
@@ -262,7 +263,7 @@ export class BufferPublisher implements SocialPublisher {
   ) {
     this.client = options.client ?? new BufferClient(credentials, box, fetchImpl, options);
     this.timeoutMs = options.timeoutMs ?? BUFFER_TIMEOUT_MS;
-    this.videoTimeoutMs = options.videoTimeoutMs ?? BUFFER_VIDEO_TIMEOUT_MS;
+    this.postTimeoutMs = options.postTimeoutMs ?? BUFFER_POST_TIMEOUT_MS;
     this.channelsTtlMs = options.channelsTtlMs ?? BUFFER_CHANNELS_TTL_MS;
     this.clock = this.client.clock;
   }
@@ -443,7 +444,7 @@ export class BufferPublisher implements SocialPublisher {
               : {}),
           },
         },
-        medium.kind === 'video' ? this.videoTimeoutMs : this.timeoutMs,
+        this.postTimeoutMs,
       );
     } catch (error) {
       // No address or no listener: the request never left, so nothing was posted.

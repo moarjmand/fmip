@@ -486,8 +486,8 @@ export function LevelRow({
                 'It cannot be made automatic while sending is stopped.',
               )
             : t(
-                `خودکار کردن پس از ${t.n(SOCIAL_ELIGIBLE)} پست پاک پشت‌سرهم باز می‌شود.`,
-                `Automatic becomes available after ${plural(SOCIAL_ELIGIBLE, 'clean post')} in a row.`,
+                `«خودکار» هنوز قفل است: ${t.n(SOCIAL_ELIGIBLE - run)} پست پاک دیگر پشت‌سرهم لازم دارد. هر پستی که بی‌ویرایش تأیید کنید و بی‌خطا منتشر شود، شمارش را یکی جلو می‌برد.`,
+                `Automatic is still locked: it needs ${plural(SOCIAL_ELIGIBLE - run, 'more clean post')} in a row. Each post you approve without an edit and that goes out without an error counts one.`,
               )}
         </p>
       )}
@@ -1029,8 +1029,8 @@ export function SocialTab({
           <Card title={t('سطح خودکارسازی هر نوع', 'Automation level of each type')}>
             <p className="text-sm text-muted">
               {t(
-                'هر نوع پس از ۱۴ پست پاک پشت‌سرهم (بی‌ویرایش، بی‌رد و بی‌خطای ارسال) آماده‌ی خودکار شدن می‌شود؛ خودکار کردن و برگرداندن فقط با مالک کنسول است. پست حساس هرگز خودکار نمی‌رود. نوع‌های ویدیو هر کدام سطح و شمارش خودشان را دارند و کلیپی که فیلم‌نامه‌اش را مدل زبانی نوشته باشد هیچ‌وقت خودکار منتشر نمی‌شود.',
-                'Each type is ready to go automatic after 14 clean posts in a row (no edit, no rejection and no sending error); only the console owner makes it automatic or sets it back. A sensitive post never goes out automatically. Each video type has its own level and count, and a clip whose script a language model wrote is never published automatically.',
+                'هر نوع پس از ۱۴ پست پاک پشت‌سرهم (بی‌ویرایش، بی‌رد و بی‌خطای ارسال) آماده‌ی خودکار شدن می‌شود؛ خودکار کردن و برگرداندن فقط با مالک کنسول است. اگر Buffer دیر جواب بدهد، شمارش دست نمی‌خورد تا معلوم شود پست رفته است یا نه. پست حساس هرگز خودکار نمی‌رود. نوع‌های ویدیو هر کدام سطح و شمارش خودشان را دارند و کلیپی که فیلم‌نامه‌اش را مدل زبانی نوشته باشد هیچ‌وقت خودکار منتشر نمی‌شود.',
+                'Each type is ready to go automatic after 14 clean posts in a row (no edit, no rejection and no sending error); only the console owner makes it automatic or sets it back. When Buffer answers late, the count waits until it is known whether the post went out. A sensitive post never goes out automatically. Each video type has its own level and count, and a clip whose script a language model wrote is never published automatically.',
               )}
             </p>
             <ul className="mt-2">

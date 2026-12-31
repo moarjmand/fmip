@@ -594,6 +594,14 @@ const AUDIT_ACTIONS: Record<string, Words> = {
   'social.credential': { fa: 'کلید Buffer', en: 'Buffer key' },
   'social.claim': { fa: 'گرفتن نوبت انتشار', en: 'Publishing slot claimed' },
   'social.finish': { fa: 'پاسخ شبکه', en: 'Answer from the network' },
+  'social.unanswered': {
+    fa: 'پست بی‌پاسخ پس از یک ساعت خطا حساب شد',
+    en: 'Post unanswered for an hour, counted as an error',
+  },
+  'social.recount': {
+    fa: 'شمارش دوباره‌ی پست‌های پاک',
+    en: 'Clean posts counted again',
+  },
   'social.expire': { fa: 'منقضی شدن پست', en: 'Post expired' },
   'social.supersede': { fa: 'جایگزینی پست', en: 'Post replaced' },
   // The clips (T-1938, T-1942, D-454): the job's own steps, each audited.

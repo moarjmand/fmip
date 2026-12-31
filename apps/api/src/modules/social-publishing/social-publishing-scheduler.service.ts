@@ -39,10 +39,16 @@ export const SOCIAL_PUBLISHING_JOB = 'social-tick';
 export const SOCIAL_PUBLISHING_SCHEDULE = '*/5 * * * *';
 /**
  * A claim with no answer recorded after this long is `unknown`: the publisher
- * gives up after 15 s, so a claim this old lost its process between the call
+ * gives up after 90 s, so a claim this old lost its process between the call
  * and the record, and nothing says whether the post went out.
  */
 export const SOCIAL_STALE_CLAIM_MS = 10 * 60 * 1000;
+/**
+ * A post nothing has settled this long after its claim counts as an error of
+ * its kind (D-660). Buffer is asked every five minutes meanwhile; the seven
+ * late answers of December 2026 were all settled at the first asking.
+ */
+export const SOCIAL_UNANSWERED_MS = 60 * 60 * 1000;
 /**
  * A network known to be at fault is asked about again this long after the last
  * look, whether or not a post waits (T-2395, D-642). A fault may stand for
@@ -100,9 +106,10 @@ export interface SocialTick {
  * 5. the answer recorded: a reference is `published`; a refusal `refused`
  *    (slot given back, tried again at a later slot while valid); anything
  *    else `unknown` (slot kept, never retried by the job; a person settles
- *    it from Buffer). Buffer refusing the post itself, or an unknown, is a
- *    publishing error: it resets the kind's run and lowers an automatic
- *    kind, audited (the store's `finish`). A refusal before anything was
+ *    it from Buffer). Buffer refusing the post itself, or a post still
+ *    unknown an hour after its claim (D-660), is a publishing error: it
+ *    resets the kind's run and lowers an automatic kind, audited (the
+ *    store's `finish` and `unansweredTooLong`). A refusal before anything was
  *    sent -- no channel, Buffer unreachable, a 429, a text over the limit,
  *    a stop that landed after the claim -- gives the slot back and keeps
  *    the run (T-1839). The channel is checked before any claim, and a
@@ -232,6 +239,7 @@ export class SocialPublishingScheduler implements OnModuleInit, OnApplicationShu
       const stale = await guarded(() => this.settleStale(now));
       // What Buffer left unanswered, settled from what it lists (T-2149).
       const reconciled = await guarded(() => this.reconcile(now));
+      await guarded(() => this.countUnanswered(now));
       // The clips' files past their thirty days (T-1942).
       await guarded(() => this.social.sweepVideoFiles(now));
       const published: SocialTick['published'] = {};
@@ -433,6 +441,21 @@ export class SocialPublishingScheduler implements OnModuleInit, OnApplicationShu
       }
     }
     return report;
+  }
+
+  /**
+   * A post still unanswered an hour after its claim ends its kind's clean run
+   * (D-660). A step of its own: a fault in settling another post does not put
+   * it off.
+   */
+  async countUnanswered(now = new Date()): Promise<void> {
+    const lost = await this.store.unansweredTooLong(new Date(now.getTime() - SOCIAL_UNANSWERED_MS));
+    if (lost > 0) {
+      this.log.warn('social posts are still unanswered after an hour', {
+        event: 'social.unanswered',
+        count: lost,
+      });
+    }
   }
 
   /** Claims older than `SOCIAL_STALE_CLAIM_MS` with no answer recorded become `unknown`. */

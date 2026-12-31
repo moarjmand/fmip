@@ -5606,7 +5606,7 @@ machine, `docs/18-handover.md`.
 | `1765906000000_crew-account.sql` | A third kind of account, the crew, closed by default (T-2441, D-658). |
 | `1765906100000_crew.sql` | The crew, who it may speak with, and everything it does (T-2451, D-658). |
 | `1765906200000_crew-removal.sql` | The door by which the crew's own rows can go (T-2462, D-658 point 9). |
-| `1765906400000_competitor-link-only.sql` | The competitors' pages whose terms forbid a person's copy too become `link_only` (T-2496, D-661), as D-620 point 2 has it: the live link stays, and no picture is added. |
+| `1765906300000_social-clean-run-recount.sql` | The clean runs of the social posts, counted again (T-2495, D-660). |
 
 ## packages/db/scripts
 
