@@ -106,9 +106,10 @@ export interface SocialTick {
  * 5. the answer recorded: a reference is `published`; a refusal `refused`
  *    (slot given back, tried again at a later slot while valid); anything
  *    else `unknown` (slot kept, never retried by the job; a person settles
- *    it from Buffer). Buffer refusing the post itself, or an unknown, is a
- *    publishing error: it resets the kind's run and lowers an automatic
- *    kind, audited (the store's `finish`). A refusal before anything was
+ *    it from Buffer). Buffer refusing the post itself, or a post still
+ *    unknown an hour after its claim (D-660), is a publishing error: it
+ *    resets the kind's run and lowers an automatic kind, audited (the
+ *    store's `finish` and `unansweredTooLong`). A refusal before anything was
  *    sent -- no channel, Buffer unreachable, a 429, a text over the limit,
  *    a stop that landed after the claim -- gives the slot back and keeps
  *    the run (T-1839). The channel is checked before any claim, and a
@@ -238,6 +239,7 @@ export class SocialPublishingScheduler implements OnModuleInit, OnApplicationShu
       const stale = await guarded(() => this.settleStale(now));
       // What Buffer left unanswered, settled from what it lists (T-2149).
       const reconciled = await guarded(() => this.reconcile(now));
+      await guarded(() => this.countUnanswered(now));
       // The clips' files past their thirty days (T-1942).
       await guarded(() => this.social.sweepVideoFiles(now));
       const published: SocialTick['published'] = {};
@@ -370,8 +372,7 @@ export class SocialPublishingScheduler implements OnModuleInit, OnApplicationShu
    * `published` with Buffer's id, address and time, or `refused` when Buffer
    * holds it as an error. A post Buffer still lists as queued waits. A post
    * published normally gets its address the same way. After 48 hours with
-   * nothing found the console's form is the fallback. One still unanswered an
-   * hour after its claim ends its kind's clean run (D-660).
+   * nothing found the console's form is the fallback.
    */
   async reconcile(now = new Date()): Promise<ReconcileReport> {
     const report: ReconcileReport = { published: 0, refused: 0, urls: 0, waiting: 0, failed: 0 };
@@ -439,6 +440,15 @@ export class SocialPublishingScheduler implements OnModuleInit, OnApplicationShu
         report.waiting += 1;
       }
     }
+    return report;
+  }
+
+  /**
+   * A post still unanswered an hour after its claim ends its kind's clean run
+   * (D-660). A step of its own: a fault in settling another post does not put
+   * it off.
+   */
+  async countUnanswered(now = new Date()): Promise<void> {
     const lost = await this.store.unansweredTooLong(new Date(now.getTime() - SOCIAL_UNANSWERED_MS));
     if (lost > 0) {
       this.log.warn('social posts are still unanswered after an hour', {
@@ -446,7 +456,6 @@ export class SocialPublishingScheduler implements OnModuleInit, OnApplicationShu
         count: lost,
       });
     }
-    return report;
   }
 
   /** Claims older than `SOCIAL_STALE_CLAIM_MS` with no answer recorded become `unknown`. */

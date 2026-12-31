@@ -1173,6 +1173,15 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       const before = (await audits(auto.id)).length;
       await store.unansweredTooLong(hourLater);
       expect(await audits(auto.id)).toHaveLength(before);
+      // Sent again after that, it is a claim of its own.
+      await withTriggersOff(pool, async (c) => {
+        await c.query(
+          `UPDATE social_post SET claimed_at = clock_timestamp() + interval '30 seconds' WHERE id = $1`,
+          [auto.id],
+        );
+      });
+      await store.unansweredTooLong(hourLater);
+      expect(await audits(auto.id)).toHaveLength(before + 1);
       const lowering = (await audits('model_verdict')).at(-1)!;
       expect(lowering).toMatchObject({
         actor_id: null,
@@ -2174,7 +2183,13 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         ]),
       ).rejects.toThrow(/social_post_lookup_url/);
 
-      // Failed: refused, its slot given back.
+      // Failed: refused, its slot given back; the job's own, its kind lowered since, goes to a person.
+      await withTriggersOff(pool, async (c) => {
+        await c.query(
+          `UPDATE social_post SET approved_by = NULL, approved_by_name = 'automation' WHERE id = $1`,
+          [b!.id],
+        );
+      });
       expect(
         await store.settleFromProvider(
           b!.id,
@@ -2183,9 +2198,16 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         ),
       ).toBe(true);
       expect(await social.get(b!.id)).toMatchObject({
-        state: 'refused',
+        state: 'pending_approval',
+        approved_by_name: null,
         slot: null,
         post_day: null,
+      });
+      // Both rows are of one transaction, so their times are the same.
+      const last = (await audits(b!.id)).slice(-2);
+      expect(last.map((r) => r.action).sort()).toEqual(['social.settle', 'social.withdraw']);
+      expect(last.find((r) => r.action === 'social.settle')).toMatchObject({
+        next: { state: 'refused', clean_run: 0 },
       });
       expect(await resultRun()).toBe(0);
     });
@@ -2209,11 +2231,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
                 WHERE action = 'social.recount' AND target_id = 'result'`,
             )
           ).rows;
-        const act = (day: number, action: string, state: string, reason = 'x') =>
+        const act = (day: number, action: string, state: string, reason = 'x', post = target) =>
           c.query(
             `INSERT INTO console_audit (actor_name, action, target_type, target_id, reason, next, created_at)
              VALUES ('automation', $1, 'social_post', $2, $3, $4, $5)`,
-            [action, target, reason, { state }, new Date(Date.UTC(2090, 0, day))],
+            [action, post, reason, { state }, new Date(Date.UTC(2090, 0, day))],
           );
         const before = await rows();
         await c.query(`UPDATE social_automation SET clean_run = 0 WHERE kind = 'result'`);
@@ -2242,6 +2264,54 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         await act(7, 'social.reject', 'rejected');
         await c.query(recount);
         expect(await run()).toEqual({ level, clean_run: 0 });
+
+        // The two cases left need rows no test makes: written past the triggers, in this transaction only.
+        const { rows: others } = await c.query<{ id: string }>(
+          `SELECT id FROM social_post WHERE kind = 'result' AND id <> $1 AND edited_from IS NULL LIMIT 1`,
+          [target],
+        );
+        const other = others[0]!.id;
+        await c.query(`SET LOCAL session_replication_role = 'replica'`);
+        await c.query(
+          `DELETE FROM console_audit WHERE target_id IN
+             (SELECT id::text FROM social_post WHERE kind = 'result')`,
+        );
+        const minute = (at: number, action: string, state: string, post: string) =>
+          c.query(
+            `INSERT INTO console_audit (actor_name, action, target_type, target_id, reason, next, created_at)
+             VALUES ('automation', $1, 'social_post', $2, 'x', $3, $4)`,
+            [action, post, { state }, new Date(Date.UTC(2001, 1, 3, 12, at))],
+          );
+        const counted = async () => {
+          await c.query(`UPDATE social_automation SET clean_run = 0 WHERE kind = 'result'`);
+          await c.query(recount);
+          return (await run()).clean_run;
+        };
+        // An edited post that went out ends the run, as the rule does; a clean one after it counts.
+        await c.query(`UPDATE social_post SET edited_from = $2 WHERE id = $1`, [target, other]);
+        await minute(-30, 'social.finish', 'published', other);
+        await minute(-20, 'social.finish', 'published', target);
+        expect(await counted()).toBe(0);
+        await minute(-10, 'social.finish', 'published', other);
+        expect(await counted()).toBe(1);
+        // One nobody settled within the hour ends it; settled late, it counts from there.
+        await c.query(
+          `UPDATE social_post
+              SET edited_from = NULL, state = 'unknown', provider_ref = NULL, published_at = NULL,
+                  slot = 5, post_day = '2001-02-03',
+                  claimed_at = '2001-02-03T12:00:00Z', approved_by_name = 'automation', sensitive = false,
+                  sensitive_reason = NULL, origin = 'template',
+                  approved_by = NULL, approved_at = '2001-02-03T11:00:00Z'
+            WHERE id = $1`,
+          [target],
+        );
+        await minute(1, 'social.finish', 'unknown', target);
+        expect(await counted()).toBe(0);
+        await minute(90, 'social.settle', 'published', target);
+        expect(await counted()).toBe(1);
+        // Settled within it, the run goes on: the clean ones, and this one twice over.
+        await minute(30, 'social.settle', 'published', target);
+        expect(await counted()).toBeGreaterThan(1);
       } finally {
         await c.query('ROLLBACK');
         c.release();

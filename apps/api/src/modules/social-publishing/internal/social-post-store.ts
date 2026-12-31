@@ -1211,6 +1211,14 @@ export class PostgresSocialPostStore {
         },
       });
       await this.applyRun(c, auto, event);
+      if (
+        to.state === 'refused' &&
+        post.approved_by_name === SOCIAL_AUTOMATION_ACTOR &&
+        auto.level !== 'automatic'
+      ) {
+        // Its kind was lowered while it stood unanswered: to a person, as `finish` does.
+        await this.backToPerson(c, kind, `${kind} is no longer automatic`);
+      }
       return true;
     });
     return outcome.ok ? outcome.value : false;
@@ -1218,7 +1226,7 @@ export class PostgresSocialPostStore {
 
   /**
    * Posts claimed before `before` that nothing has settled are errors after
-   * all, once each (D-660): the kind's run ends and an automatic kind is
+   * all, once for each claim (D-660): the kind's run ends and an automatic kind is
    * lowered. The post itself stays `unknown`. How many there were.
    */
   async unansweredTooLong(before: Date): Promise<number> {
@@ -1226,12 +1234,15 @@ export class PostgresSocialPostStore {
       `SELECT p.id, p.kind FROM social_post p
         WHERE p.state = 'unknown' AND p.claimed_at < $1
           AND NOT EXISTS (SELECT 1 FROM console_audit a
-                           WHERE a.action = '${UNANSWERED}' AND a.target_id = p.id::text)
+                           WHERE a.action = '${UNANSWERED}' AND a.target_id = p.id::text
+                             AND a.created_at >= p.claimed_at)
         ORDER BY p.claimed_at`,
       [before.toISOString()],
     );
+    // One post's fault does not leave the others uncounted; the first is thrown at the end.
+    const errors: unknown[] = [];
     for (const { id, kind } of rows) {
-      await this.tx(async (c) => {
+      const mark = this.tx(async (c) => {
         const auto = await this.lockAutomation(c, kind, 'UPDATE');
         const post = await this.lockPost(c, id);
         if (post.state !== 'unknown') return;
@@ -1248,7 +1259,9 @@ export class PostgresSocialPostStore {
         });
         await this.applyRun(c, auto, event);
       });
+      await mark.catch((error: unknown) => errors.push(error));
     }
+    if (errors.length > 0) throw errors[0];
     return rows.length;
   }
 

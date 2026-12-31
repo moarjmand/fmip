@@ -437,13 +437,10 @@ describe('the social posts job', () => {
     await s.publish('x', at('12:05'));
     s.publisher.found = () => ({ found: 'pending' });
     await s.scheduler.reconcile(at('12:10'));
-    await s.scheduler.reconcile(at('13:05'));
+    await s.scheduler.reconcile(at('13:04'));
+    await s.scheduler.countUnanswered(at('13:04'));
     expect(s.rows.get('a')!.lost).toBeUndefined();
-    // Buffer cannot be asked: the hour still ends.
-    s.publisher.found = () => {
-      throw new Error('buffer rate limit');
-    };
-    await s.scheduler.reconcile(at('13:10'));
+    await s.scheduler.countUnanswered(at('13:10'));
     expect(s.rows.get('a')).toMatchObject({ state: 'unknown', lost: true });
   });
 
@@ -756,5 +753,16 @@ describe('the social posts job', () => {
       x: { kind: 'published', id: 'a' },
       instagram: { kind: 'published', id: 'b' },
     });
+  });
+
+  it('counts the unanswered though settling fails (T-2495)', async () => {
+    const s = setup();
+    s.add('a', { state: 'unknown', slot: 1, claimed_at: at('11:00') });
+    s.scheduler.reconcile = async () => {
+      throw new Error('another post has this reference');
+    };
+    s.clock.now = at('12:05');
+    await expect(s.scheduler.tick(at('12:05'))).rejects.toThrow('another post has this reference');
+    expect(s.rows.get('a')!.lost).toBe(true);
   });
 });
