@@ -140,7 +140,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('competitors'
       expect(await url(bad), bad).toBe('competitor_page_url_check');
   });
 
-  it('starts with us and our rivals, X accounts and the sites that forbid copying by hand as links', async () => {
+  it('starts with us and our rivals; X accounts, the App Store and the sites that forbid copying by hand are links', async () => {
     const { rows } = await client.query<{ name: string; is_us: boolean; pages: number }>(
       `SELECT c.name, c.is_us, count(p.*)::int AS pages
          FROM competitor c JOIN competitor_page p ON p.competitor_id = c.id AND p.created_by IS NULL
@@ -151,10 +151,20 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('competitors'
     const wrong = await client.query(
       `SELECT p.url FROM competitor_page p JOIN competitor c ON c.id = p.competitor_id
         WHERE p.created_by IS NULL AND c.created_by IS NULL AND c.name <> 'Spec rival'
-          AND (p.mode = 'link_only') <> (p.kind = 'x'
+          AND (p.mode = 'link_only') <> (p.kind = 'x' OR p.url LIKE 'https://apps.apple.com/%'
                OR (p.kind = 'site' AND c.name IN
-                   ('FotMob', 'OneFootball', 'BBC Sport', 'ESPN', 'Flashscore')))`,
+                   ('FotMob', 'OneFootball', 'BBC Sport', 'ESPN', 'Flashscore', 'Superbru',
+                    'Sports Mole', 'GOAL', '365Scores', 'Forebet', 'WhoScored')))`,
     );
     expect(wrong.rows).toEqual([]);
+    // Those of D-661 say why, and each has its audit row.
+    const said = await client.query<{ pages: number; audited: number }>(
+      `SELECT count(*)::int AS pages, count(a.id)::int AS audited
+         FROM competitor_page p
+         LEFT JOIN console_audit a ON a.target_type = 'competitor_page' AND a.target_id = p.id::text
+              AND a.actor_name = 'automation' AND a.action = 'competitor.page_changed'
+        WHERE p.created_by IS NULL AND p.mode = 'link_only' AND p.terms_note IS NOT NULL`,
+    );
+    expect(said.rows).toEqual([{ pages: 30, audited: 30 }]);
   });
 });
