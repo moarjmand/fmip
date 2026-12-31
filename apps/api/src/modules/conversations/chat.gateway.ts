@@ -64,6 +64,8 @@ export interface ChatGatewayOptions {
    * conversation page. The next handshake is answered with 429; the page tries again by itself.
    */
   maxSocketsPerMember: number;
+  /** How much one socket may leave unread before it is hung up on (T-2493): the page comes back and catches up. */
+  maxUnreadBytes: number;
   /**
    * How long a burst of writes about one fixture is collapsed before the card
    * goes out. A goal is three writes -- score, incident, minute -- inside a few
@@ -76,6 +78,7 @@ export const DEFAULT_CHAT_GATEWAY_OPTIONS: Omit<ChatGatewayOptions, 'allowedOrig
   heartbeatMs: 30_000,
   maxSubscriptions: 100,
   maxSocketsPerMember: 10,
+  maxUnreadBytes: 1024 * 1024,
   cardDebounceMs: 300,
 };
 
@@ -92,6 +95,9 @@ export const MAX_CLIENT_FRAME_BYTES = 16 * 1024;
  * More of either closes the socket with 1008. The types of `ws` do not name the two options yet.
  */
 export const MAX_CLIENT_FRAGMENTS = 16;
+/** How many frames of one client may wait for their answer (T-2493): the page sends one when it opens. */
+export const MAX_WAITING_FRAMES = 20;
+
 const PIECES: ServerOptions & { maxFragments: number; maxBufferedChunks: number } = {
   maxFragments: MAX_CLIENT_FRAGMENTS,
   maxBufferedChunks: 64,
@@ -123,6 +129,9 @@ interface Connection {
    */
   sessionToken: string;
   subscriptions: Set<string>;
+  /** The frames taken and not yet answered: one is answered at a time, in the order they came. */
+  answering: Promise<void>;
+  waiting: number;
   /** Cleared before each ping, set by the pong; a socket that misses one goes. */
   alive: boolean;
 }
@@ -300,7 +309,12 @@ export class ChatGateway implements OnApplicationBootstrap, OnModuleDestroy {
     http.on('upgrade', this.upgrade);
     this.attachedTo = http;
     this.heartbeat = setInterval(() => {
-      void this.sweep();
+      // Nobody waits for a sweep, so a failure that got out of it would end the process.
+      void this.sweep().catch((error: unknown) => {
+        this.log.error('chat sweep failed', {
+          detail: error instanceof Error ? error.message : String(error),
+        });
+      });
     }, this.options.heartbeatMs);
 
     // Every instance hears every broadcast and delivers the ones its own
@@ -399,6 +413,10 @@ export class ChatGateway implements OnApplicationBootstrap, OnModuleDestroy {
   // -------------------------------------------------------------------------
 
   private readonly upgrade = (request: IncomingMessage, socket: Duplex, head: Buffer): void => {
+    // The server hands the socket over without a listener of its own, and a line that breaks while
+    // the session is looked up would be an error nobody hears: it ends the process.
+    socket.on('error', () => socket.destroy());
+
     // This gateway is the only upgrade listener on the server, so an upgrade it
     // does not answer would hang until the socket timed out. Say no instead.
     const path = (request.url ?? '').split('?')[0];
@@ -464,6 +482,8 @@ export class ChatGateway implements OnApplicationBootstrap, OnModuleDestroy {
       username: user.username,
       sessionToken: token,
       subscriptions: new Set(),
+      answering: Promise.resolve(),
+      waiting: 0,
       alive: true,
     };
     this.connections.add(connection);
@@ -478,16 +498,32 @@ export class ChatGateway implements OnApplicationBootstrap, OnModuleDestroy {
       connection.alive = true;
     });
     socket.on('message', (data: unknown, isBinary: boolean) => {
+      // The library still reads what a socket we are closing had sent.
+      if (socket.readyState !== WebSocket.OPEN) return;
       if (isBinary) {
         this.close(connection, CHAT_CLOSE.BAD_PROTOCOL, 'this protocol is text');
         return;
       }
-      void runAsRequest(() => this.handle(connection, String(data))).catch((error: unknown) => {
-        this.log.error('chat socket frame failed', {
-          detail: error instanceof Error ? error.message : String(error),
+      if (connection.waiting >= MAX_WAITING_FRAMES) {
+        this.close(connection, CHAT_CLOSE.BAD_PROTOCOL, 'too many frames at once');
+        return;
+      }
+      connection.waiting += 1;
+      connection.answering = connection.answering
+        .then(() =>
+          socket.readyState === WebSocket.OPEN
+            ? runAsRequest(() => this.handle(connection, String(data)))
+            : undefined,
+        )
+        .catch((error: unknown) => {
+          this.log.error('chat socket frame failed', {
+            detail: error instanceof Error ? error.message : String(error),
+          });
+          this.send(connection, { type: 'error', message: 'That could not be handled.' });
+        })
+        .finally(() => {
+          connection.waiting -= 1;
         });
-        this.send(connection, { type: 'error', message: 'That could not be handled.' });
-      });
     });
     const forget = (): void => {
       this.connections.delete(connection);
@@ -595,12 +631,20 @@ export class ChatGateway implements OnApplicationBootstrap, OnModuleDestroy {
 
   private send(connection: Connection, frame: ChatServerFrame): void {
     if (connection.socket.readyState !== WebSocket.OPEN) return;
+    // What it does not read is held here, in our memory.
+    if (connection.socket.bufferedAmount > this.options.maxUnreadBytes) {
+      this.connections.delete(connection);
+      connection.socket.terminate();
+      return;
+    }
     connection.socket.send(JSON.stringify(frame));
   }
 
   private close(connection: Connection, code: number, reason: string): void {
     this.connections.delete(connection);
-    connection.socket.close(code, reason);
+    // One that began to close and never finished would not be asked again.
+    if (connection.socket.readyState === WebSocket.OPEN) connection.socket.close(code, reason);
+    else connection.socket.terminate();
   }
 
   /**
@@ -618,9 +662,16 @@ export class ChatGateway implements OnApplicationBootstrap, OnModuleDestroy {
       connection.alive = false;
       connection.socket.ping();
 
-      const user = await this.identity.authenticate(connection.sessionToken);
-      if (user === null) {
-        this.close(connection, CHAT_CLOSE.UNAUTHENTICATED, 'session ended');
+      try {
+        const user = await this.identity.authenticate(connection.sessionToken);
+        if (user === null) {
+          this.close(connection, CHAT_CLOSE.UNAUTHENTICATED, 'session ended');
+        }
+      } catch (error) {
+        // Not known is not ended: it is asked again at the next heartbeat, and so are the others now.
+        this.log.error('chat session check failed', {
+          detail: error instanceof Error ? error.message : String(error),
+        });
       }
     }
   }
