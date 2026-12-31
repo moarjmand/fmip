@@ -178,6 +178,22 @@ describe('reports and decisions', () => {
     ]);
   });
 
+  it('keeps the last report of each agent, however many the others wrote since', () => {
+    const of = (agent: string, day: number) => ({
+      agent,
+      name: `2026-12-${String(day).padStart(2, '0')}.md`,
+      text: '# x',
+    });
+    const files = [
+      of('crew-watch', 1),
+      of('crew-watch', 2),
+      ...Array.from({ length: 20 }, (_, i) => of('ops-release', i + 3)),
+    ];
+    const kept = reportsFrom(files, 5);
+    expect(kept).toHaveLength(6);
+    expect(kept.at(-1)).toMatchObject({ agent: 'crew-watch', date: '2026-12-02' });
+  });
+
   it('marks a desk question decided by the desk or by the console, open questions first', () => {
     const state = emptyState();
     state.answers['d-2'] = {

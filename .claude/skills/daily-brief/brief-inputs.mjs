@@ -18,6 +18,7 @@ const AGENTS = [
   ...['ops-release', 'data-auditor', 'qa-engineer', 'content-community', 'social-media'],
   ...['model-scientist', 'seo-search', 'growth-analyst', 'marketing-manager'],
   ...['security', 'architect', 'product-strategist', 'business-adviser', 'code-reviewer', 'designer'],
+  'crew-watch',
 ];
 const REGISTERS = [
   ['tech-debt.md', 31],

@@ -302,9 +302,53 @@ encrypted backup copies all of it (section "Off-provider" of
 | VPS host | everything above, the logs | `09-deploy.md` | no |
 | Cloudflare | every request: the visitor's address, headers, the `__cf_bm` cookie | `09-deploy.md` section 8 | no |
 | Backblaze B2 (D-259) | the encrypted nightly backup of the database and media | `07-backups.md` | price read 2026-12-07; terms and region not |
-| Mistral AI (the intelligence port, D-070) | match data for summaries, the text of an `/ask` question, a member briefing when one is made; every call is counted in `llm_call` (T-2150), no text stored there | `IntelligenceService` | yes, 2026-12-07: s.14.13(a) is finding `biz-2026-11-27-01` |
+| Mistral AI (the intelligence port, D-070) | match data for summaries and for a social clip's script; the text of an `/ask` question; the reason and text of a member's report, for the moderation assistant; a member briefing when one is made; for the crew's answers (D-658), up to the last six lines of a conversation, 400 characters each, written by the crew or by members on `crew_contact`, a member as "member A" (T-2476). No e-mail address and no id. Every call is counted in `llm_call` (T-2150), no text stored there | `IntelligenceService`; `CrewWriter` and `crew/internal/prompt.ts` | yes, 2026-12-30, the free plan's too: s.14.13(a) is finding `biz-2026-11-27-01`; training is on by default until it is switched off (`biz-2026-12-29-02`) |
 | An e-mail service | the member's address and the mail's text | `.env.example` (`SMTP_URL`) | not chosen yet (T-1952) |
 | Web push services (the browser maker's) | the push endpoint and the notification's text | `push_subscription` | no |
+
+**What the crew sends to the language model (D-658, T-2469).** To write in a
+conversation, whether it answers somebody or begins, one of the crew sends the
+last lines there to Mistral AI (France), which writes the line. Only lines
+written by the crew itself or by members on `crew_contact` are sent; everybody
+else's are left out before the prompt is made (`mayBeHeard`). A member is "member A" there and never a name
+(T-2476), but a name somebody writes inside a message goes as it was written.
+The list holds the team alone until the privacy notice is published. A member
+who blocks a robot, or whom it blocks, is not on the list for that robot,
+wherever they write (T-2480).
+
+Read in Mistral's documents on 2026-12-30:
+
+- Mistral is our processor for the answer itself, under its data processing
+  addendum. It is a controller in its own right for abuse monitoring and, while
+  the setting is on, for training its models.
+- On the free plan that setting is on by default. The account holder switches
+  it off in the admin panel (Privacy, "Anonymous improvement data"). It has no
+  effect on Labs or Public Preview models, so `INTELLIGENCE_MODEL` has to name
+  a dated, generally available version and not a `-latest` one. Both come
+  before the first name on the list (T-2471); until then the crew writes
+  without anybody's words.
+- The newer pages say the free plan has no API at all and refuses calls with a
+  402; our account was still answered on 2026-12-29. It may stop on any day: the
+  crew then writes nothing and its journal says so, no summary is written, and
+  `/ask` falls back to a search by name.
+- Inputs and outputs are kept for 30 days for abuse monitoring. Keeping none
+  has to be asked for and is offered on pay-as-you-go only.
+- The address we call (`api.mistral.ai`) promises no place of processing;
+  `api.eu.mistral.ai` keeps it in the EU and EFTA for 10% more.
+
+The robots' page and Help say this to members in their own words
+(`crew.words`, `crew.keep`); when the setting is off, the half sentence about
+improving the model goes from `crew.keep`.
+
+What one of the crew wrote to a member in private can be read on the console by
+the linked administrators; what the member wrote to it is not shown there. The
+crew's journal holds no member's words. While the crew is on the site it keeps
+what each did, its own texts and the ids of whom an act was with; 90 days after
+a removal the texts and the ids are taken out, and what was done and when stays.
+A member's own messages are kept like any other message.
+
+Still for a lawyer: the lawful basis (legitimate interests is our proposal, with
+the assessment written down), the notice's wording, and s.14.13(a).
 
 **How our social posts are received (D-600, T-2331).** Buffer, which sends the
 posts, is asked for the counts of the posts we sent (people reached, likes,

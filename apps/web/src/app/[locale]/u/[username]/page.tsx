@@ -6,7 +6,12 @@ import { notFound } from 'next/navigation';
 import { AchievementsSection } from '@/components/achievements';
 import { StartConversation } from '@/components/conversation-controls';
 import { Pictured } from '@/components/lite-mode';
-import { ROBOT_PICKS_LAST_PAGE, isDeletedMember, isRobotMember } from '@fmip/contracts';
+import {
+  ROBOT_PICKS_LAST_PAGE,
+  isCrewMember,
+  isDeletedMember,
+  isRobotMember,
+} from '@fmip/contracts';
 import { FirstStepsCard, ProfileStateRow } from '@/components/first-steps';
 import { HowRatingsWork, SettledProgressBar } from '@/components/settled-progress';
 import { Said } from '@/components/community-text';
@@ -16,6 +21,7 @@ import { MemberHandle, MemberName } from '@/components/member-name';
 import { memberName } from '@/lib/member-name';
 import { NAME_WRAP } from '@/lib/word-fit';
 import { nameIsolate } from '@/components/score';
+import { CrewProfile } from '@/components/crew-profile';
 import { RobotProfile } from '@/components/robot-profile';
 import { ShareLink } from '@/components/share-link';
 import { PredictionHistory } from '@/components/prediction-history';
@@ -114,22 +120,65 @@ async function robotPage(
     );
   }
   const { timeZone } = await pageTimeZone(locale, me);
-  // Blocked, either way round: no button, and no word of it.
-  const following = !follow.ok
-    ? null
-    : follow.data.refusal === null
-      ? follow.data.following
-      : follow.data.refusal === 'not_signed_in'
-        ? 'guest'
-        : null;
   return (
     <RobotProfile
       locale={locale}
       view={result.data}
-      following={following}
+      following={followOffer(follow)}
       reportable={me !== null}
       timeZone={timeZone}
       now={new Date()}
+    />
+  );
+}
+
+/** What the reader is offered. Blocked, either way round: no button, and no word of it. */
+function followOffer(
+  follow: Awaited<ReturnType<typeof fetchFollowStatus>>,
+): boolean | 'guest' | null {
+  if (!follow.ok) return null;
+  if (follow.data.refusal === null) return follow.data.following;
+  return follow.data.refusal === 'not_signed_in' ? 'guest' : null;
+}
+
+/** One of the robots that use the site as a member does (T-2452, D-658). */
+async function crewPage(
+  locale: Locale,
+  username: string,
+  page: number,
+  cookie: string | undefined,
+) {
+  const [result, follow, friend, history, me] = await Promise.all([
+    readProfile(username),
+    fetchFollowStatus(username, cookie),
+    fetchFriendStatus(username, cookie),
+    fetchPredictionHistory(username, historyQuery(page), cookie),
+    fetchMe(cookie),
+  ]);
+  if (!result.ok && result.status === 404) notFound();
+  // Its page is public and it cannot close it; a restricted answer is one we cannot show.
+  if (!result.ok || result.data.kind === 'restricted') {
+    return (
+      <main className="mx-auto flex max-w-3xl flex-col gap-4 p-8">
+        <h1 className="text-2xl font-semibold">
+          <MemberName locale={locale} member={{ username }} />
+        </h1>
+        <Notice tone="danger">
+          <Translated locale={locale} message="profile.unreachable" />
+        </Notice>
+      </main>
+    );
+  }
+  const { timeZone } = await pageTimeZone(locale, me);
+  return (
+    <CrewProfile
+      locale={locale}
+      profile={result.data.profile}
+      following={followOffer(follow)}
+      friend={friend}
+      history={history}
+      page={page}
+      timeZone={timeZone}
     />
   );
 }
@@ -151,6 +200,7 @@ export default async function ProfilePage({
   const lang: Locale = isLocale(locale) ? locale : DEFAULT_LOCALE;
   const cookie = await sessionCookieHeader();
   const name = memberInAddress(username);
+  if (isCrewMember(name)) return crewPage(lang, name, readHistoryPage(query), cookie);
   if (isRobotMember(name)) return robotPage(lang, name, readHistoryPage(query), cookie);
   const [result, friendStatus] = await Promise.all([
     readProfile(name),

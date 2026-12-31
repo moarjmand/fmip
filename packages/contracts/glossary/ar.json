@@ -29,6 +29,12 @@
     "text": "",
     "status": "untranslated"
   },
+  "term.derby": {
+    "source": "derby",
+    "locked": false,
+    "text": "",
+    "status": "untranslated"
+  },
   "term.extra-time": {
     "source": "extra time",
     "locked": false,

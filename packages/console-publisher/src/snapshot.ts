@@ -49,6 +49,8 @@ export const DEFAULT_SCHEDULES: Record<string, string> = {
   'business-adviser': 'monthly',
   'code-reviewer': 'on-demand',
   designer: 'on-demand',
+  // Daily from the day the crew acts on the live site (T-2471).
+  'crew-watch': 'on-demand',
 };
 
 /** Where each agent leaves its reports, relative to the ops folder's parent (`E:/FMIP`). */
@@ -325,8 +327,13 @@ export interface ReportFile {
   text: string;
 }
 
-/** Reports newest first: the date from the file's name, the title from its first heading. */
+/**
+ * Reports newest first: the date from the file's name, the title from its first heading. The newest
+ * `limit` of the whole team, and each agent's last one however old: a page that shows what one agent
+ * said last must not read "none" because the others wrote since (T-2468 review).
+ */
 export function reportsFrom(files: readonly ReportFile[], limit = 60): ConsoleReport[] {
+  const seen = new Set<string>();
   return files
     .map((file) => ({
       agent: file.agent,
@@ -337,7 +344,11 @@ export function reportsFrom(files: readonly ReportFile[], limit = 60): ConsoleRe
     }))
     .filter((report) => report.date !== '')
     .sort((a, b) => b.date.localeCompare(a.date) || a.agent.localeCompare(b.agent))
-    .slice(0, limit);
+    .filter((report, index) => {
+      const last = !seen.has(report.agent);
+      seen.add(report.agent);
+      return index < limit || last;
+    });
 }
 
 export interface DeskQuestion {

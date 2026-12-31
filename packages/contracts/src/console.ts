@@ -54,10 +54,13 @@ export {
   CONSOLE_CREW_ALL,
   CONSOLE_CREW_OUTCOMES,
   CONSOLE_CREW_PAGES,
+  CONSOLE_CREW_REMOVAL_CONFLICTS,
+  CONSOLE_CREW_REMOVING,
   CONSOLE_CREW_REMOVAL_SCOPES,
   CONSOLE_CREW_SLOW_MS,
   CONSOLE_CREW_TROUBLE_DAYS,
   CONSOLE_CREW_TROUBLES,
+  type ConsoleCrewRemovalConflict,
 } from './console-crew';
 // T-2288: the page of the site's members.
 export {

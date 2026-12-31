@@ -6,6 +6,7 @@ import { AppealNotes, GroupDecisionForm } from '@/components/group-moderation';
 import { fetchGroupModeration, fetchMe } from '@/lib/api';
 import { pageMetadata } from '@/lib/seo';
 import { sessionCookieHeader } from '@/lib/session';
+import { RobotsBeside } from '@/components/robots-beside';
 import { Notice } from '@/components/ui';
 
 export async function generateMetadata({
@@ -77,6 +78,7 @@ export default async function GroupModerationPage({
             <p>
               {result.data.visibility} · {result.data.member_count} member
               {result.data.member_count === 1 ? '' : 's'}
+              <RobotsBeside locale="en" count={result.data.robot_count} />
               {result.data.owner !== null && (
                 <>
                   {' '}

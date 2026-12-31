@@ -176,6 +176,22 @@ describe("the homepage's panels", () => {
     expect(html).toContain('5 posts in all');
   });
 
+  it('counts people’s posts, with the robots’ beside them and never in one sum (T-2472)', () => {
+    const said = (over: Partial<PanelLatest>, locale = 'en') =>
+      renderToStaticMarkup(
+        <PanelsSection locale={locale} panels={[{ ...panel, ...over }]} cards={cards} />,
+      ).replace(/<[^>]+>/g, ' ');
+    expect(said({ total: 5 })).toContain('5 posts in all, on the match page.');
+    expect(said({ total: 5 })).not.toMatch(/robot/i);
+    const both = said({ total: 5, robot_total: 9 });
+    expect(both).toContain('On the match page: 5 posts by members, 9 by robots.');
+    expect(both).not.toContain('14');
+    // One post by a person is shown, and there are robots' too: the page says so.
+    expect(said({ total: 1, robot_total: 2 })).toContain('1 post by a member, 2 by robots.');
+    expect(said({ total: 1 })).not.toContain('in all');
+    expect(said({ total: 5, robot_total: 9 }, 'fa')).toContain('۵ پست از اعضا، ۹ پست از ربات‌ها');
+  });
+
   it('gives a robot no standing: it is never rated and was never approved (T-2473)', () => {
     const robot = {
       username: 'agent-crew-rabona',

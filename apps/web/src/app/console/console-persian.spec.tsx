@@ -40,6 +40,7 @@ import {
 import { MEMBER_ROWS, memberAnswer, membersAnswer } from './members.fixture';
 import { PROVIDERS } from './providers.fixture';
 import { condition, serverReport } from './server-report.fixture';
+import { crewActsAnswer, crewAnswer, crewContactsAnswer, crewMemberAnswer } from './crew.fixture';
 import { ROBOTS, robotAnswer, robotsAnswer } from './robots.fixture';
 import { orderAnswer, siteInTrouble } from './site.fixture';
 import { SOCIAL_VIDEO_VIEW, SOCIAL_VIEW } from './social.fixture';
@@ -242,6 +243,9 @@ vi.mock('@/lib/console-competitors', () => {
 vi.mock('@/lib/console-robots-actions', () => ({
   changeRobots: async () => ({ error: null, done: null, section: null, conflict: false }),
 }));
+vi.mock('@/lib/console-crew-actions', () => ({
+  changeCrew: async () => ({ error: null, done: null, section: null, conflict: false }),
+}));
 vi.mock('@/lib/console-api', () => {
   const ok = <T,>(data: T) =>
     Promise.resolve({ ok: true as const, status: 200, data, setCookie: null });
@@ -282,6 +286,11 @@ vi.mock('@/lib/console-api', () => {
         }),
       ),
     consoleRobot: () => ok(robotAnswer()),
+    // T-2465: the crew, with something of each kind gone wrong and an act of every end.
+    consoleCrew: () => ok(crewAnswer()),
+    consoleCrewMember: () => ok(crewMemberAnswer()),
+    consoleCrewActs: () => ok(crewActsAnswer()),
+    consoleCrewContacts: () => ok(crewContactsAnswer()),
     // T-2288: the site's members.
     consoleMembers: () =>
       ok(
@@ -1450,6 +1459,32 @@ describe('the Persian-only scan', () => {
           }),
         ),
     ],
+    ['the robot crew', async () => render((await import('./(app)/robots/crew/page')).default())],
+    [
+      'one of the crew',
+      async () =>
+        render(
+          (await import('./(app)/robots/crew/[name]/page')).default({
+            params: params({ name: 'any' }),
+            searchParams: params({ act: 'predict' }),
+          }),
+        ),
+    ],
+    [
+      'the crew’s journal',
+      async () =>
+        render(
+          (await import('./(app)/robots/crew/journal/page')).default({ searchParams: params({}) }),
+        ),
+    ],
+    [
+      'whom the crew speaks with',
+      async () => render((await import('./(app)/robots/crew/contacts/page')).default()),
+    ],
+    [
+      'taking away what the crew did',
+      async () => render((await import('./(app)/robots/crew/removal/page')).default()),
+    ],
     [
       'the site’s members',
       async () =>
@@ -1784,6 +1819,11 @@ describe('the Persian-only scan', () => {
       './(app)/requests/page',
       './(app)/robots/page',
       './(app)/robots/[name]/page',
+      './(app)/robots/crew/page',
+      './(app)/robots/crew/[name]/page',
+      './(app)/robots/crew/journal/page',
+      './(app)/robots/crew/contacts/page',
+      './(app)/robots/crew/removal/page',
       './(app)/server/page',
       './(app)/settings/page',
       './(app)/settings/order/page',

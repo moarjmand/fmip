@@ -29,6 +29,7 @@ import { ratingLabel, statusLabel, tierLabel } from '@/lib/leaderboard';
 import { pageMetadata } from '@/lib/seo';
 import { loginHref } from '@/lib/return-to';
 import { sessionCookieHeader } from '@/lib/session';
+import { RobotsBeside } from '@/components/robots-beside';
 import { Translated } from '@/components/translated';
 import { AppealNotes } from '@/components/group-moderation';
 import { Notice } from '@/components/ui';
@@ -173,7 +174,8 @@ export default async function GroupPage({
           {group.name}
         </h1>
         <p className="text-sm text-muted" data-testid="group-visibility">
-          <Translated locale={locale} message="groups.memberCount" count={group.member_count} /> ·{' '}
+          <Translated locale={locale} message="groups.memberCount" count={group.member_count} />
+          <RobotsBeside locale={locale} count={group.robot_count} /> ·{' '}
           {VISIBILITY[group.visibility] === undefined ? (
             group.visibility
           ) : (

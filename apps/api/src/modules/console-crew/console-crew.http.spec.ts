@@ -384,7 +384,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
     it('shows one whose persona is not whole as far as it goes, and still stops it', async () => {
       const [a] = names;
       await q(
-        `INSERT INTO crew_persona (name, version, persona) VALUES ($1, 2, '{"mission":"news"}')`,
+        `INSERT INTO crew_persona (name, version, persona) VALUES ($1, 2, '{"mission":"news","language":"fa"}')`,
         [a],
       );
       const { members } = await page();
@@ -393,7 +393,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         [true, false],
       ]);
       const alone = (await get(`/members/${a}`)).json<ConsoleCrewMemberResponse>();
-      expect([alone.member.mission, alone.persona]).toEqual(['news', null]);
+      expect([alone.member.mission, alone.member.language, alone.persona]).toEqual([
+        'news',
+        'fa',
+        null,
+      ]);
       // It is stopped whatever follows; how much is under way could not be read here.
       const quiet = vi.spyOn(site.app.get(CrewService, { strict: false }), 'quiet');
       quiet.mockRejectedValueOnce(new Error('no database'));

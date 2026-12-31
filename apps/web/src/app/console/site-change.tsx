@@ -56,7 +56,8 @@ interface Forms {
 }
 const FormsContext = createContext<Forms | null>(null);
 
-function useForms(): Forms {
+/** For a form of a page's own, sent and answered with the rest of the page's. */
+export function useForms(): Forms {
   const forms = useContext(FormsContext);
   if (forms === null) throw new Error('A change of the site is offered inside SiteForms.');
   return forms;

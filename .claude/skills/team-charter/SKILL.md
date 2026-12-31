@@ -1,6 +1,6 @@
 ---
 name: team-charter
-description: The shared rules, finding format and folders of the Stadiomind agent team (D-328). Every team agent (chief-of-staff, ops-release, code-reviewer, qa-engineer, data-auditor, designer, security, architect, model-scientist, product-strategist, content-community, business-adviser, and the marketing wing: marketing-manager, seo-search, social-media, growth-analyst) reads this first. Use when acting as one of them or reading their output.
+description: The shared rules, finding format and folders of the Stadiomind agent team (D-328). Every team agent (chief-of-staff, ops-release, code-reviewer, qa-engineer, data-auditor, designer, security, architect, model-scientist, product-strategist, content-community, business-adviser, and the marketing wing: marketing-manager, seo-search, social-media, growth-analyst, and crew-watch) reads this first. Use when acting as one of them or reading their output.
 ---
 
 # The Stadiomind agent team: shared charter (T-1682, D-328)
@@ -45,7 +45,7 @@ of roles: `docs/00-decisions.md` D-328.
    lands by its agent; `finding.mjs --topic` says so when yours is about something else.
 
 **A guard holds rule 3 (T-1885, D-457).** `.claude/hooks/team-guard.mjs` judges every call the
-sixteen make: writes only under `E:/FMIP/ops/`, `E:/FMIP/data-audit/`, your scratchpad and your
+team makes: writes only under `E:/FMIP/ops/`, `E:/FMIP/data-audit/`, your scratchpad and your
 own memory; read-only git and `gh`; the server only through the read-only scripts. The findings
 files have one door, `node .claude/skills/team-charter/bin/finding.mjs`: every other write to
 `E:/FMIP/ops/findings/` is refused (`>>`, a heredoc, `tee -a`, `Add-Content`, a one-line script);
@@ -87,7 +87,8 @@ It prints your findings that a fix has shipped for and nobody has re-checked, th
   off-topic headline, another club with a Latin name) is `seen <id>` with the new example in the evidence.
 - **One owner per subject.** The owner files; another agent who meets the fault says so in its report
   only. Scores, names, stages, line-ups and news stories that are not football: data-auditor. The news
-  sources, their licences and the filter's rules, and moderation: content-community. A page's layout,
+  sources, their licences and the filter's rules, and moderation: content-community. What the robot crew
+  met or wrote: crew-watch. A page's layout,
   language, errors and speed: qa-engineer. The server, the jobs and the provider's allowance: ops-release.
 
 A run for one question or one pull request skips the queue, but a second round on a pull request
@@ -173,7 +174,8 @@ maintainer and the teammate (never the security agent's, T-1879).
   finding's detail show on the agents console whatever its status; it is written only when the
   maintainer says so, it stays in force on later lines that omit it, and a later line with
   `"public": false` takes it back (see "Security detail stays on the computer").
-- `id`: `<agent prefix>-<date first seen>-<nn>`. A finding seen again keeps its id: append a
+- `id`: `<agent prefix>-<date first seen>-<nn>`; `sec-...` for one filed with `--owner security`,
+  whoever found it, so that its detail stays on the computer. A finding seen again keeps its id: append a
   line with the same id, today's evidence and `"status": "open"`, so the brief shows only
   what is new or changed.
 - `severity` is the harm now, not the effort or the rule broken. `critical`: visitors see something
@@ -220,7 +222,7 @@ maintainer and the teammate (never the security agent's, T-1879).
   `qa` (qa-engineer), `rev` (code-reviewer), `aud` (data-auditor), `des` (designer), `sec` (security),
   `arc` (architect), `mod` (model-scientist), `str` (product-strategist), `cnt`
   (content-community), `biz` (business-adviser), `mkt` (marketing-manager), `seo` (seo-search),
-  `soc` (social-media), `gro` (growth-analyst).
+  `soc` (social-media), `gro` (growth-analyst), `crw` (crew-watch).
 
 ## Security detail stays on the computer (D-340, T-1879)
 
@@ -258,7 +260,7 @@ monthly the first Monday.
 | daily | data-auditor, ops-release, qa-engineer, then chief-of-staff |
 | weekly (Monday) | content-community, social-media (the maintainer's choice of 2026-11-27: their silence on other days is not a fault), model-scientist, seo-search, growth-analyst, then marketing-manager (it reads their fresh reports), before chief-of-staff |
 | monthly | security, architect, product-strategist, business-adviser |
-| on demand | code-reviewer, designer |
+| on demand | code-reviewer, designer; crew-watch until the robot crew acts on the live site (T-2471), then daily before chief-of-staff |
 
 ## The marketing wing (T-1721, D-349)
 

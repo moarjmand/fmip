@@ -1,9 +1,9 @@
-// PreToolUse guard for the sixteen team agents only (T-1885, D-457 point 1). It stands beside
+// PreToolUse guard for the team's agents only (T-1885, D-457 point 1). It stands beside
 // guard.mjs, which stays as it is and still judges every call of every session.
 //
 // Who it judges. The hook input's `agent_type` ("Present when the session uses --agent or the
 // hook fires inside a subagent", code.claude.com/docs/en/hooks). A call whose `agent_type` is one
-// of the sixteen names below is judged; every other call (the engineering session, a builder,
+// of the names in TEAM below is judged; every other call (the engineering session, a builder,
 // general-purpose, claude, Explore, Plan, a missing field) leaves at once with exit 0.
 //
 // How it fails.
@@ -28,7 +28,7 @@
 //     folder, any program this file does not know that is handed a findings path. Reading them
 //     (cat, grep, jq, head, `finding.mjs list`) is free.
 //   - The post-deploy verifier, `node .claude/skills/team-charter/bin/verify.mjs` (T-1896), is the
-//     coordinator's: it reaches the server and appends verdicts, so it is refused for all sixteen,
+//     coordinator's: it reaches the server and appends verdicts, so it is refused for them all,
 //     a dry run, a copy and a preload (`node -r`, `--import`) included; its tests (test-verify.mjs)
 //     stop before they run unless stand-ins stand for ssh, and pass. At the findings door (D-463):
 //     `--as` and `add --agent` must be the agent's own name; `--by` and `--public` (a person's
@@ -230,7 +230,7 @@
 //     RAW_SSH, which are exactly the ones the agents' files and skills name for ops-release,
 //     security and model-scientist. Raw psql on the server is refused
 //     whatever it says. A command that names the server and is not one of the above is refused
-//     for all sixteen; the name as data (a grep pattern, an echo) is not a command. For
+//     for them all; the name as data (a grep pattern, an echo) is not a command. For
 //     chief-of-staff and marketing-manager: never the server, by any of these, and its name on
 //     any command line is refused; only a heredoc's body and the findings door may carry it.
 //   - The browser (navigate, preview_start, browser_batch): never the agents console or an admin
@@ -276,6 +276,7 @@ const TEAM = new Set([
   'chief-of-staff',
   'code-reviewer',
   'content-community',
+  'crew-watch',
   'data-auditor',
   'designer',
   'growth-analyst',

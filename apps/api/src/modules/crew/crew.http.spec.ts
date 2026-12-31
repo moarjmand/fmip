@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
+import type { CrewResponse } from '@fmip/contracts';
 import type { FastifyRequest } from 'fastify';
 import { Pool, type PoolClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -212,6 +213,26 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('one of the c
     await crew.perform(taken!, what);
     return row(id);
   };
+
+  it('names to a visitor those that are shown, and what each is there to try', async () => {
+    const seen = async () => {
+      const answer = await app.inject({ method: 'GET', url: '/crew' });
+      expect(answer.statusCode).toBe(200);
+      return answer.json<CrewResponse>().crew.filter((one) => one.username === 'agent-crew-spec');
+    };
+    const face = {
+      username: 'agent-crew-spec',
+      mission: 'match_talk',
+      language: 'en',
+      acting: true,
+    };
+    expect(await seen()).toEqual([face]);
+    await client.query("UPDATE crew_member SET acting = false WHERE name = 'spec'");
+    expect(await seen()).toEqual([{ ...face, acting: false }]);
+    // Hidden from visitors, as a new one is.
+    await client.query(`UPDATE user_account SET status = 'suspended' WHERE id = $1`, [userId]);
+    expect(await seen()).toEqual([]);
+  });
 
   it('gives a session to the crew alone: an hour, and nothing of a person in it', async () => {
     const identity = app.get(IdentityService);

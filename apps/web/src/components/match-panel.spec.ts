@@ -175,6 +175,8 @@ describe('what a post carries, and what a removal leaves behind', () => {
   it('says how many posts there are when a page is not all of them', () => {
     expect(PANEL).toContain('data-testid="panel-more"');
     expect(PANEL).toContain('page.total');
+    // The robots' posts are a second number, and no sum of the two is shown (T-2472).
+    expect(PANEL).toContain("'counts.robotPosts', page.robot_total");
   });
 });
 

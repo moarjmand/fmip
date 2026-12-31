@@ -22,6 +22,7 @@ import {
 } from '@/lib/group-poll-actions';
 import { GroupPollForm } from '@/components/group-poll-form';
 import { MemberName } from '@/components/member-name';
+import { RobotsBeside } from '@/components/robots-beside';
 import { Translated } from '@/components/translated';
 import { Notice, Radio, TextField, controlClasses } from '@/components/ui';
 
@@ -134,6 +135,11 @@ function PollItem({
                     message="groupPolls.voteCount"
                     count={option.votes ?? 0}
                   />
+                  <RobotsBeside
+                    locale={locale}
+                    count={option.robot_votes}
+                    message="counts.robotVotes"
+                  />
                 </span>
                 {option.id === poll.my_vote && (
                   <span className="text-xs text-muted">
@@ -145,6 +151,11 @@ function PollItem({
           </ul>
           <p className="text-xs text-muted tabular-nums">
             <Translated locale={locale} message="groupPolls.voteCount" count={poll.total_votes} />
+            <RobotsBeside
+              locale={locale}
+              count={poll.total_robot_votes}
+              message="counts.robotVotes"
+            />
           </p>
         </div>
       ) : (

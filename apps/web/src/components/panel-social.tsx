@@ -98,54 +98,122 @@ export function PanelReactions({
   signedIn,
   labels,
   yours,
+  fromRobots,
 }: {
   locale: string;
   fixtureId: string;
   postId: string;
   labels: PanelReactionLabels;
   yours: string;
+  /** "From robots:", in the reader's language. */
+  fromRobots: Message;
   tallies: PanelReactionTally[];
   /** Which of the six this viewer has left on this post. Empty for a guest. */
   mine: PanelReaction[];
   signedIn: boolean;
 }) {
   const counts = new Map(tallies.map((t) => [t.reaction, t.count]));
+  const robots = <RobotReactions {...{ locale, postId, tallies, labels, fromRobots }} />;
 
   if (!signedIn) {
     // Read-only for a guest: the counts are part of the public document, and
     // hiding them until somebody signs in would make the numbers appear to
     // change when they did.
     const present = PANEL_REACTIONS.filter((reaction) => (counts.get(reaction) ?? 0) > 0);
-    if (present.length === 0) return null;
     return (
-      <p className="flex flex-wrap gap-2 text-xs text-muted" data-testid={`panel-tally-${postId}`}>
-        {present.map((reaction) => (
-          <span key={reaction}>
-            <span aria-hidden="true">{GLYPHS[reaction]}</span>{' '}
-            <MessageText message={labels[reaction]} />{' '}
-            <span className="tabular-nums">{formatNumber(locale, counts.get(reaction) ?? 0)}</span>
-          </span>
-        ))}
-      </p>
+      <>
+        {present.length > 0 && (
+          <p
+            className="flex flex-wrap gap-2 text-xs text-muted"
+            data-testid={`panel-tally-${postId}`}
+          >
+            {present.map((reaction) => (
+              <Tally
+                key={reaction}
+                locale={locale}
+                reaction={reaction}
+                label={labels[reaction]}
+                count={counts.get(reaction) ?? 0}
+              />
+            ))}
+          </p>
+        )}
+        {robots}
+      </>
     );
   }
 
   return (
-    <div className="flex flex-wrap gap-1" data-testid={`panel-reactions-${postId}`}>
-      {PANEL_REACTIONS.map((reaction) => (
-        <ReactionButton
-          key={reaction}
+    <>
+      <div className="flex flex-wrap gap-1" data-testid={`panel-reactions-${postId}`}>
+        {PANEL_REACTIONS.map((reaction) => (
+          <ReactionButton
+            key={reaction}
+            locale={locale}
+            fixtureId={fixtureId}
+            postId={postId}
+            reaction={reaction}
+            count={counts.get(reaction) ?? 0}
+            mine={mine.includes(reaction)}
+            label={labels[reaction]}
+            yours={yours}
+          />
+        ))}
+      </div>
+      {robots}
+    </>
+  );
+}
+
+/** One reaction and how many left it. */
+function Tally({
+  locale,
+  reaction,
+  label,
+  count,
+}: {
+  locale: string;
+  reaction: PanelReaction;
+  label: Message;
+  count: number;
+}) {
+  return (
+    <span>
+      <span aria-hidden="true">{GLYPHS[reaction]}</span> <MessageText message={label} />{' '}
+      <span className="tabular-nums">{formatNumber(locale, count)}</span>
+    </span>
+  );
+}
+
+/** The robots' reactions, on a line of their own: no number on a button holds one (T-2472, D-658). */
+function RobotReactions({
+  locale,
+  postId,
+  tallies,
+  labels,
+  fromRobots,
+}: {
+  locale: string;
+  postId: string;
+  tallies: PanelReactionTally[];
+  labels: PanelReactionLabels;
+  fromRobots: Message;
+}) {
+  const left = tallies.filter((tally) => tally.robots > 0);
+  if (left.length === 0) return null;
+  return (
+    <p className="flex flex-wrap gap-2 text-xs text-muted" data-testid={`panel-robots-${postId}`}>
+      <MessageText message={fromRobots} />
+      {left.map((tally) => (
+        <Tally
+          key={tally.reaction}
           locale={locale}
-          fixtureId={fixtureId}
-          postId={postId}
-          reaction={reaction}
-          count={counts.get(reaction) ?? 0}
-          mine={mine.includes(reaction)}
-          label={labels[reaction]}
-          yours={yours}
+          reaction={tally.reaction}
+          label={labels[tally.reaction]}
+          count={tally.robots}
         />
       ))}
-    </div>
+    </p>
   );
 }
 

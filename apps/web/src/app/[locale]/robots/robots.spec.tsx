@@ -1,16 +1,21 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { RobotView } from '@fmip/contracts';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { CrewFace, RobotView } from '@fmip/contracts';
 import type * as Api from '@/lib/api';
+import { CREW_MISSION } from '@/components/crew-list';
 import { rankRobots } from '@/lib/robots-page';
 
 const read = vi.hoisted(() => vi.fn());
+const readCrew = vi.hoisted(() => vi.fn());
 const readAgainst = vi.hoisted(() => vi.fn());
 const cookie = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/session', () => ({ sessionCookieHeader: cookie }));
 vi.mock('@/lib/api', async (original) => ({
   ...(await original<typeof Api>()),
   fetchRobots: read,
+  fetchCrew: readCrew,
   fetchAgainstRobots: readAgainst,
 }));
 // One read a request is React's; a test asks anew each time.
@@ -44,6 +49,13 @@ const answer = (...robots: RobotView[]) =>
     data: { generated_at: '2026-12-29T00:00:00.000Z', robots },
     setCookie: null,
   });
+const crewIs = (...crew: CrewFace[]) =>
+  readCrew.mockResolvedValue({
+    ok: true,
+    status: 200,
+    data: { generated_at: '2026-12-29T00:00:00.000Z', crew },
+    setCookie: null,
+  });
 const params = (locale: string) => ({ params: Promise.resolve({ locale }) });
 const page = async (locale = 'en') => renderToStaticMarkup(await RobotsPage(params(locale)));
 /** The words of one robot's row, tags gone. */
@@ -54,7 +66,8 @@ const row = (html: string, name: string) =>
     .replace(/\s+/g, ' ');
 
 beforeEach(() => {
-  for (const mock of [read, readAgainst, cookie]) mock.mockReset();
+  for (const mock of [read, readCrew, readAgainst, cookie]) mock.mockReset();
+  crewIs();
 });
 
 describe('while no robot is shown', () => {
@@ -68,6 +81,81 @@ describe('while no robot is shown', () => {
     read.mockResolvedValue({ ok: false, status: 503, error: null, setCookie: null });
     expect(await page()).toContain('data-testid="robots-unavailable"');
     expect((await generateMetadata(params('en'))).robots).toEqual({ index: false, follow: false });
+  });
+});
+
+describe('the crew, which uses the site as members do (T-2469)', () => {
+  const RABONA: CrewFace = {
+    username: 'agent-crew-rabona',
+    mission: 'match_talk',
+    language: 'en',
+    acting: true,
+  };
+  const words = (html: string) =>
+    html
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  it('is said with what it is, what the model is given, and how one is kept away', async () => {
+    answer(robot('form', 60, 30));
+    crewIs(RABONA, { ...RABONA, username: 'agent-crew-sorkhab', language: 'fa', acting: false });
+    const html = await page();
+    const said = words(html);
+    for (const line of [
+      'There is no person behind any of them',
+      'theirs are counted apart',
+      'An AI writes their words',
+      'It is not told who wrote them',
+      'may keep them for up to 30 days',
+      'You can block a robot on its page',
+      'Talks about matches. Writes in English.',
+      'Not active at the moment.',
+    ])
+      expect(said, line).toContain(line);
+    expect(html).toContain('href="/en/u/agent-crew-rabona"');
+    // After the twelve, and in none of their numbers.
+    expect(html.indexOf('data-robot="agent-form"')).toBeLessThan(
+      html.indexOf('data-testid="crew"'),
+    );
+    expect(words(await page('fa'))).toContain(
+      'درباره‌ی بازی‌ها گفت‌وگو می‌کند. به انگلیسی می‌نویسد.',
+    );
+  });
+
+  it('has the page to itself while none of the twelve is shown', async () => {
+    answer();
+    crewIs(RABONA);
+    const html = await page();
+    expect(html).toContain('data-testid="crew"');
+    expect(html).not.toContain('data-testid="robots-lead"');
+    expect(html).not.toContain('data-testid="robots-unavailable"');
+    const { description, robots } = await generateMetadata(params('en'));
+    expect(description).toContain('use the site as members do');
+    expect(robots).not.toEqual({ index: false, follow: false });
+    expect(readAgainst).not.toHaveBeenCalled();
+  });
+
+  it('is not said to be nobody when it could not be read', async () => {
+    answer();
+    readCrew.mockResolvedValue({ ok: false, status: 503, error: null, setCookie: null });
+    expect(words(await page())).toContain('The robots cannot be shown right now.');
+    // The twelve were read and stand on the page: only some are missing.
+    answer(robot('form', 60, 30));
+    const html = await page();
+    expect(words(html)).toContain('Some of the robots cannot be shown right now.');
+    expect(html).toContain('data-robot="agent-form"');
+  });
+
+  it('has a sentence for each thing one of them may be there to try', () => {
+    const personas = JSON.parse(
+      readFileSync(
+        join(import.meta.dirname, '../../../../../../packages/db/scripts/data/crew.json'),
+        'utf8',
+      ),
+    ) as { mission: string }[];
+    const missions = new Set(personas.map(({ mission }) => mission));
+    expect([...missions].filter((mission) => CREW_MISSION[mission] === undefined)).toEqual([]);
   });
 });
 

@@ -20,6 +20,17 @@ export const CONSOLE_CREW_SLOW_MS = 2000;
 /** The most lines of what went wrong; a list as long as this may leave some out. */
 export const CONSOLE_CREW_TROUBLES = 50;
 
+/** Why a removal, or its preview, answers 409, said as it is answered, so that a page can tell them apart. */
+export const CONSOLE_CREW_REMOVAL_CONFLICTS = {
+  running: 'A removal runs already.',
+  changed: 'That is not the number of what would go now.',
+  busy: 'It cannot be counted at this moment; ask again.',
+  too_much: 'It is too much to count at once; ask for fewer of them.',
+} as const;
+/** The 409 of a start of one whose acts are being removed: nothing changed, and it waits. */
+export const CONSOLE_CREW_REMOVING = 'What it did is being removed now.';
+export type ConsoleCrewRemovalConflict = keyof typeof CONSOLE_CREW_REMOVAL_CONFLICTS;
+
 /** How an act stands: to be done or under way, done, refused by the site, failed, or not done for a reason. */
 export const CONSOLE_CREW_OUTCOMES = ['waiting', 'done', 'refused', 'failed', 'skipped'] as const;
 export type ConsoleCrewOutcome = (typeof CONSOLE_CREW_OUTCOMES)[number];
@@ -45,8 +56,8 @@ export interface ConsoleCrewMember {
   display_name_fa: string;
   /** False when its persona cannot be read: it plans nothing until that is put right on the server. */
   whole: boolean;
-  /** The language it writes in. */
-  language: 'en' | 'fa';
+  /** The language it writes in; null where its persona does not say. */
+  language: 'en' | 'fa' | null;
   /** What it is there to try, a word of the code's list; empty where its persona does not say. */
   mission: string;
   acting: boolean;

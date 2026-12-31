@@ -13,7 +13,11 @@ import type {
   ConsoleCrewStartRequest,
   ConsoleMe,
 } from '@fmip/contracts';
-import { CONSOLE_CREW_ALL } from '@fmip/contracts/console';
+import {
+  CONSOLE_CREW_ALL,
+  CONSOLE_CREW_REMOVAL_CONFLICTS,
+  CONSOLE_CREW_REMOVING,
+} from '@fmip/contracts/console';
 import type { PoolClient } from 'pg';
 import { ceilingOf } from '../console-acting/ceilings';
 import {
@@ -35,13 +39,6 @@ class Missing extends Error {}
 
 const ALREADY = { stopped: 'It is stopped already.', started: 'It acts already.' };
 const CHANGED_SINCE = 'It was changed since this page was read.';
-const REMOVING = 'What it did is being removed now.';
-const RUNS = 'A removal runs already.';
-/** The code of each is what the page has words for. */
-const NOT_COUNTED = {
-  busy: 'It cannot be counted at this moment; ask again.',
-  too_much: 'It is too much to count at once; ask for fewer of them.',
-};
 /** A queue whose server is away does not refuse, it waits: a page does not. */
 const tooLong = (): Promise<never> =>
   new Promise((_, reject) => {
@@ -150,10 +147,12 @@ export class ConsoleCrewService {
     const right = await this.console.right(by);
     if (right.kind !== 'ready') return { kind: 'refused', why: right.kind };
     const preview = await this.crew.removalPreview(scope, names);
-    if (typeof preview === 'string') return conflict(NOT_COUNTED[preview]);
+    if (typeof preview === 'string') return conflict(CONSOLE_CREW_REMOVAL_CONFLICTS[preview]);
     if (preview !== null) return { kind: 'done', value: preview };
     const { removal } = await this.crew.overview();
-    return removal?.state === 'running' ? conflict(RUNS) : { kind: 'missing' };
+    return removal?.state === 'running'
+      ? conflict(CONSOLE_CREW_REMOVAL_CONFLICTS.running)
+      : { kind: 'missing' };
   }
 
   async removalStart(
@@ -164,11 +163,10 @@ export class ConsoleCrewService {
     if (right.kind !== 'ready') return { kind: 'refused', why: right.kind };
     const checked = await this.crew.removalCheck({ scope, names, total });
     if (checked.status === 'nobody') return { kind: 'missing' };
-    if (checked.status === 'running') return conflict(RUNS);
+    if (checked.status === 'running') return conflict(CONSOLE_CREW_REMOVAL_CONFLICTS.running);
     if (checked.status === 'busy' || checked.status === 'too_much')
-      return conflict(NOT_COUNTED[checked.status]);
-    if (checked.status === 'changed')
-      return conflict('That is not the number of what would go now.');
+      return conflict(CONSOLE_CREW_REMOVAL_CONFLICTS[checked.status]);
+    if (checked.status === 'changed') return conflict(CONSOLE_CREW_REMOVAL_CONFLICTS.changed);
     const outcome = await this.act(
       by,
       'crew.removal_started',
@@ -178,11 +176,11 @@ export class ConsoleCrewService {
       async (client, as) => {
         const made = await this.crew.startRemovalWithin(client, checked.preview, as);
         if (made.status === 'nobody') throw new Missing();
-        if (made.status === 'running') return conflict(RUNS);
+        if (made.status === 'running') return conflict(CONSOLE_CREW_REMOVAL_CONFLICTS.running);
         return {
           kind: 'done',
           value: { id: made.id },
-          previous: { acting: made.stopped },
+          previous: { acting: made.acted },
           next: { scope, names: checked.preview.names, total, acting: [] },
         };
       },
@@ -268,7 +266,7 @@ function switched(
     case 'stale':
       return conflict(CHANGED_SINCE);
     case 'removing':
-      return conflict(REMOVING);
+      return conflict(CONSOLE_CREW_REMOVING);
     case 'done': {
       const { changed } = made;
       const acting = change === 'started';

@@ -34,6 +34,12 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "term.derby": {
+    "source": "derby",
+    "locked": false,
+    "text": "",
+    "status": "untranslated"
+  },
   "term.extra-time": {
     "source": "extra time",
     "locked": false,

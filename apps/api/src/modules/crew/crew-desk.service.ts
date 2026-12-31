@@ -5,6 +5,7 @@ import type {
   ConsoleCrewMemberResponse,
   ConsoleCrewRemovalPreview,
   ConsoleCrewResponse,
+  CrewFace,
 } from '@fmip/contracts';
 import type { PoolClient } from 'pg';
 import {
@@ -46,6 +47,11 @@ export class CrewDeskService {
     private readonly removal: CrewRemovalService,
     private readonly schedule: CrewSchedulerService,
   ) {}
+
+  /** Those a visitor can see, and nothing the team alone may know (T-2469). */
+  shown(): Promise<CrewFace[]> {
+    return this.store.faces();
+  }
 
   async overview(): Promise<Omit<ConsoleCrewResponse, 'generated_at' | 'acting'>> {
     const [members, { today, written, made_at }, troubles, contacts, removal, use] =

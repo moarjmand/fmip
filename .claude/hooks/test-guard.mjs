@@ -105,7 +105,7 @@ for (const [expected, tool, value] of JSON.parse(readFileSync(join(here, 'guard.
 }
 expect('pass', 'guard.mjs', 'not json', 'malformed input must pass');
 
-// team-guard.mjs: only the sixteen team agents.
+// team-guard.mjs: only the team's agents.
 let skipped = 0;
 for (const c of place(JSON.parse(readFileSync(join(here, 'team-guard.cases.json'), 'utf8')))) {
   if (linkRoot === null && JSON.stringify(c).includes('${LINKS')) {

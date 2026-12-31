@@ -7,7 +7,7 @@
 // It reads every finding whose latest line is `fixed-unverified` (through `finding.mjs list`),
 // re-runs the finding's `verify` check read-only, and appends through `finding.mjs seen --as
 // engineering-session` either `resolved`, with what it saw as the evidence, or `open`, with what it
-// saw instead. The coordinator runs it after each deploy (T-1900) and by hand; the sixteen team
+// saw instead. The coordinator runs it after each deploy (T-1900) and by hand; the team
 // agents may not (team-guard.mjs). Three kinds are only listed, never judged (D-463):
 //   - a security finding (agent security, or an id `sec-...`): only the security agent re-checks and
 //     resolves one, with its own line, since that line lets its detail leave this computer (T-1879).

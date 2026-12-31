@@ -1,5 +1,6 @@
 // The agents' own scripts, without a server (T-2240): `node --test .claude/skills/team-charter/bin/test-skill-scripts.mjs`.
 // CI runs it. Run it after any change to a .sql or .sh file of a skill, or to boundary-check.mjs.
+// (The crew watch's queries and faults.mjs need a database: apps/api/src/crew-watch.spec.ts.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

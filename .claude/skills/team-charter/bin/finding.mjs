@@ -55,6 +55,7 @@ const PREFIX = {
   'seo-search': 'seo',
   'social-media': 'soc',
   'growth-analyst': 'gro',
+  'crew-watch': 'crw',
 };
 const AGENTS = [...Object.keys(PREFIX), 'chief-of-staff'];
 const OWNERS = ['maintainer', 'engineering-session', ...AGENTS];
@@ -450,7 +451,8 @@ function lineProblems(o) {
     const m = typeof o.id === 'string' ? ID_RE.exec(o.id) : null;
     if (m) {
       if (!validDate(m[2])) error('id-out-of-scheme', `the date in the id ${o.id} is not a date`);
-      if (PREFIX[o.agent] && PREFIX[o.agent] !== m[1])
+      // A weakness carries `sec`, whoever found it (see `prefixOf`).
+      if (PREFIX[o.agent] && PREFIX[o.agent] !== m[1] && m[1] !== PREFIX[SECURITY])
         error(
           'id-agent-mismatch',
           `the id ${o.id} does not carry ${o.agent}'s prefix \`${PREFIX[o.agent]}\``,
@@ -791,7 +793,7 @@ function add(argv) {
   const date = today();
   line.first_seen = date;
   // everything that can be judged without the files is judged before the lock is taken
-  refuseIfInvalid({ ...line, id: `${PREFIX[agent]}-${date}-00` });
+  refuseIfInvalid({ ...line, id: `${prefixOf(line)}-${date}-00` });
   const dir = findingsDir();
   return withLock(dir, () => {
     const lines = readFolder(dir);
@@ -813,12 +815,18 @@ function add(argv) {
         );
       }
     }
-    line.id = nextId(byId, PREFIX[agent], date);
+    line.id = nextId(byId, prefixOf(line), date);
     refuseIfInvalid(line);
     append(dir, date, line);
     return line.id;
   });
 }
+
+/**
+ * A finding filed for the security agent is a security finding, whoever found it: its id is
+ * `sec-...`, by which the publisher, the server and the console keep its detail here (D-340).
+ */
+const prefixOf = (line) => PREFIX[line.owner === SECURITY ? SECURITY : line.agent];
 
 /** The next free <prefix>-<date>-NN: one more than the highest any file holds. */
 function nextId(byId, prefix, date) {

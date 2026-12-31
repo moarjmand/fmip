@@ -46,6 +46,7 @@ const TOPIC_OF_AGENT: ReadonlyMap<string, ConsoleDeskTopic> = new Map([
   ['chief-of-staff', 'web'],
   ['code-reviewer', 'web'],
   ['content-community', 'news'],
+  ['crew-watch', 'web'],
   ['data-auditor', 'matches'],
   ['designer', 'feature'],
   ['growth-analyst', 'marketing'],

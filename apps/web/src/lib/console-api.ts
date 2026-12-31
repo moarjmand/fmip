@@ -14,6 +14,10 @@ import type {
   ConsoleChecklist,
   ConsoleCommand,
   ConsoleConversation,
+  ConsoleCrewActsResponse,
+  ConsoleCrewContactsResponse,
+  ConsoleCrewMemberResponse,
+  ConsoleCrewResponse,
   ConsoleHeartbeat,
   ConsoleInvitationView,
   ConsoleMe,
@@ -208,6 +212,13 @@ export const consoleRobot = (name: string, query: string, lang: ConsoleLang) =>
   consoleCall<ConsoleRobotResponse>(
     `robots/${encodeURIComponent(name)}?locale=${lang}${query === '' ? '' : `&${query}`}`,
   );
+/** The robot crew (T-2465): all of them, one of them, what they did, and whom they speak with. */
+export const consoleCrew = () => consoleCall<ConsoleCrewResponse>('crew');
+export const consoleCrewMember = (name: string) =>
+  consoleCall<ConsoleCrewMemberResponse>(`crew/members/${encodeURIComponent(name)}`);
+export const consoleCrewActs = (query: string) =>
+  consoleCall<ConsoleCrewActsResponse>(`crew/acts${query === '' ? '' : `?${query}`}`);
+export const consoleCrewContacts = () => consoleCall<ConsoleCrewContactsResponse>('crew/contacts');
 /** The site's members (T-2288): a page of the list, and one of them. */
 export const consoleMembers = (query: string) =>
   consoleCall<ConsoleMembersResponse>(`members${query}`);

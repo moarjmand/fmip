@@ -50,6 +50,7 @@ import type {
   ConversationPage,
   ConversationSearchResponse,
   ConversationsResponse,
+  CrewResponse,
   CountriesResponse,
   FirstRunResponse,
   FixtureEvaluationsResponse,
@@ -1142,6 +1143,11 @@ export function fetchLeaderboard(
 /** `GET /robots`: the site's robots that are shown, with their rules and records (T-2366). Public. */
 export function fetchRobots(): Promise<ApiResult<RobotsResponse>> {
   return apiRequest<RobotsResponse>('/robots');
+}
+
+/** `GET /crew`: the robots that use the site as members do, those that are shown (T-2469). Public. */
+export function fetchCrew(): Promise<ApiResult<CrewResponse>> {
+  return apiRequest<CrewResponse>('/crew');
 }
 
 /**

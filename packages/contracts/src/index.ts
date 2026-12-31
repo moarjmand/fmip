@@ -110,6 +110,7 @@ export {
   forbidden,
   isDeletedMember,
   isCrewMember,
+  isRemovedRobot,
   isRobotMember,
   SIGNUP_APP_REFERRERS,
   signupHost,
@@ -979,6 +980,7 @@ export type {
   RobotsResponse,
 } from './robots';
 export { ROBOT_PICKS_LAST_PAGE, ROBOT_PICKS_PAGE } from './robots';
+export type { CrewFace, CrewResponse } from './crew';
 export { SEARCH_COMMUNITY_TYPES, SEARCH_ENTITY_TYPES, SEARCH_TYPES } from './search';
 export type {
   GroupSearchResult,

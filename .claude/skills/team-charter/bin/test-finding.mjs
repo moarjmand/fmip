@@ -505,7 +505,7 @@ const BROKEN = [
 
 // ---------- 4b. a person's decisions, and stale (D-457 points 2 and 7) ----------
 {
-  const sixteen = [
+  const everyAgent = [
     'chief-of-staff',
     'ops-release',
     'code-reviewer',
@@ -522,6 +522,7 @@ const BROKEN = [
     'seo-search',
     'social-media',
     'growth-analyst',
+    'crew-watch',
   ];
   const root = ops({
     '2026-11-01.jsonl': [
@@ -559,11 +560,11 @@ const BROKEN = [
       alone.code === 1 && /a person's decision: say whose with --by/.test(alone.err),
       alone.err,
     );
-    const byAgents = sixteen.map((agent) =>
+    const byAgents = everyAgent.map((agent) =>
       seen('qa-2026-11-10-01', ['--status', status, '--by', agent, ...extra]),
     );
     check(
-      `${status} by any of the sixteen agents is refused`,
+      `${status} by any of the agents is refused`,
       byAgents.every((r) => r.code === 1 && /is an agent/.test(r.err)),
       byAgents.map((r) => r.err).join(''),
     );
@@ -1142,6 +1143,16 @@ const BROKEN = [
   const lint = JSON.parse(run(lintRoot, ['validate', '2026-11-10', '--json']).out);
   check('validate: verify_by without verify, and an unknown verify_by or written_by, are errors', lint.errors.filter((e) => e.code === 'bad-value').map((e) => e.line).join() === '1,2,3', JSON.stringify(lint.errors));
   rmSync(lintRoot, { recursive: true, force: true });
+}
+
+// ---------- 8c. a weakness another agent finds (T-2467, D-340) ----------
+{
+  const root = ops({});
+  check('add --owner security gives a security id, whoever found it', (() => {
+    const one = run(root, ['add', ...args({ owner: 'security', title: 'a door that stood open' })]);
+    return one.code === 0 && /^sec-/.test(parsed(root).at(-1).id) && parsed(root).at(-1).agent !== 'security';
+  })());
+  rmSync(root, { recursive: true, force: true });
 }
 
 // ---------- 8b. the topic of a finding (T-2231, D-542) ----------

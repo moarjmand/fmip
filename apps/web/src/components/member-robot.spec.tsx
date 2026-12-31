@@ -13,6 +13,14 @@ import { withHandles, writtenDirection } from './member-words';
 const ROBOTS = JSON.parse(
   readFileSync(join(__dirname, '../../../../packages/db/scripts/data/robots.json'), 'utf8'),
 ) as { name: string; display_name: string; display_name_fa: string }[];
+const CREW = JSON.parse(
+  readFileSync(join(__dirname, '../../../../packages/db/scripts/data/crew.json'), 'utf8'),
+) as { name: string; display_name: string; display_name_fa: string }[];
+/** Every robot by its username, with the two names it was made with. */
+const ALL = [
+  ...ROBOTS.map((robot) => ({ ...robot, username: `agent-${robot.name}` })),
+  ...CREW.map((robot) => ({ ...robot, username: `agent-crew-${robot.name}` })),
+];
 const FORM = { username: 'agent-form', display_name: 'Agent Form' };
 
 const html = (locale: string, member: { username: string; display_name?: string }, link = false) =>
@@ -21,7 +29,8 @@ const html = (locale: string, member: { username: string; display_name?: string 
 describe('a robot is known by its username', () => {
   it('and no person is', () => {
     expect(ROBOTS).toHaveLength(12);
-    for (const robot of ROBOTS) expect(isRobotMember(`agent-${robot.name}`), robot.name).toBe(true);
+    expect(CREW).toHaveLength(20);
+    for (const { username } of ALL) expect(isRobotMember(username), username).toBe(true);
     for (const name of [
       'agent',
       'agent_form',
@@ -37,8 +46,8 @@ describe('a robot is known by its username', () => {
 
 describe('its name', () => {
   it('is the one it was made with, in English and in Persian, and a name in every language', () => {
-    for (const robot of ROBOTS) {
-      const member = { username: `agent-${robot.name}` };
+    for (const robot of ALL) {
+      const member = { username: robot.username };
       expect(memberName('en', member)).toBe(robot.display_name);
       expect(memberName('fa', member)).toBe(robot.display_name_fa);
       for (const locale of LOCALES) expect(memberName(locale, member), locale).not.toMatch(/^@|^$/);
@@ -46,7 +55,7 @@ describe('its name', () => {
   });
 
   it('says what it is by itself, for a title or a line where no label fits', () => {
-    for (const { display_name, display_name_fa } of ROBOTS) {
+    for (const { display_name, display_name_fa } of ALL) {
       expect(display_name).toMatch(/^Agent /);
       expect(display_name_fa).toMatch(/^ربات /);
     }
@@ -58,6 +67,20 @@ describe('its name', () => {
     );
     expect(memberName('fa', { username: 'agent-new' })).toBe('@agent-new');
     expect(html('en', { username: 'agent-new' })).toContain(EN['robot.label']);
+  });
+});
+
+describe('a robot that was removed', () => {
+  it('has the word for it in the reader’s language, the label, no handle and no page', () => {
+    // What a removal leaves where a person's conversation still names it (D-658 point 9).
+    const gone = { username: 'agent-crew-gone-0a1b2c3d', display_name: 'Removed agent' };
+    expect(memberName('fa', gone)).toBe('ربات حذف‌شده');
+    expect(html('fa', gone, true)).not.toContain('href');
+    expect(html('en', gone, true).replace(/<[^>]+>/g, '')).toBe('Removed agent Robot');
+    expect(memberHandle(gone.username)).toBeNull();
+    expect(memberProfileHref('en', gone.username)).toBeNull();
+    // No robot of ours can be taken for one.
+    for (const { username } of ALL) expect(memberProfileHref('en', username)).not.toBeNull();
   });
 });
 

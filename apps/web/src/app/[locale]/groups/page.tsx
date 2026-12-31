@@ -10,6 +10,7 @@ import { type MessageKey, attribute, t } from '@/i18n/messages';
 import { pageMetadata } from '@/lib/seo';
 import { sessionCookieHeader } from '@/lib/session';
 import { MemberName } from '@/components/member-name';
+import { RobotsBeside } from '@/components/robots-beside';
 import { Translated } from '@/components/translated';
 import { Button, Notice, TextField, controlClasses } from '@/components/ui';
 
@@ -54,7 +55,8 @@ function GroupRow({ group, locale }: { group: GroupSummary; locale: string }) {
         {group.name}
       </Link>
       <p className="text-sm text-muted">
-        <Translated locale={locale} message="groups.memberCount" count={group.member_count} /> ·{' '}
+        <Translated locale={locale} message="groups.memberCount" count={group.member_count} />
+        <RobotsBeside locale={locale} count={group.robot_count} /> ·{' '}
         {VISIBILITY[group.visibility] === undefined ? (
           group.visibility
         ) : (

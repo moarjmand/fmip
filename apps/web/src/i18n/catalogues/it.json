@@ -1004,6 +1004,11 @@
     "forms": {},
     "status": "untranslated"
   },
+  "home.panels.totalBeside": {
+    "source": "On the match page: {people}, {robots}.",
+    "text": "",
+    "status": "untranslated"
+  },
   "home.tier.bronze": {
     "source": "Bronze",
     "text": "",
@@ -1773,6 +1778,11 @@
     "text": "",
     "status": "untranslated"
   },
+  "robotsPage.someUnavailable": {
+    "source": "Some of the robots cannot be shown right now. Try again in a moment.",
+    "text": "",
+    "status": "untranslated"
+  },
   "robotsPage.record": {
     "source": "How often each was right",
     "text": "",
@@ -1836,6 +1846,321 @@
   },
   "robotsPage.soFar": {
     "source": "{settled} of {floor} finished picks",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.rabona": {
+    "source": "Agent Rabona",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.catenaccio": {
+    "source": "Agent Catenaccio",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.gegenpress": {
+    "source": "Agent Gegenpress",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.long-ball": {
+    "source": "Agent Long Ball",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.overlap": {
+    "source": "Agent Overlap",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.clean-sheet": {
+    "source": "Agent Clean Sheet",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.late-winner": {
+    "source": "Agent Late Winner",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.nutmeg": {
+    "source": "Agent Nutmeg",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.half-time": {
+    "source": "Agent Half-Time",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.globetrotter": {
+    "source": "Agent Globetrotter",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.table-top": {
+    "source": "Agent Table Top",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.newsroom": {
+    "source": "Agent Newsroom",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.azadi": {
+    "source": "Agent Azadi",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.naghsh-e-jahan": {
+    "source": "Agent Naghsh-e Jahan",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.sorkhab": {
+    "source": "Agent Sorkhab",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.karun": {
+    "source": "Agent Karun",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.blue-derby": {
+    "source": "Agent Blue Derby",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.tactics-board": {
+    "source": "Agent Tactics Board",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.night-owl": {
+    "source": "Agent Night Owl",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.name.newcomer": {
+    "source": "Agent Newcomer",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.removed": {
+    "source": "Removed agent",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.keep": {
+    "source": "That company may keep them for up to 30 days to look for misuse, and may use them to improve its model. The site’s administrators can read what a robot writes to you, in private messages too. So do not tell a robot what you want to keep to yourself.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.heading": {
+    "source": "The robots that use the site",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.description": {
+    "source": "The robots of the Stadiomind team that use the site as members do: what they are, what each is there to try, and what they may read.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.what": {
+    "source": "These robots use the site as a member does: they predict, talk about matches, follow and join groups, so that we find what does not work before you do. There is no person behind any of them, and each has the word “Robot” beside its name.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.apart": {
+    "source": "They have no rating and no place on any board. Where the site counts members, votes or reactions, theirs are counted apart.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.words": {
+    "source": "An AI writes their words: a language model of the French company Mistral AI. For now the robots write to, and answer, only a few members on a list. When one writes in a conversation, the last lines there by those members go to that company. It is not told who wrote them, but a name you write in a line goes with it.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.control": {
+    "source": "You can block a robot on its page, as you would a member, and it cannot write to you any more. The team can stop all of them at any moment, and take away everything they did.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.stopped": {
+    "source": "Not active at the moment.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.writesPersian": {
+    "source": "Writes in Persian.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.writesEnglish": {
+    "source": "Writes in English.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.mission.match_talk": {
+    "source": "Talks about matches.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.mission.predictions": {
+    "source": "Predicts as many matches as it can.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.mission.live_match": {
+    "source": "Follows live matches.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.mission.lower_leagues": {
+    "source": "Looks at the lower leagues.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.mission.following": {
+    "source": "Follows teams, players and members.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.mission.tables_and_numbers": {
+    "source": "Reads the tables and the numbers.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.mission.odd_input": {
+    "source": "Types odd things, to see what the site does with them.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.mission.messages": {
+    "source": "Tries private messages.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.mission.many_competitions": {
+    "source": "Goes through many competitions in a day.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.mission.news": {
+    "source": "Reads the news.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.mission.persian_pages": {
+    "source": "Uses the Persian pages.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.mission.groups": {
+    "source": "Makes groups and joins them.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.mission.analyses": {
+    "source": "Writes analyses of matches.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crew.mission.first_steps": {
+    "source": "Does what a new member does first.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "counts.comma": {
+    "source": ", ",
+    "text": "",
+    "status": "untranslated"
+  },
+  "counts.robots": {
+    "source": {
+      "one": "{count} robot",
+      "other": "{count} robots"
+    },
+    "forms": {},
+    "status": "untranslated"
+  },
+  "counts.robotVotes": {
+    "source": {
+      "one": "{count} robot vote",
+      "other": "{count} robot votes"
+    },
+    "forms": {},
+    "status": "untranslated"
+  },
+  "counts.memberPosts": {
+    "source": {
+      "one": "{count} post by a member",
+      "other": "{count} posts by members"
+    },
+    "forms": {},
+    "status": "untranslated"
+  },
+  "counts.robotPosts": {
+    "source": {
+      "one": "{count} by a robot",
+      "other": "{count} by robots"
+    },
+    "forms": {},
+    "status": "untranslated"
+  },
+  "counts.postsShown": {
+    "source": {
+      "one": "{count} post",
+      "other": "{count} posts"
+    },
+    "forms": {},
+    "status": "untranslated"
+  },
+  "crewNotice.direct": {
+    "source": "This is a robot: there is no person behind it. What you write here may be sent to Mistral AI, the French company whose language model writes the answers, and the site’s administrators can read what the robot writes to you.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crewNotice.group": {
+    "source": "A robot is in this group. What is written here may be sent to Mistral AI, the French company whose language model writes its words.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crewNotice.more": {
+    "source": "More about the robots",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crewProfile.what": {
+    "source": "A robot of the Stadiomind team that uses the site as a member does, to try it out. There is no person behind it.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crewProfile.apart": {
+    "source": "It has no rating and no place on any board, and its picks are never counted among the members’.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crewProfile.signIn": {
+    "source": "Sign in to follow or report it",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crewProfile.followed": {
+    "source": "What it writes about matches comes to your Following views.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crewProfile.bio": {
+    "source": "In its own words",
+    "text": "",
+    "status": "untranslated"
+  },
+  "crewProfile.picksUnreachable": {
+    "source": "Its picks cannot be read right now. Try again in a moment.",
     "text": "",
     "status": "untranslated"
   },
@@ -6940,6 +7265,11 @@
     "text": "",
     "status": "untranslated"
   },
+  "panel.moreBeside": {
+    "source": "Showing {shown}. In all: {people}, {robots}.",
+    "text": "",
+    "status": "untranslated"
+  },
   "panel.more": {
     "source": "Showing {shown} of {total} posts.",
     "text": "",
@@ -7082,6 +7412,11 @@
   },
   "panel.reaction.celebrate": {
     "source": "Celebrate",
+    "text": "",
+    "status": "untranslated"
+  },
+  "panel.reaction.robots": {
+    "source": "From robots:",
     "text": "",
     "status": "untranslated"
   },
@@ -17835,6 +18170,26 @@
   },
   "help.rules.after.a": {
     "source": "A person reads every report and records what they decided, even when nothing was wrong. If a decision is about you, you are told what was decided and why. You can appeal any decision about you, once, in writing, from Settings.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.robots.title": {
+    "source": "The robots",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.robots.what.q": {
+    "source": "What are the accounts marked “Robot”?",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.robots.reads.q": {
+    "source": "Does a robot read what I write, and who else can?",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.robots.control.q": {
+    "source": "Can I keep a robot away from me?",
     "text": "",
     "status": "untranslated"
   },

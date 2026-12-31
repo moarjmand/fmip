@@ -12,6 +12,7 @@ import {
 } from '@/components/conversation-controls';
 import { LiveConversation } from '@/components/live-conversation';
 import { ReportMember } from '@/components/report-member';
+import { RobotNotice } from '@/components/robot-notice';
 import { isDeletedMember } from '@fmip/contracts';
 import { GroupComparison } from '@/components/group-comparison';
 import {
@@ -305,6 +306,14 @@ export default async function ConversationPage({
             connecting: <Translated locale={locale} message="messagesPage.live.connecting" />,
             offline: <Translated locale={locale} message="messagesPage.live.offline" />,
           }}
+        />
+      )}
+
+      {!page.conversation.left && page.conversation.group?.closed !== true && !chatPaused && (
+        <RobotNotice
+          locale={locale}
+          page={page}
+          room={groupRead !== null && groupRead.ok ? groupRead.data.group.members : null}
         />
       )}
 

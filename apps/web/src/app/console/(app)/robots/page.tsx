@@ -3,6 +3,7 @@ import { consoleRobots } from '@/lib/console-api';
 import { consoleT } from '@/lib/console-t-server';
 import { ROBOTS_TITLE } from '../../robot-words';
 import { RobotsOverview } from '../../robots-page';
+import { RobotsTabs } from '../../robots-tabs';
 import { Card, PageTitle } from '../../ui';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -23,6 +24,7 @@ export default async function ConsoleRobotsPage() {
       >
         {t(ROBOTS_TITLE)}
       </PageTitle>
+      <RobotsTabs current="predictors" />
       {result.ok ? (
         <RobotsOverview data={result.data} />
       ) : (
