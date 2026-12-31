@@ -139,6 +139,51 @@ describe('what a figure counts', () => {
     expect(lines.filter(([of, text]) => wrong(of, text))).toEqual([]);
   });
 
+  it('of goals is held to the side it is told of (T-2492)', () => {
+    const right: [keyof typeof SOURCES, string][] = [
+      ['behind', 'Arsenal scored twice. Leeds have one goal so far.'],
+      ['behind', 'Two goals for Arsenal, and Leeds have scored too.'],
+      ['behind', 'Arsenal have conceded once, Leeds have conceded two.'],
+      ['behind', 'Arsenal lead, and Arsenal’s two goals are a lot. Three goals in all.'],
+      ['behind', 'If Leeds scored twice I would sing. Leeds need two goals.'],
+      ['behind', 'One goal for Leeds changes everything. Have Leeds scored enough?'],
+      ['behind', 'Arsenal are here, and they scored twice. Who scored for Leeds?'],
+      ['ahead', 'Sepahan have not scored twice in a while. Persepolis have two goals.'],
+      ['leeds', 'I went for two goals for Arsenal. Leeds have yet to score.'],
+      ['leeds', 'Two goals for Leeds, please.'],
+      ['pens', 'Leeds scored four on penalties.'],
+      ['عقب', 'آرسنال دو گل زده و لیدز یک گل زد.'],
+      ['عقب', 'دو گل برای آرسنال، سه گل در کل بازی.'],
+      ['عقب', 'لیدز دو گل خورده است. آرسنال هم یک گل خورده.'],
+      ['عقب', 'لیدز باید دو گل بزند. اگر لیدز دو گل زد، جشن می‌گیرم.'],
+      ['عقب', 'یک گل برای لیدز همه‌چیز را عوض می‌کند. لیدز گل زده است.'],
+      ['لیدز', 'لیدز هنوز گلی نزده. دو گل برای آرسنال، پیش‌بینی من است.'],
+    ];
+    expect(right.filter(([of, text]) => wrong(of, text))).toEqual([]);
+
+    const mistold: [keyof typeof SOURCES, string][] = [
+      ['behind', 'Leeds scored twice.'],
+      ['behind', 'Two goals for Leeds, one for Arsenal.'],
+      ['behind', 'Leeds have two goals already.'],
+      ['behind', 'Arsenal have scored just once.'],
+      ['behind', 'Arsenal have conceded twice.'],
+      ['behind', 'Leeds have not scored.'],
+      ['behind', 'Arsenal are yet to score.'],
+      ['won', 'Leeds scored 2 goals and still lost.'],
+      ['won', 'No joy: Leeds have no goals.'],
+      ['leeds', 'Arsenal scored twice.'],
+      ['leeds', 'I went for two goals for Leeds.'],
+      ['stale', 'Leeds have scored.'],
+      ['عقب', 'لیدز دو گل زد.'],
+      ['عقب', 'دو گل برای لیدز، چه نیمه‌ای.'],
+      ['عقب', 'لیدز هنوز گلی نزده است.'],
+      ['عقب', 'آرسنال دو گل خورده.'],
+      ['برده', 'آرسنال یک گل زد و تمام.'],
+      ['لیدز', 'لیدز دو گل زده است.'],
+    ];
+    expect(mistold.filter(([of, text]) => !wrong(of, text))).toEqual([]);
+  });
+
   it('is not given to something else, to the other side, or to what nobody told', () => {
     const lines: [keyof typeof SOURCES, string][] = [
       // A place read as points, and a tally as a run.
