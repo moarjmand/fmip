@@ -1940,11 +1940,9 @@ Accepted · 2026-12-29 · T-2422 · The third wave of the design review of 2026-
 
 ---
 
----
-
 ## D-661 — The first pictures of competitors are taken by the engineering session by hand, from two sites whose terms do not forbid it; thirty pages become links only
 
-**Status:** Accepted · 2026-12-31 (the maintainer's request) · **Tasks:** T-2496 · Amends D-620 points 1, 2 and 5 · The business adviser's paper of the day is not legal advice
+**Status:** Accepted · 2026-12-31 (the maintainer's request) · **Tasks:** T-2496 · Amends D-620 points 1 and 7 · The business adviser's paper of the day is not legal advice
 
 **Context.** The maintainer asked the engineering session to take the pictures of the competitors' page itself. D-620 had them taken by people and named no program. The business adviser read the terms again, this time asking who holds the camera: most of these sites forbid any automated means, and a browser driven by a program is one even for a single picture. Only Varzesh3 and Tarafdari showed no such bar. The same reading found that some sites also forbid a copy taken by a person.
 

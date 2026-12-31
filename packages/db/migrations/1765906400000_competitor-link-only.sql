@@ -14,32 +14,36 @@
 
 SET LOCAL lock_timeout = '5s';
 
-WITH said (site, note) AS (VALUES
-  ('^https://www\.superbru\.com/', 'شرایط سایت (خوانده‌شده ۱۴۰۵/۱۰/۱۰): ذخیره‌ی مطالب سایت روی رایانه و هر دسترسی خودکار ممنوع است.'),
-  ('^https://www\.sportsmole\.co\.uk/', 'شرایط سایت (خوانده‌شده ۱۴۰۵/۱۰/۱۰): کپی و نمایش مطالب ممنوع و استفاده فقط شخصی و غیرتجاری است.'),
-  ('^https://www\.goal\.com/', 'شرایط سایت (خوانده‌شده ۱۴۰۵/۱۰/۱۰): کپی برای هر استفاده‌ی تجاری ممنوع است.'),
-  ('^https://apps\.apple\.com/', 'شرایط اپل (خوانده‌شده ۱۴۰۵/۱۰/۱۰): کپی، چه خودکار و چه دستی، ممنوع است.'),
-  ('^https://www\.365scores\.com/', 'از روی نتیجه‌ی جست‌وجو: کپی محتوا ممنوع است. تا یک نفر متن شرایط را بخواند، فقط لینک.'),
-  ('^https://www\.forebet\.com/', 'از روی نتیجه‌ی جست‌وجو: کپی بی‌اجازه ممنوع است. تا یک نفر متن شرایط را بخواند، فقط لینک.'),
-  ('^https://www\.whoscored\.com/', 'از روی نتیجه‌ی جست‌وجو: کپی بی‌اجازه ممنوع است. تا یک نفر متن شرایط را بخواند، فقط لینک.')
+WITH said (site, terms_read, note) AS (VALUES
+  ('^https://www\.superbru\.com/', true, 'شرایط سایت (خوانده‌شده ۱۴۰۵/۱۰/۱۰): ذخیره‌ی مطالب سایت روی رایانه و هر دسترسی خودکار ممنوع است.'),
+  ('^https://www\.sportsmole\.co\.uk/', true, 'شرایط سایت (خوانده‌شده ۱۴۰۵/۱۰/۱۰): کپی و نمایش مطالب ممنوع و استفاده فقط شخصی و غیرتجاری است.'),
+  ('^https://www\.goal\.com/', true, 'شرایط سایت (خوانده‌شده ۱۴۰۵/۱۰/۱۰): کپی برای هر استفاده‌ی تجاری ممنوع است.'),
+  ('^https://apps\.apple\.com/', true, 'شرایط اپل (خوانده‌شده ۱۴۰۵/۱۰/۱۰): کپی، چه خودکار و چه دستی، ممنوع است.'),
+  ('^https://www\.365scores\.com/', false, 'از روی نتیجه‌ی جست‌وجو: کپی محتوا ممنوع است. تا یک نفر متن شرایط را بخواند، فقط لینک.'),
+  ('^https://www\.forebet\.com/', false, 'از روی نتیجه‌ی جست‌وجو: کپی بی‌اجازه ممنوع است. تا یک نفر متن شرایط را بخواند، فقط لینک.'),
+  ('^https://www\.whoscored\.com/', false, 'از روی نتیجه‌ی جست‌وجو: کپی بی‌اجازه ممنوع است. تا یک نفر متن شرایط را بخواند، فقط لینک.')
 ), page AS (
-  SELECT p.id, p.mode, p.terms_note, s.note
+  SELECT p.id, s.note, s.terms_read, p.asked_at IS NOT NULL AS asked
     FROM competitor_page p JOIN said s ON p.url ~ s.site
    WHERE p.mode = 'by_hand' AND p.kind IN ('site', 'app') AND p.created_by IS NULL
      AND p.terms_note IS NULL AND p.terms_read_on IS NULL
      AND NOT EXISTS (SELECT 1 FROM competitor_picture x WHERE x.page_id = p.id)
+     AND NOT EXISTS (SELECT 1 FROM console_audit a
+                      WHERE a.target_type = 'competitor_page' AND a.target_id = p.id::text
+                        AND a.action = 'competitor.page_changed')
      FOR UPDATE OF p
 ), changed AS (
   UPDATE competitor_page p
      SET mode = 'link_only', terms_note = g.note, asked_at = NULL, asked_by = NULL
     FROM page g WHERE g.id = p.id
-  RETURNING p.id, g.note
+  RETURNING p.id, g.note, g.terms_read, g.asked
 )
 INSERT INTO console_audit (actor_name, action, target_type, target_id, reason, previous, next)
 SELECT 'automation', 'competitor.page_changed', 'competitor_page', id::text,
-       'its terms forbid a copy taken by hand (D-661)',
-       jsonb_build_object('mode', 'by_hand', 'terms_note', NULL),
-       jsonb_build_object('mode', 'link_only', 'terms_note', note)
+       CASE WHEN terms_read THEN 'its terms forbid a copy taken by hand (D-661)'
+            ELSE 'a search index says its terms forbid a copy; nobody has read them yet (D-661)' END,
+       jsonb_build_object('mode', 'by_hand', 'terms_note', NULL, 'asked', asked),
+       jsonb_build_object('mode', 'link_only', 'terms_note', note, 'asked', false)
   FROM changed;
 
 -- Down Migration
