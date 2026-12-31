@@ -122,7 +122,11 @@ function buffer(replies: { metrics?: Reply[]; organizations?: Reply; create?: Re
       now += ms;
     },
     insights: new BufferInsights(client),
-    publisher: new BufferPublisher(credentials, box, fetchImpl, { client, timeoutMs: 40 }),
+    publisher: new BufferPublisher(credentials, box, fetchImpl, {
+      client,
+      timeoutMs: 40,
+      postTimeoutMs: 40,
+    }),
   };
 }
 
