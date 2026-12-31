@@ -18,7 +18,7 @@ import {
   type ChatServerFrame,
 } from '@fmip/contracts';
 import { Pool } from 'pg';
-import { WebSocket, WebSocketServer } from 'ws';
+import { WebSocket, WebSocketServer, type ServerOptions } from 'ws';
 import { PG_POOL } from '../../database/database.module';
 import { IdentityService, SESSION_COOKIE, parseCookies } from '../identity/identity.service';
 import { runAsRequest } from '../../database/request-scope';
@@ -60,6 +60,11 @@ export interface ChatGatewayOptions {
   /** How many conversations one socket may hold at once. */
   maxSubscriptions: number;
   /**
+   * How many sockets one member may hold at once on this instance (T-2491): one for each open
+   * conversation page. The next handshake is answered with 429; the page tries again by itself.
+   */
+  maxSocketsPerMember: number;
+  /**
    * How long a burst of writes about one fixture is collapsed before the card
    * goes out. A goal is three writes -- score, incident, minute -- inside a few
    * milliseconds, and a reader wants one updated card, not three.
@@ -70,6 +75,7 @@ export interface ChatGatewayOptions {
 export const DEFAULT_CHAT_GATEWAY_OPTIONS: Omit<ChatGatewayOptions, 'allowedOrigins'> = {
   heartbeatMs: 30_000,
   maxSubscriptions: 100,
+  maxSocketsPerMember: 10,
   cardDebounceMs: 300,
 };
 
@@ -79,6 +85,17 @@ export const DEFAULT_CHAT_GATEWAY_OPTIONS: Omit<ChatGatewayOptions, 'allowedOrig
  * larger one closes the socket with 1009.
  */
 export const MAX_CLIENT_FRAME_BYTES = 16 * 1024;
+
+/**
+ * In how many pieces one message may come (T-2491). A browser sends its hundred bytes whole; the
+ * library's own limits (16384 fragments, 262144 chunks) let one unfinished message hold megabytes.
+ * More of either closes the socket with 1008. The types of `ws` do not name the two options yet.
+ */
+export const MAX_CLIENT_FRAGMENTS = 16;
+const PIECES: ServerOptions & { maxFragments: number; maxBufferedChunks: number } = {
+  maxFragments: MAX_CLIENT_FRAGMENTS,
+  maxBufferedChunks: 64,
+};
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -149,8 +166,14 @@ export class ChatGateway implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly server = new WebSocketServer({
     noServer: true,
     maxPayload: MAX_CLIENT_FRAME_BYTES,
+    ...PIECES,
   });
   private readonly connections = new Set<Connection>();
+  /**
+   * Sockets not yet closed, by member. Not read from `connections`: a socket leaves that set when we
+   * begin to hang up on it, and its memory goes only when it has closed.
+   */
+  private readonly held = new Map<string, number>();
   private readonly store: ConversationsStore;
   private heartbeat: ReturnType<typeof setInterval> | null = null;
   private attachedTo: Server | null = null;
@@ -421,6 +444,14 @@ export class ChatGateway implements OnApplicationBootstrap, OnModuleDestroy {
       return;
     }
 
+    // Counted here and opened below with nothing awaited between, so handshakes that arrive together
+    // cannot all pass.
+    if ((this.held.get(user.id) ?? 0) >= this.options.maxSocketsPerMember) {
+      this.log.warn('chat socket refused: too many for one member');
+      refuse(socket, 429, 'Too Many Requests');
+      return;
+    }
+
     this.server.handleUpgrade(request, socket, head, (ws) => {
       this.open(ws, { id: user.id, username: user.username }, token);
     });
@@ -436,6 +467,12 @@ export class ChatGateway implements OnApplicationBootstrap, OnModuleDestroy {
       alive: true,
     };
     this.connections.add(connection);
+    this.held.set(user.id, (this.held.get(user.id) ?? 0) + 1);
+    socket.once('close', () => {
+      const left = (this.held.get(user.id) ?? 1) - 1;
+      if (left > 0) this.held.set(user.id, left);
+      else this.held.delete(user.id);
+    });
 
     socket.on('pong', () => {
       connection.alive = true;

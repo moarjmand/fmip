@@ -10,7 +10,7 @@ import {
 } from '@fmip/contracts';
 import { Pool } from 'pg';
 import { WebSocket } from 'ws';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DatabaseModule } from '../../database/database.module';
 import { IdentityModule } from '../identity/identity.module';
 import {
@@ -25,6 +25,7 @@ import {
   ChatGateway,
   type ChatGatewayOptions,
   DEFAULT_CHAT_GATEWAY_OPTIONS,
+  MAX_CLIENT_FRAGMENTS,
   MAX_CLIENT_FRAME_BYTES,
 } from './chat.gateway';
 import { ConversationsModule } from './conversations.module';
@@ -62,6 +63,7 @@ const gatewayOptions: ChatGatewayOptions = {
   allowedOrigins: [WEB_ORIGIN],
   heartbeatMs: 150,
   maxSubscriptions: 1,
+  maxSocketsPerMember: 3,
 };
 
 function cookieValue(setCookie: string | string[] | undefined): string {
@@ -305,6 +307,36 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('chat gateway
     await large.next('ready');
     large.socket.send(' '.repeat(MAX_CLIENT_FRAME_BYTES + 1));
     expect(await large.closed()).toBe(1009);
+  });
+
+  it('hangs up on a message that comes in more pieces than a client has reason to send (T-2491)', async () => {
+    const inPieces = async (who: string, pieces: number): Promise<Client> => {
+      const client = await connect(who);
+      await client.next('ready');
+      for (let n = 1; n < pieces; n += 1) client.socket.send(' ', { fin: false });
+      client.socket.send(' ', { fin: true });
+      return client;
+    };
+    const few = await inPieces(ada, MAX_CLIENT_FRAGMENTS);
+    expect(await few.next('error')).toMatchObject({ type: 'error' });
+
+    const many = await inPieces(bo, MAX_CLIENT_FRAGMENTS + 1);
+    expect(await many.closed()).toBe(1008);
+  });
+
+  it('holds only so many sockets for one member, and takes a new one when one has closed (T-2491)', async () => {
+    // All at once: a count read before the handshake is finished would let every one of them in.
+    const asked = await Promise.allSettled(Array.from({ length: 6 }, () => connect(stranger)));
+    const held = asked.flatMap((one) => (one.status === 'fulfilled' ? [one.value] : []));
+    expect(held).toHaveLength(3);
+    for (const one of asked)
+      if (one.status === 'rejected') expect(String(one.reason)).toMatch(/429/);
+    // Another member's sockets are not counted with these.
+    await (await connect(ada)).next('ready');
+
+    held[0]?.socket.close();
+    await held[0]?.closed();
+    await vi.waitFor(async () => (await connect(stranger)).next('ready'), { timeout: 4_000 });
   });
 
   it('subscribes a participant and tells it where the conversation has got to', async () => {
