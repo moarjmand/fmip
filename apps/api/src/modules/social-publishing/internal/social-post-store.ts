@@ -516,8 +516,9 @@ export class PostgresSocialPostStore {
    * waits for what settles it (D-660). A refusal before anything was
    * sent (`notSent`: no channel, the provider unreachable, a rate limit, a
    * text over the limit, or `stopped` after the claim) gives the slot back
-   * and keeps the run (T-1839, D-427 point 6 as amended); a job-approved post
-   * whose kind is no longer automatic goes back to a person.
+   * and keeps the run (T-1839, D-427 point 6 as amended). A job-approved post
+   * that did not go out, for whatever reason, goes back to a person when its
+   * kind is no longer automatic (T-2497).
    */
   async finish(
     id: string,
@@ -834,7 +835,8 @@ export class PostgresSocialPostStore {
    * A person settles a post the network never answered for, from Buffer:
    * `published` (with Buffer's reference) or `refused` (its slot given back).
    * The run hears of it only now (D-660): a post that went out is clean, a
-   * refused one an error.
+   * refused one an error, and the job's own goes back to a person when its
+   * kind is no longer automatic (T-2497).
    */
   async settle(
     id: string,
