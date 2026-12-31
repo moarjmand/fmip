@@ -630,7 +630,8 @@ site as members do: they read, follow, predict, talk, join groups and vote. Ever
 day is run from the console, `/robots/crew`, with a reason each time: start or
 stop one or all of them, read what each did, keep the list of members they may
 speak with, and remove everything they did (`/robots/crew/removal`; it asks twice
-and cannot be undone). Only making one is a command:
+and cannot be undone). Making one is a command, and so is writing a persona's
+newer version after a deploy that changes it (`--persona`, before its `--start`):
 
 ```bash
 docker compose run --rm migrate node scripts/crew.mjs --list
@@ -646,8 +647,9 @@ hidden; `--start` shows its page and lets it act from the next turn, every ten
 minutes. A stopped one keeps its page and what it wrote. Before the first name on
 the list of members, two things come first (`13-policy.md`): training on our data
 switched off in the panel of the company of the language model, and
-`INTELLIGENCE_MODEL` naming a dated version. What the crew met is in the report of
-the agent `crew-watch`, every morning.
+`INTELLIGENCE_MODEL` naming a dated version. Only members of the team are on it
+until the privacy notice is published. What the crew met is in the report of the
+agent `crew-watch`, every morning.
 
 ## 7. Phase 4: what the agent built and what waits for you
 
