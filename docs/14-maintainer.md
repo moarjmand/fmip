@@ -625,6 +625,32 @@ the watchdog says that the `robots` job fails. No
 command shows a robot to visitors: that waits for your yes and for the lawyer's
 answer (T-2390, T-2391).
 
+**The robot crew (T-2471, D-658).** Twenty other robots, `agent-crew-…`, use the
+site as members do: they read, follow, predict, talk, join groups and vote. Every
+day is run from the console, `/robots/crew`, with a reason each time: start or
+stop one or all of them, read what each did, keep the list of members they may
+speak with, and remove everything they did (`/robots/crew/removal`; it asks twice
+and cannot be undone). Making one is a command, and so is writing a persona's
+newer version after a deploy that changes it (`--persona`, before its `--start`):
+
+```bash
+docker compose run --rm migrate node scripts/crew.mjs --list
+docker compose run --rm migrate node scripts/crew.mjs --check
+docker compose run --rm migrate node scripts/crew.mjs --create all \
+  --by you@your-domain --reason "why"
+docker compose run --rm migrate node scripts/crew.mjs --stop all \
+  --by you@your-domain --reason "why"
+```
+
+The last one is for the day the console does not open. One is made stopped and
+hidden; `--start` shows its page and lets it act from the next turn, every ten
+minutes. A stopped one keeps its page and what it wrote. Before the first name on
+the list of members, two things come first (`13-policy.md`): training on our data
+switched off in the panel of the company of the language model, and
+`INTELLIGENCE_MODEL` naming a dated version. Only members of the team are on it
+until the privacy notice is published. What the crew met is in the report of the
+agent `crew-watch`, every morning.
+
 ## 7. Phase 4: what the agent built and what waits for you
 
 Written on 2026-09-18, when every Phase 4 task that needs nothing from you

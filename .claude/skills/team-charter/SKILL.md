@@ -257,10 +257,10 @@ monthly the first Monday.
 
 | Schedule | Agents |
 |---|---|
-| daily | data-auditor, ops-release, qa-engineer, then chief-of-staff |
+| daily | data-auditor, ops-release, qa-engineer, crew-watch, then chief-of-staff |
 | weekly (Monday) | content-community, social-media (the maintainer's choice of 2026-11-27: their silence on other days is not a fault), model-scientist, seo-search, growth-analyst, then marketing-manager (it reads their fresh reports), before chief-of-staff |
 | monthly | security, architect, product-strategist, business-adviser |
-| on demand | code-reviewer, designer; crew-watch until the robot crew acts on the live site (T-2471), then daily before chief-of-staff |
+| on demand | code-reviewer, designer |
 
 ## The marketing wing (T-1721, D-349)
 
