@@ -348,9 +348,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('chat gateway
     await client.next('ready');
     const asked = vi
       .spyOn(app.get(IdentityService), 'authenticate')
-      .mockRejectedValue(new Error('no database'));
+      .mockRejectedValueOnce(new Error('no database'))
+      .mockRejectedValueOnce(new Error('no database'));
     try {
-      await vi.waitFor(() => expect(asked.mock.calls.length).toBeGreaterThan(1), {
+      await vi.waitFor(() => expect(asked.mock.calls.length).toBeGreaterThan(2), {
         timeout: 4_000,
       });
     } finally {
@@ -359,6 +360,35 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('chat gateway
     // A failure that got out would have ended the process; vitest fails the run for one.
     client.send({ type: 'subscribe', conversation_id: room });
     await client.next('subscribed');
+
+    // Three in a row, and nobody can say any more whether this member is still signed in.
+    vi.spyOn(app.get(IdentityService), 'authenticate').mockRejectedValue(new Error('no database'));
+    try {
+      expect(await client.closed()).toBe(CHAT_CLOSE.GOING_AWAY);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('does not take a slow look-up for a silent socket (T-2493)', async () => {
+    const client = await connect(ada);
+    await client.next('ready');
+    const real = app.get(IdentityService).authenticate.bind(app.get(IdentityService));
+    const asked = vi
+      .spyOn(app.get(IdentityService), 'authenticate')
+      .mockImplementation(async (token) => {
+        await new Promise((resolve) => setTimeout(resolve, 4 * gatewayOptions.heartbeatMs));
+        return real(token);
+      });
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 8 * gatewayOptions.heartbeatMs));
+      // One round at a time, and the socket is still there.
+      expect(asked.mock.calls.length).toBeLessThan(4);
+      client.send({ type: 'subscribe', conversation_id: room });
+      await client.next('subscribed');
+    } finally {
+      asked.mockRestore();
+    }
   });
 
   it('stays up when the line breaks during the handshake (T-2493)', async () => {

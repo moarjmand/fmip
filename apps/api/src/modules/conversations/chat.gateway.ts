@@ -98,6 +98,9 @@ export const MAX_CLIENT_FRAGMENTS = 16;
 /** How many frames of one client may wait for their answer (T-2493): the page sends one when it opens. */
 export const MAX_WAITING_FRAMES = 20;
 
+/** After how many heartbeats in a row without an answer about its session a socket is let go (T-2493). */
+const MAX_UNKNOWN_CHECKS = 3;
+
 const PIECES: ServerOptions & { maxFragments: number; maxBufferedChunks: number } = {
   maxFragments: MAX_CLIENT_FRAGMENTS,
   maxBufferedChunks: 64,
@@ -132,6 +135,8 @@ interface Connection {
   /** The frames taken and not yet answered: one is answered at a time, in the order they came. */
   answering: Promise<void>;
   waiting: number;
+  /** Heartbeats in a row at which its session could not be looked up. */
+  unknown: number;
   /** Cleared before each ping, set by the pong; a socket that misses one goes. */
   alive: boolean;
 }
@@ -190,6 +195,8 @@ export class ChatGateway implements OnApplicationBootstrap, OnModuleDestroy {
   private unwatchFixtures: (() => void) | null = null;
   private readonly pendingCards = new Map<string, ReturnType<typeof setTimeout>>();
   private closing = false;
+  /** Whether a round of session look-ups is still under way: the next one waits for a later heartbeat. */
+  private checking = false;
   /** Counters since boot, for `GET /health/chat` (T-233). */
   private readonly counts = { delivered: 0, dropped: 0, unauthenticated: 0, origin: 0 };
   private readonly latencies: number[] = [];
@@ -484,6 +491,7 @@ export class ChatGateway implements OnApplicationBootstrap, OnModuleDestroy {
       subscriptions: new Set(),
       answering: Promise.resolve(),
       waiting: 0,
+      unknown: 0,
       alive: true,
     };
     this.connections.add(connection);
@@ -505,6 +513,7 @@ export class ChatGateway implements OnApplicationBootstrap, OnModuleDestroy {
         return;
       }
       if (connection.waiting >= MAX_WAITING_FRAMES) {
+        this.log.warn('chat socket closed: too many frames at once');
         this.close(connection, CHAT_CLOSE.BAD_PROTOCOL, 'too many frames at once');
         return;
       }
@@ -633,6 +642,7 @@ export class ChatGateway implements OnApplicationBootstrap, OnModuleDestroy {
     if (connection.socket.readyState !== WebSocket.OPEN) return;
     // What it does not read is held here, in our memory.
     if (connection.socket.bufferedAmount > this.options.maxUnreadBytes) {
+      this.log.warn('chat socket closed: too much left unread');
       this.connections.delete(connection);
       connection.socket.terminate();
       return;
@@ -653,6 +663,8 @@ export class ChatGateway implements OnApplicationBootstrap, OnModuleDestroy {
    * all — a member who logs out should not keep a delivery channel open.
    */
   private async sweep(): Promise<void> {
+    // Everybody is asked for a sign of life first: a slow look-up must not eat into the time a
+    // socket has for its pong.
     for (const connection of [...this.connections]) {
       if (!connection.alive) {
         this.connections.delete(connection);
@@ -661,18 +673,30 @@ export class ChatGateway implements OnApplicationBootstrap, OnModuleDestroy {
       }
       connection.alive = false;
       connection.socket.ping();
+    }
+    if (this.checking) return;
+    this.checking = true;
+    try {
+      for (const connection of [...this.connections]) await this.checkSession(connection);
+    } finally {
+      this.checking = false;
+    }
+  }
 
-      try {
-        const user = await this.identity.authenticate(connection.sessionToken);
-        if (user === null) {
-          this.close(connection, CHAT_CLOSE.UNAUTHENTICATED, 'session ended');
-        }
-      } catch (error) {
-        // Not known is not ended: it is asked again at the next heartbeat, and so are the others now.
-        this.log.error('chat session check failed', {
-          detail: error instanceof Error ? error.message : String(error),
-        });
-      }
+  private async checkSession(connection: Connection): Promise<void> {
+    try {
+      const user = await this.identity.authenticate(connection.sessionToken);
+      connection.unknown = 0;
+      if (user === null) this.close(connection, CHAT_CLOSE.UNAUTHENTICATED, 'session ended');
+    } catch (error) {
+      // Not known is not ended, so it is asked again at the next heartbeat; but not for ever: the
+      // member may have logged out meanwhile. The page comes back when we can say who it is.
+      connection.unknown += 1;
+      if (connection.unknown >= MAX_UNKNOWN_CHECKS)
+        this.close(connection, CHAT_CLOSE.GOING_AWAY, 'session could not be checked');
+      this.log.error('chat session check failed', {
+        detail: error instanceof Error ? error.message : String(error),
+      });
     }
   }
 }
