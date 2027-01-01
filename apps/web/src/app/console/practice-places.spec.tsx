@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PracticeResponse } from '@fmip/contracts';
@@ -151,7 +153,8 @@ describe('freezing a run', () => {
   it('says that the sixth is judged more strictly', () => {
     const html = text(freeze({ next_level: 0.0083 }));
     expect(html).toContain('is seen fewer than 15 times in 100');
-    expect(html).toContain('Five settings were frozen before this one');
+    expect(html).toContain('a large difference reliably, from more than 16 points.');
+    expect(html).toContain('The first five settings are frozen: this one is judged more strictly');
   });
 
   it('has no form where there is nothing to freeze, and says why', () => {
@@ -230,22 +233,23 @@ describe('the two presses', () => {
   });
 
   it('have words for every refusal of the API', () => {
-    for (const message of [
-      'This run is of an older table. Run it again on the newest one, then freeze it.',
-      'Only a run on every league and half-year can be frozen: matches of all of them will judge it.',
-      'This setting is already frozen.',
-      'The five places are taken. Stop one first.',
-      'This setting has already ended.',
-      'That is the most settings an hour may be frozen.',
-      'A name is one line of 1 to 60 characters.',
-      'A name is one line, with no hidden or direction character.',
-      'A name holds no e-mail address.',
-      'Why, in 3 to 300 characters.',
-      'A reason has no hidden or direction character.',
-      'A reason holds no e-mail address.',
-      'No such run here.',
-      'No such setting here.',
-    ])
+    const api = join(import.meta.dirname, '../../../../api/src/modules');
+    const said = (file: string, part: RegExp) =>
+      [
+        ...part
+          .exec(readFileSync(join(api, file), 'utf8').replaceAll('\r\n', '\n'))![0]
+          .matchAll(/['`]([A-Z][^'`]*\.)['`]/g),
+      ].map((found) => found[1]!.replace(/\$\{\w+_M(?:AX|IN)\}/g, '3'));
+    const refusals = [
+      ...said('practice/internal/settings.ts', /SETTING_REFUSED = \{.*?\n\}/s),
+      ...said('practice/internal/practice-rules.ts', /function checkFreeze.*?\n\}/s),
+      ...said('practice/internal/practice-answers.ts', /export const absent.*/s),
+      ...said('practice/practice-settings.controller.ts', /export class .*/s),
+      ...said('console-acting/console-reasons.ts', /function reasonOf.*?\n\}/s),
+      // The page sends a run's own id.
+    ].filter((message) => message !== 'Say which run is to be frozen.');
+    expect(refusals).toHaveLength(14);
+    for (const message of refusals)
       expect(refusalOf(message, CONSOLE_T.fa), message).toMatch(/[\u0600-\u06ff]/);
     const t = CONSOLE_T.en;
     expect(refusalOf('A name is one line, with no hidden or direction character.', t)).toContain(
