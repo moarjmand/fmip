@@ -1,6 +1,5 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -8,7 +7,7 @@ import { describe, expect, it } from 'vitest';
  * it writes nothing but its own runs and their audit, and nothing else of the
  * product reads what it keeps.
  */
-const ROOT = fileURLToPath(new URL('../../../../../', import.meta.url));
+const ROOT = join(__dirname, '../../../../..');
 const OWN = join('apps', 'api', 'src', 'modules', 'practice');
 
 function sources(folder: string): { file: string; text: string }[] {
@@ -35,6 +34,7 @@ describe('the practice module', () => {
     expect(named(/\b(?:FROM|JOIN)\s+([a-z_]+)/g)).toEqual([
       'competition',
       'console_user',
+      'country',
       'practice_column',
       'practice_edition',
       'practice_run',

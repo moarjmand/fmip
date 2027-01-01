@@ -38,6 +38,8 @@ import {
   uuid,
 } from './competitors.fixture';
 import { MEMBER_ROWS, memberAnswer, membersAnswer } from './members.fixture';
+import { EDITION, practiceAnswer, runOf } from './practice.fixture';
+import { PracticeAnswerBlock, PracticeDetails } from './practice-result';
 import { PROVIDERS } from './providers.fixture';
 import { condition, serverReport } from './server-report.fixture';
 import { crewActsAnswer, crewAnswer, crewContactsAnswer, crewMemberAnswer } from './crew.fixture';
@@ -228,6 +230,11 @@ vi.mock('@/lib/console-competitor-actions', () => {
     removeComparison: action,
   };
 });
+// T-2504: the practice page of the forecast model.
+vi.mock('@/lib/console-practice', () => ({
+  consolePractice: async () => ({ ok: true, status: 200, data: practiceAnswer(), setCookie: null }),
+}));
+vi.mock('@/lib/console-practice-actions', () => ({ runPractice: async () => null }));
 vi.mock('@/lib/console-competitors', () => {
   const ok = <T,>(data: T) =>
     Promise.resolve({ ok: true as const, status: 200, data, setCookie: null });
@@ -1510,6 +1517,17 @@ describe('the Persian-only scan', () => {
           ),
       ],
     ),
+    ['the practice page', async () => render((await import('./(app)/practice/page')).default())],
+    [
+      'a practice run',
+      async () =>
+        render(
+          <>
+            <PracticeAnswerBlock run={runOf('better')} known />
+            <PracticeDetails run={runOf('better')} edition={EDITION} />
+          </>,
+        ),
+    ],
     [
       'one page of a competitor',
       async () =>
@@ -1814,6 +1832,7 @@ describe('the Persian-only scan', () => {
       './(app)/members/page',
       './(app)/members/[id]/page',
       './(app)/model/page',
+      './(app)/practice/page',
       './(app)/providers/page',
       './(app)/reports/page',
       './(app)/requests/page',

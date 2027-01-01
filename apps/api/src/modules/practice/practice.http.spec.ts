@@ -188,6 +188,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
     expect(body.last_updated_at).toBe(body.edition!.built_at);
     expect(body.edition).toMatchObject({ matches: MATCHES, periods: PERIODS });
     expect(body.edition!.competitions.map((one) => one.id)).toEqual(leagues);
+    expect(body.edition!.counts.map((league) => league.length)).toEqual([4, 4, 4]);
+    expect(body.edition!.counts.flat().reduce((sum, n) => sum + n, 0)).toBe(MATCHES);
     expect(body.lines.map((line) => [line.line, line.coverage, line.own_loss])).toEqual([
       ['usual_rates', 'available', null],
       ['strength', 'available', null],
