@@ -228,6 +228,7 @@ export function lossesOf(
 
 export interface Gain {
   matches: number;
+  /** The blocks its error is between: weeks, but for a verdict's days. */
   weeks: number;
   /** Points a match by which one line is better than the other. */
   gain: number;
@@ -241,13 +242,15 @@ const weekOf = (day: number): number => Math.floor(day / 7);
 /**
  * How much better `own` is than `other` on the chosen matches that both have.
  * Matches of one week share their teams' news and one fit, so the error is
- * taken between weeks, Thursday to Wednesday UTC, and not between matches.
+ * taken between weeks, Thursday to Wednesday UTC, and not between matches. A
+ * verdict has too few weeks for that, and takes it between days.
  */
 export function gainOf(
   own: Float64Array,
   other: Float64Array,
   day: Int32Array,
   chosen: (match: number) => boolean,
+  blockOf: (day: number) => number = weekOf,
 ): Gain {
   const blocks = new Map<number, { sum: number; matches: number }>();
   let sum = 0;
@@ -256,7 +259,7 @@ export function gainOf(
     if (!chosen(i)) continue;
     const points = (other[i]! - own[i]!) * POINTS;
     if (Number.isNaN(points)) continue;
-    const week = weekOf(day[i]!);
+    const week = blockOf(day[i]!);
     const block = blocks.get(week) ?? { sum: 0, matches: 0 };
     block.sum += points;
     block.matches += 1;

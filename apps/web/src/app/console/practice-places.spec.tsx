@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PracticeResponse } from '@fmip/contracts';
 import { CONSOLE_T, type ConsoleLang } from '@/lib/console-lang';
-import { practiceAnswer, row, runOf, setting } from './practice.fixture';
+import { judged, practiceAnswer, row, runOf, setting } from './practice.fixture';
 import { PracticeFreeze } from './practice-freeze';
 import { PracticePlaces } from './practice-places';
 import { PracticeRuns } from './practice-runs';
@@ -123,7 +123,7 @@ describe('the five places', () => {
         }),
       ],
     });
-    expect(text(html)).toContain('Ended (1)');
+    expect(text(html)).toContain('Stopped (1)');
     expect(text(html)).toMatch(/Stopped by mamali , .*, after 120 of 1,000 matches: Two alike/);
     expect(html).not.toContain('<form');
   });
@@ -255,5 +255,96 @@ describe('the two presses', () => {
     expect(refusalOf('A name is one line, with no hidden or direction character.', t)).toContain(
       'hidden character',
     );
+  });
+
+  it('tell a verdict by its word, the word over the machine’s setting, and what it is from', () => {
+    const html = drawn({ ended: [judged(1, 'better')] });
+    const said = text(html);
+    expect(said).toContain('Judged by matches to come');
+    expect(said).toContain('▲ Better than strength alone');
+    expect(said).toContain('Against the machine’s setting: no difference seen');
+    expect(said).toContain('Over 1,012 matches on 46 days, up to');
+    expect(said).toContain(
+      '4 matches put off, broken off, awarded or without a result in time, and left out.',
+    );
+    expect(said).toContain('9 matches had no forecast in time and are not in it.');
+    // It stands in view, and is none of the stopped ones.
+    expect(said).not.toContain('Stopped (');
+    expect(said).not.toContain('verdict');
+    expect(html.indexOf('Better than')).toBeLessThan(html.indexOf('<details'));
+  });
+
+  it('call a better one a candidate, and offer nothing to press', () => {
+    const html = drawn({ ended: [judged(1, 'better')] });
+    expect(text(html)).toContain('It makes this setting a candidate, and no more');
+    expect(text(html)).toContain('and then your yes');
+    expect(text(html)).toContain(
+      'Chance alone makes each of these two answers a better or a worse',
+    );
+    expect(html).not.toMatch(/<(button|form|input)/);
+    for (const answer of ['worse', 'no_difference'] as const)
+      expect(text(drawn({ ended: [judged(1, answer)] }))).not.toContain('candidate');
+  });
+
+  it('call none a candidate that the machine’s setting beat', () => {
+    const { comparisons } = judged(1, 'better').verdict!;
+    const against = (answer: 'better' | 'worse') =>
+      comparisons.map((one) => (one.against === 'machine' ? { ...one, answer } : one));
+    const behind = text(drawn({ ended: [judged(1, 'better', { comparisons: against('worse') })] }));
+    expect(behind).toContain('if anything here is a candidate it is the machine’s setting');
+    expect(behind).not.toContain('It makes this setting a candidate');
+    expect(
+      text(drawn({ ended: [judged(1, 'better', { comparisons: against('better') })] })),
+    ).toContain('It makes this setting a candidate');
+  });
+
+  it('say which difference was not seen, and what chance does, when only the machine’s was', () => {
+    const { comparisons } = judged(1, 'no_difference').verdict!;
+    const worse = comparisons.map((one) =>
+      one.against === 'machine' ? { ...one, answer: 'worse' as const } : one,
+    );
+    const said = text(drawn({ ended: [judged(1, 'no_difference', { comparisons: worse })] }));
+    expect(said).toContain('Its difference from strength alone was not large enough');
+    expect(said).toContain('Chance alone');
+    expect(text(drawn({ ended: [judged(1, 'no_difference')] }))).not.toContain('Chance alone');
+  });
+
+  it('say of a gain under a point that it is too small to matter', () => {
+    const { comparisons } = judged(1, 'better').verdict!;
+    const [first, second] = comparisons;
+    const little = [{ ...first!, gain: 0.2, low: 0.01, high: 0.4 }, second!];
+    const small = 'too small to matter';
+    expect(text(drawn({ ended: [judged(1, 'better', { comparisons: little })] }))).toContain(small);
+    expect(text(drawn({ ended: [judged(1, 'better')] }))).not.toContain(small);
+  });
+
+  it('say that no difference seen is not that there is none', () => {
+    const said = text(drawn({ ended: [judged(1, 'no_difference')] }));
+    expect(said).toContain('＝ No difference seen');
+    expect(said).toContain('which is not that there is none');
+  });
+
+  it('warn where a tenth or more of its matches were missed, and say nothing of none', () => {
+    const care = 'read the answer with care';
+    expect(text(drawn({ ended: [judged(1, 'worse', { missed: 180 })] }))).toContain(care);
+    expect(text(drawn({ ended: [judged(1, 'worse', { missed: 100 })] }))).not.toContain(care);
+    const none = text(drawn({ ended: [judged(1, 'worse', { missed: 0, left_out: 0 })] }));
+    expect(none).not.toContain('in time');
+    expect(none).not.toContain('left out');
+  });
+
+  it('set the site’s own forecast beside a verdict, or say that there was none', () => {
+    const html = text(drawn({ ended: [judged(1, 'better')] }));
+    expect(html).toContain('This setting');
+    expect(html).toMatch(/The site’s published forecast.*?640/);
+    const { lines } = judged(1, 'better').verdict!;
+    const without = lines.map((line) =>
+      line.line === 'published'
+        ? { ...line, coverage: 'not_supplied' as const, matches: 0, loss: null, own_loss: null }
+        : line,
+    );
+    const none = text(drawn({ ended: [judged(1, 'better', { lines: without })] }));
+    expect(none).toContain('had no published forecast of any of these matches');
+    expect(none).not.toContain('What the site had said');
   });
 });

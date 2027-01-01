@@ -2,9 +2,13 @@ import { Inject, Injectable } from '@nestjs/common';
 import type {
   ConsoleMe,
   CoverageState,
+  PracticeAnswer,
+  PracticeComparison,
   PracticeFreezeRequest,
+  PracticeLine,
   PracticeResponse,
   PracticeSetting,
+  PracticeVerdict,
 } from '@fmip/contracts';
 import { PRACTICE_MATCHES_NEEDED, PRACTICE_PLACES } from '@fmip/contracts/console';
 import type { Pool, PoolClient } from 'pg';
@@ -24,7 +28,7 @@ export const SETTING_CEILING = 'console_practice_setting';
 const FROZEN = 'practice.setting_frozen';
 const STOPPED = 'practice.setting_stopped';
 /** Held while a place is taken or given back: there are five, for everybody. */
-const LOCK = 'practice-setting';
+export const SETTINGS_LOCK = 'practice-setting';
 
 /** The refusals, as sentences the page words in both its languages. */
 export const SETTING_REFUSED = {
@@ -63,6 +67,23 @@ interface SettingRow {
   last_at: Date | null;
   late: boolean;
   expected_on: string | null;
+  through_day: string | null;
+  verdict_at: Date;
+  judged: number;
+  gain: number;
+  low: number;
+  high: number;
+  answer: PracticeAnswer;
+  result: StoredVerdict;
+}
+
+/** What a verdict keeps beside its own columns. */
+interface StoredVerdict {
+  days: number;
+  missed: number;
+  left_out: number;
+  machine: Omit<PracticeComparison, 'against'>;
+  lines: PracticeLine[];
 }
 
 /**
@@ -85,12 +106,14 @@ const HAS_FORECAST = `EXISTS (
  * The verdict is made two days after the last day it counts. The model service
  * makes a day's rows from 23:40 UTC on its eve, so a match of the next day is
  * not late before ten to midnight, however near its kick-off is. Nor is a
- * setting late in its first quarter of an hour, before the job has met it.
+ * setting late in its first quarter of an hour, before the job has met it. What
+ * was judged keeps the counts of its verdict, and is not counted again.
  */
 const SETTINGS = `
   SELECT s.id, s.run_id, s.place, s.name, s.reason, s.matches_needed, s.level, s.frozen_at,
          s.ended_at, s.ended_why, fu.display_name AS frozen_by, eu.display_name AS ended_by,
-         n.counted, n.missed,
+         n.counted, n.missed, v.through_day::text, v.made_at AS verdict_at, v.matches AS judged,
+         v.gain, v.low, v.high, v.answer, v.result,
          (SELECT max(p.made_at) FROM practice_forecast p WHERE p.setting_id = s.id) AS last_at,
          s.ended_at IS NULL AND s.frozen_at < $1::timestamptz - interval '15 minutes' AND EXISTS (
            SELECT 1 FROM fixture f JOIN season se ON se.id = f.season_id
@@ -110,6 +133,7 @@ const SETTINGS = `
     JOIN practice_edition e ON e.id = r.edition_id
     JOIN console_user fu ON fu.id = s.frozen_by
     LEFT JOIN console_user eu ON eu.id = s.ended_by
+    LEFT JOIN practice_verdict v ON v.setting_id = s.id
    CROSS JOIN LATERAL (
      SELECT count(*) FILTER (WHERE one.has)::int AS counted,
             count(*) FILTER (WHERE NOT one.has
@@ -118,7 +142,8 @@ const SETTINGS = `
                FILTER (WHERE one.has))[s.matches_needed] AS filled_at
        FROM (SELECT f.kickoff_at, ${HAS_FORECAST} AS has
                FROM fixture f JOIN season se ON se.id = f.season_id
-              WHERE se.competition_id = ANY (e.competitions) AND f.status = 'finished'
+              WHERE v.setting_id IS NULL
+                AND se.competition_id = ANY (e.competitions) AND f.status = 'finished'
                 AND f.kickoff_at > s.frozen_at AND f.kickoff_at < coalesce(s.ended_at, $1)
                 AND EXISTS (SELECT 1 FROM fixture_score x
                              WHERE x.fixture_id = f.id AND x.kind = 'full_time')) one) n
@@ -235,7 +260,7 @@ export class PracticeSettings {
 
   private held(work: (client: PoolClient) => Promise<SettingOutcome>): Promise<SettingOutcome> {
     return inOneWrite(this.pool, async (client) => {
-      await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [LOCK]);
+      await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [SETTINGS_LOCK]);
       return work(client);
     });
   }
@@ -251,17 +276,36 @@ const settingOf = (row: SettingRow, run: RunRow): PracticeSetting => ({
   reason: row.reason,
   matches_needed: row.matches_needed,
   level: rounded(row.level),
-  counted: row.counted,
-  missed: row.missed,
+  counted: row.through_day === null ? row.counted : row.judged,
+  missed: row.through_day === null ? row.missed : row.result.missed,
   last_updated_at: row.last_at?.toISOString() ?? null,
   coverage: coverageOf(row),
   expected_on: row.expected_on,
   ended_at: row.ended_at?.toISOString() ?? null,
   ended_by: row.ended_by,
   ended_why: row.ended_why,
-  // T-2510 makes them; until then none has been.
-  verdict: null,
+  verdict: row.through_day === null ? null : verdictOf(row, row.through_day),
 });
+
+const verdictOf = (row: SettingRow, through_day: string): PracticeVerdict => {
+  const { days, missed, left_out, machine, lines } = row.result;
+  const { gain, low, high, answer } = row;
+  const shown = ({ gain, low, high, answer }: StoredVerdict['machine']) =>
+    rounded({ gain, low, high, answer });
+  return {
+    made_at: row.verdict_at.toISOString(),
+    through_day,
+    matches: row.judged,
+    days,
+    missed,
+    left_out,
+    comparisons: [
+      { against: 'strength', ...shown({ gain, low, high, answer }) },
+      { against: 'machine', ...shown(machine) },
+    ],
+    lines: rounded(lines),
+  };
+};
 
 const coverageOf = ({ last_at, late }: SettingRow): CoverageState =>
   late ? 'delayed' : last_at === null ? 'not_supplied' : 'available';

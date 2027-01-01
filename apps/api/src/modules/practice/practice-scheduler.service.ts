@@ -2,6 +2,7 @@ import { Injectable, Logger, type OnApplicationShutdown, type OnModuleInit } fro
 import { Queue, Worker } from 'bullmq';
 import { FailureCountsService } from '../failure-counts/failure-counts.service';
 import { PracticeForecasts } from './practice-forecasts.service';
+import { PracticeVerdicts } from './practice-verdicts.service';
 
 export const PRACTICE_QUEUE = 'practice';
 export const PRACTICE_JOB = 'forecasts';
@@ -25,6 +26,7 @@ export class PracticeScheduler implements OnModuleInit, OnApplicationShutdown {
 
   constructor(
     private readonly forecasts: PracticeForecasts,
+    private readonly verdicts: PracticeVerdicts,
     private readonly failures: FailureCountsService,
   ) {}
 
@@ -44,7 +46,7 @@ export class PracticeScheduler implements OnModuleInit, OnApplicationShutdown {
     }
     const connection = { url, maxRetriesPerRequest: null };
     this.queue = new Queue(PRACTICE_QUEUE, { connection });
-    this.worker = new Worker(PRACTICE_QUEUE, async () => this.forecasts.run(), {
+    this.worker = new Worker(PRACTICE_QUEUE, () => this.work(), {
       connection,
       concurrency: 1,
     });
@@ -64,6 +66,15 @@ export class PracticeScheduler implements OnModuleInit, OnApplicationShutdown {
     this.log.log('practice forecasts on', { event: 'practice.schedule_on' });
   }
 
+  /** The forecasts first: they have a kick-off to meet, and a verdict has none. Neither holds up the other. */
+  async work(): Promise<void> {
+    const ends = [
+      await settled(() => this.forecasts.run()),
+      await settled(() => this.verdicts.run()),
+    ].filter((end) => end !== null);
+    if (ends.length > 0) throw new AggregateError(ends, ends.map(String).join('; '));
+  }
+
   async onApplicationShutdown(): Promise<void> {
     await this.worker?.close();
     await this.queue?.close();
@@ -71,3 +82,12 @@ export class PracticeScheduler implements OnModuleInit, OnApplicationShutdown {
     this.queue = null;
   }
 }
+
+const settled = async (work: () => Promise<unknown>): Promise<Error | null> => {
+  try {
+    await work();
+    return null;
+  } catch (error) {
+    return error instanceof Error ? error : new Error(String(error));
+  }
+};

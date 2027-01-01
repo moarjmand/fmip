@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * The practice page is apart from the site's own forecasts (T-2502, D-662):
- * it writes nothing but its own runs, settings and forecasts and their audit, and nothing else of the
- * product reads what it keeps.
+ * it writes nothing but its own runs, settings, forecasts and verdicts and their audit, and nothing
+ * else of the product reads what it keeps.
  */
 const ROOT = join(__dirname, '../../../../..');
 const OWN = join('apps', 'api', 'src', 'modules', 'practice');
@@ -32,12 +32,13 @@ describe('the practice module', () => {
       'practice_forecast',
       'practice_run',
       'practice_setting',
+      'practice_verdict',
     ]);
     expect(named(/(?<!DISTINCT )\b(?:FROM|JOIN)\s+([a-z_]+)/g)).toEqual([
       'competition',
       'console_user',
       'country',
-      // When a match begins, whether it was played and whose it is: no score is read.
+      // When a match begins, whether it was played and whose it is.
       'fixture',
       'fixture_participant',
       'fixture_score',
@@ -47,18 +48,31 @@ describe('the practice module', () => {
       'practice_forecast',
       'practice_run',
       'practice_setting',
+      'practice_verdict',
       'season',
     ]);
-    expect(sql).not.toMatch(/\bx\.(home|away)\b|aggregate|winner/);
+    // How a match ended is read by the verdict alone: until it, nobody knows how a setting does.
+    const scores = code.filter(({ text }) =>
+      /\bx\.(home|away)\b|aggregate|winner/.test(withoutComments(text)),
+    );
+    expect(scores.map(({ file }) => file.slice(OWN.length + 1))).toEqual([
+      'practice-verdicts.service.ts',
+    ]);
   });
 
-  it('uses nothing of the site’s own forecasts, and of another module only what it offers', () => {
-    const from = code.flatMap(({ text }) =>
-      [...text.matchAll(/from '(\.[^']+)'/g)].map((match) => match[1]!),
+  it('asks the site’s own forecasts for one line beside a verdict, and another module only what it offers', () => {
+    const from = code.flatMap(({ file, text }) =>
+      [...text.matchAll(/from '(\.[^']+)'/g)].map((match) => ({
+        file: file.slice(OWN.length + 1),
+        path: match[1]!,
+      })),
     );
-    const others = from.filter((path) => path.startsWith('..'));
-    expect(others.filter((path) => /forecast|model|odds|prediction/i.test(path))).toEqual([]);
-    expect(others.filter((path) => /\/internal\//.test(path))).toEqual([]);
+    const others = from.filter(({ path }) => path.startsWith('..'));
+    expect(others.filter(({ path }) => /forecast|model|odds|prediction/i.test(path))).toEqual([
+      { file: 'practice-verdicts.service.ts', path: '../forecast/forecast.service' },
+      { file: 'practice.module.ts', path: '../forecast/forecast.module' },
+    ]);
+    expect(others.filter(({ path }) => /\/internal\//.test(path))).toEqual([]);
   });
 
   it('is read by nothing else of the product', () => {

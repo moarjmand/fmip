@@ -7,6 +7,7 @@ import type {
   PracticeRun,
   PracticeRunRow,
   PracticeSetting,
+  PracticeVerdict,
 } from '@fmip/contracts';
 import { FAMILY_WORDS, readyDials } from './practice-words';
 
@@ -138,6 +139,44 @@ export const setting = (place: number, over: Partial<PracticeSetting> = {}): Pra
   verdict: null,
   ...over,
 });
+
+/** What matches to come said of one, and the setting it ended (T-2510). */
+export function judged(
+  place: number,
+  answer: Exclude<PracticeAnswer, 'too_few'>,
+  over: Partial<PracticeVerdict> = {},
+): PracticeSetting {
+  const gain = { better: 12.4, worse: -14.1, no_difference: 4.2 }[answer];
+  const at = '2027-03-21T09:05:00.000Z';
+  const verdict: PracticeVerdict = {
+    made_at: at,
+    through_day: '2027-03-18',
+    matches: 1012,
+    days: 46,
+    missed: 9,
+    left_out: 4,
+    comparisons: [
+      comparison('strength', gain, 9.8, answer),
+      comparison('machine', -2.3, 5.1, 'no_difference'),
+    ],
+    lines: [
+      ...linesOf(true).filter((one) => ['usual_rates', 'strength', 'machine'].includes(one.line)),
+      {
+        ...line('published', 0.9951, 0.9948),
+        ...({ coverage: 'limited', matches: 640 } as const),
+      },
+    ],
+    ...over,
+  };
+  return setting(place, {
+    counted: verdict.matches,
+    missed: verdict.missed,
+    expected_on: null,
+    ended_at: at,
+    ended_why: 'verdict',
+    verdict,
+  });
+}
 
 export const practiceAnswer = (over: Partial<PracticeResponse> = {}): PracticeResponse => ({
   generated_at: '2027-01-02T09:00:00.000Z',

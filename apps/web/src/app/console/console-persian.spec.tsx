@@ -38,7 +38,7 @@ import {
   uuid,
 } from './competitors.fixture';
 import { MEMBER_ROWS, memberAnswer, membersAnswer } from './members.fixture';
-import { practiceAnswer, row as practiceRow, runOf, setting } from './practice.fixture';
+import { judged, practiceAnswer, row as practiceRow, runOf, setting } from './practice.fixture';
 import { PROVIDERS } from './providers.fixture';
 import { condition, serverReport } from './server-report.fixture';
 import { crewActsAnswer, crewAnswer, crewContactsAnswer, crewMemberAnswer } from './crew.fixture';
@@ -253,6 +253,9 @@ vi.mock('@/lib/console-practice', () => ({
           ended_by: 'mostafa',
           ended_why: 'دو تای مثل هم',
         }),
+        judged(4, 'better'),
+        judged(5, 'worse', { missed: 180, left_out: 0 }),
+        judged(1, 'no_difference', { missed: 0 }),
       ],
     }),
     setCookie: null,

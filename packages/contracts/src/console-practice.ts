@@ -136,10 +136,19 @@ export interface PracticeRun extends PracticeRunRow {
   by_competition: { competition: string; gain: number; matches: number }[];
 }
 
+/** The one judgement of a frozen setting, by matches played after it was frozen. */
 export interface PracticeVerdict {
   made_at: string;
+  /** The day that filled its count; every match counted by the end of it is in the verdict. */
   through_day: string;
   matches: number;
+  /** Days with a counted match: its range is between them, not between matches. */
+  days: number;
+  /** Played by then without a forecast that counts. */
+  missed: number;
+  /** Had a forecast, and were put off, broken off or awarded. */
+  left_out: number;
+  /** Against strength alone first: its answer is the verdict. */
   comparisons: PracticeComparison[];
   lines: PracticeLine[];
 }

@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3684), grouped by folder, with one line on
+Every file in the repository (3688), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -140,8 +140,8 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/notifications/internal`](#appsapisrcmodulesnotificationsinternal) — 2
 - [`apps/api/src/modules/panel`](#appsapisrcmodulespanel) — 13
 - [`apps/api/src/modules/panel/internal`](#appsapisrcmodulespanelinternal) — 5
-- [`apps/api/src/modules/practice`](#appsapisrcmodulespractice) — 9
-- [`apps/api/src/modules/practice/internal`](#appsapisrcmodulespracticeinternal) — 8
+- [`apps/api/src/modules/practice`](#appsapisrcmodulespractice) — 11
+- [`apps/api/src/modules/practice/internal`](#appsapisrcmodulespracticeinternal) — 9
 - [`apps/api/src/modules/predictions`](#appsapisrcmodulespredictions) — 28
 - [`apps/api/src/modules/predictions/internal`](#appsapisrcmodulespredictionsinternal) — 12
 - [`apps/api/src/modules/profile`](#appsapisrcmodulesprofile) — 9
@@ -299,7 +299,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/api/search/suggest`](#appswebsrcappapisearchsuggest) — 2
 - [`apps/web/src/app/brand`](#appswebsrcappbrand) — 9
 - [`apps/web/src/app/brand-card.png`](#appswebsrcappbrand-cardpng) — 1
-- [`apps/web/src/app/console`](#appswebsrcappconsole) — 173
+- [`apps/web/src/app/console`](#appswebsrcappconsole) — 174
 - [`apps/web/src/app/console/(app)`](#appswebsrcappconsoleapp) — 4
 - [`apps/web/src/app/console/(app)/[...path]`](#appswebsrcappconsoleapppath) — 1
 - [`apps/web/src/app/console/(app)/agents/[name]`](#appswebsrcappconsoleappagentsname) — 1
@@ -2125,14 +2125,16 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `arithmetic.spec.ts` | The arithmetic of the practice page (T-2501, D-662): that it is Python's, figure by figure, and what a dial, a gain, its error and the bar are. |
-| `practice-boundary.spec.ts` | The practice page is apart from the site's own forecasts (T-2502, D-662): it writes nothing but its own runs, settings and forecasts and their audit, and nothing else of the product reads what it keeps. |
+| `practice-boundary.spec.ts` | The practice page is apart from the site's own forecasts (T-2502, D-662): it writes nothing but its own runs, settings, forecasts and verdicts and their audit, and nothing else of the product reads what it keeps. |
 | `practice-forecasts.service.ts` | What each frozen setting says of the matches to come (T-2508, D-662), written before they begin. |
 | `practice-scheduler.service.ts` | The frozen settings' BullMQ queue and worker (T-2508, D-662). |
 | `practice-settings.controller.ts` | Freezing a setting for matches to come, and stopping one (T-2508, D-662): for either of the console's people, and for nobody and nothing else. |
 | `practice-settings.http.spec.ts` | Frozen settings of the practice page (T-2508, D-662): five places, the level and the count set by the server, forecasts written before a match begins or never, and nothing of how a setting does before its verdict. |
+| `practice-verdicts.service.ts` | Judges each frozen setting once (T-2510, D-662): two days after the day that filled its count, on every match counted by then. |
 | `practice.controller.ts` | The agents console's practice page of the forecast model (T-2502, D-662), for either of its people and nobody else. |
 | `practice.http.spec.ts` | The runs of the practice page over HTTP (T-2502, D-662): only for the console's people, one count for both of them, the same question once, and no result that was not stored. |
 | `practice.module.ts` | The practice page of the forecast model (T-2498 to T-2512, D-662). |
+| `verdict.spec.ts` | The verdict's arithmetic (T-2510, D-662; families.md, section 6): a point is 0.001 of log loss, a day's matches are one block, and z is Student's point with a degree less than there are days. |
 
 ## apps/api/src/modules/practice/internal
 
@@ -2146,6 +2148,7 @@ machine, `docs/18-handover.md`.
 | `practice-store.ts` | The practice page's reads and its one write, a run (T-2502, D-662). |
 | `practice-writes.ts` | Why this person changes nothing now. |
 | `settings.ts` | The frozen settings of the practice page (T-2508, D-662): a run is kept as it is in one of five places, and matches that have not been played then judge it, once. |
+| `verdict.ts` | The one judgement of a frozen setting (T-2510, D-662), from what was stored before its matches began and how they ended. |
 
 ## apps/api/src/modules/predictions
 
@@ -3776,6 +3779,7 @@ machine, `docs/18-handover.md`.
 | `practice-places.tsx` | The five places of settings that coming matches judge (T-2509, D-662). |
 | `practice-result.tsx` | What a run found (T-2504, D-662): the word first, then the points with their range and how many matches they are from. |
 | `practice-runs.tsx` | Every run, the poor ones too, newest first (T-2505, D-662). |
+| `practice-verdict.tsx` | The one judgement of a frozen setting (T-2510, D-662): the word first, then what it is from, and what it does not say. |
 | `practice-words.ts` | The words of the practice page of the forecast model (T-2504, D-662). |
 | `practice.fixture.ts` | What the practice page of the forecast model is given in the specs (T-2504). |
 | `practice.spec.tsx` | The practice page of the forecast model, every state of it (T-2504, D-662). |
