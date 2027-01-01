@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3683), grouped by folder, with one line on
+Every file in the repository (3681), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -86,7 +86,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/console-site/internal`](#appsapisrcmodulesconsole-siteinternal) — 4
 - [`apps/api/src/modules/conversations`](#appsapisrcmodulesconversations) — 11
 - [`apps/api/src/modules/conversations/internal`](#appsapisrcmodulesconversationsinternal) — 2
-- [`apps/api/src/modules/crew`](#appsapisrcmodulescrew) — 14
+- [`apps/api/src/modules/crew`](#appsapisrcmodulescrew) — 15
 - [`apps/api/src/modules/crew/internal`](#appsapisrcmodulescrewinternal) — 21
 - [`apps/api/src/modules/crew/internal/acts`](#appsapisrcmodulescrewinternalacts) — 13
 - [`apps/api/src/modules/data-quality`](#appsapisrcmodulesdata-quality) — 6
@@ -299,7 +299,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/api/search/suggest`](#appswebsrcappapisearchsuggest) — 2
 - [`apps/web/src/app/brand`](#appswebsrcappbrand) — 9
 - [`apps/web/src/app/brand-card.png`](#appswebsrcappbrand-cardpng) — 1
-- [`apps/web/src/app/console`](#appswebsrcappconsole) — 173
+- [`apps/web/src/app/console`](#appswebsrcappconsole) — 170
 - [`apps/web/src/app/console/(app)`](#appswebsrcappconsoleapp) — 4
 - [`apps/web/src/app/console/(app)/[...path]`](#appswebsrcappconsoleapppath) — 1
 - [`apps/web/src/app/console/(app)/agents/[name]`](#appswebsrcappconsoleappagentsname) — 1
@@ -1289,6 +1289,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `crew-contacts.spec.ts` | The list of members the crew may speak with, when two do the same at once (T-2521). |
 | `crew-desk.service.ts` | The crew for whoever runs it (T-2464, D-658 point 10): what each does and did, the switches, and the list of members it may speak with. |
 | `crew-groups.http.spec.ts` | What the crew does in groups (T-2459, D-658), through the whole site, one after another as it would in a week. |
 | `crew-private.http.spec.ts` | The crew's friends and private messages (T-2460, D-658 point 6), through the whole site: with the members on the list alone, in both directions, and with nobody who has been taken off it. |
@@ -3770,9 +3771,6 @@ machine, `docs/18-handover.md`.
 | `practice-ask.ts` | One press of «اجرا» (T-2504, D-662): what it asks, why it may not, and what stays on the page after it. |
 | `practice-compare.tsx` | Two to four runs of the same table and matches, a column each (T-2505, D-662): the word each was given, what it gained, and then only the dials that differ, since the rest say nothing of why they part. |
 | `practice-dials.tsx` | The practice page's table of dials and the one press that counts (T-2504, D-662). |
-| `practice-freeze.tsx` | What a verdict after a thousand matches sees, at the level of the first five (families.md section 6, measured on the past): from how many points it is seen four times in five, and how often a gain like the machine's is. |
-| `practice-places.spec.tsx` | The five places of settings that matches to come judge (T-2509, D-662). |
-| `practice-places.tsx` | The five places of settings that coming matches judge (T-2509, D-662). |
 | `practice-result.tsx` | What a run found (T-2504, D-662): the word first, then the points with their range and how many matches they are from. |
 | `practice-runs.tsx` | Every run, the poor ones too, newest first (T-2505, D-662). |
 | `practice-words.ts` | The words of the practice page of the forecast model (T-2504, D-662). |
