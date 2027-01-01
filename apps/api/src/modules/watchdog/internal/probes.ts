@@ -37,11 +37,13 @@ import {
   HTTP_5XX_WINDOW_MINUTES,
   type Http5xxSeen,
   http5xxCalm,
+  INGEST_ERRORS_WINDOW_HOURS,
   MODERATION_WAITING_THRESHOLD,
   type QueueBacklogSeen,
   type QueueBacklogSettings,
   queueBacklogFromEnv,
   SERVER_LASTING_MINUTES,
+  STAGE_GAP_DAYS,
   standingFailures,
 } from './conditions';
 import type { Observations, Unreadable } from './readings';
@@ -126,7 +128,9 @@ async function orUnreadable<T>(read: () => Promise<T>): Promise<T | Unreadable> 
  * and Highlightly's shared daily ceiling (T-1432); since T-1997 also what
  * API-Football's own answers said about its day, the covered matches ahead
  * without a forecast, the open member reports, and the remote's size the
- * backup recorded; since T-2070 this process's answers and their 5xx.
+ * backup recorded; since T-2070 this process's answers and their 5xx; since
+ * T-2515 the jobs' repeated errors, the tables behind and the cup rounds
+ * without a stage.
  */
 @Injectable()
 export class LiveProbes implements WatchdogProbes, OnApplicationShutdown {
@@ -167,6 +171,9 @@ export class LiveProbes implements WatchdogProbes, OnApplicationShutdown {
       forecastGap,
       moderation,
       server,
+      errors,
+      tables,
+      stages,
     ] = await Promise.all([
       orUnreadable(async () => {
         const rows = await this.runs.jobCompletions();
@@ -222,6 +229,13 @@ export class LiveProbes implements WatchdogProbes, OnApplicationShutdown {
         ),
       ),
       orUnreadable(() => this.server.lasting(SERVER_LASTING_MINUTES, now)),
+      orUnreadable(() =>
+        this.store.ingestErrors(new Date(now.getTime() - INGEST_ERRORS_WINDOW_HOURS * HOUR_MS)),
+      ),
+      orUnreadable(() => this.store.tablesBehind()),
+      orUnreadable(() =>
+        this.store.stageGap(now, new Date(now.getTime() + STAGE_GAP_DAYS * 24 * HOUR_MS)),
+      ),
     ]);
     const { model, elo, candidates } = health;
     return {
@@ -241,6 +255,7 @@ export class LiveProbes implements WatchdogProbes, OnApplicationShutdown {
       forecastGap,
       moderation,
       server,
+      followUp: { errors, tables, stages },
       backlog: { settings: this.backlogSettings, queues: depths },
       // In memory, this process's own answers (T-2070): nothing to fail to read.
       http: this.answers(now),
