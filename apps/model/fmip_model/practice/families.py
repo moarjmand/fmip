@@ -151,10 +151,12 @@ class _Coach:
 
 
 def _less(x: float | None, y: float | None) -> float:
+    """A number of the table: the home side's less the away side's, ``nan`` if either is unknown."""
     return math.nan if x is None or y is None else x - y
 
 
 def _gap(x: float | None, y: float | None) -> float | None:
+    """The same for what is still to be averaged, where unknown is ``None``."""
     return None if x is None or y is None else x - y
 
 
@@ -175,7 +177,8 @@ def _side(
     if red is None and own.yellow_cards is not None:
         red = 0.0
     mine, theirs = players
-    whole = lineup is not None and len(lineup.starters) == ELEVEN
+    eleven = frozenset(lineup.starters) if lineup is not None else frozenset()
+    whole = len(eleven) == ELEVEN
     side = _Side(
         kickoff=match.kickoff,
         points=3.0 if difference > 0 else 1.0 if difference == 0 else 0.0,
@@ -197,10 +200,8 @@ def _side(
         won_share=None,
         ball_won=None,
         formation=formation or None,
-        starters=lineup.starters if lineup is not None and whole else None,
-        sheet=lineup.starters | lineup.bench
-        if lineup is not None and whole and lineup.bench
-        else None,
+        starters=eleven if whole else None,
+        sheet=eleven.union(lineup.bench) if lineup is not None and whole and lineup.bench else None,
         age=lineup.age if lineup is not None and lineup.birthdays >= WHOLE_SIDE else None,
     )
     if (
@@ -531,25 +532,22 @@ def build(records: Records, wanted: Collection[str] | None = None) -> Table:
     matches = sorted(records.matches, key=lambda m: (m.kickoff, m.id))
     book = _Book(records)
     book.seasons(matches)
-    rows: list[Match] = []
-    values: list[list[float]] = []
-    bases: list[list[float]] = []
+    rows = [m for m in matches if m.is_league and (wanted is None or m.id in wanted)]
+    values = np.empty((len(rows), len(NUMBERS)))
+    bases = np.empty((len(rows), 3))
     learned = 0
-    for match in matches:
+    for i, match in enumerate(rows):
         closes = match.kickoff // DAY * DAY - EVE
         while matches[learned].kickoff < closes:
             book.learn(matches[learned])
             learned += 1
-        if not match.is_league or (wanted is not None and match.id not in wanted):
-            continue
-        rows.append(match)
-        values.append(book.look(match))
-        bases.append(book.base(match.competition))
+        values[i] = book.look(match)
+        bases[i] = book.base(match.competition)
     return Table(
         ids=tuple(m.id for m in rows),
-        values=np.array(values, dtype=np.float64).reshape(len(rows), len(NUMBERS)),
+        values=values,
         outcomes=np.array([_played(m) for m in rows], dtype=np.int64),
-        bases=np.array(bases, dtype=np.float64).reshape(len(rows), 3),
+        bases=bases,
         kickoffs=np.array([m.kickoff for m in rows], dtype=np.int64),
         competitions=tuple(m.competition for m in rows),
     )

@@ -49,3 +49,8 @@ apps/model/reports/
 
 # One season a line (T-2429): a table a line reads, a number a line does not.
 apps/model/fmip_model/backtest/season_tables.json
+
+# Written by their own commands (`python -m tests.practice_example` and
+# `tests.practice_world`, T-2500): a table a line, and compared as written.
+apps/model/contract/practice-edition.example.json
+apps/model/tests/fixtures/practice-numbers.json
