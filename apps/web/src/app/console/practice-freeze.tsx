@@ -91,8 +91,8 @@ export function PracticeFreeze({
         </p>
         <p className="font-bold">
           {t(
-            `${t.n(PRACTICE_MATCHES_NEEDED)} بازی فقط فرق بزرگ را درست نشان می‌دهد، حدود ${t.n(SEEN.surely)} امتیاز به بالا. بهتری‌ای به اندازه‌ی تنظیم ماشین (حدود ${t.n(SEEN.machine)} امتیاز) را از هر ۱۰۰ بار ${first ? 'حدود' : 'کمتر از'} ${often} بار می‌بیند. پس «فرقی دیده نشد» محتمل‌ترین جواب است، حتی برای یک تنظیم خوب.`,
-            `${t.n(PRACTICE_MATCHES_NEEDED)} matches show only a large difference reliably, from about ${t.n(SEEN.surely)} points. A gain like the machine’s (about ${t.n(SEEN.machine)} points) is seen ${first ? 'about' : 'fewer than'} ${often} times in 100. So “no difference seen” is the likeliest answer, even for a good setting.`,
+            `${t.n(PRACTICE_MATCHES_NEEDED)} بازی فقط فرق بزرگ را درست نشان می‌دهد، حدود ${first ? '' : 'بیشتر از '}${t.n(SEEN.surely)} امتیاز${first ? ' به بالا' : ''}. بهتری‌ای به اندازه‌ی تنظیم ماشین (حدود ${t.n(SEEN.machine)} امتیاز) را از هر ۱۰۰ بار ${first ? 'حدود' : 'کمتر از'} ${often} بار می‌بیند. پس «فرقی دیده نشد» محتمل‌ترین جواب است، حتی برای یک تنظیم خوب.`,
+            `${t.n(PRACTICE_MATCHES_NEEDED)} matches show only a large difference reliably, from ${first ? 'about' : 'more than'} ${t.n(SEEN.surely)} points. A gain like the machine’s (about ${t.n(SEEN.machine)} points) is seen ${first ? 'about' : 'fewer than'} ${often} times in 100. So “no difference seen” is the likeliest answer, even for a good setting.`,
           )}
         </p>
         <p className="text-muted">
@@ -103,7 +103,7 @@ export function PracticeFreeze({
               )
             : t(
                 'پنج تنظیم اول قفل شده‌اند؛ این یکی سخت‌تر از آن‌ها داوری می‌شود، و بعدی از این هم سخت‌تر.',
-                'Five settings were frozen before this one: it is judged more strictly than they are, and the next more strictly still.',
+                'The first five settings are frozen: this one is judged more strictly than they are, and the next more strictly still.',
               )}
         </p>
       </div>

@@ -317,8 +317,8 @@ export const LINE_WORDS: Record<PracticeLineName, { name: Words; says: Words }> 
   published: {
     name: { fa: 'پیش‌بینی منتشرشده‌ی سایت', en: 'The site’s published forecast' },
     says: {
-      fa: 'فقط برای بازی‌های آینده معنا دارد.',
-      en: 'It has a meaning for coming matches only.',
+      fa: 'آنچه سایت پیش از بازی گفته بود، روی بازی‌هایی که پیش‌بینی داشتند.',
+      en: 'What the site had said before a match, on those it had a forecast of.',
     },
   },
 };

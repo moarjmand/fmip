@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import type { PracticeSetting } from '@fmip/contracts';
+import type { PracticeSetting, PracticeVerdict } from '@fmip/contracts';
 import { PRACTICE_REASON_MAX } from '@fmip/contracts/console';
 import Link from '@/components/ui/link';
 import { useT } from '#console-t';
@@ -9,13 +9,15 @@ import { stopPractice } from '@/lib/console-practice-actions';
 import { ConsoleForm } from './console-form';
 import { DANGER, FIELD, LINK } from './form-styles';
 import { Own } from './own';
+import { PracticeVerdictBlock } from './practice-verdict';
 import { PRACTICE_PATH, PRACTICE_PLACES_ID, dialsWords, matchesWords } from './practice-words';
 import { Card } from './ui';
 
 /**
  * The five places of settings that coming matches judge (T-2509, D-662). Until
  * a verdict it is only how many matches are counted, missed and ahead: how a
- * setting is doing is not known here, and the page says that it is not.
+ * setting is doing is not known here, and the page says that it is not. What
+ * was judged (T-2510) stands below them, and what was stopped is folded.
  */
 
 const SUMMARY =
@@ -157,7 +159,26 @@ function Place({ setting, base }: { setting: PracticeSetting; base: string }) {
   );
 }
 
-function Ended({ setting, base }: { setting: PracticeSetting; base: string }) {
+/** What matches to come said of a setting: kept in view, for it is what the page is for. */
+function Judged({
+  setting,
+  verdict,
+  base,
+}: {
+  setting: PracticeSetting;
+  verdict: PracticeVerdict;
+  base: string;
+}) {
+  return (
+    <li className="flex flex-col gap-3 border-t border-default py-3 first:border-t-0">
+      <Head setting={setting} base={base} place={false} />
+      <PracticeVerdictBlock verdict={verdict} />
+      <Why setting={setting} />
+    </li>
+  );
+}
+
+function Stopped({ setting, base }: { setting: PracticeSetting; base: string }) {
   const t = useT();
   return (
     <li className="flex flex-col gap-1 border-t border-default py-3 first:border-t-0">
@@ -202,6 +223,10 @@ export function PracticePlaces({
   const t = useT();
   const running = places.filter((one) => one !== null);
   const free = places.length - running.length;
+  const judged = ended.flatMap((setting) =>
+    setting.verdict === null ? [] : [{ setting, verdict: setting.verdict }],
+  );
+  const stopped = ended.filter((one) => one.verdict === null);
   return (
     <div id={PRACTICE_PLACES_ID} className="scroll-mt-20">
       <Card title={t('قفل‌شده برای بازی‌های آینده', 'Frozen for matches to come')}>
@@ -229,19 +254,30 @@ export function PracticePlaces({
                 `${free === places.length ? `All ${t.n(free)} places are free` : `${t.n(free)} of ${t.n(places.length)} places free`}. To freeze a setting, open one of the runs below.`,
               )}
         </p>
-        {ended.length > 0 && (
+        {stopped.length > 0 && (
           <details className="mt-2 border-t border-default">
             <summary className={SUMMARY}>
-              {t(`تمام‌شده‌ها (${t.n(ended.length)})`, `Ended (${t.n(ended.length)})`)}
+              {t(`متوقف‌شده‌ها (${t.n(stopped.length)})`, `Stopped (${t.n(stopped.length)})`)}
             </summary>
             <ul>
-              {ended.map((setting) => (
-                <Ended key={setting.id} setting={setting} base={base} />
+              {stopped.map((setting) => (
+                <Stopped key={setting.id} setting={setting} base={base} />
               ))}
             </ul>
           </details>
         )}
       </Card>
+      {judged.length > 0 && (
+        <div className="mt-4">
+          <Card title={t('داوری با بازی‌های آینده', 'Judged by matches to come')}>
+            <ul>
+              {judged.map((one) => (
+                <Judged key={one.setting.id} {...one} base={base} />
+              ))}
+            </ul>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }

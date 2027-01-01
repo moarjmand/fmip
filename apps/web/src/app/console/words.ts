@@ -674,6 +674,10 @@ const AUDIT_ACTIONS: Record<string, Words> = {
     fa: 'متوقف کردن یک تنظیم قفل‌شده‌ی تمرین',
     en: 'Frozen practice setting stopped',
   },
+  'practice.verdict_made': {
+    fa: 'داوری یک تنظیم قفل‌شده‌ی تمرین',
+    en: 'Frozen practice setting judged',
+  },
   // T-2378: the page of competitors.
   'competitor.added': { fa: 'رقیب تازه', en: 'New competitor' },
   'competitor.changed': { fa: 'تغییر رقیب', en: 'Competitor changed' },
@@ -822,6 +826,7 @@ export function auditReasonWords(reason: string, t: ConsoleT): string {
     [/^signed in$/, () => 'وارد شد'],
     [/^post marked on the analytics page$/, () => 'در صفحه‌ی بازخورد پست‌ها'],
     [/^mark taken back$/, () => 'نظر برداشته شد'],
+    [/^the matches it waited for are played$/, () => 'بازی‌هایی که منتظرشان بود انجام شد'],
     [/^experiment written down before it starts$/, () => 'پیش از شروع نوشته شد'],
     [/^experiment ended with its conclusion$/, () => 'با نتیجه پایان یافت'],
     [/^read off the network's page$/, () => 'از صفحه‌ی خودمان در شبکه خوانده شد'],

@@ -1,8 +1,10 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PracticeResponse } from '@fmip/contracts';
 import { CONSOLE_T, type ConsoleLang } from '@/lib/console-lang';
-import { practiceAnswer, row, runOf, setting } from './practice.fixture';
+import { judged, practiceAnswer, row, runOf, setting } from './practice.fixture';
 import { PracticeFreeze } from './practice-freeze';
 import { PracticePlaces } from './practice-places';
 import { PracticeRuns } from './practice-runs';
@@ -121,7 +123,7 @@ describe('the five places', () => {
         }),
       ],
     });
-    expect(text(html)).toContain('Ended (1)');
+    expect(text(html)).toContain('Stopped (1)');
     expect(text(html)).toMatch(/Stopped by mamali , .*, after 120 of 1,000 matches: Two alike/);
     expect(html).not.toContain('<form');
   });
@@ -151,7 +153,8 @@ describe('freezing a run', () => {
   it('says that the sixth is judged more strictly', () => {
     const html = text(freeze({ next_level: 0.0083 }));
     expect(html).toContain('is seen fewer than 15 times in 100');
-    expect(html).toContain('Five settings were frozen before this one');
+    expect(html).toContain('a large difference reliably, from more than 16 points.');
+    expect(html).toContain('The first five settings are frozen: this one is judged more strictly');
   });
 
   it('has no form where there is nothing to freeze, and says why', () => {
@@ -230,26 +233,81 @@ describe('the two presses', () => {
   });
 
   it('have words for every refusal of the API', () => {
-    for (const message of [
-      'This run is of an older table. Run it again on the newest one, then freeze it.',
-      'Only a run on every league and half-year can be frozen: matches of all of them will judge it.',
-      'This setting is already frozen.',
-      'The five places are taken. Stop one first.',
-      'This setting has already ended.',
-      'That is the most settings an hour may be frozen.',
-      'A name is one line of 1 to 60 characters.',
-      'A name is one line, with no hidden or direction character.',
-      'A name holds no e-mail address.',
-      'Why, in 3 to 300 characters.',
-      'A reason has no hidden or direction character.',
-      'A reason holds no e-mail address.',
-      'No such run here.',
-      'No such setting here.',
-    ])
+    const api = join(import.meta.dirname, '../../../../api/src/modules');
+    const said = (file: string, part: RegExp) =>
+      [
+        ...part
+          .exec(readFileSync(join(api, file), 'utf8').replaceAll('\r\n', '\n'))![0]
+          .matchAll(/['`]([A-Z][^'`]*\.)['`]/g),
+      ].map((found) => found[1]!.replace(/\$\{\w+_M(?:AX|IN)\}/g, '3'));
+    const refusals = [
+      ...said('practice/internal/settings.ts', /SETTING_REFUSED = \{.*?\n\}/s),
+      ...said('practice/internal/practice-rules.ts', /function checkFreeze.*?\n\}/s),
+      ...said('practice/internal/practice-answers.ts', /export const absent.*/s),
+      ...said('practice/practice-settings.controller.ts', /export class .*/s),
+      ...said('console-acting/console-reasons.ts', /function reasonOf.*?\n\}/s),
+      // The page sends a run's own id.
+    ].filter((message) => message !== 'Say which run is to be frozen.');
+    expect(refusals).toHaveLength(14);
+    for (const message of refusals)
       expect(refusalOf(message, CONSOLE_T.fa), message).toMatch(/[\u0600-\u06ff]/);
     const t = CONSOLE_T.en;
     expect(refusalOf('A name is one line, with no hidden or direction character.', t)).toContain(
       'hidden character',
     );
+  });
+
+  it('tell a verdict by its word, the word over the machine’s setting, and what it is from', () => {
+    const html = drawn({ ended: [judged(1, 'better')] });
+    const said = text(html);
+    expect(said).toContain('Judged by matches to come');
+    expect(said).toContain('▲ Better than strength alone');
+    expect(said).toContain('Against the machine’s setting: no difference seen');
+    expect(said).toContain('Over 1,012 matches on 46 days, up to');
+    expect(said).toContain('4 matches put off, broken off or awarded, and left out.');
+    expect(said).toContain('9 matches had no forecast in time and are not in it.');
+    // It stands in view, and is none of the stopped ones.
+    expect(said).not.toContain('Stopped (');
+    expect(said).not.toContain('verdict');
+    expect(html.indexOf('Better than')).toBeLessThan(html.indexOf('<details'));
+  });
+
+  it('call a better one a candidate, and offer nothing to press', () => {
+    const html = drawn({ ended: [judged(1, 'better')] });
+    expect(text(html)).toContain('It makes this setting a candidate, and no more');
+    expect(text(html)).toContain('and then your yes');
+    expect(html).not.toMatch(/<(button|form|input)/);
+    for (const answer of ['worse', 'no_difference'] as const)
+      expect(text(drawn({ ended: [judged(1, answer)] }))).not.toContain('candidate');
+  });
+
+  it('say that no difference seen is not that there is none', () => {
+    const said = text(drawn({ ended: [judged(1, 'no_difference')] }));
+    expect(said).toContain('＝ No difference seen');
+    expect(said).toContain('which is not that there is none');
+  });
+
+  it('warn where a tenth or more of its matches were missed, and say nothing of none', () => {
+    const care = 'read the answer with care';
+    expect(text(drawn({ ended: [judged(1, 'worse', { missed: 180 })] }))).toContain(care);
+    expect(text(drawn({ ended: [judged(1, 'worse', { missed: 100 })] }))).not.toContain(care);
+    const none = text(drawn({ ended: [judged(1, 'worse', { missed: 0, left_out: 0 })] }));
+    expect(none).not.toContain('in time');
+    expect(none).not.toContain('left out');
+  });
+
+  it('set the site’s own forecast beside a verdict, or say that there was none', () => {
+    const html = text(drawn({ ended: [judged(1, 'better')] }));
+    expect(html).toContain('This setting');
+    expect(html).toMatch(/The site’s published forecast.*?640/);
+    const { lines } = judged(1, 'better').verdict!;
+    const without = lines.map((line) =>
+      line.line === 'published'
+        ? { ...line, coverage: 'not_supplied' as const, matches: 0, loss: null, own_loss: null }
+        : line,
+    );
+    const none = text(drawn({ ended: [judged(1, 'better', { lines: without })] }));
+    expect(none).toContain('had no published forecast of any of these matches');
+    expect(none).not.toContain('What the site had said');
   });
 });

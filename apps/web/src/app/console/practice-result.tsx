@@ -78,47 +78,14 @@ function RangeStrip({ one, half }: { one: PracticeComparison; half: number }) {
   );
 }
 
-/** The answer to a press: what the person reads first. */
-export function PracticeAnswerBlock({ run, known }: { run: PracticeRun; known: boolean }) {
+/** Each comparison's points with its range, on one scale; then what the scale's ends are. */
+export function Comparisons({ of }: { of: readonly PracticeComparison[] }) {
   const t = useT();
-  const first = run.comparisons.find((one) => one.against === 'strength')!;
-  const word = ANSWER_WORDS[first.answer];
-  const machine = run.comparisons.find((one) => one.against === 'machine');
-  const [usual, strength] = (['usual_rates', 'strength'] as const).map(
-    (name) => run.lines.find((line) => line.line === name)?.loss ?? null,
-  );
-  const half = scaleOf(run.comparisons);
+  const half = scaleOf(of);
   return (
-    <div className="flex flex-col gap-3">
-      <div>
-        <p className="text-xs text-muted">
-          {t(`اجرای ${t.n(run.number)}`, `Run ${t.n(run.number)}`)}
-          {known &&
-            t(
-              '، پیش‌تر انجام شده بود و دوباره شمرده نشد',
-              ', made before, so it was not counted again',
-            )}
-        </p>
-        <p className={`text-2xl font-bold ${word.tone}`}>
-          <span aria-hidden="true" className="me-2 text-lg">
-            {word.sign}
-          </span>
-          {first.answer === 'better' || first.answer === 'worse'
-            ? t(`${word.words.fa} از «فقط قدرت تیم»`, `${word.words.en} than strength alone`)
-            : t(word.words)}
-        </p>
-        {/* A green «better» is over strength alone: it must not be read as over the machine. */}
-        {machine !== undefined && first.answer !== 'too_few' && (
-          <p className="text-base font-bold text-fg">
-            {t(
-              `در برابر تنظیم ماشین: ${ANSWER_WORDS[machine.answer].words.fa}`,
-              `Against the machine’s setting: ${ANSWER_WORDS[machine.answer].words.en.toLowerCase()}`,
-            )}
-          </p>
-        )}
-      </div>
+    <>
       <ul className="flex flex-col gap-3">
-        {run.comparisons.map((one) => (
+        {of.map((one) => (
           <li key={one.against} className="text-sm">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3">
               <span className="text-muted">
@@ -151,6 +118,60 @@ export function PracticeAnswerBlock({ run, known }: { run: PracticeRun; known: b
         <span>{t('صفر', 'zero')}</span>
         <span>{t('بهتر', 'better')}</span>
       </div>
+    </>
+  );
+}
+
+/** The word of an answer over strength alone, and under it the one over the machine's setting. */
+export function AnswerWords({ of }: { of: readonly PracticeComparison[] }) {
+  const t = useT();
+  const first = of.find((one) => one.against === 'strength')!;
+  const word = ANSWER_WORDS[first.answer];
+  const machine = of.find((one) => one.against === 'machine');
+  return (
+    <>
+      <p className={`text-2xl font-bold ${word.tone}`}>
+        <span aria-hidden="true" className="me-2 text-lg">
+          {word.sign}
+        </span>
+        {first.answer === 'better' || first.answer === 'worse'
+          ? t(`${word.words.fa} از «فقط قدرت تیم»`, `${word.words.en} than strength alone`)
+          : t(word.words)}
+      </p>
+      {/* A green «better» is over strength alone: it must not be read as over the machine. */}
+      {machine !== undefined && first.answer !== 'too_few' && (
+        <p className="text-base font-bold text-fg">
+          {t(
+            `در برابر تنظیم ماشین: ${ANSWER_WORDS[machine.answer].words.fa}`,
+            `Against the machine’s setting: ${ANSWER_WORDS[machine.answer].words.en.toLowerCase()}`,
+          )}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** The answer to a press: what the person reads first. */
+export function PracticeAnswerBlock({ run, known }: { run: PracticeRun; known: boolean }) {
+  const t = useT();
+  const first = run.comparisons.find((one) => one.against === 'strength')!;
+  const [usual, strength] = (['usual_rates', 'strength'] as const).map(
+    (name) => run.lines.find((line) => line.line === name)?.loss ?? null,
+  );
+  return (
+    <div className="flex flex-col gap-3">
+      <div>
+        <p className="text-xs text-muted">
+          {t(`اجرای ${t.n(run.number)}`, `Run ${t.n(run.number)}`)}
+          {known &&
+            t(
+              '، پیش‌تر انجام شده بود و دوباره شمرده نشد',
+              ', made before, so it was not counted again',
+            )}
+        </p>
+        <AnswerWords of={run.comparisons} />
+      </div>
+      <Comparisons of={run.comparisons} />
       <p className="text-sm text-muted">
         {t('بالای صفر یعنی پیش‌بینی بهتر.', 'Above zero is a better forecast.')}
         {usual != null &&
@@ -308,6 +329,40 @@ function Influence({ run }: { run: PracticeRun }) {
   );
 }
 
+/** A way a row, and under `own` the figure of what is set beside them on just its matches. */
+export function LineRows({ lines, own }: { lines: readonly PracticeLine[]; own: string | null }) {
+  const t = useT();
+  return (
+    <table className="w-full text-sm">
+      <thead className="text-xs text-caption">
+        <tr>
+          <th className="py-1 text-start font-normal">{t('روش', 'Way')}</th>
+          <th className="py-1 ps-3 text-end font-normal">{t('بازی', 'Matches')}</th>
+          <th className="py-1 ps-3 text-end font-normal">{t('آن روش', 'That way')}</th>
+          {own !== null && <th className="py-1 ps-3 text-end font-normal">{own}</th>}
+        </tr>
+      </thead>
+      <tbody>
+        {lines.map((line) => (
+          <tr key={line.line} className="border-t border-default align-top">
+            <th scope="row" className="py-2 pe-3 text-start font-normal text-fg">
+              {t(LINE_WORDS[line.line].name)}
+              <span className="block text-xs text-muted">{t(LINE_WORDS[line.line].says)}</span>
+            </th>
+            <td className={`py-2 ps-3 text-end text-muted ${NUMBERS}`}>{t.n(line.matches)}</td>
+            <td className={`py-2 ps-3 text-end ${NUMBERS}`}>{chanceOf(line.loss!, t)}</td>
+            {own !== null && (
+              <td className={`py-2 ps-3 text-end font-bold ${NUMBERS}`}>
+                {line.own_loss === null ? '—' : chanceOf(line.own_loss, t)}
+              </td>
+            )}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 /** The fixed lines; with a run, its own figure on just the matches a line has. */
 export function PracticeLines({ lines, run }: { lines: readonly PracticeLine[]; run: boolean }) {
   const t = useT();
@@ -327,35 +382,7 @@ export function PracticeLines({ lines, run }: { lines: readonly PracticeLine[]; 
             'Compare only the figures of one row.',
           )}`}
       </p>
-      <table className="w-full text-sm">
-        <thead className="text-xs text-caption">
-          <tr>
-            <th className="py-1 text-start font-normal">{t('روش', 'Way')}</th>
-            <th className="py-1 ps-3 text-end font-normal">{t('بازی', 'Matches')}</th>
-            <th className="py-1 ps-3 text-end font-normal">{t('آن روش', 'That way')}</th>
-            {run && (
-              <th className="py-1 ps-3 text-end font-normal">{t('اجرای شما', 'Your run')}</th>
-            )}
-          </tr>
-        </thead>
-        <tbody>
-          {known.map((line) => (
-            <tr key={line.line} className="border-t border-default align-top">
-              <th scope="row" className="py-2 pe-3 text-start font-normal text-fg">
-                {t(LINE_WORDS[line.line].name)}
-                <span className="block text-xs text-muted">{t(LINE_WORDS[line.line].says)}</span>
-              </th>
-              <td className={`py-2 ps-3 text-end text-muted ${NUMBERS}`}>{t.n(line.matches)}</td>
-              <td className={`py-2 ps-3 text-end ${NUMBERS}`}>{chanceOf(line.loss!, t)}</td>
-              {run && (
-                <td className={`py-2 ps-3 text-end font-bold ${NUMBERS}`}>
-                  {line.own_loss === null ? '—' : chanceOf(line.own_loss, t)}
-                </td>
-              )}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <LineRows lines={known} own={run ? t('اجرای شما', 'Your run') : null} />
       {/* Nothing a run is made of knows what the market does: beating it is a fault to look for. */}
       {prices?.loss != null &&
         prices.own_loss !== null &&
