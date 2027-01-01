@@ -2,7 +2,7 @@ import type { PracticeResponse, PracticeRun, PracticeSetting } from '@fmip/contr
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
-import { Pool } from 'pg';
+import { Pool, type PoolClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DatabaseModule, PG_POOL } from '../../database/database.module';
 import { withTriggersOff } from '../../testing/cleanup';
@@ -681,6 +681,27 @@ describe.skipIf(NO_DATABASE)('the frozen settings', SLOW, () => {
       return { setting, matches };
     }
     const verdicts = () => app.get(PracticeVerdicts);
+
+    /** Has `meanwhile` happen, for everybody else, right after the query that holds `after`. */
+    function between(after: string, meanwhile: () => Promise<unknown>): { restore: () => void } {
+      const database = app.get<Pool>(PG_POOL);
+      const open = database.connect.bind(database) as (...of: unknown[]) => unknown;
+      const seen = (client: PoolClient): PoolClient =>
+        new Proxy(client, {
+          get: (of, key) =>
+            key !== 'query'
+              ? (Reflect.get(of, key) as unknown)
+              : async (sql: string, values?: unknown[]) => {
+                  const found = await of.query(sql, values);
+                  if (sql.includes(after)) await meanwhile();
+                  return found;
+                },
+        });
+      const spy = vi.spyOn(database, 'connect').mockImplementation(((...of: unknown[]) =>
+        // With a callback it is the pool's own, for one query.
+        of.length > 0 ? open(...of) : (open() as Promise<PoolClient>).then(seen)) as never);
+      return { restore: () => spy.mockRestore() };
+    }
     const page = async () => (await call<PracticeResponse>('GET', 'practice')).body;
 
     it('once, two days after the day that fills the count, also when two jobs run together', async () => {
@@ -751,7 +772,10 @@ describe.skipIf(NO_DATABASE)('the frozen settings', SLOW, () => {
           actor_id: null,
           actor_name: 'automation',
           action: 'practice.verdict_made',
-          previous: { name: 'Half the shots' },
+          previous: {
+            ...{ place: 1, name: 'Half the shots' },
+            frozen_at: expect.stringMatching(/^2\d{3}-\d\d-\d\dT.*Z$/) as string,
+          },
           next: {
             ...{ through_day: LAST, matches: 1036, answer: 'better' },
             machine: second!.answer,
@@ -762,8 +786,19 @@ describe.skipIf(NO_DATABASE)('the frozen settings', SLOW, () => {
 
     it('that says the same again from what it kept, after a result is corrected', async () => {
       const { setting, matches } = await judged(0.3);
-      expect(await verdicts().run(dueAt(0))).toEqual({ made: 1 });
+      // Said to be put off, and played after all, as is known only between the verdict's own
+      // reads: it is left out, and not one that nobody made a forecast of.
+      const state = (status: string) =>
+        pool.query(`UPDATE fixture SET status = $2 WHERE id = $1`, [matches[70], status]);
+      await state('postponed');
+      const late = between('SELECT one.*', () => state('finished'));
+      try {
+        expect(await verdicts().run(dueAt(0))).toEqual({ made: 1 });
+      } finally {
+        late.restore();
+      }
       const before = (await page()).ended.find((one) => one.id === setting.id)!;
+      expect(before.verdict).toMatchObject({ matches: 1039, missed: 0, left_out: 1 });
       await pool.query(`UPDATE fixture_score SET home = 0, away = 9 WHERE fixture_id = ANY ($1)`, [
         matches.slice(0, 50),
       ]);
@@ -802,7 +837,7 @@ describe.skipIf(NO_DATABASE)('the frozen settings', SLOW, () => {
         setting.level,
       );
       expect(again.strength.gain).toBe(kept[0]!.gain);
-      expect(again).toMatchObject({ matches: 1040, days: 20 });
+      expect(again).toMatchObject({ matches: 1039, days: 20 });
       expect(before.verdict!.comparisons[0]!.gain).toBeCloseTo(again.strength.gain, 5);
       // A point is a thousandth of log loss: what was given 30% costs more than a blind guess.
       expect(again.strength.gain).toBeLessThan(POINTS * (Math.log(3) + Math.log(0.3)) + 20);

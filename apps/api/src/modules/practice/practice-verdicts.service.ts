@@ -128,11 +128,12 @@ export class PracticeVerdicts {
     const { strength, machine, matches, days, bar, lines } = said;
     return inOneWrite(this.pool, async (client) => {
       await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [SETTINGS_LOCK]);
-      const { rows: running } = await client.query(
-        `SELECT 1 FROM practice_setting WHERE id = $1 AND ended_at IS NULL FOR UPDATE`,
+      const { rows: running } = await client.query<{ place: number; frozen_at: Date }>(
+        `SELECT place, frozen_at FROM practice_setting WHERE id = $1 AND ended_at IS NULL FOR UPDATE`,
         [id],
       );
-      if (running.length === 0) return false;
+      const [was] = running;
+      if (was === undefined) return false;
       // The setting ends with it: the database's own rule.
       await client.query(
         `INSERT INTO practice_verdict (setting_id, through_day, matches, gain, low, high, answer,
@@ -158,7 +159,7 @@ export class PracticeVerdicts {
         targetType: 'practice_setting',
         targetId: id,
         reason: 'the matches it waited for are played',
-        previous: { name },
+        previous: { place: was.place, name, frozen_at: was.frozen_at.toISOString() },
         next: { through_day, matches, answer: strength.answer, machine: machine.answer },
       });
       return true;
