@@ -7,8 +7,8 @@
  * The sync's times are stated here and nowhere else: the page, the forms'
  * success line and, later, the server's own "computer silent" alert read
  * them from this file. They mirror the scheduled task `stadiomind-console-sync`
- * on the maintainer's computer (three times a day since 2026-11-17, hourly
- * before); T-1892 changes them here when the sync moves to Task Scheduler.
+ * on the maintainer's computer (twice a day since 2026-11-27, three times
+ * before, hourly until 2026-11-17); T-1892 changes them here when the sync moves to Task Scheduler.
  *
  * Runtime values and the pure arithmetic are on `@fmip/contracts/console`,
  * never in the barrel, which exports the types only.
@@ -46,7 +46,7 @@ export const CONSOLE_SYNC_TIME_ZONE = CONSOLE_CALENDAR_TIME_ZONE;
  * order. The scheduler starts each a few minutes after its time, which is
  * why the page says "about".
  */
-export const CONSOLE_SYNC_TIMES = ['09:25', '15:25', '21:25'] as const;
+export const CONSOLE_SYNC_TIMES = ['09:25', '21:25'] as const;
 /** When the team's daily run starts (scheduled for 09:00, started at 09:09 by the scheduler). */
 export const CONSOLE_DAILY_RUN_TIME = '09:09';
 /**
