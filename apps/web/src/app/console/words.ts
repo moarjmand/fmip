@@ -667,11 +667,11 @@ const AUDIT_ACTIONS: Record<string, Words> = {
   // T-2502 (D-662): the practice page of the forecast model.
   'practice.run': { fa: 'اجرای تمرین مدل', en: 'Practice run' },
   'practice.setting_frozen': {
-    fa: 'ثابت کردن تنظیم تمرین برای بازی‌های آینده',
+    fa: 'قفل کردن یک تنظیم تمرین برای بازی‌های آینده',
     en: 'Practice setting frozen for matches to come',
   },
   'practice.setting_stopped': {
-    fa: 'متوقف کردن تنظیم ثابت تمرین',
+    fa: 'متوقف کردن یک تنظیم قفل‌شده‌ی تمرین',
     en: 'Frozen practice setting stopped',
   },
   // T-2378: the page of competitors.
