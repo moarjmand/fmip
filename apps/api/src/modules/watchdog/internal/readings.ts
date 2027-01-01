@@ -112,6 +112,7 @@ export interface Observations {
          */
         adoption?: RunRecord;
         aliases?: RunRecord;
+        practice?: RunRecord;
         wal?: WalArchiveRecord;
         size?: BackupSizeRecord | null;
       }
