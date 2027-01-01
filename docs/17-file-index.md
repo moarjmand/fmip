@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3692), grouped by folder, with one line on
+Every file in the repository (3689), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -181,13 +181,13 @@ machine, `docs/18-handover.md`.
 - [`apps/model`](#appsmodel) — 3
 - [`apps/model/contract`](#appsmodelcontract) — 4
 - [`apps/model/fmip_model`](#appsmodelfmip-model) — 1
-- [`apps/model/fmip_model/backtest`](#appsmodelfmip-modelbacktest) — 20
+- [`apps/model/fmip_model/backtest`](#appsmodelfmip-modelbacktest) — 18
 - [`apps/model/fmip_model/inputs`](#appsmodelfmip-modelinputs) — 19
 - [`apps/model/fmip_model/model`](#appsmodelfmip-modelmodel) — 9
 - [`apps/model/fmip_model/model/candidates`](#appsmodelfmip-modelmodelcandidates) — 2
 - [`apps/model/fmip_model/model/published`](#appsmodelfmip-modelmodelpublished) — 1
 - [`apps/model/fmip_model/model/retired`](#appsmodelfmip-modelmodelretired) — 2
-- [`apps/model/fmip_model/practice`](#appsmodelfmip-modelpractice) — 9
+- [`apps/model/fmip_model/practice`](#appsmodelfmip-modelpractice) — 8
 - [`apps/model/fmip_model/season`](#appsmodelfmip-modelseason) — 3
 - [`apps/model/fmip_model/service`](#appsmodelfmip-modelservice) — 6
 - [`apps/model/fmip_model/training`](#appsmodelfmip-modeltraining) — 12
@@ -200,7 +200,7 @@ machine, `docs/18-handover.md`.
 - [`apps/model/reports/dixon-coles-elo-0.9.0`](#appsmodelreportsdixon-coles-elo-090) — 3
 - [`apps/model/reports/season-outlook`](#appsmodelreportsseason-outlook) — 2
 - [`apps/model/scripts`](#appsmodelscripts) — 1
-- [`apps/model/tests`](#appsmodeltests) — 51
+- [`apps/model/tests`](#appsmodeltests) — 50
 - [`apps/model/tests/fixtures`](#appsmodeltestsfixtures) — 2
 - [`apps/renderer`](#appsrenderer) — 5
 - [`apps/renderer/src`](#appsrenderersrc) — 5
@@ -384,7 +384,7 @@ machine, `docs/18-handover.md`.
 - [`packages/contracts/src`](#packagescontractssrc) — 101
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 276
+- [`packages/db/migrations`](#packagesdbmigrations) — 277
 - [`packages/db/scripts`](#packagesdbscripts) — 16
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 4
 - [`packages/db/seed`](#packagesdbseed) — 7
@@ -2703,8 +2703,6 @@ machine, `docs/18-handover.md`.
 | `market.py` | Bookmaker odds as a forecast, for the calibration benchmark. |
 | `metrics.py` | Proper scoring rules and calibration for three-way forecasts. |
 | `new_divisions.py` | A candidate's new divisions, judged against uniform (T-1442, D-233). python -m fmip_model.backtest.new_divisions [--candidate <name>] [--divisions AT1 ...] \\ [--from 2025-07-01] [--to 2026-10-20] [--history-from 2022-0… |
-| `practice_line.py` | The site's method walked over the past, as a line of the practice page (T-2511, D-662). python -m fmip_model.backtest.practice_line --matches matches.csv --out line.csv \\ [--from 2022-07-01] [--to 2026-06-30] [--divisi… |
-| `practice_line_export.sql` | D-667 (T-2511): our finished matches, exported read-only from production for the walk of the site's method over the past. |
 | `recalibration.py` | D-450's fitter (T-1876): the temperature and draw term, fitted once on the live record. python -m fmip_model.backtest.recalibration --export window.csv reads the development window exported read-only from production by… |
 | `recalibration_export.sql` | D-450 (T-1876): the development window of the recalibration, exported read-only from production. |
 | `report.py` | Rendering a backtest as the report the decision gate reads. |
@@ -2777,13 +2775,12 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `__init__.py` | The forecast practice table (T-2498 on, D-662): what each match looked like on its eve. |
-| `__main__.py` | The practice table's commands (T-2500, D-662). python -m fmip_model.practice edition --by <who> --reason <why> [--site-line <file>\|-] python -m fmip_model.practice coming python -m fmip_model.practice check --edition <n… |
+| `__main__.py` | The practice table's commands (T-2500, D-662). python -m fmip_model.practice edition --by <who> --reason <why> python -m fmip_model.practice coming python -m fmip_model.practice check --edition <number> ``edition`` make… |
 | `edition.py` | One fixed version of the practice table, as it is stored (T-2500, D-662). |
 | `families.py` | The kinds of data of the practice page and their numbers (T-2498, D-662). |
 | `fit.py` | The fit of the practice page and the sums it refits from (T-2498, D-662). |
 | `judge.py` | How a run is judged (T-2498, D-662): its gain, the error of it, and the rising bar. |
 | `records.py` | What the practice table is made from (T-2498, D-662), as plain records. |
-| `site_line.py` | The site's method walked over the past, read from the file that walk wrote (T-2511, D-667). |
 | `store.py` | The practice table's two ways to the database (T-2500, D-662). **Reading** is on a connection that cannot write (``connect_reader``), in one snapshot, and in slices: the players' figures are 21 million rows, and the job… |
 
 ## apps/model/fmip_model/season
@@ -2949,7 +2946,6 @@ machine, `docs/18-handover.md`.
 | `test_poisson.py` | Tests for `poisson`. |
 | `test_practice_families.py` | The numbers of the practice table, each worked by hand (T-2498, D-662). |
 | `test_practice_fit.py` | The practice page's fit, its refit from stored sums, and its judgement (T-2498, D-662). |
-| `test_practice_line.py` | The site's method walked over the past, and its reading into an edition (T-2511, D-667). |
 | `test_practice_role.py` | The practice command as its own database role (T-2506, D-665). |
 | `test_practice_store.py` | The practice table and the database (T-2500, D-662). |
 | `test_recalibration.py` | D-450 (T-1876): the temperature and draw map, its fitter, and dixon-coles-elo@0.9.0. |
@@ -5712,6 +5708,7 @@ machine, `docs/18-handover.md`.
 | `1765907200000_practice-run-ceiling.sql` | T-2502 (D-662): runs on the console's practice page of the forecast model, an hour a person. |
 | `1765907300000_backup-run-practice.sql` | T-2506 (D-662, D-665): the numbers of the matches to come, for the console's practice page, are written twice a day by scripts/data-jobs/data-job.sh (fmip-practice.timer). |
 | `1765907400000_practice-setting-ceiling.sql` | T-2508 (D-662): settings frozen on the console's practice page, an hour a person. |
+| `1765907500000_news-west-ham-united.sql` | A headline that says "West Ham United" names West Ham (T-2524, qa-2026-12-31-01). |
 
 ## packages/db/scripts
 

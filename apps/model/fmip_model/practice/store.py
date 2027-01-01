@@ -37,7 +37,7 @@ from .edition import (
     scale_from_json,
     sums_from_bytes,
 )
-from .families import DAY, EVE, FAMILIES, LAST, Family, Table
+from .families import DAY, EVE, FAMILIES, LAST, NUMBERS, Family, Floats, Table
 from .records import Lineup, Match, Moves, PlayerSums, Records, TeamFigures
 
 Conn = Connection[tuple[Any, ...]]
@@ -426,7 +426,12 @@ def records_sha256(records: Records, prices: Prices) -> str:
 
 
 def edition_holding(conn: Conn, content: str) -> int | None:
-    """The edition that holds just this, if one does: none is taken back, so none is made twice."""
+    """The edition that holds just this, if one does: none is taken back, so none is made twice.
+
+    Asked behind the lock an edition is written under, which is held to the commit: of two that
+    make the same one at the same moment, the second finds the first's.
+    """
+    conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (LOCK,))
     row = conn.execute(
         "SELECT number FROM practice_edition WHERE content_sha256 = %s ORDER BY number LIMIT 1",
         (content,),
@@ -583,9 +588,20 @@ class Written:
     passed: int
 
 
+def _own_numbers(edition: Edition, table: Table) -> Floats:
+    """The table's numbers of the edition's own families, in its order.
+
+    The code may have learned another family since the edition was made: its
+    settings go on without it.
+    """
+    place = {number: i for i, number in enumerate(NUMBERS)}
+    return table.values[:, [place[(f.key, n)] for f in edition.families for n in f.numbers]]
+
+
 def write_coming(conn: Conn, stored: Stored, table: Table) -> Written:
     """A row for each match to come, each on its own: one that is refused stops no other."""
-    scaled = stored.edition.coming.scale.apply(table.values, unknown=math.nan)
+    numbers_now = _own_numbers(stored.edition, table)
+    scaled = stored.edition.coming.scale.apply(numbers_now, unknown=math.nan)
     written = kept = passed = 0
     for i, match in enumerate(table.ids):
         home, draw, away = table.bases[i]

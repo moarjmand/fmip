@@ -20,7 +20,7 @@ from typing import Any
 import numpy as np
 import psycopg
 import pytest
-from practice_example import EXAMPLE, RUNS, SPANS, a_table, example
+from practice_example import EXAMPLE, RUNS, SPANS, a_table, cut, example
 from practice_world import WHEN, World, soon, world
 
 from fmip_model.practice import __main__ as command
@@ -41,7 +41,7 @@ from fmip_model.practice.edition import (
     sums_from_bytes,
 )
 from fmip_model.practice.families import DAY, FAMILIES, NUMBERS, build
-from fmip_model.practice.fit import HalfYear, losses, practise, score
+from fmip_model.practice.fit import HalfYear, losses, numbers_of, practise, score
 from fmip_model.practice.records import Records
 from fmip_model.practice.site_line import SiteLine
 
@@ -555,6 +555,18 @@ def test_rows_of_matches_to_come_are_written_once_and_a_begun_match_stops_no_oth
     assert stored is not None
     again = store.write_coming(commands, stored, table)
     assert (again.written, again.kept, again.passed) == (0, len(others), 0)
+    # An edition made when the code knew fewer kinds of data gets a row of just its own (T-2523).
+    older = cut(replace(edition, competitions=(made.league,)), ("strength", "shots", "cards"))
+    number = store.write_edition(commands, older, "the test", "fewer kinds of data")
+    stored = store.read_edition(commands, number)
+    assert stored is not None
+    assert store.write_coming(commands, stored, table).written == len(others)
+    own_numbers = numbers_of(("strength", "shots", "cards"))
+    for match, numbers in commands.execute(
+        "SELECT fixture_id::text, numbers FROM practice_coming WHERE edition_id = %s", (stored.id,)
+    ).fetchall():
+        got = np.array([np.nan if v is None else v for v in numbers])
+        np.testing.assert_allclose(got, scaled[table.ids.index(match)][own_numbers], atol=2e-3)
 
 
 @needs_db
