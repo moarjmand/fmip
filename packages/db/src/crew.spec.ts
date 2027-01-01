@@ -356,10 +356,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the command'
     expect(
       await one('SELECT added_by, reason FROM crew_contact WHERE member_id = $1', [sara]),
     ).toEqual({ added_by: adminId, reason: 'the crew spec' });
-    expect((await noted('crew.contact_added'))[0]).toMatchObject({
-      target_type: 'user_account',
-      target_id: sara,
-    });
+    // Her own row: the database may hold others' of before.
+    const about = (rows: { target_id: string }[]) => rows.filter((row) => row.target_id === sara);
+    expect(about(await noted('crew.contact_added'))).toMatchObject([
+      { target_type: 'user_account', target_id: sara },
+    ]);
 
     expect(await speak('contact', 'nobody_at_all')).toBe(1);
     expect(await speak('contact', 'crew_spec_gone')).toBe(1);
@@ -383,7 +384,22 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the command'
     expect(await listed()).toEqual(['crew_cmd_spec', 'crew_spec_sara']);
     expect(await speak('no-contact', 'crew_spec_sara')).toBe(0);
     expect(await listed()).toEqual(['crew_cmd_spec']);
-    expect(await noted('crew.contact_removed')).toHaveLength(1);
+    expect(about(await noted('crew.contact_removed'))).toHaveLength(1);
+
+    // An account is held from its reading on: one deleted meanwhile would fail the
+    // whole command. Nothing is written for somebody who is not on the list, so a
+    // lock on that row (its xmax) can only be the reading's own.
+    const unlisted = await person('crew_spec_free');
+    const lock = async () =>
+      (
+        await one<{ held: string }>('SELECT xmax::text AS held FROM user_account WHERE id = $1', [
+          unlisted,
+        ])
+      ).held;
+    const free = await lock();
+    expect(await speak('no-contact', 'crew_spec_free')).toBe(0);
+    expect(said).toEqual(['@crew_spec_free is off the list already.']);
+    expect(await lock()).not.toBe(free);
   });
 
   it('looks in every closed column, and says what it finds', async () => {
