@@ -8,7 +8,13 @@ import {
   PRACTICE_STRENGTH,
   PRACTICE_STRENGTH_MIN,
 } from '@fmip/contracts/console';
-import { type Checked, fieldsOf, hides, shown } from '../../console-acting/console-reasons';
+import {
+  type Checked,
+  fieldsOf,
+  hides,
+  holdsMail,
+  shown,
+} from '../../console-acting/console-reasons';
 
 /**
  * What a person may ask of the practice table (T-2502, D-662): every kind of
@@ -52,6 +58,8 @@ function chosenOf(given: unknown, known: readonly string[]): string[] | null | u
 }
 
 export function checkRun(body: unknown, edition: AskedOf): Checked<RunInput> {
+  if (typeof body !== 'object' || body === null || Array.isArray(body))
+    return bad('dials', 'A run needs a dial for each kind of data.');
   const given = fieldsOf(body, ['dials', 'competitions', 'periods', 'note']);
   if (!given.ok) return given;
   const { dials, competitions, periods, note } = given.value;
@@ -96,8 +104,12 @@ export function checkRun(body: unknown, edition: AskedOf): Checked<RunInput> {
     if (typeof note !== 'string') return bad('note', 'A note is a line of text.');
     said = note.trim().normalize('NFC');
     if (said === '') said = null;
-    else if (said.length > PRACTICE_NOTE_MAX || shown(said) === 0 || hides(note, false))
+    else if (said.length > PRACTICE_NOTE_MAX || shown(said) === 0)
       return bad('note', `A note is one line of up to ${PRACTICE_NOTE_MAX} characters.`);
+    else if (hides(note, false))
+      return bad('note', 'A note is one line, with no hidden or direction character.');
+    // It is kept for good, in the run and in the audit.
+    else if (holdsMail(said)) return bad('note', 'A note holds no e-mail address.');
   }
   return {
     ok: true,
@@ -105,9 +117,14 @@ export function checkRun(body: unknown, edition: AskedOf): Checked<RunInput> {
   };
 }
 
-/** The two settings that are always on the page, and so are never a run. */
-export function alwaysThere(dials: PracticeDials): 'machine' | 'strength' | null {
-  const entries = Object.entries(dials);
+/**
+ * The two settings that are always on the page, and so are never a run. What
+ * the page shows is of every match: on some of them the same dials are a
+ * question like another.
+ */
+export function alwaysThere(question: StoredQuestion): 'machine' | 'strength' | null {
+  if (question.competitions !== null || question.periods !== null) return null;
+  const entries = Object.entries(question.dials);
   if (entries.every(([, dial]) => dial === PRACTICE_DIAL_FULL)) return 'machine';
   if (entries.every(([key, dial]) => dial === (key === PRACTICE_STRENGTH ? PRACTICE_DIAL_FULL : 0)))
     return 'strength';

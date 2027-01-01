@@ -32,6 +32,7 @@ export const shown = (text: string): number =>
 
 /** An e-mail address, inside a longer text or alone. */
 const HOLDS_MAIL = /[^\s@＠﹫]+[@＠﹫][^\s@＠﹫]+\.[^\s@＠﹫]/;
+export const holdsMail = (text: string): boolean => HOLDS_MAIL.test(text);
 
 /** The body as an object with these fields and no other. */
 export function fieldsOf(
@@ -55,7 +56,7 @@ export function reasonOf(given: unknown): Checked<string> {
   if (shown(reason) < CONSOLE_SITE_REASON_MIN || reason.length > CONSOLE_SITE_REASON_MAX)
     return refused(`Why, in ${CONSOLE_SITE_REASON_MIN} to ${CONSOLE_SITE_REASON_MAX} characters.`);
   if (hides(lines, true)) return refused('A reason has no hidden or direction character.');
-  if (HOLDS_MAIL.test(reason)) return refused('A reason holds no e-mail address.');
+  if (holdsMail(reason)) return refused('A reason holds no e-mail address.');
   return { ok: true, value: reason };
 }
 
