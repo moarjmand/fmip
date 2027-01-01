@@ -22,7 +22,7 @@ from datetime import UTC, datetime
 import numpy as np
 from numpy.typing import NDArray
 
-from .families import AWAY_WIN, FAMILIES, HOME_WIN, NUMBERS, STRENGTH, Floats, Ints, Table
+from .families import AWAY_WIN, FAMILIES, HOME_WIN, STRENGTH, Family, Floats, Ints, Table
 
 Rows = NDArray[np.intp]
 
@@ -87,15 +87,15 @@ class Scale:
     #: Too seldom known, or always the same: it says nothing.
     silent: NDArray[np.bool_]
 
-    def apply(self, values: Floats) -> Floats:
-        """The scaled numbers; 0, which adds nothing, where a number is unknown."""
-        out = np.zeros_like(values)
+    def apply(self, values: Floats, unknown: float = 0.0) -> Floats:
+        """The scaled numbers; 0, which adds nothing, where a number is unknown or silent."""
+        out = np.full_like(values, unknown)
         strength = (values[:, 0] - self.mean[0]) / self.spread[0]
         for j in np.flatnonzero(~self.silent):
             scaled = (values[:, j] - self.mean[j]) / self.spread[j]
             if j != 0:
                 scaled = (scaled - self.slope[j] * (strength - self.centre[j])) / self.rest[j]
-            out[:, j] = np.where(np.isnan(scaled), 0.0, np.clip(scaled, -LIMIT, LIMIT))
+            out[:, j] = np.where(np.isnan(scaled), unknown, np.clip(scaled, -LIMIT, LIMIT))
         return out
 
 
@@ -201,12 +201,13 @@ def sums(scaled: Floats, base: Floats, outcomes: Ints) -> Sums:
     return Sums(start, first, second)
 
 
-def numbers_of(families: Collection[str]) -> list[int]:
+def numbers_of(keys: Collection[str], families: Sequence[Family] = FAMILIES) -> list[int]:
     """The columns of these families, in the table's order."""
-    unknown = set(families) - {f.key for f in FAMILIES}
+    unknown = set(keys) - {f.key for f in families}
     if unknown:
         raise ValueError(f"no such family: {', '.join(sorted(unknown))}")
-    return [j for j, (family, _) in enumerate(NUMBERS) if family in families]
+    owners = [family.key for family in families for _ in family.numbers]
+    return [j for j, owner in enumerate(owners) if owner in keys]
 
 
 def refit(stored: Sums, columns: Sequence[int], penalty: float = PENALTY) -> Floats:
@@ -251,7 +252,9 @@ class Practised:
     half_year: HalfYear
     rows: Rows
     scaled: Floats
+    scale: Scale
     sums: Sums
+    #: How many matches it was learned from.
     learned_from: int
 
 
@@ -262,7 +265,8 @@ def practise(table: Table, periods: Sequence[HalfYear]) -> tuple[Practised, ...]
         scale, stored, learned = learn(table, period.begins)
         inside = (table.kickoffs >= period.begins) & (table.kickoffs < period.ends)
         rows = np.flatnonzero(inside & (table.outcomes >= 0))
-        out.append(Practised(period, rows, scale.apply(table.values[rows]), stored, learned))
+        scaled = scale.apply(table.values[rows])
+        out.append(Practised(period, rows, scaled, scale, stored, learned))
     return tuple(out)
 
 
@@ -276,23 +280,41 @@ def learn(table: Table, before: int) -> tuple[Scale, Sums, int]:
     return scale, sums(scaled, table.bases[rows], table.outcomes[rows]), len(rows)
 
 
+@dataclass(frozen=True, slots=True)
+class Turned:
+    """The dials of one run as the fit takes them: the columns that are on, and each one's turn."""
+
+    columns: tuple[int, ...]
+    dials: tuple[float, ...]
+
+
+def turned(dials: Mapping[str, float], families: Sequence[Family] = FAMILIES) -> Turned:
+    """Dials in percent. A family at 0 or not named is not in the fit at all."""
+    unknown = set(dials) - {f.key for f in families}
+    if unknown:
+        raise ValueError(f"no such family: {', '.join(sorted(unknown))}")
+    on = [family for family in families if dials.get(family.key, 0) > 0]
+    if STRENGTH not in {family.key for family in on}:
+        raise ValueError("strength is always in the fit")
+    return Turned(
+        tuple(numbers_of([family.key for family in on], families)),
+        tuple(dials[family.key] / 100 for family in on for _ in family.numbers),
+    )
+
+
 def score(
     table: Table, practised: Sequence[Practised], dials: Mapping[str, float]
 ) -> tuple[Rows, Floats]:
-    """One run over the half-years: the rows scored, in order, and the log loss of each.
-
-    ``dials`` in percent. A family at 0 or not named is not in the fit at all.
-    """
-    on = [family.key for family in FAMILIES if dials.get(family.key, 0) > 0]
-    if STRENGTH not in on:
-        raise ValueError("strength is always in the fit")
-    columns = numbers_of(on)
-    turned = [dials[NUMBERS[j][0]] / 100 for j in columns]
+    """One run over the half-years: the rows scored, in order, and the log loss of each."""
+    on = turned(dials)
     rows = np.concatenate([half.rows for half in practised])
     logs = np.concatenate(
         [
             forecast(
-                half.scaled[:, columns], table.bases[half.rows], refit(half.sums, columns), turned
+                half.scaled[:, on.columns],
+                table.bases[half.rows],
+                refit(half.sums, on.columns),
+                on.dials,
             )
             for half in practised
         ]

@@ -16,7 +16,7 @@ bookmaker's price is (D-303).
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 
 #: The nine metrics read from ``fixture_stat``.
@@ -113,8 +113,8 @@ class PlayerSums:
 class Lineup:
     """One side's sheet for one match."""
 
-    starters: frozenset[int]
-    bench: frozenset[int]
+    starters: Collection[int]
+    bench: Collection[int]
     #: Starters whose birthday is known, and their mean age in years that day.
     birthdays: int = 0
     age: float | None = None

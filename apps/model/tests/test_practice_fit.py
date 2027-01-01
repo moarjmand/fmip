@@ -111,6 +111,8 @@ def test_a_family_at_nothing_is_not_in_the_fit(table: Table) -> None:
             score(table, halves, refused)
     with pytest.raises(ValueError, match="no such family: luck"):
         numbers_of(["strength", "luck"])
+    with pytest.raises(ValueError, match="no such family: luck"):
+        score(table, halves, {"strength": 100, "luck": 50})
     with pytest.raises(ValueError, match="strength"):
         refit(halves[0].sums, [1])
 
