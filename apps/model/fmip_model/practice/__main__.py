@@ -61,7 +61,11 @@ def make_edition(url: str, by: str, reason: str) -> int:
     periods = half_years()
     table, prices, read = _past(url, datetime.fromtimestamp(periods[-1].ends, UTC))
     edition = make(table, prices, read, periods)
+    content = content_sha256(edition)
     with store.connect_writer(url) as writer:
+        if (there := store.edition_holding(writer, content)) is not None:
+            log.info("edition %d holds just this: nothing is written", there)
+            return 0
         number = store.write_edition(writer, edition, by, reason)
     log.info(
         "edition %d: %d matches, %s to %s, content %s, in %.0f s",
@@ -69,7 +73,7 @@ def make_edition(url: str, by: str, reason: str) -> int:
         edition.matches,
         edition.first_day,
         edition.last_day,
-        content_sha256(edition),
+        content,
         time.monotonic() - started,
     )
     return 0
