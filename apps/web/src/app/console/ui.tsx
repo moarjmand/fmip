@@ -233,7 +233,7 @@ export interface Freshness {
   since: string;
   /** The muted sentence under it. */
   detail: string;
-  /** The next sync time by the schedule, «۱۵:۲۵»: a time on the timetable, not a promise. */
+  /** The next sync time by the schedule, «۲۱:۲۵»: a time on the timetable, not a promise. */
   next: string;
 }
 
