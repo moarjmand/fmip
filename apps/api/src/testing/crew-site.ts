@@ -1,3 +1,4 @@
+import type { ScoreCard } from '@fmip/contracts';
 import { randomUUID } from 'node:crypto';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
@@ -8,6 +9,7 @@ import { HTTP_APP_OPTIONS } from '../http-options';
 import { CrewService } from '../modules/crew/crew.service';
 import { CrewJournalStore } from '../modules/crew/internal/journal-store';
 import { CrewWriter } from '../modules/crew/internal/writer';
+import { FixturesService } from '../modules/fixtures/fixtures.service';
 import { IdentityService } from '../modules/identity/identity.service';
 import { onePool } from './one-pool';
 import { insertCrew } from './robot';
@@ -227,6 +229,23 @@ export async function crewSite(
   );
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
+
+  // Other files' matches come and go beside this one's, and one of them may be gone
+  // between the list and the act: the crew meets the matches of its own site alone.
+  const own = new Set(await ids('SELECT id FROM fixture WHERE season_id = $1', [season]));
+  const fixtures = app.get(FixturesService);
+  const scores = fixtures.scores.bind(fixtures);
+  fixtures.scores = async (...asked) => {
+    const answer = await scores(...asked);
+    if (answer.kind !== 'ok') return answer;
+    const mine = (cards: ScoreCard[]) => cards.filter((card) => own.has(card.id));
+    const pinned = mine(answer.response.pinned);
+    const groups = answer.response.groups
+      .map((group) => ({ ...group, fixtures: mine(group.fixtures) }))
+      .filter((group) => group.fixtures.length > 0);
+    const total = groups.reduce((sum, group) => sum + group.fixtures.length, pinned.length);
+    return { kind: 'ok', response: { ...answer.response, total, pinned, groups } };
+  };
 
   // The gate and the ceilings are tried in `writer.spec.ts`; here a text is a text.
   const model: CrewSite['model'] = { answers: [], prompts: [] };

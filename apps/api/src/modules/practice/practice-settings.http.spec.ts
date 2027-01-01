@@ -40,7 +40,10 @@ const SCORES = `INSERT INTO fixture_score (fixture_id, kind, home, away) VALUES 
 
 type Places = Pick<PracticeResponse, 'places' | 'ended' | 'next_level'> & { message: string };
 
-describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the frozen settings', () => {
+const NO_DATABASE = DATABASE_URL === undefined || DATABASE_URL === '';
+/** A thousand matches are written for a full count, beside all else that a machine is doing. */
+const SLOW = { timeout: 60_000 };
+describe.skipIf(NO_DATABASE)('the frozen settings', SLOW, () => {
   let app: NestFastifyApplication;
   let pool: Pool;
   let done: () => Promise<void>;
