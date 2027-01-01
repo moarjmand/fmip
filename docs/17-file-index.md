@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3664), grouped by folder, with one line on
+Every file in the repository (3665), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -358,7 +358,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
-- [`apps/web/src/lib`](#appswebsrclib) — 299
+- [`apps/web/src/lib`](#appswebsrclib) — 300
 - [`apps/web/tests/e2e`](#appswebtestse2e) — 33
 - [`apps/web/tests/e2e/budgets`](#appswebtestse2ebudgets) — 1
 - [`apps/web/tests/e2e/fixtures/match-band`](#appswebtestse2efixturesmatch-band) — 14
@@ -4688,6 +4688,7 @@ machine, `docs/18-handover.md`.
 | `console-host.ts` | The agents console's host (D-340): `CONSOLE_HOST`, e.g. |
 | `console-lang-action.ts` | The console's language for this browser (T-2299, D-584): a choice of display, so it needs no session and no audit. |
 | `console-lang.ts` | The console's two languages (T-2299, D-584): Persian, the default, and English. |
+| `console-practice-actions.spec.ts` | What a press of «اجرا» sends and draws again (T-2504, D-662). |
 | `console-practice-actions.ts` | One press of «اجرا» (T-2504): the run, or why there is none. |
 | `console-practice.ts` | What the practice page of the forecast model reads (T-2504, T-2505, D-662). |
 | `console-refusals.ts` | Why a change of the site was refused, in the words of the page it was sent from (T-2306): one set for every page whose changes go through the same acts of the API (T-2363). |

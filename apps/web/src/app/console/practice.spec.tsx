@@ -246,6 +246,7 @@ describe('a run’s result', () => {
         ),
       );
     expect(with_({ loss: 0.97, own_loss: 0.96 })).toContain('got into the data');
+    expect(with_({ loss: 0.97, own_loss: 0.96, matches: 400 })).not.toContain('got into the data');
     const few = with_({ loss: null, own_loss: null, matches: 120, coverage: 'not_supplied' });
     expect(few).toContain('Too few of these matches have a bookmaker’s price.');
     expect(few).not.toMatch(/Not there yet: [^.]*prices/);
@@ -504,6 +505,8 @@ describe('the page’s words', () => {
       ['١٢٥', 125],
       ['۱۰۲٫۶', 105],
       ['100%', 100],
+      ['1,000', 150],
+      ['12,5', 15],
       ['۱۰۰ ٪', 100],
     ] as const)
       expect(dialOf(typed, 'shots', 130), typed).toBe(dial);

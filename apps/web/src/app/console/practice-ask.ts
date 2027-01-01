@@ -43,6 +43,8 @@ export interface PracticeAsked {
 export function dialOf(typed: string, family: string, now: number): number {
   const latin = typed
     .replace(/[۰-۹٠-٩]/g, (digit) => String(digit.charCodeAt(0) & 15))
+    // «1,000» is a thousand, and «12,5» twelve and a half.
+    .replace(/[,،٬](?=\d{3}$)/g, '')
     .replace(/[٫,،]/g, '.')
     .replace(/[\s%٪]/g, '');
   if (!/^[-−]?\d+(\.\d*)?$/.test(latin)) return now;

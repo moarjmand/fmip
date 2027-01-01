@@ -290,7 +290,7 @@ export function PracticeDesk({
   // An answer stays when a dial moves, and must not be read as the new setting's.
   const current = asked?.run != null && isOf(asked.run, choice, edition);
   // A refusal is of the choice it refused, in the language it was worded in.
-  const refused = worded && askedFor === question ? (asked?.error ?? null) : null;
+  const refused = worded && !pending && askedFor === question ? (asked?.error ?? null) : null;
   const number = page.count + 1;
   const bar = page.next_bar;
   return (

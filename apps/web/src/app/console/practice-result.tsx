@@ -357,14 +357,18 @@ export function PracticeLines({ lines, run }: { lines: readonly PracticeLine[]; 
         </tbody>
       </table>
       {/* Nothing a run is made of knows what the market does: beating it is a fault to look for. */}
-      {prices?.loss != null && prices.own_loss !== null && prices.own_loss < prices.loss && (
-        <p className="mt-2 max-w-measure text-sm text-warning">
-          {t(
-            'این تنظیم از قیمت بازار هم بهتر شده است. این معمولاً یعنی چیزی از خود بازی به داده‌ها راه پیدا کرده، نه این‌که از بازار بهتر می‌دانیم؛ پیش از باور کردنش خبر بدهید.',
-            'This setting did better than the bookmakers’ prices. That usually means something of the match itself got into the data, not that we know more than the market; say so before believing it.',
-          )}
-        </p>
-      )}
+      {prices?.loss != null &&
+        prices.own_loss !== null &&
+        prices.own_loss < prices.loss &&
+        // Of a few matches it may be luck.
+        prices.matches >= PRACTICE_MATCHES_MIN && (
+          <p className="mt-2 max-w-measure text-sm text-warning">
+            {t(
+              'این تنظیم از قیمت بازار هم بهتر شده است. این معمولاً یعنی چیزی از خود بازی به داده‌ها راه پیدا کرده، نه این‌که از بازار بهتر می‌دانیم؛ پیش از باور کردنش خبر بدهید.',
+              'This setting did better than the bookmakers’ prices. That usually means something of the match itself got into the data, not that we know more than the market; say so before believing it.',
+            )}
+          </p>
+        )}
       {prices !== undefined && prices.loss === null && (
         <p className="mt-2 text-xs text-muted">
           {t(

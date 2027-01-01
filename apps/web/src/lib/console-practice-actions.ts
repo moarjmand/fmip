@@ -10,8 +10,7 @@ import { consoleT } from './console-t-server';
 export async function runPractice(request: PracticeRunRequest): Promise<PracticeAsked> {
   const t = await consoleT();
   const result = await consoleCall<PracticeRun>('practice/runs', { method: 'POST', body: request });
-  // Also when no answer came: the list then shows whether it was counted.
-  if (result.ok || result.status === 0 || result.status >= 500)
-    revalidatePath('/console', 'layout');
+  // Only then: drawing the console again while its API is down goes to the sign-in page.
+  if (result.ok) revalidatePath('/console', 'layout');
   return askedOf(result, t);
 }
