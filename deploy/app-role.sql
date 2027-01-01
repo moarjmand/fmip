@@ -37,6 +37,11 @@ GRANT SELECT ON ALL TABLES IN SCHEMA training TO :"app_role";
 -- The record of what was migrated is the migrations' own.
 REVOKE INSERT, UPDATE, DELETE ON schema_migration FROM :"app_role";
 
+-- The practice page's table and its matches to come are written by the model's own
+-- command, as a role of its own (T-2506, practice-role.sql), and only read from here.
+REVOKE INSERT, UPDATE, DELETE ON practice_edition, practice_column, practice_coming
+  FROM :"app_role";
+
 -- What a later migration creates (it runs as this owner) is granted by itself.
 ALTER DEFAULT PRIVILEGES IN SCHEMA public
   GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO :"app_role";

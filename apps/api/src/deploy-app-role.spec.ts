@@ -37,7 +37,13 @@ function run(env: string, args = '', stubCode = '0', stubCheck = '0') {
   n += 1;
   const dir = join(base, `t${String(n)}`);
   for (const sub of ['deploy', 'bin']) mkdirSync(join(dir, sub), { recursive: true });
-  for (const f of ['app-role.sh', 'app-role.sql', 'app-role-check.sql', 'env-file.sh'])
+  for (const f of [
+    'app-role.sh',
+    'app-role.sql',
+    'app-role-check.sql',
+    'practice-role.sql',
+    'env-file.sh',
+  ])
     copyFileSync(join(ROOT, 'deploy', f), join(dir, 'deploy', f));
   writeFileSync(join(dir, '.env'), `POSTGRES_USER=fmip\nPOSTGRES_DB=fmip\n${env}`);
   writeFileSync(join(dir, 'bin', 'docker'), STUB);
@@ -114,6 +120,29 @@ describe('deploy/app-role.sh (T-2270)', { timeout: 60_000 }, () => {
     expect(r.status).not.toBe(0);
     expect(r.out).toContain(says);
     expect(r.log).toBe('');
+  });
+});
+
+describe('the practice command (T-2506, D-665)', { timeout: 60_000 }, () => {
+  it('has its role set with the API’s, and never a password here', () => {
+    const r = run('');
+    expect(r.status).toBe(0);
+    const calls = r.log.split('\n').filter((line) => line.includes('ON_ERROR_STOP=1 -U fmip'));
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain("-- The practice command's own database role");
+    expect(read('deploy', 'practice-role.sql')).toContain('NOLOGIN');
+    expect(read('deploy', 'practice-role.sql')).not.toMatch(/PASSWORD (?!NULL)/);
+  });
+
+  it('is the one writer of its three tables: the API’s role only reads them', () => {
+    for (const file of ['app-role.sql', 'practice-role.sql']) {
+      const sql = read('deploy', file).replace(/\s+/g, ' ');
+      expect(sql).toContain(
+        file === 'app-role.sql'
+          ? 'REVOKE INSERT, UPDATE, DELETE ON practice_edition, practice_column, practice_coming FROM'
+          : 'GRANT SELECT, INSERT ON practice_edition, practice_column, practice_coming TO',
+      );
+    }
   });
 });
 
