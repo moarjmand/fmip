@@ -11,6 +11,7 @@ import { CrewJournalStore } from '../modules/crew/internal/journal-store';
 import { CrewWriter } from '../modules/crew/internal/writer';
 import { FixturesService } from '../modules/fixtures/fixtures.service';
 import { IdentityService } from '../modules/identity/identity.service';
+import { PostgresNewsReadStore } from '../modules/news/internal/news-read-store';
 import { onePool } from './one-pool';
 import { insertCrew } from './robot';
 
@@ -230,8 +231,8 @@ export async function crewSite(
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
 
-  // Other files' matches come and go beside this one's, and one of them may be gone
-  // between the list and the act: the crew meets the matches of its own site alone.
+  // Other files' matches and stories come and go beside this one's, and one of them may be
+  // gone between the list and the act: the crew meets those of its own site alone.
   const own = new Set(await ids('SELECT id FROM fixture WHERE season_id = $1', [season]));
   const fixtures = app.get(FixturesService);
   const scores = fixtures.scores.bind(fixtures);
@@ -245,6 +246,13 @@ export async function crewSite(
       .filter((group) => group.fixtures.length > 0);
     const total = groups.reduce((sum, group) => sum + group.fixtures.length, pinned.length);
     return { kind: 'ok', response: { ...answer.response, total, pinned, groups } };
+  };
+  const news = app.get(PostgresNewsReadStore);
+  const latest = news.latest.bind(news);
+  news.latest = async (filters, locale, before) => {
+    // Of many: theirs may be newer than ours, and fill a page.
+    const { cards } = await latest(filters, locale, before, 500);
+    return { cards: cards.filter((card) => card.story_id === story), nextBefore: null };
   };
 
   // The gate and the ceilings are tried in `writer.spec.ts`; here a text is a text.
