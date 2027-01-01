@@ -81,6 +81,10 @@ const NAMES: Record<string, Words> = {
     fa: 'بررسی هفتگی نام‌های آموزش مدل',
     en: 'Weekly check of the model’s training names',
   },
+  practice: {
+    fa: 'تمرین مدل: داده‌ی بازی‌های آینده',
+    en: 'Forecast practice: data of matches to come',
+  },
   cloudflare_ranges: { fa: 'نشانی‌های Cloudflare', en: 'Cloudflare addresses' },
 };
 
@@ -137,6 +141,7 @@ const BACKUP = new Set([
   'restore_drill',
   'person_adoption',
   'training_aliases',
+  'practice',
   'cloudflare_ranges',
 ]);
 const DATA = new Set([

@@ -1355,7 +1355,13 @@ describe('restore_drill', () => {
       NOW,
       [],
     );
-    for (const key of ['backup', 'restore_drill', 'person_adoption', 'training_aliases']) {
+    for (const key of [
+      'backup',
+      'restore_drill',
+      'person_adoption',
+      'training_aliases',
+      'practice',
+    ]) {
       expect(readings.find((r) => r.key === key)).toMatchObject({
         level: 'unknown',
         note: 'relation "backup_run" does not exist',
@@ -1469,6 +1475,76 @@ describe('person_adoption and training_aliases (T-2123)', () => {
       level: 'failing',
       observed: null,
     });
+  });
+});
+
+describe('practice (T-2507): the matches to come of the console’s practice page', () => {
+  const HOUR = 3600;
+
+  it('is late a day and an hour after the last run that ended, and failing after two days', () => {
+    for (const [hours, level] of [
+      [12, 'ok'],
+      [24, 'ok'],
+      [25, 'degraded'],
+      [47, 'degraded'],
+      [48, 'failing'],
+    ] as const) {
+      expect(dataJob('practice', passed(ago(hours * HOUR)), NOW), String(hours)).toMatchObject({
+        key: 'practice',
+        level,
+        observed: hours * HOUR,
+      });
+    }
+  });
+
+  it('is degraded at once when the newest run failed, and says why', () => {
+    const failed: RunRecord = {
+      lastSucceededAt: ago(12 * HOUR),
+      newest: { at: ago(60), ok: false, detail: 'practice.sh coming exited 1' },
+    };
+    const reading = dataJob('practice', failed, NOW);
+    expect(reading.level).toBe('degraded');
+    expect(reading.note).toMatch(/practice\.sh coming exited 1/);
+  });
+
+  it('takes a run skipped for a rollout for neither a pass nor a failure', () => {
+    const skipped = (hours: number) => ({
+      at: ago(hours * HOUR),
+      detail: 'skipped: a rollout holds its lock',
+    });
+    // One skip after a pass is within the day; a second one is not, whatever it was recorded as.
+    const one = dataJob('practice', { ...passed(ago(13 * HOUR)), skipped: skipped(1) }, NOW);
+    expect(one).toMatchObject({ level: 'ok', observed: 13 * HOUR });
+    expect(one.note).toMatch(/the one after it did nothing: skipped: a rollout holds its lock$/);
+    for (const [hours, level] of [
+      [37, 'degraded'],
+      [49, 'failing'],
+    ] as const)
+      expect(
+        dataJob('practice', { ...passed(ago(hours * HOUR)), skipped: skipped(1) }, NOW).level,
+      ).toBe(level);
+    // A failure before it is still the newest thing that happened to the work.
+    const failed = {
+      lastSucceededAt: ago(25 * HOUR - 60),
+      newest: { at: ago(13 * HOUR), ok: false, detail: 'practice.sh coming exited 1' },
+    };
+    expect(dataJob('practice', { ...failed, skipped: skipped(1) }, NOW)).toMatchObject({
+      level: 'degraded',
+      note: expect.stringMatching(/^the newest run failed: practice\.sh coming exited 1; the one/),
+    });
+    // Nothing but skips since the timer was installed: no question whether it is.
+    const only = dataJob('practice', { ...NONE, skipped: skipped(1) }, NOW);
+    expect(only).toMatchObject({ level: 'degraded', observed: null });
+    expect(only.note).toMatch(/^no run has done its work yet/);
+    // An older skip says nothing of the run after it.
+    expect(
+      dataJob('practice', { ...passed(ago(HOUR)), skipped: skipped(13) }, NOW).note,
+    ).not.toMatch(/rollout/);
+  });
+
+  it('names its timer while none has run here', () => {
+    expect(dataJob('practice', NONE, NOW)).toMatchObject({ level: 'unknown', observed: null });
+    expect(dataJob('practice', NONE, NOW).note).toMatch(/fmip-practice\.timer/);
   });
 });
 
@@ -1660,6 +1736,7 @@ describe('readingsOf', () => {
       'restore_drill',
       'person_adoption',
       'training_aliases',
+      'practice',
       'cloudflare_ranges',
     ]);
   });

@@ -169,6 +169,8 @@ export function conditionName(key: string): string {
       return 'People and grounds adoption (daily)';
     case 'training_aliases':
       return "The model's training names checked (weekly)";
+    case 'practice':
+      return 'Forecast practice: matches to come (twice a day)';
     case 'data_quality':
       return 'Live match data contradicting itself';
     case 'ingest_errors':
