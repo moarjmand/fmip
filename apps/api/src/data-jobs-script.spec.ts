@@ -30,6 +30,7 @@ case "$*" in
   *PRACTICE_PASSWORD*) printf 'ROLE %s\\n' "$(tr '\\n' ' ')" >> "$STUB_LOG"; exit "\${STUB_ROLE_CODE:-0}" ;;
   *fmip_model.practice*)
     printf 'AS %s\\n' "$(printf '%s' "$DATABASE_URL" | sed 's/:[0-9a-f]\\{64\\}@/:SECRET@/')" >> "$STUB_LOG"
+    given="$(cat)"; [ -z "$given" ] || printf 'GIVEN %s\\n' "$given" >> "$STUB_LOG"
     sleep "\${STUB_PRACTICE_SECONDS:-0}"
     printf '%s\\n' "$STUB_PRACTICE_OUT"; exit "\${STUB_PRACTICE_CODE:-0}" ;;
   *catalog.mjs*--adopt-people*) printf '%s\\n' "\${STUB_PEOPLE_OUT:-12 people adopted.}"; exit "\${STUB_PEOPLE_CODE:-0}" ;;
@@ -53,14 +54,20 @@ interface Run {
 
 let n = 0;
 /**
- * `first` is a line of bash before the job's own, in the same shell. `stopAt`
+ * `script` is the one started, with `input` on its standard input. `first` is
+ * a line of bash before the job's own, in the same shell. `stopAt`
  * is a log line on which the job is stopped as systemd stops one: SIGTERM, to
  * all of its processes at once.
  */
 function run(
   args: string[],
   env: Record<string, string>,
-  { first = '', stopAt }: { first?: string; stopAt?: string } = {},
+  {
+    first = '',
+    stopAt,
+    script: started = 'data-job.sh',
+    input,
+  }: { first?: string; stopAt?: string; script?: string; input?: string } = {},
 ): Run {
   n += 1;
   const dir = join(base, `t${String(n)}`);
@@ -80,7 +87,7 @@ function run(
   chmodSync(join(dir, 'bin', 'docker'), 0o755);
   const log = join(dir, 'docker.log');
   const posix = (p: string) => p.replace(/\\/g, '/');
-  const job = `bash "${posix(join(dir, 'scripts/data-jobs/data-job.sh'))}" ${args.join(' ')}`;
+  const job = `bash "${posix(join(dir, 'scripts/data-jobs', started))}" ${args.join(' ')}`;
   const script = [
     `export PATH="$(cd "${posix(join(dir, 'bin'))}" && pwd):$PATH"`,
     `export STUB_LOG="${posix(log)}"`,
@@ -98,6 +105,7 @@ function run(
   ].join('\n');
   const r = spawnSync('bash', ['-c', script], {
     encoding: 'utf8',
+    input,
     env: { ...process.env, ...env },
     // A run that waits for what never comes fails its test, and does not hold the suite.
     timeout: 60_000,
@@ -317,6 +325,18 @@ describe('data-job.sh practice (T-2506, D-665)', { timeout: 60_000 }, () => {
     });
     expect(r.log.filter((l) => l.startsWith('ROLE ')).at(-1)).toContain('NOLOGIN PASSWORD NULL');
     expect(r.log.filter((l) => l === 'rm -f fmip-practice-job')).toHaveLength(2);
+  });
+
+  it('hands the walk of the site’s method to the run that asks for it, and to no other (D-667)', () => {
+    const edition = ['edition', '--by', 'me', '--reason', 'why'];
+    const options = { script: 'practice.sh', input: 'version,id,day,home,draw,away' };
+    const asked = run([...edition, '--site-line', '-'], {}, options);
+    expect(asked.status).toBe(0);
+    expect(asked.log).toContain('GIVEN version,id,day,home,draw,away');
+    expect(asked.log.filter((l) => l.startsWith('ROLE ')).at(-1)).toContain('NOLOGIN PASSWORD');
+    const plain = run(edition, {}, options);
+    expect(plain.status).toBe(0);
+    expect(plain.log.some((l) => l.startsWith('GIVEN '))).toBe(false);
   });
 
   it('a dry run starts nothing', () => {

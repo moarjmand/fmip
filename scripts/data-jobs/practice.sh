@@ -5,6 +5,8 @@
 #     bash scripts/data-jobs/practice.sh coming                          # fmip-practice.timer, through data-job.sh
 #     bash scripts/data-jobs/practice.sh check --edition <number>
 #     bash scripts/data-jobs/practice.sh edition --by <who> --reason <why>   # by hand, seldom
+#     bash scripts/data-jobs/practice.sh edition --by <who> --reason <why> --site-line - < line.csv
+#                                        # with the site's method walked over the past (D-667)
 #
 # The role (deploy/practice-role.sql, set by deploy/app-role.sh) cannot log in.
 # Each run gives it a password of its own, good for 45 minutes, hands that to
@@ -24,7 +26,7 @@ cd "$(dirname "$0")/../.."
 case "${1:-}" in
   coming | check | edition) ;;
   *)
-    echo 'usage: bash scripts/data-jobs/practice.sh coming | check --edition N | edition --by WHO --reason WHY' >&2
+    echo 'usage: bash scripts/data-jobs/practice.sh coming | check --edition N | edition --by WHO --reason WHY [--site-line - < FILE]' >&2
     exit 2
     ;;
 esac
@@ -78,5 +80,8 @@ SQL
 
 export DATABASE_URL="postgresql://fmip_practice:$PRACTICE_PASSWORD@postgres:5432/$POSTGRES_DB"
 export MODEL_MEM_LIMIT=512m
+# Only a run that asks for it reads this script's own input; a timer's has none to give.
+exec 3< /dev/null
+case " $* " in *' --site-line - '*) exec 3<&0 ;; esac
 timeout -k 30 25m docker compose run --rm --no-deps -T --name "$CONTAINER" -e DATABASE_URL model \
-  nice -n 19 python -m fmip_model.practice "$@" < /dev/null
+  nice -n 19 python -m fmip_model.practice "$@" <&3
