@@ -666,6 +666,14 @@ const AUDIT_ACTIONS: Record<string, Words> = {
   'console.sessions_ended': { fa: 'پایان دادن به نشست‌های حساب', en: 'Account sessions ended' },
   // T-2502 (D-662): the practice page of the forecast model.
   'practice.run': { fa: 'اجرای تمرین مدل', en: 'Practice run' },
+  'practice.setting_frozen': {
+    fa: 'ثابت کردن تنظیم تمرین برای بازی‌های آینده',
+    en: 'Practice setting frozen for matches to come',
+  },
+  'practice.setting_stopped': {
+    fa: 'متوقف کردن تنظیم ثابت تمرین',
+    en: 'Frozen practice setting stopped',
+  },
   // T-2378: the page of competitors.
   'competitor.added': { fa: 'رقیب تازه', en: 'New competitor' },
   'competitor.changed': { fa: 'تغییر رقیب', en: 'Competitor changed' },

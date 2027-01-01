@@ -394,6 +394,14 @@ export const CEILINGS: readonly CeilingDefinition[] = [
     what: "Runs on the agents console's practice page of the forecast model: each is the arithmetic of every past match, and one more in the count that raises the bar. The same question asked again is not counted.",
     routes: ['POST /console/practice/runs'],
   },
+  // T-2508: counted from `practice.setting_frozen`, in the freeze's transaction.
+  {
+    action: 'console_practice_setting',
+    subject: 'console_user',
+    enforced: 'api',
+    what: 'Settings frozen on that page for matches to come to judge. Stopping one is never refused for this.',
+    routes: ['POST /console/practice/settings'],
+  },
   // T-1840 (D-428): the pre-launch checklist. Counted from the person's own
   // `console_checklist_event` and `console_checklist_note` rows this hour,
   // before the write.

@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
-import type { PracticeDials } from '@fmip/contracts';
+import type { PracticeDials, PracticeFreezeRequest } from '@fmip/contracts';
 import {
   PRACTICE_DIAL_FULL,
   PRACTICE_DIAL_MAX,
   PRACTICE_DIAL_STEP,
+  PRACTICE_NAME_MAX,
   PRACTICE_NOTE_MAX,
   PRACTICE_STRENGTH,
   PRACTICE_STRENGTH_MIN,
@@ -13,6 +14,7 @@ import {
   fieldsOf,
   hides,
   holdsMail,
+  reasonOf,
   shown,
 } from '../../console-acting/console-reasons';
 
@@ -134,6 +136,28 @@ export function alwaysThere(question: StoredQuestion): 'machine' | 'strength' | 
 /** One question is one hash, whatever order it was asked in. */
 export const questionHash = (question: StoredQuestion): string =>
   createHash('sha256').update(JSON.stringify(question)).digest('hex');
+
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/**
+ * A run to freeze, what it will be called and why. All of it is kept for good,
+ * beside the verdict, so a name is held to what a note is.
+ */
+export function checkFreeze(body: unknown): Checked<PracticeFreezeRequest> {
+  const given = fieldsOf(body, ['run_id', 'name', 'reason']);
+  if (!given.ok) return given;
+  const { run_id, name, reason } = given.value;
+  if (typeof run_id !== 'string' || !UUID.test(run_id))
+    return bad('run_id', 'Say which run is to be frozen.');
+  const called = typeof name === 'string' ? name.trim().normalize('NFC') : '';
+  if (shown(called) === 0 || called.length > PRACTICE_NAME_MAX)
+    return bad('name', `A name is one line of 1 to ${PRACTICE_NAME_MAX} characters.`);
+  if (hides(name as string, false))
+    return bad('name', 'A name is one line, with no hidden or direction character.');
+  if (holdsMail(called)) return bad('name', 'A name holds no e-mail address.');
+  const why = reasonOf(reason);
+  return why.ok ? { ok: true, value: { run_id, name: called, reason: why.value } } : why;
+}
 
 /** A run's number to ask before, from a query. */
 export function checkBefore(given: unknown): Checked<number | null> {
