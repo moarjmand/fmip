@@ -31,6 +31,8 @@ const ids = {
   championship: randomUUID(),
   europaLeague: randomUUID(),
   persianClub: randomUUID(),
+  westHam: randomUUID(),
+  hamUnited: randomUUID(),
 };
 
 describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('news tagging (T-1396)', () => {
@@ -91,6 +93,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('news tagging
       [ids.junior, 'Junior'],
       [ids.europa, 'Europa'],
       [ids.persianClub, 'Tastabad'],
+      [ids.westHam, 'West Ham'],
+      [ids.hamUnited, 'Ham United'],
     ];
     for (const [id, name] of teams) {
       await pool.query(
@@ -100,8 +104,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('news tagging
     }
     await pool.query(
       `INSERT INTO entity_alias (entity_type, entity_id, alias, language, kind, source)
-         VALUES ('team', $1, 'تست‌آباد', 'fa', 'transliteration', 'test')`,
-      [ids.persianClub],
+         VALUES ('team', $1, 'تست‌آباد', 'fa', 'transliteration', 'test'),
+                ('team', $2, 'West Ham United', 'en', 'alias', 'test')`,
+      // The second is what migration 1765907500000 records for the provider's team 48.
+      [ids.persianClub, ids.westHam],
     );
     await pool.query(
       `INSERT INTO competition (id, country_id, name, kind, scope, gender)
@@ -159,6 +165,19 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('news tagging
     }
     // The club, written as a name, is still filed.
     expect((await filed('Derby defeat ‘one that got away’ for Pompey')).links).toEqual([ids.derby]);
+  });
+
+  it('files West Ham United under West Ham, and not under the Ham United inside it (T-2524)', async () => {
+    const both = [ids.westHam, ids.hamUnited];
+    for (const headline of [
+      'Ex-Manchester City and West Ham United boss on Felipe Anderson',
+      'West Ham United confirm new signing',
+    ]) {
+      expect((await filed(headline, both)).links, headline).toEqual([ids.westHam]);
+    }
+    expect((await filed('West Ham hold on for a point')).links).toEqual([ids.westHam]);
+    // The Belgian club is still filed by its own name, beside the other or alone.
+    expect((await filed('Ham United reach the cup’s next round')).links).toEqual([ids.hamUnited]);
   });
 
   it('does not file the Championship under a lower-case championship', async () => {
