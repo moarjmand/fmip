@@ -12,6 +12,8 @@ import { type ConsoleT, type Words, plural } from '@/lib/console-lang';
 
 export const PRACTICE_PATH = '/practice';
 export const PRACTICE_TITLE: Words = { fa: 'تمرین مدل پیش‌بینی', en: 'Forecast model practice' };
+/** Where the five places stand on that page. */
+export const PRACTICE_PLACES_ID = 'practice-places';
 
 export const PRACTICE_GROUPS = ['results', 'play', 'side', 'calendar'] as const;
 export type PracticeGroup = (typeof PRACTICE_GROUPS)[number];
@@ -463,6 +465,77 @@ const REFUSALS: [string, Words][] = [
       en: 'A note is one line of up to 200 characters.',
     },
   ],
+  [
+    'This run is of an older table.',
+    {
+      fa: 'این اجرا روی داده‌ی قدیمی‌تر است؛ روی داده‌ی تازه دوباره اجرایش کنید و آن را قفل کنید.',
+      en: 'This run is of older data. Run it again on the newest, and freeze that.',
+    },
+  ],
+  [
+    'Only a run on every league and half-year can be frozen',
+    {
+      fa: 'فقط اجرا روی همه‌ی لیگ‌ها و نیمه‌سال‌ها قفل می‌شود.',
+      en: 'Only a run on every league and half-year can be frozen.',
+    },
+  ],
+  [
+    'This setting is already frozen.',
+    { fa: 'این تنظیم همین حالا قفل است.', en: 'This setting is frozen already.' },
+  ],
+  [
+    'The five places are taken.',
+    {
+      fa: 'هر پنج جا پر است؛ اول یکی را متوقف کنید.',
+      en: 'The five places are taken. Stop one first.',
+    },
+  ],
+  [
+    'This setting has already ended.',
+    { fa: 'این تنظیم پیش از این تمام شده است.', en: 'This setting has ended already.' },
+  ],
+  [
+    'That is the most settings an hour may be frozen.',
+    {
+      fa: 'به سقف قفل کردن در یک ساعت رسیده‌اید؛ ساعت بعد دوباره امتحان کنید.',
+      en: 'That is the most settings an hour may be frozen. Try again next hour.',
+    },
+  ],
+  [
+    'A name is one line, with no hidden',
+    {
+      fa: 'نام نویسه‌ی پنهان دارد؛ آن را پاک کنید و دوباره بنویسید.',
+      en: 'The name has a hidden character. Clear it and type it again.',
+    },
+  ],
+  [
+    'A name holds no e-mail address.',
+    {
+      fa: 'نام نباید نشانی ایمیل داشته باشد، چون برای همیشه می‌ماند.',
+      en: 'A name holds no e-mail address, since it is kept for good.',
+    },
+  ],
+  [
+    'A name is',
+    { fa: 'نام باید یک خط، تا ۶۰ نویسه باشد.', en: 'A name is one line of up to 60 characters.' },
+  ],
+  ['Why, in', { fa: 'دلیل را در ۳ تا ۳۰۰ نویسه بنویسید.', en: 'Say why, in 3 to 300 characters.' }],
+  [
+    'A reason has no hidden',
+    {
+      fa: 'دلیل نویسه‌ی پنهان دارد؛ آن را پاک کنید و دوباره بنویسید.',
+      en: 'The reason has a hidden character. Clear it and type it again.',
+    },
+  ],
+  [
+    'A reason holds no e-mail address.',
+    {
+      fa: 'دلیل نباید نشانی ایمیل داشته باشد، چون برای همیشه می‌ماند.',
+      en: 'A reason holds no e-mail address, since it is kept for good.',
+    },
+  ],
+  ['No such run here.', { fa: 'این اجرا پیدا نشد.', en: 'There is no such run.' }],
+  ['No such setting here.', { fa: 'این تنظیم پیدا نشد.', en: 'There is no such setting.' }],
   [
     'Sign in to the console.',
     { fa: 'از کنسول خارج شده‌اید؛ دوباره وارد شوید.', en: 'You are signed out; sign in again.' },

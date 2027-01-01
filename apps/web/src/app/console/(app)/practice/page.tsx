@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { PracticeDesk } from '../../practice-dials';
+import { PracticePlaces } from '../../practice-places';
 import { PracticeRuns } from '../../practice-runs';
 import { PRACTICE_PATH, PRACTICE_TITLE, matchesWords } from '../../practice-words';
 import { Card, PageTitle } from '../../ui';
@@ -111,10 +112,12 @@ export default async function ConsolePracticePage({ searchParams }: Props) {
       )}
       <PracticeDesk
         key={`${String(edition.number)} ${opened === undefined ? 'machine' : String(from)}`}
+        base={base}
         edition={edition}
         page={answer.data}
         opened={opened}
       />
+      <PracticePlaces base={base} places={answer.data.places} ended={answer.data.ended} />
       <Card
         title={t(
           `همه‌ی اجراها (${t.n(answer.data.count)})`,

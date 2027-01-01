@@ -6,6 +6,7 @@ import type {
   PracticeResponse,
   PracticeRun,
   PracticeRunRow,
+  PracticeSetting,
 } from '@fmip/contracts';
 import { FAMILY_WORDS, readyDials } from './practice-words';
 
@@ -114,6 +115,29 @@ export function runOf(answer: PracticeAnswer, over: Partial<PracticeRun> = {}): 
     ...over,
   };
 }
+
+/** A frozen setting; the places and the ended ones are of these (T-2509). */
+export const setting = (place: number, over: Partial<PracticeSetting> = {}): PracticeSetting => ({
+  id: `20000000-0000-4000-8000-0000000000${String(place).padStart(2, '0')}`,
+  place,
+  name: 'شوت بیشتر، بدون فرم',
+  run: row(place, { frozen: true }),
+  frozen_by: 'mostafa',
+  frozen_at: '2027-02-01T12:00:00.000Z',
+  reason: 'تنها داده‌ای که روشن کمک کرد',
+  matches_needed: 1000,
+  level: 0.01,
+  counted: 120,
+  missed: 3,
+  last_updated_at: '2027-02-08T09:05:00.000Z',
+  coverage: 'available',
+  expected_on: '2027-03-18',
+  ended_at: null,
+  ended_by: null,
+  ended_why: null,
+  verdict: null,
+  ...over,
+});
 
 export const practiceAnswer = (over: Partial<PracticeResponse> = {}): PracticeResponse => ({
   generated_at: '2027-01-02T09:00:00.000Z',

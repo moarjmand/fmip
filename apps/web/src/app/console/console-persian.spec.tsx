@@ -38,7 +38,7 @@ import {
   uuid,
 } from './competitors.fixture';
 import { MEMBER_ROWS, memberAnswer, membersAnswer } from './members.fixture';
-import { practiceAnswer, row as practiceRow, runOf } from './practice.fixture';
+import { practiceAnswer, row as practiceRow, runOf, setting } from './practice.fixture';
 import { PROVIDERS } from './providers.fixture';
 import { condition, serverReport } from './server-report.fixture';
 import { crewActsAnswer, crewAnswer, crewContactsAnswer, crewMemberAnswer } from './crew.fixture';
@@ -237,7 +237,23 @@ vi.mock('@/lib/console-practice', () => ({
   consolePractice: async () => ({
     ok: true,
     status: 200,
-    data: practiceAnswer({ runs: [practiceRow(7), practiceRow(6)] }),
+    data: practiceAnswer({
+      runs: [practiceRow(7), practiceRow(6)],
+      places: [
+        setting(1),
+        setting(2, { coverage: 'delayed', expected_on: null }),
+        null,
+        null,
+        null,
+      ],
+      ended: [
+        setting(3, {
+          ended_at: '2027-02-10T09:00:00.000Z',
+          ended_by: 'mostafa',
+          ended_why: 'دو تای مثل هم',
+        }),
+      ],
+    }),
     setCookie: null,
   }),
   consolePracticeRuns: async () => ({ ok: false, status: 0, error: null, setCookie: null }),
@@ -248,7 +264,11 @@ vi.mock('@/lib/console-practice', () => ({
     setCookie: null,
   }),
 }));
-vi.mock('@/lib/console-practice-actions', () => ({ runPractice: async () => null }));
+vi.mock('@/lib/console-practice-actions', () => ({
+  runPractice: async () => null,
+  freezePractice: async () => ({ error: null, done: null }),
+  stopPractice: async () => ({ error: null, done: null }),
+}));
 vi.mock('@/lib/console-competitors', () => {
   const ok = <T,>(data: T) =>
     Promise.resolve({ ok: true as const, status: 200, data, setCookie: null });
@@ -1632,6 +1652,8 @@ describe('the Persian-only scan', () => {
           'بدنه',
           'فارسی',
           'بوم به فارسی',
+          // What a person called a frozen setting, and why (T-2509).
+          [setting(1).name, setting(1).reason, 'دو تای مثل هم'],
         ]),
       ]
         .filter((text) => /[\u0600-\u06ff]/.test(text))
