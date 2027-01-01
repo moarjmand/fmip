@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3643), grouped by folder, with one line on
+Every file in the repository (3638), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -140,8 +140,6 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/notifications/internal`](#appsapisrcmodulesnotificationsinternal) — 2
 - [`apps/api/src/modules/panel`](#appsapisrcmodulespanel) — 13
 - [`apps/api/src/modules/panel/internal`](#appsapisrcmodulespanelinternal) — 5
-- [`apps/api/src/modules/practice`](#appsapisrcmodulespractice) — 1
-- [`apps/api/src/modules/practice/internal`](#appsapisrcmodulespracticeinternal) — 3
 - [`apps/api/src/modules/predictions`](#appsapisrcmodulespredictions) — 28
 - [`apps/api/src/modules/predictions/internal`](#appsapisrcmodulespredictionsinternal) — 12
 - [`apps/api/src/modules/profile`](#appsapisrcmodulesprofile) — 9
@@ -176,7 +174,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/observability`](#appsapisrcobservability) — 6
 - [`apps/api/src/pictures`](#appsapisrcpictures) — 6
 - [`apps/api/src/security`](#appsapisrcsecurity) — 4
-- [`apps/api/src/testing`](#appsapisrctesting) — 12
+- [`apps/api/src/testing`](#appsapisrctesting) — 11
 - [`apps/api/src/text`](#appsapisrctext) — 6
 - [`apps/model`](#appsmodel) — 3
 - [`apps/model/contract`](#appsmodelcontract) — 4
@@ -378,10 +376,10 @@ machine, `docs/18-handover.md`.
 - [`packages/console-publisher/src`](#packagesconsole-publishersrc) — 22
 - [`packages/contracts`](#packagescontracts) — 6
 - [`packages/contracts/glossary`](#packagescontractsglossary) — 9
-- [`packages/contracts/src`](#packagescontractssrc) — 101
+- [`packages/contracts/src`](#packagescontractssrc) — 100
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 272
+- [`packages/db/migrations`](#packagesdbmigrations) — 273
 - [`packages/db/scripts`](#packagesdbscripts) — 16
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 4
 - [`packages/db/seed`](#packagesdbseed) — 7
@@ -2116,20 +2114,6 @@ machine, `docs/18-handover.md`.
 | `panel-social-store.ts` | The SQL for panel reactions and member follows (T-252). |
 | `panel-store.ts` | The SQL for the public match panel (T-251). |
 
-## apps/api/src/modules/practice
-
-| File | What it is |
-|---|---|
-| `arithmetic.spec.ts` | The arithmetic of the practice page (T-2501, D-662): that it is Python's, figure by figure, and what a dial, a gain, its error and the bar are. |
-
-## apps/api/src/modules/practice/internal
-
-| File | What it is |
-|---|---|
-| `arithmetic.ts` | The arithmetic of a run (T-2501, D-662), from an edition alone. |
-| `bar.ts` | How sure a run must be (T-2501, D-662). With every further run one more setting had its chance of looking better by luck, so the bar rises with the count: 0.05 / (n · (n + 1)) adds up to 0.05 over runs without end. |
-| `edition-bytes.ts` | An edition of the practice table as arrays (T-2501, D-662). |
-
 ## apps/api/src/modules/predictions
 
 | File | What it is |
@@ -2629,7 +2613,6 @@ machine, `docs/18-handover.md`.
 | `crew-site.ts` | The whole site for the crew's acts (T-2457, D-658): a league with a table, a match tomorrow, one being played, a story, some people, and two of the crew. |
 | `news-sources.ts` | Takes away the news sources a spec made, with the articles that go with them, and the stories nothing is left in. |
 | `one-pool.ts` | A pool that is one connection, whose own transactions are steps inside ours. |
-| `practice-table.ts` | A made-up edition of the practice table (T-2501): four half-years of 3,200 matches, three leagues, and three kinds of data: strength, which tells most, shots, which add a little and are unknown for a fifth of the matche… |
 | `raw-reads.ts` | The raw reads of a table in the code, by file and line (T-2355, T-2442). |
 | `robot.ts` | One robot account for a spec (T-2352, D-610): the only shape the database takes, with no e-mail address, country or accepted rules. |
 | `settled-pick.ts` | Settled picks for a database spec, each on a fixture of its own in a season only this spec uses (T-2061). |
@@ -5279,7 +5262,6 @@ machine, `docs/18-handover.md`.
 | `console-members.ts` | The agents console's page of the site's members (T-2288, D-575): who has an account, how each stands, and what waits on a person. |
 | `console-model-lab.ts` | The model lab's ledger (T-1752, D-371): everything ever tested on the forecast model -- an input, a set of constants, a whole version -- with why it was tried, on what data, the measured effect, the verdict and the deci… |
 | `console-model.ts` | The agents console's forecast-model page (T-1729, D-355): what the published model version is, what is in shadow, and how accurate the published version is now -- every figure from the stored pre-kick-off evaluations (T… |
-| `console-practice.ts` | The agents console's practice page of the forecast model (T-2501, D-662): a person sets how much of each kind of data's learned effect is used, tries it on past matches, and may freeze a setting that coming matches then… |
 | `console-providers.ts` | The football data providers' comparison on the agents console (T-1830, D-423): which data API the project could buy from, measured on the project's own criteria. |
 | `console-requests.ts` | The teammate requests' runtime constants (T-1728, D-354; pictures T-1731, D-357), on the console's entry point only (`./console`). |
 | `console-robots.ts` | The agents console's page of the site's robots (T-2363, D-610, D-615): the rule each follows, what it said and how that came out, and what the page changes. |
@@ -5648,6 +5630,7 @@ machine, `docs/18-handover.md`.
 | `1765906300000_social-clean-run-recount.sql` | The clean runs of the social posts, counted again (T-2495, D-660). |
 | `1765906400000_competitor-link-only.sql` | The competitors' pages whose terms forbid a person's copy too become `link_only` (T-2496, D-661), as D-620 point 2 has it: the live link stays, and no picture is added. |
 | `1765907000000_practice.sql` | The practice page of the forecast model (T-2499, D-662): a person sets how much of each kind of data's learned effect is used, tries it on past matches, and may freeze a setting that coming matches then judge. |
+| `1765907100000_competitor-pictures-everywhere.sql` | Every page of the competitors' list may hold pictures (T-2516, D-663): the maintainer asked for them on 2027-01-01 and took the responsibility for what the sites' terms say. |
 
 ## packages/db/scripts
 
