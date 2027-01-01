@@ -728,7 +728,7 @@ export function CrewContacts({ data }: { data: ConsoleCrewContactsResponse }) {
       <ReadOnly acting={data.acting} />
       <Card title={t(`${t.n(data.contacts.length)} عضو`, plural(data.contacts.length, 'member'))}>
         <SiteSaid section={crewSection('contacts')} />
-        {data.choices !== null && <CrewContactAdd choices={data.choices} />}
+        {data.choices && <CrewContactAdd choices={data.choices} />}
         {data.contacts.length === 0 ? (
           <p className="mt-3 max-w-measure text-sm text-muted">
             {t(

@@ -450,6 +450,13 @@ describe('a change of the crew (T-2465)', () => {
     );
     expect(text(none)).toContain('همه‌ی عضوهای فعال سایت در فهرست‌اند.');
     expect(buttons(none)).not.toContain('افزودن عضو…');
+    // With the last choice the form is gone, and what it was refused is not.
+    world.state = { ...NOTHING, error: 'یکی افزوده نشد', section: 'crew-contacts' };
+    expect(
+      text(
+        draw(<CrewContacts data={crewContactsAnswer({ choices: { members: [], total: 0 } })} />),
+      ),
+    ).toContain('یکی افزوده نشد');
   });
 
   it('adds each of the chosen, and says what was done beside what was refused', async () => {
@@ -466,15 +473,36 @@ describe('a change of the crew (T-2465)', () => {
     expect(world.read).toBe(1);
     world.answers[path('two')] = { ok: false, status: 409, error: null };
     const some = await send({ do: 'crew-contact-add' }, ['one', 'two', 'three']);
-    expect(some.done).toBeNull();
+    expect(some).toMatchObject({ done: null, conflict: true });
     expect(plain(some.error)).toBe('@one، @three به فهرست افزوده شدند. @two از پیش در فهرست است.');
     // Past the hour's ceiling the next would be told the same.
     world.answers[path('two')] = { ok: false, status: 429, error: null };
     world.asked = [];
-    await send({ do: 'crew-contact-add' }, ['two', 'three']);
+    const full = await send({ do: 'crew-contact-add' }, ['one', 'two', 'three']);
+    expect(world.asked.map((one) => one.path)).toEqual([path('one'), path('two')]);
+    expect(full).toMatchObject({ done: null, conflict: false });
+    expect(plain(full.error)).toMatch(/^@one به فهرست افزوده شد\. @two: به سقف این ساعت/);
+    // A reason refused is the form's, not a member's.
+    world.answers[path('two')] = { ok: false, status: 400, error: { fields: { reason: 'x' } } };
+    expect((await send({ do: 'crew-contact-add' }, ['two'])).error).toMatch(/^دلیل را در ۳ تا/);
+    // The right taken back is the same for all; a session that ended asks for a sign-in.
+    world.answers[path('two')] = { ok: false, status: 403, error: null };
+    world.asked = [];
+    expect((await send({ do: 'crew-contact-add' }, ['two', 'three'])).error).toContain('اجازه');
     expect(world.asked).toHaveLength(1);
+    world.answers[path('two')] = { ok: false, status: 401, error: null };
+    await expect(send({ do: 'crew-contact-add' }, ['two'])).rejects.toThrow('TO /login');
+    // One who is no active member any more keeps the form, and the page is read again.
+    world.answers[path('two')] = { ok: false, status: 404, error: null };
+    world.read = 0;
+    expect(await send({ do: 'crew-contact-add' }, ['two'])).toMatchObject({ conflict: false });
+    expect(world.read).toBe(1);
     world.asked = [];
     expect((await send({ do: 'crew-contact-add' })).error).toContain('دست‌کم یک عضو');
+    // One bad name, or more than an hour holds, and none is sent.
+    expect((await send({ do: 'crew-contact-add' }, ['one', 'a b'])).error).toContain('نه ایمیل');
+    const many = Array.from({ length: 21 }, (_, i) => `m${i}`);
+    expect((await send({ do: 'crew-contact-add' }, many)).error).toContain('هر بار تا ۲۰ نفر');
     expect(world.asked).toEqual([]);
   });
 
@@ -484,7 +512,7 @@ describe('a change of the crew (T-2465)', () => {
     world.answers[path] = ok({ username: 'sample_member', listed: true });
     expect((await add(' @sample_member ')).done).toMatch(/@sample_member\S* به فهرست افزوده شد\./);
     world.answers[path] = { ok: false, status: 409, error: null };
-    expect(await add('sample_member')).toMatchObject({ conflict: false, done: null });
+    expect(await add('sample_member')).toMatchObject({ conflict: true, done: null });
     world.answers[path] = { ok: false, status: 404, error: null };
     expect((await add('sample_member')).error).toMatch(/با نام کاربری \S*@sample_member\S* نیست/);
     world.asked = [];

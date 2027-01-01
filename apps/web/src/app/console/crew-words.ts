@@ -260,6 +260,9 @@ export const CREW_CHANGE_REASONS: readonly Words[] = [
   { fa: 'خطای سایت', en: 'A fault of the site' },
 ];
 
+/** The hour's ceiling of changes (`console_site_change`): more in one go could not all be made. */
+export const CREW_ADD_MAX = 20;
+
 export const crewSection = (target: string): CrewSection => `crew-${target}`;
 
 /** Stopping and starting one of them, or all. */

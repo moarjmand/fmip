@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ConsoleCrewContactsResponse } from '@fmip/contracts';
 import { CONSOLE_SITE_REASON_MAX, CONSOLE_SITE_REASON_MIN } from '@fmip/contracts/console';
 import { useT } from '#console-t';
-import { crewSection } from './crew-words';
+import { foldName } from '@/lib/fold-name';
+import { CREW_ADD_MAX, crewSection } from './crew-words';
 import { FIELD, PRIMARY, SECONDARY } from './form-styles';
 import { useWordedNow } from './lang-context';
 import { useForms } from './site-change';
@@ -25,17 +26,26 @@ type Choices = NonNullable<ConsoleCrewContactsResponse['choices']>;
  */
 export function CrewContactAdd({ choices }: { choices: Choices }) {
   const t = useT();
-  const { busy, open, setOpen } = useForms();
+  const { state, busy, open, setOpen } = useForms();
+  const worded = useWordedNow(state);
   const button = useRef<HTMLButtonElement>(null);
   const mine = open === KEY;
   if (choices.total === 0)
     return (
-      <p className="text-sm text-muted">
-        {t(
-          'همه‌ی عضوهای فعال سایت در فهرست‌اند.',
-          'Every active member of the site is on the list.',
+      <div className="flex flex-col gap-3">
+        {/* The form is gone with the last choice, and what it was refused is still said. */}
+        {worded && state.section === crewSection('contacts') && state.error && !state.conflict && (
+          <p role="alert" className="rounded-tile border border-danger p-3 text-sm text-danger">
+            {state.error}
+          </p>
         )}
-      </p>
+        <p className="text-sm text-muted">
+          {t(
+            'همه‌ی عضوهای فعال سایت در فهرست‌اند.',
+            'Every active member of the site is on the list.',
+          )}
+        </p>
+      </div>
     );
   return (
     <div className="flex flex-col items-start gap-3">
@@ -71,6 +81,7 @@ function AddForm({ choices, close }: { choices: Choices; close: () => void }) {
   const [typed, setTyped] = useState('');
   const [reason, setReason] = useState('');
   const first = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLUListElement>(null);
   const said = useId();
   // An answer from before this form opened was given to another.
   const [before] = useState(state);
@@ -80,9 +91,15 @@ function AddForm({ choices, close }: { choices: Choices; close: () => void }) {
   const described = refused === null ? undefined : said;
   // One who was put on the list meanwhile, by this form or another, is no choice any more.
   const picked = chosen.filter((name) => choices.members.some((one) => one.username === name));
-  const wanted = find.trim().replace(/^@/, '').toLowerCase();
+  // The form's own emptying takes the ticks off and leaves the choices as they are held: the
+  // ticks are put back before the page is seen, so nobody is sent who does not look chosen.
+  useLayoutEffect(() => {
+    for (const box of list.current?.querySelectorAll('input') ?? [])
+      box.checked = picked.includes(box.value);
+  });
+  const wanted = foldName(find).replace(/^@/, '');
   const shown = choices.members.filter(
-    (one) => one.username.includes(wanted) || one.display_name.toLowerCase().includes(wanted),
+    (one) => one.username.includes(wanted) || foldName(one.display_name).includes(wanted),
   );
   const finds = choices.members.length > SEEN_AT_ONCE;
   return (
@@ -113,7 +130,10 @@ function AddForm({ choices, close }: { choices: Choices; close: () => void }) {
           {t('نام کاربری عضوها', 'The members’ usernames')}
         </legend>
         <p className="text-xs text-muted">
-          {t('یک یا چند نفر را انتخاب کنید.', 'Choose one or more.')}
+          {t(
+            `یک یا چند نفر را انتخاب کنید، هر بار تا ${t.n(CREW_ADD_MAX)} نفر.`,
+            `Choose one or more, up to ${t.n(CREW_ADD_MAX)} at a time.`,
+          )}
         </p>
         {picked.map((name) => (
           <input key={name} type="hidden" name="target" value={name} />
@@ -126,6 +146,12 @@ function AddForm({ choices, close }: { choices: Choices; close: () => void }) {
             onChange={(event) => setFind(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === 'Enter') event.preventDefault();
+              // The first Escape empties the search; the next one closes the form.
+              if (event.key === 'Escape' && find !== '') {
+                event.preventDefault();
+                event.stopPropagation();
+                setFind('');
+              }
             }}
             placeholder={t('جست‌وجو در نام‌ها', 'Search the names')}
             aria-label={t('جست‌وجو در نام‌ها', 'Search the names')}
@@ -136,13 +162,17 @@ function AddForm({ choices, close }: { choices: Choices; close: () => void }) {
             className={`${FIELD} min-h-touch md:max-w-sm`}
           />
         )}
-        <ul className="flex max-h-72 flex-col overflow-y-auto rounded-tile border border-default bg-canvas px-3 md:max-w-md">
+        <ul
+          ref={list}
+          className="flex max-h-72 flex-col overflow-y-auto rounded-tile border border-default bg-canvas px-3 md:max-w-md"
+        >
           {shown.map((one, at) => (
             <li key={one.username} className="border-t border-default first:border-t-0">
               <label className="flex min-h-touch cursor-pointer items-center gap-3 py-1">
                 <input
                   ref={!finds && at === 0 ? first : undefined}
                   type="checkbox"
+                  value={one.username}
                   checked={picked.includes(one.username)}
                   disabled={busy}
                   onChange={(event) =>
@@ -190,7 +220,7 @@ function AddForm({ choices, close }: { choices: Choices; close: () => void }) {
             />
           </label>
         )}
-        <p aria-live="polite" className="text-xs text-muted">
+        <p aria-live="polite" className="flex flex-wrap gap-x-2 text-xs text-muted">
           {picked.length === 0
             ? t('هنوز کسی انتخاب نشده است.', 'Nobody is chosen yet.')
             : t(
@@ -199,6 +229,12 @@ function AddForm({ choices, close }: { choices: Choices; close: () => void }) {
                   : `${t.n(picked.length)} نفر انتخاب شده‌اند.`,
                 `${t.n(picked.length)} chosen.`,
               )}
+          {/* By name: one the search hides, or of a look-alike name, is seen before it is sent. */}
+          {picked.map((name) => (
+            <bdi key={name} dir="ltr" className="font-bold text-fg">
+              @{name}
+            </bdi>
+          ))}
         </p>
       </fieldset>
       <label className="flex flex-col gap-1">

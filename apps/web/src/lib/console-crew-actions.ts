@@ -7,7 +7,7 @@ import type {
   ConsoleCrewContactChangedResponse,
 } from '@fmip/contracts';
 import { CONSOLE_CREW_ALL, CONSOLE_CREW_REMOVING } from '@fmip/contracts/console';
-import { crewDone } from '@/app/console/crew-words';
+import { CREW_ADD_MAX, crewDone } from '@/app/console/crew-words';
 import { nameIsolate } from '@/components/score';
 import type { CrewAct, SiteChangeState } from '@/app/console/site-offers';
 import { storedReason } from '@/app/console/site-words';
@@ -91,14 +91,22 @@ async function addContacts(form: FormData, section: string, t: ConsoleT): Promis
       .map((one) => (typeof one === 'string' ? one.trim().replace(/^@/, '').toLowerCase() : ''))
       .filter((one) => one !== ''),
   );
-  const said = (error: string | null, done: string | null): SiteChangeState => ({
+  const said = (error: string | null, done: string | null, conflict = false): SiteChangeState => ({
     error,
     done,
     section,
-    conflict: false,
+    conflict,
   });
   if (chosen.size === 0)
     return said(t('دست‌کم یک عضو را انتخاب کنید.', 'Choose at least one member.'), null);
+  if (chosen.size > CREW_ADD_MAX)
+    return said(
+      t(
+        `هر بار تا ${t.n(CREW_ADD_MAX)} نفر را انتخاب کنید؛ کسی افزوده نشد.`,
+        `Choose up to ${t.n(CREW_ADD_MAX)} members at a time; nobody was added.`,
+      ),
+      null,
+    );
   if ([...chosen].some((one) => !/^[a-z0-9_-]{1,64}$/.test(one)))
     return said(
       t(
@@ -110,6 +118,9 @@ async function addContacts(form: FormData, section: string, t: ConsoleT): Promis
   const reason = storedReason(field(form, 'reason'));
   const added: string[] = [];
   const troubles: string[] = [];
+  // Whether the page showed somebody who is no choice any more, and whether that is all that went wrong.
+  let stale = false;
+  let settled = true;
   for (const username of chosen) {
     const result = await consoleCall<ConsoleCrewContactChangedResponse>(
       `crew/${PATHS['crew-contact-add'](encodeURIComponent(username))}`,
@@ -117,23 +128,29 @@ async function addContacts(form: FormData, section: string, t: ConsoleT): Promis
     );
     if (result.status === 401) redirect(await consoleUrl('/login'));
     if (result.ok) added.push(handle(result.data.username));
-    else if (result.status === 404)
+    else if (result.status === 404) {
+      stale = true;
+      settled = false;
       troubles.push(
         t(
           `عضو فعالی با نام کاربری ${handle(username)} نیست. ربات‌ها فقط با عضوهای فعال حرف می‌زنند.`,
           `There is no active member called ${handle(username)}. The robots speak with active members alone.`,
         ),
       );
-    else if (result.status === 409)
+    } else if (result.status === 409) {
+      stale = true;
       troubles.push(
         t(
           `${handle(username)} از پیش در فهرست است.`,
           `${handle(username)} is on the list already.`,
         ),
       );
-    else {
+    } else {
       // The ceiling, the right or the reason: the next would be told the same.
-      troubles.push(refusal(result.status, result.error, t));
+      settled = false;
+      const why = refusal(result.status, result.error, t);
+      // The reason is the form's own, and says nothing of this member.
+      troubles.push(result.status === 400 ? why : `${handle(username)}: ${why}`);
       break;
     }
   }
@@ -146,9 +163,10 @@ async function addContacts(form: FormData, section: string, t: ConsoleT): Promis
             `${added.join('، ')} به فهرست افزوده شدند.`,
             `${added.join(', ')} are on the list now.`,
           );
-  if (words !== null) revalidatePath('/console', 'layout');
+  if (words !== null || stale) revalidatePath('/console', 'layout');
   if (troubles.length === 0) return said(null, words);
-  return said([words, ...troubles].filter((one) => one !== null).join(' '), null);
+  // All of them are on the list, by this form or before it: it closes, and the page says so.
+  return said([words, ...troubles].filter((one) => one !== null).join(' '), null, settled);
 }
 
 function doneWords(
