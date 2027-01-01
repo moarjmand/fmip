@@ -95,7 +95,8 @@ export interface PracticeLine {
   line: PracticeLineName;
   coverage: CoverageState;
   matches: number;
-  /** Log loss a match, less is better; the run's own on just those matches. */
+  /** Log loss a match, less is better. `own_loss` is on just those matches: the run's, and beside no
+   *  run the machine's setting's. */
   loss: number | null;
   own_loss: number | null;
 }

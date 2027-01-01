@@ -57,11 +57,12 @@ const line = (
   loss,
   own_loss: own,
 });
+/** Beside no run the figure of its own is the machine's. */
 const linesOf = (own: boolean): PracticeLine[] => [
-  line('usual_rates', 1.0701, own ? 0.9965 : null),
-  line('strength', 1.002, own ? 0.9965 : null),
-  line('machine', 0.9948, own ? 0.9965 : null),
-  line('prices', 0.968, own ? 0.9951 : null),
+  line('usual_rates', 1.0701, own ? 0.9965 : 0.9948),
+  line('strength', 1.002, own ? 0.9965 : 0.9948),
+  line('machine', 0.9948, own ? 0.9965 : 0.9948),
+  line('prices', 0.968, own ? 0.9951 : 0.9933),
   line('site_method', null, null),
   line('published', null, null),
 ];

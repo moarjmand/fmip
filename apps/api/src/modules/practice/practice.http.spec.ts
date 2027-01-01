@@ -166,13 +166,20 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
     expect(body.edition!.competitions.map((one) => one.id)).toEqual(leagues);
     expect(body.edition!.counts.map((league) => league.length)).toEqual([4, 4, 4]);
     expect(body.edition!.counts.flat().reduce((sum, n) => sum + n, 0)).toBe(MATCHES);
-    expect(body.lines.map((line) => [line.line, line.coverage, line.own_loss])).toEqual([
-      ['usual_rates', 'available', null],
-      ['strength', 'available', null],
-      ['machine', 'available', null],
-      ['prices', 'limited', null],
-      ['site_method', 'not_supplied', null],
+    expect(body.lines.map((line) => [line.line, line.coverage])).toEqual([
+      ['usual_rates', 'available'],
+      ['strength', 'available'],
+      ['machine', 'available'],
+      ['prices', 'limited'],
+      ['site_method', 'not_supplied'],
     ]);
+    // Beside each of them the machine's setting, on the matches that one has.
+    const [usual, strength, machine, prices, site] = body.lines;
+    expect(machine!.own_loss).toBe(machine!.loss);
+    expect([usual!.own_loss, strength!.own_loss]).toEqual([machine!.loss, machine!.loss]);
+    expect(prices!.own_loss).not.toBe(machine!.loss);
+    expect(prices!.own_loss).toBeGreaterThan(0);
+    expect(site!.own_loss).toBeNull();
     expect(body.next_bar).toBeCloseTo(barAt(body.count + 1, WEEKS), 5);
   });
 
