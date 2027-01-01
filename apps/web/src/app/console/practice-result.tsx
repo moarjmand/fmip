@@ -5,6 +5,7 @@ import type {
   PracticeRun,
 } from '@fmip/contracts';
 import {
+  PRACTICE_GAIN_MIN,
   PRACTICE_MATCHES_MIN,
   PRACTICE_STRENGTH,
   PRACTICE_WEEKS_MIN,
@@ -14,6 +15,7 @@ import { useT } from '#console-t';
 import {
   ANSWER_WORDS,
   LINE_WORDS,
+  barWords,
   chanceOf,
   confidenceWords,
   familyName,
@@ -125,11 +127,15 @@ export function PracticeAnswerBlock({ run, known }: { run: PracticeRun; known: b
           `روی ${matchesWords(run.matches, t)} در ${t.n(run.weeks)} هفته. هر امتیاز یعنی یک‌هزارم خطای کمتر در هر بازی.`,
           `Over ${matchesWords(run.matches, t)} in ${t.n(run.weeks)} weeks. A point is a thousandth less error a match.`,
         )}
-        {first.answer === 'too_few' &&
-          ` ${t(
-            `برای جواب دست‌کم ${t.n(PRACTICE_MATCHES_MIN)} بازی در ${t.n(PRACTICE_WEEKS_MIN)} هفته لازم است؛ اینجا فقط عدد را می‌بینید.`,
-            `An answer needs at least ${t.n(PRACTICE_MATCHES_MIN)} matches in ${t.n(PRACTICE_WEEKS_MIN)} weeks; here is the figure alone.`,
-          )}`}
+        {first.answer === 'too_few'
+          ? ` ${t(
+              `برای جواب دست‌کم ${t.n(PRACTICE_MATCHES_MIN)} بازی در ${t.n(PRACTICE_WEEKS_MIN)} هفته لازم است؛ اینجا فقط عدد را می‌بینید.`,
+              `An answer needs at least ${t.n(PRACTICE_MATCHES_MIN)} matches in ${t.n(PRACTICE_WEEKS_MIN)} weeks; here is the figure alone.`,
+            )}`
+          : ` ${t(
+              `شرط جواب در این شماره: دست‌کم ${t.n(PRACTICE_GAIN_MIN)} امتیاز و ${barWords(run.bar, t)} برابر خطای سنجش.`,
+              `What its answer was held to at this number: at least ${t.n(PRACTICE_GAIN_MIN)} point and ${barWords(run.bar, t)} times the error.`,
+            )}`}
       </p>
       {run.confidence !== null && (
         <p className="text-sm text-muted">{confidenceWords(run.confidence, t)}</p>
@@ -319,49 +325,51 @@ export function PracticeDetails({ run, edition }: { run: PracticeRun; edition: P
   return (
     <div className="grid items-start gap-4 xl:grid-cols-2">
       <Influence run={run} />
-      <PracticeLines lines={run.lines} run />
-      <Card title={t('در هر نیمه‌سال', 'In each half-year')}>
-        <p className="mb-2 max-w-measure text-sm text-muted">
-          {t(
-            'بهتری در برابر «فقط قدرت تیم». تنظیم خوب در بیشتر نیمه‌سال‌ها بالای صفر است، نه فقط در یکی.',
-            'The gain over strength alone. A good setting is above zero in most of them, not in one.',
-          )}
-        </p>
-        <GainRows
-          caption={t('بهتری در هر نیمه‌سال', 'The gain in each half-year')}
-          rows={run.by_period.map((part) => ({
-            ...part,
-            key: part.period,
-            name: periodWords(part.period, t),
-          }))}
-        />
-      </Card>
-      <Card title={t('در هر لیگ', 'In each league')}>
-        <p className="mb-2 max-w-measure text-sm text-muted">
-          {t(
-            'فقط عدد: هیچ لیگی به‌تنهایی برای یک جواب کافی نیست، و بالا بودن یک لیگ در این فهرست بیشترش شانس است.',
-            'Figures alone: no single league is enough for an answer, and one that stands high here is mostly luck.',
-          )}
-        </p>
-        <details>
-          <summary className="inline-flex min-h-touch cursor-pointer items-center text-sm font-bold text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+      <div className="flex min-w-0 flex-col gap-4">
+        <PracticeLines lines={run.lines} run />
+        <Card title={t('در هر نیمه‌سال', 'In each half-year')}>
+          <p className="mb-2 max-w-measure text-sm text-muted">
             {t(
-              `${t.n(run.by_competition.filter((part) => part.gain > 0).length)} لیگ از ${t.n(run.by_competition.length)} بالای صفر؛ همه را ببینید`,
-              `${t.n(run.by_competition.filter((part) => part.gain > 0).length)} of ${t.n(run.by_competition.length)} above zero; see them all`,
+              'بهتری در برابر «فقط قدرت تیم». تنظیم خوب در بیشتر نیمه‌سال‌ها بالای صفر است، نه فقط در یکی.',
+              'The gain over strength alone. A good setting is above zero in most of them, not in one.',
             )}
-          </summary>
+          </p>
           <GainRows
-            caption={t('بهتری در هر لیگ', 'The gain in each league')}
-            rows={[...run.by_competition]
-              .sort((a, b) => b.gain - a.gain)
-              .map((part) => ({
-                ...part,
-                key: part.competition,
-                name: <LeagueName league={leagues.get(part.competition)} id={part.competition} />,
-              }))}
+            caption={t('بهتری در هر نیمه‌سال', 'The gain in each half-year')}
+            rows={run.by_period.map((part) => ({
+              ...part,
+              key: part.period,
+              name: periodWords(part.period, t),
+            }))}
           />
-        </details>
-      </Card>
+        </Card>
+        <Card title={t('در هر لیگ', 'In each league')}>
+          <p className="mb-2 max-w-measure text-sm text-muted">
+            {t(
+              'فقط عدد: هیچ لیگی به‌تنهایی برای یک جواب کافی نیست، و بالا بودن یک لیگ در این فهرست بیشترش شانس است.',
+              'Figures alone: no single league is enough for an answer, and one that stands high here is mostly luck.',
+            )}
+          </p>
+          <details>
+            <summary className="inline-flex min-h-touch cursor-pointer items-center text-sm font-bold text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+              {t(
+                `${t.n(run.by_competition.filter((part) => part.gain > 0).length)} لیگ از ${t.n(run.by_competition.length)} بالای صفر؛ همه را ببینید`,
+                `${t.n(run.by_competition.filter((part) => part.gain > 0).length)} of ${t.n(run.by_competition.length)} above zero; see them all`,
+              )}
+            </summary>
+            <GainRows
+              caption={t('بهتری در هر لیگ', 'The gain in each league')}
+              rows={[...run.by_competition]
+                .sort((a, b) => b.gain - a.gain)
+                .map((part) => ({
+                  ...part,
+                  key: part.competition,
+                  name: <LeagueName league={leagues.get(part.competition)} id={part.competition} />,
+                }))}
+            />
+          </details>
+        </Card>
+      </div>
     </div>
   );
 }

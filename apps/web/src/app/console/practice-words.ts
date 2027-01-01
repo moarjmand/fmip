@@ -1,4 +1,10 @@
-import type { PracticeAnswer, PracticeDials, PracticeLineName } from '@fmip/contracts';
+import type {
+  PracticeAnswer,
+  PracticeDials,
+  PracticeEdition,
+  PracticeLineName,
+  PracticeRunRow,
+} from '@fmip/contracts';
 import { PRACTICE_DIAL_FULL, PRACTICE_DIAL_MAX, PRACTICE_STRENGTH } from '@fmip/contracts/console';
 import { type ConsoleT, type Words, plural } from '@/lib/console-lang';
 
@@ -249,7 +255,7 @@ export const READY: { key: string; words: Words; dial: (family: string) => numbe
   },
   {
     key: 'most',
-    words: { fa: 'همه ۱۵۰', en: 'All at 150' },
+    words: { fa: 'داده‌های دیگر ۱۵۰', en: 'Other data at 150' },
     dial: (family) => (family === PRACTICE_STRENGTH ? PRACTICE_DIAL_FULL : PRACTICE_DIAL_MAX),
   },
 ];
@@ -356,28 +362,35 @@ export function confidenceWords(factor: number, t: ConsoleT): string {
 export const matchesWords = (matches: number, t: ConsoleT): string =>
   t(`${t.n(matches)} بازی`, plural(matches, 'match', 'matches'));
 
-/** The dials that are not at the machine's 100, as a run is called in a list. */
+/** How many times its error a gain must be, at a run's own number. */
+export const barWords = (bar: number, t: ConsoleT): string =>
+  t.n(bar, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/** A setting as a run is called in a list: what stands apart from most of it. */
 export function dialsWords(dials: PracticeDials, t: ConsoleT): string {
-  const entries = Object.entries(dials);
-  const [off, moved] = [
-    entries.filter(([, dial]) => dial === 0),
-    entries.filter(([, dial]) => dial !== 0 && dial !== PRACTICE_DIAL_FULL),
-  ];
-  const name = (key: string): string => familyName(key, t);
+  // The database keeps the keys in its own order; people read strength first.
+  const known = Object.keys(FAMILY_WORDS);
+  const entries = Object.entries(dials).sort(([a], [b]) => known.indexOf(a) - known.indexOf(b));
   const on = entries.filter(([, dial]) => dial !== 0);
+  const off = entries.filter(([, dial]) => dial === 0);
+  const said = (some: typeof entries): string =>
+    some.map(([key, dial]) => `${familyName(key, t)} ${t.n(dial)}`).join(t.comma);
+  if (on.length <= 5) return said(on);
+  const often = (dial: number): number => on.filter(([, other]) => other === dial).length;
+  const usual = on.reduce(
+    (most, [, dial]) => (often(dial) > often(most) ? dial : most),
+    PRACTICE_DIAL_FULL,
+  );
+  const moved = on.filter(([, dial]) => dial !== usual);
   const parts: string[] = [];
-  if (on.length <= 5) return on.map(([key, dial]) => `${name(key)} ${t.n(dial)}`).join(t.comma);
-  if (moved.length > 0)
-    parts.push(moved.map(([key, dial]) => `${name(key)} ${t.n(dial)}`).join(t.comma));
-  if (off.length > 0)
-    parts.push(
-      t(
-        `بدون ${off.map(([key]) => name(key)).join('، ')}`,
-        `without ${off.map(([key]) => name(key)).join(', ')}`,
-      ),
-    );
+  if (moved.length > 0) parts.push(said(moved));
+  if (off.length > 0) {
+    const names = off.map(([key]) => familyName(key, t)).join(t.comma);
+    parts.push(t(`بدون ${names}`, `without ${names}`));
+  }
+  const all = t.n(usual);
   parts.push(
-    moved.length + off.length === 0 ? t('همه ۱۰۰', 'all at 100') : t('بقیه ۱۰۰', 'the rest at 100'),
+    parts.length === 0 ? t(`همه ${all}`, `all at ${all}`) : t(`بقیه ${all}`, `the rest at ${all}`),
   );
   return parts.join(t('؛ ', '; '));
 }
@@ -435,3 +448,49 @@ export const refusalOf = (message: string | undefined, t: ConsoleT): string | un
   const known = REFUSALS.find(([start]) => message?.startsWith(start) === true);
   return known === undefined ? undefined : t(known[1]);
 };
+
+/** Runs set side by side at once: a column each still fits beside the names. */
+export const PRACTICE_COMPARE_MAX = 4;
+
+/** Which matches a run is of, in a few words. */
+export function partWords(
+  run: Pick<PracticeRunRow, 'competitions' | 'periods' | 'edition'>,
+  edition: PracticeEdition | null,
+  t: ConsoleT,
+): string {
+  const leagues =
+    run.competitions === null
+      ? t('همه‌ی لیگ‌ها', 'all leagues')
+      : t(`${t.n(run.competitions.length)} لیگ`, plural(run.competitions.length, 'league'));
+  const halves =
+    run.periods === null
+      ? ''
+      : t.comma + t(`${t.n(run.periods.length)} نیمه‌سال`, plural(run.periods.length, 'half-year'));
+  const table =
+    edition !== null && edition.number !== run.edition
+      ? t.comma + t(`جدول ${t.n(run.edition)}`, `table ${t.n(run.edition)}`)
+      : '';
+  return `${leagues}${halves}${table}`;
+}
+
+/** Why these runs cannot be set side by side, or null when they can. */
+export function comparable(
+  runs: readonly Pick<PracticeRunRow, 'edition' | 'competitions' | 'periods'>[],
+  t: ConsoleT,
+): string | null {
+  const [first, ...rest] = runs;
+  if (first === undefined) return null;
+  if (rest.some((run) => run.edition !== first.edition))
+    return t(
+      'این اجراها روی یک جدول نیستند، پس عددهایشان کنار هم معنا ندارد.',
+      'These runs are not of one table, so their figures mean nothing side by side.',
+    );
+  const part = (run: (typeof runs)[number]): string =>
+    JSON.stringify([run.competitions, run.periods].map((one) => one && [...one].sort()));
+  return rest.some((run) => part(run) !== part(first))
+    ? t(
+        'این اجراها روی یک دسته بازی نیستند، پس عددهایشان کنار هم معنا ندارد.',
+        'These runs are not of the same matches, so their figures mean nothing side by side.',
+      )
+    : null;
+}

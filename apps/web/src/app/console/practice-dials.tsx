@@ -31,6 +31,7 @@ import {
   GROUP_WORDS,
   PRACTICE_GROUPS,
   READY,
+  barWords,
   familyName,
   matchesWords,
   periodWords,
@@ -49,10 +50,11 @@ import { Card } from './ui';
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 const SUMMARY = `inline-flex min-h-touch cursor-pointer items-center text-sm font-bold text-accent ${FOCUS}`;
 
-/** The nearest step a dial may stand on. */
+/** The nearest step a dial may stand on; its digits may be Persian. */
 export function dialOf(value: string, family: string): number {
   const least = isStrength(family) ? PRACTICE_STRENGTH_MIN : 0;
-  const near = Math.round(Number(value) / PRACTICE_DIAL_STEP) * PRACTICE_DIAL_STEP;
+  const latin = value.replace(/[۰-۹]/g, (digit) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)));
+  const near = Math.round(Number(latin) / PRACTICE_DIAL_STEP) * PRACTICE_DIAL_STEP;
   return Number.isFinite(near) ? Math.min(PRACTICE_DIAL_MAX, Math.max(least, near)) : least;
 }
 
@@ -71,7 +73,6 @@ function Dial({
   const [typed, setTyped] = useState<string | null>(null);
   const name = familyName(family.key, t);
   const words = FAMILY_WORDS[family.key];
-  const least = isStrength(family.key) ? PRACTICE_STRENGTH_MIN : 0;
   const settle = () => {
     if (typed !== null) set(dialOf(typed, family.key));
     setTyped(null);
@@ -85,26 +86,30 @@ function Dial({
         <input
           id={`${id}-range`}
           type="range"
-          min={least}
+          // One scale for every dial: strength's own stops at its least.
+          min={0}
           max={PRACTICE_DIAL_MAX}
           step={PRACTICE_DIAL_STEP}
           value={value}
           aria-describedby={`${id}-says`}
-          onChange={(event) => set(Number(event.target.value))}
+          onChange={(event) => set(dialOf(event.target.value, family.key))}
           className={`order-last col-span-2 h-11 w-full cursor-pointer accent-brand sm:order-none sm:col-span-1 ${FOCUS}`}
         />
         <input
-          type="number"
+          type="text"
           inputMode="numeric"
-          min={least}
-          max={PRACTICE_DIAL_MAX}
-          step={PRACTICE_DIAL_STEP}
-          value={typed ?? value}
+          autoComplete="off"
+          value={typed ?? t.n(value)}
           aria-label={t(`درجه‌ی ${name}`, `${name}, dial`)}
           onChange={(event) => setTyped(event.target.value)}
           onBlur={settle}
           onKeyDown={(event) => {
+            const step = { ArrowUp: 1, ArrowDown: -1 }[event.key];
             if (event.key === 'Enter') settle();
+            if (step === undefined) return;
+            event.preventDefault();
+            set(dialOf(String(value + step * PRACTICE_DIAL_STEP), family.key));
+            setTyped(null);
           }}
           className={`${FIELD} min-h-touch text-center tabular-nums`}
         />
@@ -117,6 +122,11 @@ function Dial({
             `Known for ${t.percent(Math.round(family.covered * 100))} of matches.`,
           )}
         </span>
+        {isStrength(family.key) &&
+          ` ${t(
+            `پایه‌ی همه‌ی تنظیم‌هاست، پس از ${t.n(PRACTICE_STRENGTH_MIN)} پایین‌تر نمی‌آید.`,
+            `Every setting is built on it, so it does not go under ${t.n(PRACTICE_STRENGTH_MIN)}.`,
+          )}`}
         {family.warning === 'late_value' && (
           <span className="text-warning">
             {' '}
@@ -420,8 +430,8 @@ export function PracticeDesk({
                         `This choice gives a figure alone: an answer needs at least ${t.n(PRACTICE_MATCHES_MIN)} matches in ${t.n(PRACTICE_WEEKS_MIN)} weeks. It is counted all the same.`,
                       )
                     : t(
-                        `برای گرفتن «بهتر»، بهتری باید دست‌کم ${t.n(PRACTICE_GAIN_MIN)} امتیاز و ${t.n(bar, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} برابر خطای سنجش باشد. هر اجرای تازه، از هر دو نفرتان، این شرط را سخت‌تر می‌کند تا شانس جای جواب را نگیرد.`,
-                        `For «better», the gain must be at least ${t.n(PRACTICE_GAIN_MIN)} point and ${t.n(bar, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} times its error. Each new run by either of you makes that harder, so that luck is not taken for an answer.`,
+                        `برای گرفتن «بهتر»، بهتری باید دست‌کم ${t.n(PRACTICE_GAIN_MIN)} امتیاز و ${barWords(bar, t)} برابر خطای سنجش باشد. هر اجرای تازه، از هر دو نفرتان، این شرط را سخت‌تر می‌کند تا شانس جای جواب را نگیرد.`,
+                        `For «better», the gain must be at least ${t.n(PRACTICE_GAIN_MIN)} point and ${barWords(bar, t)} times its error. Each new run by either of you makes that harder, so that luck is not taken for an answer.`,
                       )}
                 </p>
               )}
@@ -449,10 +459,15 @@ export function PracticeDesk({
             <Card title={t('نتیجه', 'The result')}>
               {asked?.run == null ? (
                 <p className="text-sm text-muted">
-                  {t(
-                    'هنوز چیزی اجرا نکرده‌اید. درجه‌ها را بچینید و «اجرا» را بزنید؛ جواب اینجا می‌آید و اجراهای بد هم مثل خوب‌ها می‌مانند.',
-                    'You have not run anything yet. Set the dials and press Run; the answer comes here, and poor runs are kept like good ones.',
-                  )}
+                  {page.count === 0
+                    ? t(
+                        'هنوز هیچ اجرایی نیست. درجه‌ها را بچینید و «اجرا» را بزنید؛ جواب اینجا می‌آید و اجراهای بد هم مثل خوب‌ها می‌مانند.',
+                        'No run yet. Set the dials and press Run; the answer comes here, and poor runs are kept like good ones.',
+                      )
+                    : t(
+                        'درجه‌ها را بچینید و «اجرا» را بزنید؛ جواب اینجا می‌آید. اجراهای پیشین پایین همین صفحه‌اند.',
+                        'Set the dials and press Run; the answer comes here. Earlier runs are at the foot of this page.',
+                      )}
                 </p>
               ) : (
                 <PracticeAnswerBlock run={asked.run} known={asked.known} />

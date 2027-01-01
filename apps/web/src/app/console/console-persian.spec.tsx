@@ -38,8 +38,7 @@ import {
   uuid,
 } from './competitors.fixture';
 import { MEMBER_ROWS, memberAnswer, membersAnswer } from './members.fixture';
-import { EDITION, practiceAnswer, runOf } from './practice.fixture';
-import { PracticeAnswerBlock, PracticeDetails } from './practice-result';
+import { practiceAnswer, row as practiceRow, runOf } from './practice.fixture';
 import { PROVIDERS } from './providers.fixture';
 import { condition, serverReport } from './server-report.fixture';
 import { crewActsAnswer, crewAnswer, crewContactsAnswer, crewMemberAnswer } from './crew.fixture';
@@ -235,7 +234,19 @@ vi.mock('@/lib/console-competitor-actions', () => {
 });
 // T-2504: the practice page of the forecast model.
 vi.mock('@/lib/console-practice', () => ({
-  consolePractice: async () => ({ ok: true, status: 200, data: practiceAnswer(), setCookie: null }),
+  consolePractice: async () => ({
+    ok: true,
+    status: 200,
+    data: practiceAnswer({ runs: [practiceRow(7), practiceRow(6)] }),
+    setCookie: null,
+  }),
+  consolePracticeRuns: async () => ({ ok: false, status: 0, error: null, setCookie: null }),
+  consolePracticeRun: async (id: string) => ({
+    ok: true,
+    status: 200,
+    data: runOf('better', { id, number: Number(id.slice(-2)) }),
+    setCookie: null,
+  }),
 }));
 vi.mock('@/lib/console-practice-actions', () => ({ runPractice: async () => null }));
 vi.mock('@/lib/console-competitors', () => {
@@ -1520,15 +1531,27 @@ describe('the Persian-only scan', () => {
           ),
       ],
     ),
-    ['the practice page', async () => render((await import('./(app)/practice/page')).default())],
+    [
+      'the practice page',
+      async () =>
+        render((await import('./(app)/practice/page')).default({ searchParams: params({}) })),
+    ],
     [
       'a practice run',
       async () =>
         render(
-          <>
-            <PracticeAnswerBlock run={runOf('better')} known />
-            <PracticeDetails run={runOf('better')} edition={EDITION} />
-          </>,
+          (await import('./(app)/practice/runs/[id]/page')).default({
+            params: params({ id: practiceRow(7).id }),
+          }),
+        ),
+    ],
+    [
+      'practice runs side by side',
+      async () =>
+        render(
+          (await import('./(app)/practice/compare/page')).default({
+            searchParams: params({ r: `${practiceRow(7).id},${practiceRow(6).id}` }),
+          }),
         ),
     ],
     [
@@ -1836,6 +1859,8 @@ describe('the Persian-only scan', () => {
       './(app)/members/[id]/page',
       './(app)/model/page',
       './(app)/practice/page',
+      './(app)/practice/runs/[id]/page',
+      './(app)/practice/compare/page',
       './(app)/providers/page',
       './(app)/reports/page',
       './(app)/requests/page',
