@@ -282,6 +282,15 @@ describe('the two presses', () => {
       expect(text(drawn({ ended: [judged(1, answer)] }))).not.toContain('candidate');
   });
 
+  it('say of a gain under a point that it is too small to matter', () => {
+    const { comparisons } = judged(1, 'better').verdict!;
+    const [first, second] = comparisons;
+    const little = [{ ...first!, gain: 0.2, low: 0.01, high: 0.4 }, second!];
+    const small = 'too small to matter';
+    expect(text(drawn({ ended: [judged(1, 'better', { comparisons: little })] }))).toContain(small);
+    expect(text(drawn({ ended: [judged(1, 'better')] }))).not.toContain(small);
+  });
+
   it('say that no difference seen is not that there is none', () => {
     const said = text(drawn({ ended: [judged(1, 'no_difference')] }));
     expect(said).toContain('＝ No difference seen');

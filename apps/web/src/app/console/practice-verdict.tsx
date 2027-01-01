@@ -1,6 +1,7 @@
 'use client';
 
 import type { PracticeVerdict } from '@fmip/contracts';
+import { PRACTICE_GAIN_MIN } from '@fmip/contracts/console';
 import { useT } from '#console-t';
 import { AnswerWords, Comparisons, LineRows } from './practice-result';
 import { matchesWords } from './practice-words';
@@ -38,7 +39,7 @@ const SAYS = {
 export function PracticeVerdictBlock({ verdict }: { verdict: PracticeVerdict }) {
   const t = useT();
   const { comparisons, lines, matches, days, missed, left_out } = verdict;
-  const answer = comparisons.find((one) => one.against === 'strength')!.answer;
+  const { answer, gain } = comparisons.find((one) => one.against === 'strength')!;
   const published = lines.find((line) => line.line === 'published');
   return (
     <div className="flex flex-col gap-3">
@@ -51,6 +52,13 @@ export function PracticeVerdictBlock({ verdict }: { verdict: PracticeVerdict }) 
           <p className="mt-1 max-w-measure text-sm text-fg">
             {t(SAYS[answer])}
             {answer !== 'no_difference' && ` ${t(BY_CHANCE)}`}
+            {/* Two settings that are nearly one differ by little and steadily: seen, and worth nothing. */}
+            {answer === 'better' &&
+              gain < PRACTICE_GAIN_MIN &&
+              ` ${t(
+                'بهتری‌اش از یک امتیاز کمتر است: دیده می‌شود، ولی ناچیز است.',
+                'Its gain is under one point: it is seen, and too small to matter.',
+              )}`}
           </p>
         )}
       </div>
