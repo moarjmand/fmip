@@ -2038,3 +2038,21 @@ Accepted · 2026-12-29 · T-2422 · The third wave of the design review of 2026-
 **Rejected.** *A session on the server*: it needs a model's key there and money a call, for three queries. *Alerting on the first error or the first gap*: the provider's table moves before our result does, so every match day would alert; the thresholds are from thirty days of production's own runs.
 
 **Consequences.** No table, no job, no migration. Three queries of about 5 ms a minute.
+
+---
+
+## D-665 — The practice command has a database role of its own, and a password for each run
+
+**Status:** Accepted · 2027-01-01 · **Tasks:** T-2506 · **Follows:** D-563, D-662
+
+**Context.** The command that writes the practice page's table of past matches and, twice a day, its matches to come runs in the model's image, which connects to the database as its owner. What kept it to three tables was its own text. From a timer it would have run so every day, unwatched.
+
+**Decision.**
+1. A role `fmip_practice` reads the eleven tables the numbers come from, two columns of a person and of a run's and a setting's rows, and adds rows to `practice_edition`, `practice_column` and `practice_coming`. It changes and deletes nothing. `deploy/practice-role.sql` is the whole list: it takes back what was given besides, and keeps nothing if the role may still do more.
+2. It has no password and cannot log in. `scripts/data-jobs/practice.sh` gives it one for a run, good for 45 minutes, hands it to the container by name in the environment, and takes it away at the end. So there is no new secret in `.env`, none to turn over, and a copy of the database or of the file brings no way in. One run at a time, by a lock of its own: a second one waits five minutes, and then gives up before it touches the first.
+3. The API's role no longer adds to those three tables: it reads them.
+4. `bash deploy/app-role.sh` sets both roles, once and again after a restore. An edition is made by hand through the same script, never as the owner.
+
+**Rejected.** *A second password in `.env`*, as the API's role has: one more secret to keep and turn over, for a command that runs two minutes a day. *The owner with `SET ROLE`*: the command could set it back.
+
+**Consequences.** One file of grants, one script, no new environment variable. A new table the numbers read is added to the list with the code that reads it; the model's test runs both commands as the role and fails without it. The model service itself still connects as the owner.

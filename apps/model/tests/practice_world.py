@@ -39,6 +39,8 @@ NUMBERS_FILE = Path(__file__).parent / "fixtures" / "practice-numbers.json"
 #: The day of the last round, which is still to come.
 WHEN = datetime(2026, 3, 14, 15, tzinfo=UTC)
 CLUBS, ROUNDS, SUMMER = 10, 18, 24
+#: Between two kick-offs of one round.
+APART = timedelta(minutes=20)
 WEEK = timedelta(days=7)
 
 
@@ -135,6 +137,22 @@ class World:
         return out
 
 
+def soon(now: datetime | None = None) -> tuple[datetime, datetime]:
+    """Now, as a command is given it, and when a last round begins that is all still to come.
+
+    The database has its own clock, so the round must be ahead of the real one, and it must be on
+    days that are open. The day after opens at 23:30 UTC: shortly before that, a round that would
+    end up on both sides of midnight is put after it, and the command is told that it is 23:30.
+    """
+    now = now or datetime.now(UTC).replace(microsecond=0)
+    when = now + timedelta(minutes=30)
+    midnight = now.replace(hour=0, minute=0, second=0) + timedelta(days=1)
+    opens = midnight - timedelta(minutes=30)
+    if now < opens and when + (CLUBS // 2 - 1) * APART >= midnight:
+        return opens, midnight + timedelta(minutes=5)
+    return now, when
+
+
 def world(when: datetime = WHEN, seed: int = 7) -> World:
     """The same league every time for the same day, the day being its last round's."""
     rng = random.Random(seed)
@@ -161,7 +179,7 @@ def world(when: datetime = WHEN, seed: int = 7) -> World:
             if number in (6, 12):
                 coaches[clubs[number % 4]] = new()
             for place, (home, away) in enumerate(_round(clubs, number)):
-                at = kickoff + timedelta(minutes=20 * place)
+                at = kickoff + place * APART
                 _play(made, rng, new, squads, coaches, grounds, year, at, at >= when, home, away)
             if year and number % 3 == 1:
                 home, away = rng.sample(clubs, 2)
