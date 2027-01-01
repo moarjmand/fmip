@@ -171,6 +171,12 @@ export function conditionName(key: string): string {
       return "The model's training names checked (weekly)";
     case 'data_quality':
       return 'Live match data contradicting itself';
+    case 'ingest_errors':
+      return 'An unexpected error coming back in the ingestion';
+    case 'table_behind':
+      return "Tables behind the provider's";
+    case 'stage_gap':
+      return 'Cup rounds of the next seven days without a stage';
     case 'cloudflare_ranges':
       return "Cloudflare's address ranges (weekly)";
     case 'candidate':
