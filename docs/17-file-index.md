@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3680), grouped by folder, with one line on
+Every file in the repository (3681), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -86,7 +86,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/console-site/internal`](#appsapisrcmodulesconsole-siteinternal) — 4
 - [`apps/api/src/modules/conversations`](#appsapisrcmodulesconversations) — 11
 - [`apps/api/src/modules/conversations/internal`](#appsapisrcmodulesconversationsinternal) — 2
-- [`apps/api/src/modules/crew`](#appsapisrcmodulescrew) — 14
+- [`apps/api/src/modules/crew`](#appsapisrcmodulescrew) — 15
 - [`apps/api/src/modules/crew/internal`](#appsapisrcmodulescrewinternal) — 21
 - [`apps/api/src/modules/crew/internal/acts`](#appsapisrcmodulescrewinternalacts) — 13
 - [`apps/api/src/modules/data-quality`](#appsapisrcmodulesdata-quality) — 6
@@ -1289,6 +1289,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `crew-contacts.spec.ts` | The list of members the crew may speak with, when two do the same at once (T-2521). |
 | `crew-desk.service.ts` | The crew for whoever runs it (T-2464, D-658 point 10): what each does and did, the switches, and the list of members it may speak with. |
 | `crew-groups.http.spec.ts` | What the crew does in groups (T-2459, D-658), through the whole site, one after another as it would in a week. |
 | `crew-private.http.spec.ts` | The crew's friends and private messages (T-2460, D-658 point 6), through the whole site: with the members on the list alone, in both directions, and with nobody who has been taken off it. |
