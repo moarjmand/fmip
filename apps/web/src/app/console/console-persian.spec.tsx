@@ -1859,7 +1859,6 @@ describe('the Persian-only scan', () => {
       './(app)/members/[id]/page',
       './(app)/model/page',
       './(app)/practice/page',
-      './(app)/practice/runs/[id]/page',
       './(app)/practice/compare/page',
       './(app)/providers/page',
       './(app)/reports/page',

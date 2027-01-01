@@ -4,6 +4,7 @@ import {
   ANSWER_WORDS,
   chanceOf,
   familyName,
+  inOrder,
   matchesWords,
   periodWords,
   pointsOf,
@@ -17,10 +18,11 @@ import { Card } from './ui';
  */
 export function PracticeCompare({ runs }: { runs: PracticeRun[] }) {
   const t = useT();
-  const keys = Object.keys(runs[0]!.dials);
+  const keys = inOrder(Object.keys(runs[0]!.dials));
   const differ = keys.filter((key) => runs.some((run) => run.dials[key] !== runs[0]!.dials[key]));
-  const cell = 'whitespace-nowrap px-3 py-2 text-end tabular-nums';
-  const name = 'sticky start-0 bg-surface py-2 pe-3 text-start font-normal text-fg';
+  const cell = 'px-2 py-2 text-end tabular-nums sm:px-3';
+  const name =
+    'sticky start-0 w-28 min-w-28 bg-surface py-2 pe-2 text-start font-normal text-fg sm:w-auto';
   const head = (words: string) => (
     <tr className="border-t border-strong">
       <th
@@ -37,18 +39,22 @@ export function PracticeCompare({ runs }: { runs: PracticeRun[] }) {
       <p className="mb-3 max-w-measure text-sm text-muted">
         {t(
           `هر ${t.n(runs.length)} اجرا روی همان ${matchesWords(runs[0]!.matches, t)} است. هر کدام کلمه‌ای را دارد که در شماره‌ی خودش گرفته؛ بالاترین عدد اینجا لزوماً بهترین نیست.`,
-          `These ${t.n(runs.length)} are over the same ${matchesWords(runs[0]!.matches, t)}. Each has the word it was given at its own number; the highest figure here is not for that the best.`,
+          `These ${t.n(runs.length)} are over the same ${matchesWords(runs[0]!.matches, t)}. Each has the word it was given at its own number; the highest figure here is not the best for that alone.`,
         )}
       </p>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-max text-sm">
+        <table className="w-full text-sm">
           <thead>
             <tr>
               <th className={name}>
                 <span className="sr-only">{t('چه', 'What')}</span>
               </th>
               {runs.map((run) => (
-                <th key={run.id} scope="col" className="px-3 py-2 text-end font-bold text-fg">
+                <th
+                  key={run.id}
+                  scope="col"
+                  className="min-w-16 px-2 py-2 text-end font-bold text-fg sm:px-3"
+                >
                   {t(`اجرای ${t.n(run.number)}`, `Run ${t.n(run.number)}`)}
                 </th>
               ))}
@@ -123,12 +129,14 @@ export function PracticeCompare({ runs }: { runs: PracticeRun[] }) {
           </tbody>
         </table>
       </div>
-      <p className="mt-3 text-xs text-muted">
-        {t(
-          `${t.n(keys.length - differ.length)} درجه‌ی دیگر در همه‌ی این اجراها یکی است.`,
-          `The other ${t.n(keys.length - differ.length)} dials are the same in all of these.`,
-        )}
-      </p>
+      {differ.length < keys.length && (
+        <p className="mt-3 text-xs text-muted">
+          {t(
+            `${t.n(keys.length - differ.length)} درجه‌ی دیگر در همه‌ی این اجراها یکی است.`,
+            `The other ${t.n(keys.length - differ.length)} dials are the same in all of these.`,
+          )}
+        </p>
+      )}
     </Card>
   );
 }

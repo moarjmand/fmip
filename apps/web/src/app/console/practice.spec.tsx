@@ -249,6 +249,11 @@ describe('every run, kept (T-2505)', () => {
     const said = text(html);
     expect(said).toContain('over the same 3,400 matches');
     expect(said).toMatch(/Shots 150 25/);
+    const all = { ...one, dials: readyDials('strength', KEYS) };
+    const most = { ...two, dials: Object.fromEntries(KEYS.map((key) => [key, 150])) };
+    const every = text(renderToStaticMarkup(<PracticeCompare runs={[all, most]} />));
+    expect(every).toMatch(/The dials that differ Team strength 100 150 /);
+    expect(every).not.toContain('The other');
     expect(said).not.toContain('Corners');
     expect(said).toContain('The other 22 dials are the same');
     expect(said).toMatch(/Against strength alone \+5\.5 Better .* −6\.2 Worse/);
@@ -264,7 +269,11 @@ describe('the addresses of a run (T-2505)', () => {
   it('opens one with its question, its answer and a way on from its dials', async () => {
     now.answer = ok(practiceAnswer());
     now.runs.set(row(7).id, runOf('better', { note: 'With more shots' }));
-    const { default: Page } = await import('./(app)/practice/runs/[id]/page');
+    const { default: Page, generateMetadata } = await import('./(app)/practice/runs/[id]/page');
+    const titled = async (id: string) =>
+      (await generateMetadata({ params: Promise.resolve({ id }) })).title;
+    expect(await titled(row(7).id)).toBe('Run 7 · Forecast model practice');
+    expect(await titled('none')).toBe('Forecast model practice');
     const html = await drawn(await Page({ params: Promise.resolve({ id: row(7).id }) }));
     expect(html).toContain('<h1');
     expect(text(html)).toContain('With more shots');

@@ -431,7 +431,7 @@ export function PracticeDesk({
                       )
                     : t(
                         `برای گرفتن «بهتر»، بهتری باید دست‌کم ${t.n(PRACTICE_GAIN_MIN)} امتیاز و ${barWords(bar, t)} برابر خطای سنجش باشد. هر اجرای تازه، از هر دو نفرتان، این شرط را سخت‌تر می‌کند تا شانس جای جواب را نگیرد.`,
-                        `For «better», the gain must be at least ${t.n(PRACTICE_GAIN_MIN)} point and ${barWords(bar, t)} times its error. Each new run by either of you makes that harder, so that luck is not taken for an answer.`,
+                        `For “better”, the gain must be at least ${t.n(PRACTICE_GAIN_MIN)} point and ${barWords(bar, t)} times its error. Each new run by either of you makes that harder, so that luck is not taken for an answer.`,
                       )}
                 </p>
               )}

@@ -362,15 +362,19 @@ export function confidenceWords(factor: number, t: ConsoleT): string {
 export const matchesWords = (matches: number, t: ConsoleT): string =>
   t(`${t.n(matches)} بازی`, plural(matches, 'match', 'matches'));
 
+/** The database keeps a setting's keys in its own order; people read strength first. */
+export function inOrder(keys: readonly string[]): string[] {
+  const known = Object.keys(FAMILY_WORDS);
+  return [...keys].sort((a, b) => known.indexOf(a) - known.indexOf(b));
+}
+
 /** How many times its error a gain must be, at a run's own number. */
 export const barWords = (bar: number, t: ConsoleT): string =>
   t.n(bar, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 /** A setting as a run is called in a list: what stands apart from most of it. */
 export function dialsWords(dials: PracticeDials, t: ConsoleT): string {
-  // The database keeps the keys in its own order; people read strength first.
-  const known = Object.keys(FAMILY_WORDS);
-  const entries = Object.entries(dials).sort(([a], [b]) => known.indexOf(a) - known.indexOf(b));
+  const entries = inOrder(Object.keys(dials)).map((key) => [key, dials[key]!] as const);
   const on = entries.filter(([, dial]) => dial !== 0);
   const off = entries.filter(([, dial]) => dial === 0);
   const said = (some: typeof entries): string =>
