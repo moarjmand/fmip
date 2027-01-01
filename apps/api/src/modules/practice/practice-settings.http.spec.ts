@@ -369,8 +369,9 @@ describe.skipIf(NO_DATABASE)('the frozen settings', SLOW, () => {
   it('say of each match to come what their own weights say, once', async () => {
     const setting = await frozen();
     const match = await aMatch(soon());
+    // Minutes before it: near midnight, a match of the next day waits for nothing until then.
     const later = async () =>
-      (await app.get(PracticeSettings).shown(new Date(Date.now() + HOUR / 3))).places[0]!;
+      (await app.get(PracticeSettings).shown(new Date(soon().getTime() - HOUR / 12))).places[0]!;
     expect((await places())[0]!.coverage).toBe('not_supplied');
     // The job meets a new setting within ten minutes: after that, nothing at all is late too.
     expect(await later()).toMatchObject({ coverage: 'delayed', last_updated_at: null });
