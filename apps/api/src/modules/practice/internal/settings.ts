@@ -82,7 +82,9 @@ const HAS_FORECAST = `EXISTS (
 /**
  * Every setting with its counts. A match that began within a quarter of an
  * hour of the freeze had no forecast to wait for, so it is not a missed one.
- * The verdict is made two days after the last day it counts.
+ * The verdict is made two days after the last day it counts. The model service
+ * makes a day's rows from 23:40 UTC on its eve, so a match of the next day is
+ * not late before ten to midnight, however near its kick-off is.
  */
 const SETTINGS = `
   SELECT s.id, s.run_id, s.place, s.name, s.reason, s.matches_needed, s.level, s.frozen_at,
@@ -93,14 +95,15 @@ const SETTINGS = `
            SELECT 1 FROM fixture f JOIN season se ON se.id = f.season_id
             WHERE se.competition_id = ANY (e.competitions) AND f.status = 'scheduled'
               AND f.kickoff_at > $1 AND f.kickoff_at < $1::timestamptz + interval '6 hours'
+              AND (f.kickoff_at AT TIME ZONE 'UTC')::date
+                  <= (($1::timestamptz + interval '10 minutes') AT TIME ZONE 'UTC')::date
               AND NOT ${HAS_FORECAST}) AS late,
-         CASE WHEN s.ended_at IS NULL THEN (
-           SELECT ((f.kickoff_at AT TIME ZONE 'UTC')::date + 3)::text
-             FROM fixture f JOIN season se ON se.id = f.season_id
+         CASE WHEN s.ended_at IS NULL THEN ((coalesce(n.filled_at, (
+           SELECT f.kickoff_at FROM fixture f JOIN season se ON se.id = f.season_id
             WHERE se.competition_id = ANY (e.competitions) AND f.status = 'scheduled'
               AND f.kickoff_at > $1
-            ORDER BY f.kickoff_at OFFSET greatest(s.matches_needed - n.counted, 1) - 1 LIMIT 1)
-         END AS expected_on
+            ORDER BY f.kickoff_at OFFSET greatest(s.matches_needed - n.counted, 1) - 1 LIMIT 1
+         )) AT TIME ZONE 'UTC')::date + 3)::text END AS expected_on
     FROM practice_setting s
     JOIN practice_run r ON r.id = s.run_id
     JOIN practice_edition e ON e.id = r.edition_id
@@ -109,7 +112,9 @@ const SETTINGS = `
    CROSS JOIN LATERAL (
      SELECT count(*) FILTER (WHERE one.has)::int AS counted,
             count(*) FILTER (WHERE NOT one.has
-                               AND one.kickoff_at >= s.frozen_at + interval '15 minutes')::int AS missed
+                               AND one.kickoff_at >= s.frozen_at + interval '15 minutes')::int AS missed,
+            (array_agg(one.kickoff_at ORDER BY one.kickoff_at)
+               FILTER (WHERE one.has))[s.matches_needed] AS filled_at
        FROM (SELECT f.kickoff_at, ${HAS_FORECAST} AS has
                FROM fixture f JOIN season se ON se.id = f.season_id
               WHERE se.competition_id = ANY (e.competitions) AND f.status = 'finished'

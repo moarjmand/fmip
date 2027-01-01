@@ -32,7 +32,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
   beforeAll(async () => {
     client = new Client({ connectionString: DATABASE_URL });
     await client.connect();
-  });
+    // The five places are there once: the API's spec of them waits for its turn by the same name.
+    await client.query(`SELECT pg_advisory_lock(hashtextextended('spec: practice', 0))`);
+  }, 180_000);
   afterAll(async () => {
     await client.end();
   });

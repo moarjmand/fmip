@@ -12,7 +12,7 @@ import { CONSOLE_OPTIONS } from '../agents-console/agents-console.controller';
 import { ConsoleSessions } from '../agents-console/console-sessions.service';
 import { forecaster } from './internal/arithmetic';
 import { PracticeStore } from './internal/practice-store';
-import { SETTING_REFUSED, levelOf } from './internal/settings';
+import { PracticeSettings, SETTING_REFUSED, levelOf } from './internal/settings';
 import { PracticeForecasts } from './practice-forecasts.service';
 import { PracticeScheduler } from './practice-scheduler.service';
 import { PracticeModule } from './practice.module';
@@ -522,18 +522,84 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the frozen s
     expect((await places())[0]).toMatchObject({ counted: 0, missed: 3 });
   });
 
+  it('are late for a match only once its row could be there: the next day’s are made from 23:40 UTC', async () => {
+    const setting = await frozen();
+    await aRow(await aMatch(soon()));
+    expect((await forecasts.run()).written).toBe(1);
+    const midnight = new Date(
+      `${new Date(Date.now() + 48 * HOUR).toISOString().slice(0, 10)}T00:00:00Z`,
+    );
+    const at = (minutes: number) => new Date(midnight.getTime() + minutes * 60_000);
+    await aMatch(at(30));
+    const settings = app.get(PracticeSettings);
+    const seen = async (minutes: number) =>
+      (await settings.shown(at(minutes))).places.find((one) => one?.id === setting.id)!.coverage;
+    expect(await Promise.all([-240, -11, -9, 5].map(seen))).toEqual([
+      'available',
+      'available',
+      'delayed',
+      'delayed',
+    ]);
+    // Another match, of that day and beyond six hours, waits for nothing yet.
+    await pool.query(`UPDATE fixture SET kickoff_at = $2 WHERE id = $1`, [
+      fixtures.at(-1),
+      at(480),
+    ]);
+    expect(await seen(5)).toBe('available');
+  });
+
+  it('keep the day of the verdict once the count is full', async () => {
+    const setting = await frozen();
+    const start = Date.now() - 60 * 24 * HOUR;
+    const ids = Array.from({ length: 1100 }, () => randomUUID());
+    fixtures.push(...ids);
+    await withTriggersOff(pool, async (client) => {
+      await client.query(`UPDATE practice_setting SET frozen_at = $2 WHERE id = $1`, [
+        setting.id,
+        new Date(start),
+      ]);
+      await client.query(
+        `INSERT INTO fixture (id, season_id, kickoff_at, status)
+         SELECT id, $2, $3::timestamptz + n * interval '1 hour', 'finished'
+           FROM unnest($1::uuid[]) WITH ORDINALITY AS one (id, n)`,
+        [ids, league.seasons[0], new Date(start)],
+      );
+      await client.query(
+        `INSERT INTO fixture_score (fixture_id, kind, home, away)
+         SELECT id, 'full_time', 1, 0 FROM unnest($1::uuid[]) AS one (id)`,
+        [ids],
+      );
+      await client.query(
+        `WITH row AS (
+           INSERT INTO practice_coming (edition_id, fixture_id, match_day, kickoff_at, home_team_id,
+                                        away_team_id, base_home, base_away, numbers)
+           SELECT $1, id, (kickoff_at AT TIME ZONE 'UTC')::date, kickoff_at, $3, $4, 0.4, 0.1, '[1, 1, 1, 1]'
+             FROM fixture WHERE id = ANY ($2)
+           RETURNING id, kickoff_at)
+         INSERT INTO practice_forecast (setting_id, coming_id, p_home, p_draw, p_away, made_at)
+         SELECT $5, id, 0.5, 0.25, 0.25, kickoff_at - interval '5 hours' FROM row`,
+        [edition, ids, league.teams[0], league.teams[1], setting.id],
+      );
+    });
+    // Neither the hundred after it nor a match ahead moves the day: the thousandth filled the count.
+    await aMatch(soon());
+    const expected = new Date(start + 1000 * HOUR + 3 * 24 * HOUR).toISOString().slice(0, 10);
+    expect((await places())[0]).toMatchObject({ counted: 1100, missed: 0, expected_on: expected });
+  });
+
   it('expect their verdict two days after the day that fills the count', async () => {
     const setting = await frozen();
     expect(setting.expected_on).toBeNull();
     const ids = Array.from({ length: 1000 }, () => randomUUID());
+    const first = Date.now() + 60 * 24 * HOUR;
     fixtures.push(...ids);
     await pool.query(
       `INSERT INTO fixture (id, season_id, kickoff_at, status)
-       SELECT id, $2, '2027-03-01T12:00:00Z'::timestamptz + n * interval '1 hour', 'scheduled'
+       SELECT id, $2, $3::timestamptz + n * interval '1 hour', 'scheduled'
          FROM unnest($1::uuid[]) WITH ORDINALITY AS one (id, n)`,
-      [ids, league.seasons[0]],
+      [ids, league.seasons[0], new Date(first)],
     );
-    const last = new Date(Date.parse('2027-03-01T12:00:00Z') + 1000 * HOUR);
+    const last = new Date(first + 1000 * HOUR);
     const expected = new Date(last.getTime() + 3 * 24 * HOUR).toISOString().slice(0, 10);
     expect((await places())[0]!.expected_on).toBe(expected);
   });
