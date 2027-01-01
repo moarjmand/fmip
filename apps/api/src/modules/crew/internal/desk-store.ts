@@ -531,7 +531,11 @@ export class CrewDeskStore {
     return rows[0]?.id ?? null;
   }
 
-  /** Puts a member on the list, or takes one off. A person alone, and one who is active to be put on. */
+  /**
+   * Puts a member on the list, or takes one off. A person alone, and one who is
+   * active to be put on. The account is held from its reading on, and of two who
+   * do the same at once the second is told that it is done (T-2521).
+   */
   async contactWithin(
     client: PoolClient,
     member: string,
@@ -540,18 +544,22 @@ export class CrewDeskStore {
   ): Promise<ContactChange> {
     const { rows } = await client.query<{ id: string; username: string; listed: boolean }>(
       `SELECT p.id, p.username, EXISTS (SELECT 1 FROM crew_contact c WHERE c.member_id = p.id) AS listed
-         FROM person_account p WHERE p.id = $1 AND (p.status = 'active' OR NOT $2::boolean)`,
+         FROM person_account p WHERE p.id = $1 AND (p.status = 'active' OR NOT $2::boolean)
+          FOR KEY SHARE OF p`,
       [member, listed],
     );
     const [one] = rows;
     if (one === undefined) return { kind: 'missing' };
-    if (one.listed === listed) return { kind: 'already', username: one.username };
-    if (listed)
-      await client.query(
-        'INSERT INTO crew_contact (member_id, added_by, reason) VALUES ($1, $2, $3)',
-        [one.id, by.actorId, by.reason],
-      );
-    else await client.query('DELETE FROM crew_contact WHERE member_id = $1', [one.id]);
+    const already: ContactChange = { kind: 'already', username: one.username };
+    if (one.listed === listed) return already;
+    const { rowCount } = listed
+      ? await client.query(
+          `INSERT INTO crew_contact (member_id, added_by, reason) VALUES ($1, $2, $3)
+           ON CONFLICT (member_id) DO NOTHING`,
+          [one.id, by.actorId, by.reason],
+        )
+      : await client.query('DELETE FROM crew_contact WHERE member_id = $1', [one.id]);
+    if (rowCount === 0) return already;
     await record(
       client,
       listed ? 'crew.contact_added' : 'crew.contact_removed',
