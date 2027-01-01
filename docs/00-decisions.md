@@ -2006,13 +2006,13 @@ Accepted · 2026-12-29 · T-2422 · The third wave of the design review of 2026-
 
 **Status:** Accepted · 2027-01-01 (the maintainer: "on my own responsibility, go and add all the pictures yourself") · **Tasks:** T-2516 · Replaces points 1, 2 and 4 of D-661; amends D-620 points 1, 2 and 7
 
-**Context.** D-620 and D-661 left 65 pages as links only, because the terms of those sites limit a copy, even one a person makes, and named two sites the engineering session may photograph. The maintainer has read which sites and why, and wants the page complete.
+**Context.** D-620 and D-661 left 65 pages as links only, because the terms of those sites limit a copy, even one a person makes (for eight of them a search index says so; nobody has read those terms), and named two sites the engineering session may photograph. The maintainer has read which sites and why, and wants the page complete.
 
 **Decision.**
-1. Every page of the list may hold pictures. What a site's terms say stays in the page's `terms_note`, with the maintainer's decision beside it. A migration does it, with an audit row each, and leaves a page a person has set.
-2. On the maintainer's request the engineering session visits each page once, one at a time in a site, signed out, and adds its picture through the console's own route, in the maintainer's session. Optional cookies are declined, and a window the site lets a visitor close is closed.
+1. Every page of the list may hold pictures. What a site's terms say stays in the page's `terms_note`, with the maintainer's decision beside it. A migration does it, with an audit row each, and leaves a page a person has set. A page added later may hold pictures too, an X account among them, unless the person who adds it says it is a link alone.
+2. On the maintainer's request the engineering session opens each page, one at a time in a site and signed out, again only when the picture came out empty, and adds it through the console's own route, in the maintainer's session. Optional cookies are declined, and a window the site lets a visitor close is closed.
 3. It signs in nowhere, accepts no terms and answers no robot test. A site that refuses the visit or asks for a sign-in is left for a person, and the page says it has no picture yet.
-4. Unchanged: the pictures are seen only in the console, by its people, for 180 or 90 days; nothing is taken on a schedule or by the server; nothing is embedded; no agent of the team reads them; no names or messages of a site's users.
+4. Unchanged: the pictures are seen only in the console, by its people, for 180 or 90 days; nothing is taken on a schedule or by the server; nothing is embedded; no agent of the team reads them; no names, faces or messages of a site's users, which are cut out of a picture before it is added. Of D-661's two sites, the limits on addresses stay. A writer's name in a page's own byline may be seen: it is the public page.
 
 **Risk accepted by the maintainer.** A site may object to the copy or to the visit. The answer is then to take its pictures away on the page and set it back to a link, which takes a minute.
 

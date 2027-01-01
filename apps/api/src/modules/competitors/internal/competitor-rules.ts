@@ -214,12 +214,8 @@ export function checkPage(body: unknown): Checked<PageInput> {
     topic: f.choice('topic', COMPETITOR_TOPICS),
     label: f.text('label', COMPETITOR_LABEL_MAX, 0),
     url: address?.url ?? '',
-    // X's terms also restrict copying by hand: a link until somebody decides otherwise.
-    mode: f.has('mode')
-      ? f.choice('mode', COMPETITOR_PAGE_MODES)
-      : address?.kind === 'x'
-        ? 'link_only'
-        : 'by_hand',
+    // Any page may hold pictures unless a person says it is a link alone (D-663).
+    mode: f.has('mode') ? f.choice('mode', COMPETITOR_PAGE_MODES) : 'by_hand',
   });
 }
 

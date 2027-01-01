@@ -176,6 +176,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('competitors'
               AND a.previous->>'mode' = 'link_only' AND a.reason LIKE '%D-663%'
         WHERE p.terms_note LIKE '%مسئولیت%' AND ${seeded}`,
     );
-    expect(said.rows).toEqual([{ pages: 65, audited: 65, kept: 30 }]);
+    // The other eight of the thirty said "a link alone", which is no longer so.
+    expect(said.rows).toEqual([{ pages: 65, audited: 65, kept: 22 }]);
+    const untrue = await client.query(
+      `SELECT 1 FROM competitor_page WHERE terms_note LIKE '%فقط لینک%'`,
+    );
+    expect(untrue.rowCount).toBe(0);
   });
 });

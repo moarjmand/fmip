@@ -10,7 +10,9 @@ SET LOCAL lock_timeout = '5s';
 
 WITH page AS (
   SELECT p.id, p.terms_note,
-         COALESCE(p.terms_note, 'شرایط سایت کپی مطالبش را محدود می‌کند.')
+         -- Eight notes said "a link alone until a person reads the terms".
+         replace(COALESCE(p.terms_note, 'شرایط سایت کپی مطالبش را محدود می‌کند.'),
+                 'تا یک نفر متن شرایط را بخواند، فقط لینک.', 'متن کامل شرایط هنوز خوانده نشده.')
            || ' مدیر پروژه ۱۴۰۵/۱۰/۱۱ مسئولیت نگه داشتن عکس را پذیرفت.' AS note
     FROM competitor_page p
    WHERE p.mode = 'link_only' AND p.created_by IS NULL AND p.archived_at IS NULL
