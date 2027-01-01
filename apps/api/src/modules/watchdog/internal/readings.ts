@@ -22,6 +22,8 @@ import {
   forecastGap,
   http5xx,
   type Http5xxSeen,
+  ingestErrors,
+  type IngestErrorSeen,
   ingestJob,
   liveFeed,
   type LiveMatchSeen,
@@ -38,6 +40,10 @@ import {
   restoreDrill,
   type RunRecord,
   serverReadings,
+  stageGap,
+  type StageGapSeen,
+  tableBehind,
+  type TablesSeen,
   type WalArchiveRecord,
 } from './conditions';
 import type { StoredCondition } from './transition';
@@ -149,6 +155,15 @@ export interface Observations {
    * (T-1997). Optional like `elo`; absent reads as not this deployment's source.
    */
   apiFootball?: ApiFootballQuotaSeen | Unreadable;
+  /**
+   * What the data's own rules say, one query each (T-2515). Optional; absent
+   * is not listed.
+   */
+  followUp?: {
+    errors: readonly IngestErrorSeen[] | Unreadable;
+    tables: TablesSeen | Unreadable;
+    stages: StageGapSeen | Unreadable;
+  };
   /** The server's own figures over the last minutes (T-2274). Optional; absent is not listed. */
   server?: LastingFigures | Unreadable;
   /** Covered matches ahead with no forecast the model made (T-1997). Optional; absent is unknown. */
@@ -323,6 +338,25 @@ export function readingsOf(
     out.push(restoreDrill(seen.backups.drill, now));
     out.push(dataJob('person_adoption', seen.backups.adoption, now));
     out.push(dataJob('training_aliases', seen.backups.aliases, now));
+  }
+
+  if (seen.followUp !== undefined) {
+    const { errors, tables, stages } = seen.followUp;
+    const unread = (reading: Reading, why: Unreadable): Reading => ({
+      ...reading,
+      level: 'unknown',
+      observed: null,
+      note: why.unreadable,
+    });
+    out.push(unreadable(errors) ? unread(ingestErrors([]), errors) : ingestErrors(errors));
+    out.push(
+      unreadable(tables)
+        ? unread(tableBehind({ clubs: [], competitions: [] }), tables)
+        : tableBehind(tables),
+    );
+    out.push(
+      unreadable(stages) ? unread(stageGap({ matches: 0, rounds: [] }), stages) : stageGap(stages),
+    );
   }
 
   if (seen.server !== undefined) out.push(...serverReadings(seen.server, now));

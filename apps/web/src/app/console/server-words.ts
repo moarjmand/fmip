@@ -63,6 +63,15 @@ const NAMES: Record<string, Words> = {
     en: 'Matches of the next 48 hours without a forecast',
   },
   data_quality: { fa: 'تناقض در داده‌ی بازی‌های زنده', en: 'Contradictions in live match data' },
+  ingest_errors: {
+    fa: 'خطای تکراری و تازه در دریافت داده',
+    en: 'A new error repeating in the ingestion',
+  },
+  table_behind: { fa: 'جدول‌های عقب‌مانده از منبع', en: 'Tables behind the source' },
+  stage_gap: {
+    fa: 'مرحله‌ی ثبت‌نشده‌ی جام‌ها (هفت روز آینده)',
+    en: 'Cup rounds with no stage (next seven days)',
+  },
   moderation_waiting: { fa: 'گزارش‌های منتظر ناظر', en: 'Reports waiting for a moderator' },
   backup: { fa: 'پشتیبان روزانه', en: 'Daily backup' },
   backup_size: { fa: 'فضای پشتیبان بیرون از سرور', en: 'Off-server backup space' },
@@ -137,6 +146,9 @@ const DATA = new Set([
   'highlightly_budget',
   'highlightly_refused',
   'data_quality',
+  'ingest_errors',
+  'table_behind',
+  'stage_gap',
 ]);
 
 export function groupOf(key: string): ConditionGroup {

@@ -217,10 +217,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('console comp
     expect(mine).toMatchObject({ name: `Rival ${RUN}`, field: 'scores', archived: false });
     expect(mine.pages.map((one) => one.id)).toEqual([page]);
     expect(body.storage.limit).toBe(1024 ** 3);
-    // The X accounts came as links, and a link says it is one.
-    const links = body.competitors.flatMap((one) => one.pages).filter((one) => one.kind === 'x');
-    expect(links.length).toBeGreaterThan(5);
-    expect(new Set(links.map((one) => one.coverage))).toEqual(new Set(['limited']));
+    // Every account may hold a picture (D-663); none of X's has one here.
+    const accounts = body.competitors.flatMap((one) => one.pages).filter((one) => one.kind === 'x');
+    expect(accounts.length).toBeGreaterThan(5);
+    expect(accounts.every((one) => one.coverage !== 'limited')).toBe(true);
   });
 
   it('adds and changes a competitor and a page, and writes down what was there', async () => {
@@ -259,7 +259,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('console comp
       url: `https://x.com/r_${RUN}`,
       topic: 'account',
     });
-    expect((await pageOf(account)).page).toMatchObject({ kind: 'x', mode: 'link_only' });
+    expect((await pageOf(account)).page).toMatchObject({ kind: 'x', mode: 'by_hand' });
+    // A page set to a link alone says so.
+    await call('PATCH', `competitor-pages/${account}`, { mode: 'link_only' });
+    expect((await pageOf(account)).page).toMatchObject({ mode: 'link_only', coverage: 'limited' });
     const other = await call<ApiError>('PATCH', `competitor-pages/${account}`, { url });
     expect([other.status, other.body.message]).toEqual([409, REFUSED.otherKind]);
     await call('PATCH', `competitor-pages/${account}`, {
@@ -368,6 +371,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('console comp
     const link = await made(`competitors/${competitor}/pages`, {
       url: `https://x.com/l_${RUN}`,
       topic: 'account',
+      mode: 'link_only',
     });
     const refused = await upload(link, await png());
     expect([refused.statusCode, refused.json<ApiError>().message]).toEqual([409, REFUSED.linkOnly]);
