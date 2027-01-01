@@ -236,7 +236,7 @@ test.describe('the agents console under its enforced content policy', () => {
     await expect(page.locator('main svg').first()).toBeVisible();
     // And, above its controls, the heartbeat in one line with the sync's real times (T-1906).
     await expect(page.getByTestId('pc-heartbeat-compact')).toBeVisible();
-    await expect(page.locator('main')).toContainText('هم‌گام‌سازی روزی سه بار است');
+    await expect(page.locator('main')).toContainText('هم‌گام‌سازی روزی دو بار است');
     await attachPicture(page, '/agents');
     await registerWorker(page, '/agents');
     // A client-side move between pages asks for the payload under the policy too.
