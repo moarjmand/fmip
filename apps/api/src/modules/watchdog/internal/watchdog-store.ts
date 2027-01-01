@@ -404,6 +404,8 @@ export class WatchdogStore {
    * T-2123): per kind, the
    * newest successful run and the newest run of any outcome. Written by
    * `scripts/backup/*.sh` on the host through psql, never by the API.
+   * A `practice` run skipped for a rollout is recorded as no failure, but it
+   * did nothing: it is told apart, and is neither of the two (T-2507).
    */
   async backupRuns(): Promise<{
     backup: RunRecord;
@@ -415,26 +417,37 @@ export class WatchdogStore {
     const { rows } = await this.pool.query<{
       kind: RunKind;
       last_ok: Date | null;
-      newest_at: Date;
-      newest_ok: boolean;
+      newest_at: Date | null;
+      newest_ok: boolean | null;
       newest_detail: string | null;
+      skipped_at: Date | null;
+      skipped_detail: string | null;
     }>(
       `SELECT kind,
-              max(finished_at) FILTER (WHERE ok) AS last_ok,
-              (array_agg(finished_at ORDER BY finished_at DESC, id DESC))[1] AS newest_at,
-              (array_agg(ok ORDER BY finished_at DESC, id DESC))[1] AS newest_ok,
-              (array_agg(detail ORDER BY finished_at DESC, id DESC))[1] AS newest_detail
-         FROM backup_run
+              max(finished_at) FILTER (WHERE ok AND NOT skipped) AS last_ok,
+              (array_agg(finished_at ORDER BY finished_at DESC, id DESC) FILTER (WHERE NOT skipped))[1] AS newest_at,
+              (array_agg(ok ORDER BY finished_at DESC, id DESC) FILTER (WHERE NOT skipped))[1] AS newest_ok,
+              (array_agg(detail ORDER BY finished_at DESC, id DESC) FILTER (WHERE NOT skipped))[1] AS newest_detail,
+              max(finished_at) FILTER (WHERE skipped) AS skipped_at,
+              (array_agg(detail ORDER BY finished_at DESC, id DESC) FILTER (WHERE skipped))[1] AS skipped_detail
+         FROM (SELECT id, kind, ok, detail, finished_at,
+                      kind = 'practice' AND ok AND coalesce(detail, '') LIKE 'skipped:%' AS skipped
+                 FROM backup_run) run
         GROUP BY kind`,
     );
     const of = (kind: RunKind): RunRecord => {
       const row = rows.find((r) => r.kind === kind);
-      return row === undefined
-        ? { lastSucceededAt: null, newest: null }
-        : {
-            lastSucceededAt: row.last_ok,
-            newest: { at: row.newest_at, ok: row.newest_ok, detail: row.newest_detail },
-          };
+      if (row === undefined) return { lastSucceededAt: null, newest: null };
+      return {
+        lastSucceededAt: row.last_ok,
+        newest:
+          row.newest_at === null
+            ? null
+            : { at: row.newest_at, ok: row.newest_ok === true, detail: row.newest_detail },
+        ...(row.skipped_at !== null && {
+          skipped: { at: row.skipped_at, detail: row.skipped_detail },
+        }),
+      };
     };
     return {
       backup: of('backup'),

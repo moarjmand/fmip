@@ -1439,11 +1439,13 @@ export function moderationWaiting(seen: ModerationQueueSeen, now: Date): Reading
 /**
  * What `backup_run` says about one kind of run (T-805): the newest successful
  * one, and the newest of any outcome. `newest: null` means nothing was ever
- * recorded on this deployment.
+ * recorded on this deployment. `skipped` is the newest run that did nothing
+ * where that is no success (`practice` alone, T-2507): it is in neither.
  */
 export interface RunRecord {
   lastSucceededAt: Date | null;
   newest: { at: Date; ok: boolean; detail: string | null } | null;
+  skipped?: { at: Date; detail: string | null } | null;
 }
 
 const DAY = 24 * HOUR;
@@ -1753,7 +1755,9 @@ export function restoreDrill(seen: RunRecord | undefined, now: Date): Reading {
  * twice a day, and a match it has no row for before kick-off is missed for
  * good: `degraded` past a day and an hour, so that the second of two runs has
  * the time to end, and `failing` past two days. A newest run that failed is at
- * least `degraded` at once: its note says why.
+ * least `degraded` at once: its note says why. What `person_adoption` skips is
+ * its own decision and a run like any other; `practice` is skipped only for a
+ * rollout, and then no match got its row: the age goes on, and a failure stays one.
  */
 export type DataJobKind = 'person_adoption' | 'training_aliases' | 'practice';
 
@@ -1781,6 +1785,16 @@ export function dataJob(kind: DataJobKind, seen: RunRecord | undefined, now: Dat
       note: 'the job record could not be read',
     };
   }
+  const { skipped = null } = seen;
+  if (seen.newest === null && skipped !== null) {
+    return {
+      key,
+      level: 'degraded',
+      observed: null,
+      threshold,
+      note: `no run has done its work yet${detailOf(skipped.detail)}`,
+    };
+  }
   if (seen.newest === null) {
     return {
       key,
@@ -1795,13 +1809,17 @@ export function dataJob(kind: DataJobKind, seen: RunRecord | undefined, now: Dat
       ? null
       : Math.max(0, Math.round((now.getTime() - seen.lastSucceededAt.getTime()) / 1000));
   const byAge = observed === null ? 'failing' : levelOf(observed, threshold);
+  const since =
+    skipped !== null && skipped.at > seen.newest.at
+      ? `; the one after it did nothing${detailOf(skipped.detail)}`
+      : '';
   if (!seen.newest.ok) {
     return {
       key,
       level: byAge === 'failing' ? 'failing' : 'degraded',
       observed,
       threshold,
-      note: `the newest run failed${detailOf(seen.newest.detail)}`,
+      note: `the newest run failed${detailOf(seen.newest.detail)}${since}`,
     };
   }
   return {
@@ -1809,7 +1827,7 @@ export function dataJob(kind: DataJobKind, seen: RunRecord | undefined, now: Dat
     level: byAge,
     observed,
     threshold,
-    note: `seconds since the newest run that finished${detailOf(seen.newest.detail)}`,
+    note: `seconds since the newest run that finished${detailOf(seen.newest.detail)}${since}`,
   };
 }
 

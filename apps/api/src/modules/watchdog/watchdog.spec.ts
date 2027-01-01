@@ -1507,6 +1507,41 @@ describe('practice (T-2507): the matches to come of the console’s practice pag
     expect(reading.note).toMatch(/practice\.sh coming exited 1/);
   });
 
+  it('takes a run skipped for a rollout for neither a pass nor a failure', () => {
+    const skipped = (hours: number) => ({
+      at: ago(hours * HOUR),
+      detail: 'skipped: a rollout holds its lock',
+    });
+    // One skip after a pass is within the day; a second one is not, whatever it was recorded as.
+    const one = dataJob('practice', { ...passed(ago(13 * HOUR)), skipped: skipped(1) }, NOW);
+    expect(one).toMatchObject({ level: 'ok', observed: 13 * HOUR });
+    expect(one.note).toMatch(/the one after it did nothing: skipped: a rollout holds its lock$/);
+    for (const [hours, level] of [
+      [37, 'degraded'],
+      [49, 'failing'],
+    ] as const)
+      expect(
+        dataJob('practice', { ...passed(ago(hours * HOUR)), skipped: skipped(1) }, NOW).level,
+      ).toBe(level);
+    // A failure before it is still the newest thing that happened to the work.
+    const failed = {
+      lastSucceededAt: ago(25 * HOUR - 60),
+      newest: { at: ago(13 * HOUR), ok: false, detail: 'practice.sh coming exited 1' },
+    };
+    expect(dataJob('practice', { ...failed, skipped: skipped(1) }, NOW)).toMatchObject({
+      level: 'degraded',
+      note: expect.stringMatching(/^the newest run failed: practice\.sh coming exited 1; the one/),
+    });
+    // Nothing but skips since the timer was installed: no question whether it is.
+    const only = dataJob('practice', { ...NONE, skipped: skipped(1) }, NOW);
+    expect(only).toMatchObject({ level: 'degraded', observed: null });
+    expect(only.note).toMatch(/^no run has done its work yet/);
+    // An older skip says nothing of the run after it.
+    expect(
+      dataJob('practice', { ...passed(ago(HOUR)), skipped: skipped(13) }, NOW).note,
+    ).not.toMatch(/rollout/);
+  });
+
   it('names its timer while none has run here', () => {
     expect(dataJob('practice', NONE, NOW)).toMatchObject({ level: 'unknown', observed: null });
     expect(dataJob('practice', NONE, NOW).note).toMatch(/fmip-practice\.timer/);
