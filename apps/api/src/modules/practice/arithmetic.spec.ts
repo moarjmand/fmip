@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MATCHES, SHAPE, madeEdition, numbers } from '../../testing/practice-table';
 import {
@@ -41,10 +42,7 @@ interface Example {
   runs: { dials: Record<string, number>; losses: number[] }[];
 }
 const example = JSON.parse(
-  readFileSync(
-    new URL('../../../../model/contract/practice-edition.example.json', import.meta.url),
-    'utf8',
-  ),
+  readFileSync(join(__dirname, '../../../../model/contract/practice-edition.example.json'), 'utf8'),
 ) as Example;
 const exampleColumns: PackedColumn[] = example.columns.map((column) => ({
   ...column,
@@ -56,7 +54,10 @@ const shape = { ...SHAPE, competitions: ['a', 'b', 'c'] };
 const made = madeEdition();
 const table: EditionTable = readEdition(shape, made.columns, made.sums);
 const lines = linesOf(table);
-const all = { competitions: null, periods: null };
+const all: Pick<Parameters<typeof outcomeOf>[2], 'competitions' | 'periods'> = {
+  competitions: null,
+  periods: null,
+};
 const full = { strength: 100, shots: 100, cards: 100 };
 
 describe('an edition Python wrote', () => {
