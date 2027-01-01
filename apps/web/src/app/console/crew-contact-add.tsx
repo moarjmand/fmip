@@ -34,7 +34,7 @@ export function CrewContactAdd({ choices }: { choices: Choices }) {
     return (
       <div className="flex flex-col gap-3">
         {/* The form is gone with the last choice, and what it was refused is still said. */}
-        {worded && state.section === crewSection('contacts') && state.error && !state.conflict && (
+        {mine && worded && state.error && !state.conflict && (
           <p role="alert" className="rounded-tile border border-danger p-3 text-sm text-danger">
             {state.error}
           </p>
