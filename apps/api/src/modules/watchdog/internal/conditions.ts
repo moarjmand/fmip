@@ -1749,20 +1749,20 @@ export function restoreDrill(seen: RunRecord | undefined, now: Date): Reading {
  * systemd timers on the server (scripts/data-jobs/). Each run, pass, skip or
  * fail, writes a row in `backup_run` under its own kind, so the age measured
  * is the time since the job last ran to its end, whatever it decided.
- * `person_adoption` runs daily: `degraded` past two days (one missed run with
- * slack), `failing` past four. `training_aliases` runs on Mondays: `degraded`
+ * `person_adoption` runs daily: `degraded` past two days and an hour (one
+ * missed run with slack), `failing` past four. `training_aliases` runs on Mondays: `degraded`
  * past eight days, `failing` past fifteen. `practice` (T-2506, T-2507) runs
  * twice a day, and a match it has no row for before kick-off is missed for
  * good: `degraded` past a day and an hour, so that the second of two runs has
  * the time to end, and `failing` past two days. A newest run that failed is at
- * least `degraded` at once: its note says why. What `person_adoption` skips is
- * its own decision and a run like any other; `practice` is skipped only for a
- * rollout, and then no match got its row: the age goes on, and a failure stays one.
+ * least `degraded` at once: its note says why. What `person_adoption` skips by
+ * its own rules is a run like any other. A job skipped for a rollout did
+ * nothing: the age goes on, and a failure stays one (T-2507, T-2520).
  */
 export type DataJobKind = 'person_adoption' | 'training_aliases' | 'practice';
 
 export const DATA_JOB_THRESHOLDS: Record<DataJobKind, WatchdogThreshold> = {
-  person_adoption: { unit: 'seconds', degraded: 2 * DAY, failing: 4 * DAY },
+  person_adoption: { unit: 'seconds', degraded: 2 * DAY + HOUR, failing: 4 * DAY },
   training_aliases: { unit: 'seconds', degraded: 8 * DAY, failing: 15 * DAY },
   practice: { unit: 'seconds', degraded: DAY + HOUR, failing: 2 * DAY },
 };

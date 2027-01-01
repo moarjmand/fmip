@@ -262,7 +262,7 @@ describe('the console pieces', () => {
 
 /**
  * T-1906 (D-456): the computer's heartbeat. Tehran is UTC+03:30, so the
- * sync's 09:25, 15:25 and 21:25 are 05:55, 11:55 and 17:55 UTC; the snapshot
+ * sync's 09:25 and 21:25 are 05:55 and 17:55 UTC; the snapshot
  * of the mock-ups arrived on 28 Aban at 01:54 (2026-11-18T22:24Z).
  */
 describe("the computer's heartbeat (T-1906)", () => {
@@ -279,8 +279,8 @@ describe("the computer's heartbeat (T-1906)", () => {
       word: 'هم‌گام',
       title: 'آخرین هم‌گام‌سازی:',
       since: '۲ ساعت پیش (امروز ۰۹:۲۸)',
-      detail: 'هم‌گام‌سازی بعدی حدود ۱۵:۲۵. دستورها و پیام‌های تازه تا آن‌وقت در صف می‌مانند.',
-      next: '۱۵:۲۵',
+      detail: 'هم‌گام‌سازی بعدی حدود ۲۱:۲۵. دستورها و پیام‌های تازه تا آن‌وقت در صف می‌مانند.',
+      next: '۲۱:۲۵',
     });
     // The mock-up's snapshot, read at 10:26: 09:25 was missed by more than an hour.
     expect(freshness(LOADED, at('2026-11-19T06:56:00Z'), CONSOLE_T.fa)).toEqual({
@@ -289,7 +289,7 @@ describe("the computer's heartbeat (T-1906)", () => {
       title: 'هم‌گام‌سازی دیر شده؛',
       since: 'آخرین: ۸ ساعت پیش (۲۸ آبان ۰۱:۵۴)',
       detail: 'هم‌گام‌سازی نوبت ۰۹:۲۵ نرسیده است. آنچه می‌بینید از آخرین هم‌گام‌سازی در ۰۱:۵۴ است.',
-      next: '۱۵:۲۵',
+      next: '۲۱:۲۵',
     });
     // Thirty hours on: the computer is taken to be off.
     expect(freshness(LOADED, at('2026-11-20T04:24:00Z'), CONSOLE_T.fa)).toEqual({
@@ -308,14 +308,14 @@ describe("the computer's heartbeat (T-1906)", () => {
       since: '',
       detail:
         'یافته‌ها، گزارش‌ها و وضعیت عامل‌ها خالی‌اند چون از رایانه نیامده‌اند، نه چون چیزی نیست.',
-      next: '۱۵:۲۵',
+      next: '۲۱:۲۵',
     });
   });
 
   it('holds the two limits to the minute: 60 past a slot, 26 hours', () => {
     const synced = '2026-11-19T05:58:00Z';
-    expect(freshness(synced, at('2026-11-19T12:55:00Z'), CONSOLE_T.fa).state).toBe('fresh');
-    expect(freshness(synced, at('2026-11-19T12:56:00Z'), CONSOLE_T.fa).state).toBe('late');
+    expect(freshness(synced, at('2026-11-19T18:55:00Z'), CONSOLE_T.fa).state).toBe('fresh');
+    expect(freshness(synced, at('2026-11-19T18:56:00Z'), CONSOLE_T.fa).state).toBe('late');
     expect(freshness(synced, at('2026-11-20T07:58:00Z'), CONSOLE_T.fa).state).toBe('late');
     expect(freshness(synced, at('2026-11-20T07:59:00Z'), CONSOLE_T.fa).state).toBe('silent');
   });
@@ -453,7 +453,7 @@ describe("the computer's heartbeat (T-1906)", () => {
   it("states the sync's times from the one list, on a desktop and behind a disclosure on a phone", () => {
     const html = bar({ loaded_at: LOADED, queued }, '2026-11-19T06:56:00Z');
     const schedule =
-      'برنامه‌ی هم‌گام‌سازی (وقت تهران): <b class="font-bold">۰۹:۲۵ · ۱۵:۲۵ · ۲۱:۲۵</b> و اجرای روزانه‌ی تیم ۰۹:۰۹. «دیر شده» یعنی یک ساعت از نوبت گذشته؛ «خاموش» یعنی بیش از ۲۶ ساعت.';
+      'برنامه‌ی هم‌گام‌سازی (وقت تهران): <b class="font-bold">۰۹:۲۵ · ۲۱:۲۵</b> و اجرای روزانه‌ی تیم ۰۹:۰۹. «دیر شده» یعنی یک ساعت از نوبت گذشته؛ «خاموش» یعنی بیش از ۲۶ ساعت.';
     expect(html).toContain(
       `<p class="mt-1.5 hidden text-xs text-caption md:block">${schedule}</p>`,
     );
@@ -485,7 +485,7 @@ describe("the computer's heartbeat (T-1906)", () => {
         CONSOLE_T.fa,
       ),
     ).toBe(
-      'هر دستور در صف می‌ماند تا رایانه آن را بردارد. هم‌گام‌سازی روزی سه بار است (۰۹:۲۵، ۱۵:۲۵، ۲۱:۲۵؛ وقت تهران)؛ بعدی حدود ۱۵:۲۵.',
+      'هر دستور در صف می‌ماند تا رایانه آن را بردارد. هم‌گام‌سازی روزی دو بار است (۰۹:۲۵، ۲۱:۲۵؛ وقت تهران)؛ بعدی حدود ۲۱:۲۵.',
     );
     // With the computer silent, or never seen, no next time is named.
     for (const loaded of [LOADED, null]) {
@@ -493,7 +493,7 @@ describe("the computer's heartbeat (T-1906)", () => {
         freshness(loaded, at('2026-11-20T04:24:00Z'), CONSOLE_T.fa),
         CONSOLE_T.fa,
       );
-      expect(sentence).toContain('روزی سه بار است (۰۹:۲۵، ۱۵:۲۵، ۲۱:۲۵؛ وقت تهران).');
+      expect(sentence).toContain('روزی دو بار است (۰۹:۲۵، ۲۱:۲۵؛ وقت تهران).');
       expect(sentence).not.toContain('بعدی');
     }
   });
@@ -503,13 +503,13 @@ describe("the computer's heartbeat (T-1906)", () => {
     // Syncing: the schedule's next slot.
     expect(
       queuedWords(beat('2026-11-19T05:58:00Z'), at('2026-11-19T08:00:00Z'), CONSOLE_T.fa),
-    ).toBe('ثبت شد. رایانه در هم‌گام‌سازی بعدی (حدود ۱۵:۲۵) آن را انجام می‌دهد.');
+    ).toBe('ثبت شد. رایانه در هم‌گام‌سازی بعدی (حدود ۲۱:۲۵) آن را انجام می‌دهد.');
     expect(
       queuedWords(beat('2026-11-19T17:58:00Z'), at('2026-11-19T18:30:00Z'), CONSOLE_T.fa),
     ).toContain('(حدود ۰۹:۲۵)');
     // Late: the computer may be back by the next slot, which is named as the schedule's.
     expect(queuedWords(beat(LOADED), at('2026-11-19T06:56:00Z'), CONSOLE_T.fa)).toContain(
-      '(حدود ۱۵:۲۵)',
+      '(حدود ۲۱:۲۵)',
     );
     // Silent or never seen: the command waits, and no time is promised (design spec, section 6).
     for (const loaded of [LOADED, null]) {
@@ -584,7 +584,7 @@ describe("the computer's heartbeat (T-1906)", () => {
         CONSOLE_T.fa,
       );
     expect(after(0).state).toBe('fresh');
-    expect(after(5).state).toBe('late');
+    expect(after(11).state).toBe('late');
     expect(after(25).state).toBe('silent');
     // The clock file asks the server for nothing.
     const source = readFileSync(join(__dirname, 'heartbeat-clock.tsx'), 'utf8');
