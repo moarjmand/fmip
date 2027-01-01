@@ -140,7 +140,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('competitors'
       expect(await url(bad), bad).toBe('competitor_page_url_check');
   });
 
-  it('starts with us and our rivals; X accounts, the App Store and the sites that forbid copying by hand are links', async () => {
+  it('starts with us and our rivals; every page may hold pictures, and one whose terms limit a copy says so', async () => {
     const { rows } = await client.query<{ name: string; is_us: boolean; pages: number }>(
       `SELECT c.name, c.is_us, count(p.*)::int AS pages
          FROM competitor c JOIN competitor_page p ON p.competitor_id = c.id AND p.created_by IS NULL
@@ -148,23 +148,34 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('competitors'
     );
     expect(rows).toHaveLength(19);
     expect(rows.filter((row) => row.is_us).map((row) => row.name)).toEqual(['Stadiomind']);
+    const seeded = `p.created_by IS NULL AND EXISTS (SELECT 1 FROM competitor c
+      WHERE c.id = p.competitor_id AND c.created_by IS NULL AND c.name <> 'Spec rival')`;
+    // The maintainer's decision (D-663): none of the first pages is a link alone.
+    const links = await client.query(
+      `SELECT p.url FROM competitor_page p WHERE p.mode = 'link_only' AND ${seeded}`,
+    );
+    expect(links.rows).toEqual([]);
+    // What the terms say stays, with who decided beside it, on exactly the pages they limit.
     const wrong = await client.query(
       `SELECT p.url FROM competitor_page p JOIN competitor c ON c.id = p.competitor_id
-        WHERE p.created_by IS NULL AND c.created_by IS NULL AND c.name <> 'Spec rival'
-          AND (p.mode = 'link_only') <> (p.kind = 'x' OR p.url LIKE 'https://apps.apple.com/%'
-               OR (p.kind = 'site' AND c.name IN
-                   ('FotMob', 'OneFootball', 'BBC Sport', 'ESPN', 'Flashscore', 'Superbru',
-                    'Sports Mole', 'GOAL', '365Scores', 'Forebet', 'WhoScored')))`,
+        WHERE ${seeded}
+          AND (p.terms_note LIKE '%مسئولیت%') IS DISTINCT FROM
+              (CASE WHEN p.kind = 'x' OR p.url LIKE 'https://apps.apple.com/%'
+                      OR (p.kind = 'site' AND c.name IN
+                          ('FotMob', 'OneFootball', 'BBC Sport', 'ESPN', 'Flashscore', 'Superbru',
+                           'Sports Mole', 'GOAL', '365Scores', 'Forebet', 'WhoScored'))
+                    THEN true END)`,
     );
     expect(wrong.rows).toEqual([]);
-    // Those of D-661 say why, and each has its audit row.
-    const said = await client.query<{ pages: number; audited: number }>(
-      `SELECT count(*)::int AS pages, count(a.id)::int AS audited
+    const said = await client.query<{ pages: number; audited: number; kept: number }>(
+      `SELECT count(DISTINCT p.id)::int AS pages, count(a.id)::int AS audited,
+              count(*) FILTER (WHERE starts_with(p.terms_note, a.previous->>'terms_note'))::int AS kept
          FROM competitor_page p
          LEFT JOIN console_audit a ON a.target_type = 'competitor_page' AND a.target_id = p.id::text
-              AND a.actor_name = 'automation' AND a.action = 'competitor.page_changed'
-        WHERE p.created_by IS NULL AND p.mode = 'link_only' AND p.terms_note IS NOT NULL`,
+              AND a.action = 'competitor.page_changed' AND a.next->>'mode' = 'by_hand'
+              AND a.previous->>'mode' = 'link_only' AND a.reason LIKE '%D-663%'
+        WHERE p.terms_note LIKE '%مسئولیت%' AND ${seeded}`,
     );
-    expect(said.rows).toEqual([{ pages: 30, audited: 30 }]);
+    expect(said.rows).toEqual([{ pages: 65, audited: 65, kept: 30 }]);
   });
 });

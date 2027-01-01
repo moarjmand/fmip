@@ -1546,7 +1546,7 @@ Accepted · 2026-12-28 · T-2363 · Carries out D-610 point 10
 
 ## D-620 — The console's page of competitors: pictures taken by people, kept privately for a set time; no automatic capture without a site's written permission
 
-Accepted · 2026-12-27 · T-2370 to T-2378 · Follows D-340, D-357, D-454, D-575 · Amended by D-661 · The business adviser's paper of the day is not legal advice; how the pictures come in is confirmed by the maintainer with the page's screenshots, before it is deployed
+Accepted · 2026-12-27 · T-2370 to T-2378 · Follows D-340, D-357, D-454, D-575 · Amended by D-661 and D-663 · The business adviser's paper of the day is not legal advice; how the pictures come in is confirmed by the maintainer with the page's screenshots, before it is deployed
 
 **Context.** The maintainer asked for a console page with pictures of competitors' sites and social accounts, seen one by one, side by side and in time, for the console's two people. The business adviser read the terms on 2026-12-27: seven of fourteen sites forbid automatic access or copying, two more refuse programs, none of the other five gives clear permission, and every social network forbids it. The server has 2 cores and about 1.75 GB available, a clip render peaks at 859 MB, and the off-provider backup holds 6.46 of 10 GB and never deletes.
 
@@ -1961,7 +1961,7 @@ Accepted · 2026-12-29 · T-2422 · The third wave of the design review of 2026-
 
 ## D-661 — The first pictures of competitors are taken by the engineering session by hand, from two sites whose terms do not forbid it; thirty pages become links only
 
-**Status:** Accepted · 2026-12-31 (the maintainer's request) · **Tasks:** T-2496 · Amends D-620 points 1 and 7 · The business adviser's paper of the day is not legal advice
+**Status:** Accepted · 2026-12-31 (the maintainer's request) · **Tasks:** T-2496 · Amends D-620 points 1 and 7 · Points 1, 2 and 4 replaced by D-663 · The business adviser's paper of the day is not legal advice
 
 **Context.** The maintainer asked the engineering session to take the pictures of the competitors' page itself. D-620 had them taken by people and named no program. The business adviser read the terms again, this time asking who holds the camera: most of these sites forbid any automated means, and a browser driven by a program is one even for a single picture. Only Varzesh3 and Tarafdari showed no such bar. The same reading found that some sites also forbid a copy taken by a person.
 
@@ -1999,3 +1999,23 @@ Accepted · 2026-12-29 · T-2422 · The third wave of the design review of 2026-
 **Rejected.** *One stored effect a family, from a fit on all of them together*: a setting of few families would be undervalued (shots 4.1 points instead of 5.9). *A new table every night*: two runs of different days would not be on the same matches. *A schema of its own*: the API's rights, the backup's count, the restore drill and the append-only check know only `public` and `training`. *The features in TypeScript*: a winner needs them in Python for D-139. *Arithmetic in the browser*: the count could be passed by. *Not storing the forecasts, since they follow from stored inputs*: a later fault in the arithmetic would rewrite them.
 
 **Consequences.** Seven tables, two ceilings (each with its own route's migration), one timer, no backfill, about 6 MB an edition. Nothing is deleted while the page lives. It is removed by stopping the timer and dropping the module, the package and the seven tables; nothing else refers to them.
+
+---
+
+## D-663 — Every competitor's page may hold pictures, and the engineering session takes them: the maintainer's decision and responsibility
+
+**Status:** Accepted · 2027-01-01 (the maintainer: "on my own responsibility, go and add all the pictures yourself") · **Tasks:** T-2516 · Replaces points 1, 2 and 4 of D-661; amends D-620 points 1, 2 and 7
+
+**Context.** D-620 and D-661 left 65 pages as links only, because the terms of those sites limit a copy, even one a person makes, and named two sites the engineering session may photograph. The maintainer has read which sites and why, and wants the page complete.
+
+**Decision.**
+1. Every page of the list may hold pictures. What a site's terms say stays in the page's `terms_note`, with the maintainer's decision beside it. A migration does it, with an audit row each, and leaves a page a person has set.
+2. On the maintainer's request the engineering session visits each page once, one at a time in a site, signed out, and adds its picture through the console's own route, in the maintainer's session. Optional cookies are declined, and a window the site lets a visitor close is closed.
+3. It signs in nowhere, accepts no terms and answers no robot test. A site that refuses the visit or asks for a sign-in is left for a person, and the page says it has no picture yet.
+4. Unchanged: the pictures are seen only in the console, by its people, for 180 or 90 days; nothing is taken on a schedule or by the server; nothing is embedded; no agent of the team reads them; no names or messages of a site's users.
+
+**Risk accepted by the maintainer.** A site may object to the copy or to the visit. The answer is then to take its pictures away on the page and set it back to a link, which takes a minute.
+
+**Rejected.** *Changing 65 pages by hand on the console*: an hour of the same form, and the same rows in the audit.
+
+**Consequences.** One migration, no new table. A page goes back to a link alone only when it holds no picture.
