@@ -522,7 +522,7 @@ docker compose exec -T postgres pg_restore -U "$POSTGRES_USER" -d fmip_restore \
   --no-owner --no-privileges --exit-on-error < backups/fmip-<stamp>.dump
 # inspect fmip_restore; when satisfied, stop api/model, then in psql:
 #   ALTER DATABASE fmip RENAME TO fmip_broken; ALTER DATABASE fmip_restore RENAME TO fmip;
-bash deploy/app-role.sh        # the API's role: a restore brings no grants (T-2270)
+bash deploy/app-role.sh        # the API's role and the practice command's: a restore brings no grants (T-2270, D-665)
 docker compose up -d
 ```
 

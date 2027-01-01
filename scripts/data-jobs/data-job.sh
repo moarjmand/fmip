@@ -6,6 +6,7 @@
 #
 #     bash scripts/data-jobs/data-job.sh adoption [--dry-run]   # fmip-person-adoption.timer, daily
 #     bash scripts/data-jobs/data-job.sh aliases  [--dry-run]   # fmip-training-aliases.timer, weekly
+#     bash scripts/data-jobs/data-job.sh practice [--dry-run]   # fmip-practice.timer, twice a day
 #
 # adoption  The API-Football people and grounds waiting in `unresolved_entity`
 #           are adopted into the catalogue (catalog.mjs --adopt-people, then
@@ -20,14 +21,18 @@
 #           again and checked against our results, division by division. The
 #           football-data downloads it used to follow need no job: the model
 #           service reloads the main leagues daily since T-1770 (D-380).
+# practice  The numbers of the league matches to come, for the forecast practice
+#           page (T-2506, D-662): practice.sh beside this file, as a database
+#           role of its own. A run that was skipped is caught up by the next,
+#           for the matches that have not begun by then.
 #
-# One run at a time: both jobs share $HOME/.fmip-data-jobs.lock (flock); a
+# One run at a time: the jobs share $HOME/.fmip-data-jobs.lock (flock); a
 # second one waits for it up to an hour (DATA_JOBS_LOCK_WAIT seconds), then
 # exits 0, doing and recording nothing. While a rollout
 # holds its own lock (deploy/rollout.sh, D-478) the job is skipped, and says so.
 #
 # Every run that gets past the lock ends with one row in `backup_run`
-# (kind person_adoption or training_aliases), pass, skip or fail, as the
+# (kind person_adoption, training_aliases or practice), pass, skip or fail, as the
 # backup's do: the API's watchdog reads it for the condition of the same name.
 # --dry-run says what the run would do and writes and records nothing.
 #
@@ -41,7 +46,7 @@
 set -euo pipefail
 
 usage() {
-  echo 'usage: bash scripts/data-jobs/data-job.sh adoption|aliases [--dry-run]'
+  echo 'usage: bash scripts/data-jobs/data-job.sh adoption|aliases|practice [--dry-run]'
 }
 
 JOB="${1:-}"
@@ -54,6 +59,7 @@ esac
 case "$JOB" in
   adoption) KIND=person_adoption UNIT=fmip-person-adoption ;;
   aliases) KIND=training_aliases UNIT=fmip-training-aliases ;;
+  practice) KIND=practice UNIT=fmip-practice ;;
   *) usage >&2; exit 2 ;;
 esac
 
@@ -240,6 +246,30 @@ run_aliases() {
   finish true "$detail"
 }
 
+run_practice() {
+  if [ -n "$DRY_RUN" ]; then
+    finish true 'would write the numbers of the league matches to come (practice.sh coming)'
+  fi
+  local out code said
+  set +e
+  out="$(bash scripts/data-jobs/practice.sh coming)"
+  code=$?
+  set -e
+  printf '%s\n' "$out"
+  # Lines of these shapes only: an error's own words may hold the database's
+  # address, and the record is read on the console. The journal has the rest.
+  said="$(printf '%s\n' "$out" | tr -d '\r' | sed -nE \
+    -e '/^edition [0-9]+: [0-9]+ matches written, [0-9]+ there already, [0-9]+ begun or moved$/p' \
+    -e '/^edition [0-9]+: not written \([0-9A-Z]{5}\)$/p' \
+    -e 's/^(edition [0-9]+ is left out):.*$/\1/p' \
+    -e '/^[0-9]+ matches wait for the last result of one of their clubs$/p' \
+    -e '/^no (edition to write for|league match to write)$/p' |
+    awk '{ printf "%s%s", sep, $0; sep = "; " }')"
+  [ "$code" -eq 0 ] ||
+    finish false "practice.sh coming exited $code (journalctl -u $UNIT.service)${said:+; $said}"
+  finish true "${said:-it said nothing this script knows}"
+}
+
 take_lock
 if rollout_running; then
   finish true 'skipped: a rollout holds its lock'
@@ -248,4 +278,5 @@ echo "$KIND: started $STARTED${DRY_RUN:+ (dry run)}"
 case "$JOB" in
   adoption) run_adoption ;;
   aliases) run_aliases ;;
+  practice) run_practice ;;
 esac

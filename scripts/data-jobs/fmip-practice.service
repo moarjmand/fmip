@@ -1,0 +1,28 @@
+# systemd unit for the VPS (T-2506, D-662). Installed with fmip-practice.timer:
+#
+#     sudo cp scripts/data-jobs/fmip-practice.{service,timer} /etc/systemd/system/
+#     sudo systemctl daemon-reload
+#     sudo systemctl enable --now fmip-practice.timer
+#
+# Writes the numbers of the league matches to come for the console's forecast
+# practice page, in a container apart from the model service and as a database
+# role that adds to three tables only (bash deploy/app-role.sh makes it, once,
+# and again after a restore). One row per run in `backup_run`, kind `practice`.
+
+[Unit]
+Description=FMIP practice page: the matches to come (twice a day)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=fmip
+WorkingDirectory=/opt/fmip
+ExecStart=/usr/bin/bash scripts/data-jobs/data-job.sh practice
+# A quarter of an hour for another data job to end, then under a minute of work;
+# the script itself stops a run after 25 minutes.
+Environment=DATA_JOBS_LOCK_WAIT=900
+TimeoutStartSec=45min
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7

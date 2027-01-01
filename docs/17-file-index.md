@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3651), grouped by folder, with one line on
+Every file in the repository (3657), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -200,7 +200,7 @@ machine, `docs/18-handover.md`.
 - [`apps/model/reports/dixon-coles-elo-0.9.0`](#appsmodelreportsdixon-coles-elo-090) — 3
 - [`apps/model/reports/season-outlook`](#appsmodelreportsseason-outlook) — 2
 - [`apps/model/scripts`](#appsmodelscripts) — 1
-- [`apps/model/tests`](#appsmodeltests) — 49
+- [`apps/model/tests`](#appsmodeltests) — 50
 - [`apps/model/tests/fixtures`](#appsmodeltestsfixtures) — 2
 - [`apps/renderer`](#appsrenderer) — 5
 - [`apps/renderer/src`](#appsrenderersrc) — 5
@@ -361,7 +361,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/tests/e2e/fixtures/match-band`](#appswebtestse2efixturesmatch-band) — 14
 - [`apps/web/tests/e2e/journeys`](#appswebtestse2ejourneys) — 34
 - [`apps/web/tests/e2e/visual.spec.ts-snapshots`](#appswebtestse2evisualspects-snapshots) — 32
-- [`deploy`](#deploy) — 18
+- [`deploy`](#deploy) — 19
 - [`deploy/certs`](#deploycerts) — 1
 - [`deploy/preview`](#deploypreview) — 2
 - [`docs`](#docs) — 36
@@ -381,7 +381,7 @@ machine, `docs/18-handover.md`.
 - [`packages/contracts/src`](#packagescontractssrc) — 101
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 274
+- [`packages/db/migrations`](#packagesdbmigrations) — 275
 - [`packages/db/scripts`](#packagesdbscripts) — 16
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 4
 - [`packages/db/seed`](#packagesdbseed) — 7
@@ -417,7 +417,7 @@ machine, `docs/18-handover.md`.
 - [`packages/social-video/src/scenes`](#packagessocial-videosrcscenes) — 4
 - [`scripts`](#scripts) — 10
 - [`scripts/backup`](#scriptsbackup) — 12
-- [`scripts/data-jobs`](#scriptsdata-jobs) — 5
+- [`scripts/data-jobs`](#scriptsdata-jobs) — 8
 - [`scripts/dev-proxy`](#scriptsdev-proxy) — 1
 
 ## root
@@ -2931,6 +2931,7 @@ machine, `docs/18-handover.md`.
 | `test_poisson.py` | Tests for `poisson`. |
 | `test_practice_families.py` | The numbers of the practice table, each worked by hand (T-2498, D-662). |
 | `test_practice_fit.py` | The practice page's fit, its refit from stored sums, and its judgement (T-2498, D-662). |
+| `test_practice_role.py` | The practice command as its own database role (T-2506, D-665). |
 | `test_practice_store.py` | The practice table and the database (T-2500, D-662). |
 | `test_recalibration.py` | D-450 (T-1876): the temperature and draw map, its fitter, and dixon-coles-elo@0.9.0. |
 | `test_records.py` | Our own records as training data (T-512, D-083). |
@@ -5039,7 +5040,7 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `Caddyfile` | The edge inside the VPS (T-074, D-048). Cloudflare terminates the public TLS; this is the origin it talks to, over TLS with the Cloudflare origin certificate (SSL mode "Full (strict)"). Plain HTTP on :80 is redirected b… |
 | `app-role-check.sql` | Run by deploy/app-role.sh as the API's role: it can do its work, and cannot change the structure. |
-| `app-role.sh` | The API's own database role (T-2270, D-563): rows, not structure. bash deploy/app-role.sh # make the role, grant, check (run it again after a restore) bash deploy/app-role.sh --check # only check what it may and may not… |
+| `app-role.sh` | The API's own database role (T-2270, D-563): rows, not structure. |
 | `app-role.sql` | The API's own database role (T-2270, D-563). |
 | `backup-verdict.sh` | The Backups line of check-setup.sh (T-075, T-1427, D-219), as a function of what was read, so the decision can be tested without a server. |
 | `check-setup.sh` | One command that says what this deployment can and cannot do (T-075). bash deploy/check-setup.sh On the VPS, from /opt/fmip. |
@@ -5050,6 +5051,7 @@ machine, `docs/18-handover.md`.
 | `env-file.sh` | load_env_file <file>: the compose project's .env into this shell, exported, read the way Docker Compose reads it -- each KEY=VALUE line taken literally -- and never run as shell code (T-2110). |
 | `fmip-console-gate` | — |
 | `match-guard.sql` | The match guard of deploy/rollout.sh (T-1998, the launch weeks of D-459). |
+| `practice-role.sql` | The practice command's own database role (T-2506, D-665). |
 | `report-capabilities.mjs` | What the API says about itself, in lines a shell can read (T-075). |
 | `rollout.sh` | Zero-downtime redeploy of the production stack (T-074, D-048); refused while a match members predicted is on, and keeping the release before for a rollback without a build (T-1998). bash deploy/rollout.sh # build, migra… |
 | `smoke-signed-in.mjs` | The session cookie out of a Set-Cookie header, or null. |
@@ -5656,6 +5658,7 @@ machine, `docs/18-handover.md`.
 | `1765907000000_practice.sql` | The practice page of the forecast model (T-2499, D-662): a person sets how much of each kind of data's learned effect is used, tries it on past matches, and may freeze a setting that coming matches then judge. |
 | `1765907100000_competitor-pictures-everywhere.sql` | Every page of the competitors' list may hold pictures (T-2516, D-663): the maintainer asked for them on 2027-01-01 and took the responsibility for what the sites' terms say. |
 | `1765907200000_practice-run-ceiling.sql` | T-2502 (D-662): runs on the console's practice page of the forecast model, an hour a person. |
+| `1765907300000_backup-run-practice.sql` | T-2506 (D-662, D-665): the numbers of the matches to come, for the console's practice page, are written twice a day by scripts/data-jobs/data-job.sh (fmip-practice.timer). |
 
 ## packages/db/scripts
 
@@ -6112,8 +6115,11 @@ machine, `docs/18-handover.md`.
 | `data-job.sh` | The production data jobs that ran only from the maintainer's PC, through a Claude desktop scheduled task (fmip-server-followup), now run on the server from systemd timers (T-2123, D-517). |
 | `fmip-person-adoption.service` | systemd unit for the VPS (T-2123, D-517). |
 | `fmip-person-adoption.timer` | Runs fmip-person-adoption.service daily at 05:20 UTC (T-2123, D-517): after the backup (03:30) and outside the European evening's matches. |
+| `fmip-practice.service` | systemd unit for the VPS (T-2506, D-662). |
+| `fmip-practice.timer` | Runs fmip-practice.service at 23:40 and 11:40 UTC (T-2506, D-662). |
 | `fmip-training-aliases.service` | systemd unit for the VPS (T-2123, D-517). |
 | `fmip-training-aliases.timer` | Runs fmip-training-aliases.service on Mondays at 06:10 UTC (T-2123, D-517): after the weekend's matches, the model service's daily reload of the main leagues (T-1770) and the adoption's 05:20 run, which shares its lock. |
+| `practice.sh` | One command of the forecast practice page's table (T-2506, D-662, D-665), in the model's image, as a database role that can add to three tables only: bash scripts/data-jobs/practice.sh coming # fmip-practice.timer, thro… |
 
 ## scripts/dev-proxy
 
