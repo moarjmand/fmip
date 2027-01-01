@@ -650,7 +650,8 @@ build_images() {
   fi
   for image in model:apps/model api:apps/api web:apps/web migrate:packages/db; do
     log "building ${image%%:*}, behind the site"
-    run docker buildx build --cgroup-parent="$BUILD_SLICE" \
+    # --load: a builder of another kind would end well and hand over no image.
+    run docker buildx build --cgroup-parent="$BUILD_SLICE" --load \
       -t "$(repo_of "${image%%:*}"):latest" -f "${image#*:}/Dockerfile" .
   done
 }

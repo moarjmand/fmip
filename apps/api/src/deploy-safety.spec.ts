@@ -473,7 +473,7 @@ describe('deploy/rollout.sh: the build behind the site (T-2525)', { timeout: 120
     expect(calls(w).filter((c) => /\bbuild\b/.test(c))).toEqual(
       Object.entries(IMAGES).map(
         ([image, folder]) =>
-          `buildx build --cgroup-parent=fmipbuild.slice -t fmip-${image}:latest -f ${folder}/Dockerfile .`,
+          `buildx build --cgroup-parent=fmipbuild.slice --load -t fmip-${image}:latest -f ${folder}/Dockerfile .`,
       ),
     );
     for (const s of SERVICES) {
@@ -481,6 +481,15 @@ describe('deploy/rollout.sh: the build behind the site (T-2525)', { timeout: 120
       expect(named(w, `fmip-${s}:previous`), s).toBe(ID(`${s}1`));
     }
     expect(indexOf(w, /-t fmip-migrate:latest/)).toBeLessThan(indexOf(w, /^compose run/));
+  });
+
+  it('only says so in a dry run', async () => {
+    const w = withSlice(world());
+    guard(w, '');
+    const r = await rollout(w, ['--dry-run']);
+    expect(r.code, r.err).toBe(0);
+    expect(r.out.match(/would run: docker buildx build .*fmipbuild\.slice/g)).toHaveLength(4);
+    expect(changes(w)).toEqual([]);
   });
 
   it('goes no further when one image cannot be built', async () => {
@@ -501,6 +510,8 @@ describe('deploy/rollout.sh: the build behind the site (T-2525)', { timeout: 120
     for (const [image, folder] of Object.entries(IMAGES)) {
       const service = compose.split(new RegExp(`^  ${image}:\\n`, 'm'))[1]?.split(/^ {2}\w/m)[0];
       const build = /^ {4}build:\n((?: {6}.*\n)+)/m.exec(service ?? '')?.[1];
+      // Said beside `build:`, they would change what Compose builds and not what the script does.
+      expect(service, image).not.toMatch(/^ {4}(image|platform|pull_policy):/m);
       expect(build, image).toBe(`      context: ..\n      dockerfile: ${folder}/Dockerfile\n`);
     }
   });
