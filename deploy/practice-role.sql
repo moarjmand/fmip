@@ -16,6 +16,8 @@ $$;
 
 ALTER ROLE fmip_practice WITH NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS
   CONNECTION LIMIT 2 PASSWORD NULL;
+-- No setting of its own, a longer statement or another search path among them.
+ALTER ROLE fmip_practice RESET ALL;
 
 -- Whatever it was given before is taken back first: this file is the whole list.
 REVOKE ALL ON ALL TABLES IN SCHEMA public, training FROM fmip_practice;

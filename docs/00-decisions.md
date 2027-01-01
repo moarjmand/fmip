@@ -2049,7 +2049,7 @@ Accepted · 2026-12-29 · T-2422 · The third wave of the design review of 2026-
 
 **Decision.**
 1. A role `fmip_practice` reads the eleven tables the numbers come from, two columns of a person and of a run's and a setting's rows, and adds rows to `practice_edition`, `practice_column` and `practice_coming`. It changes and deletes nothing. `deploy/practice-role.sql` is the whole list: it takes back what was given besides, and keeps nothing if the role may still do more.
-2. It has no password and cannot log in. `scripts/data-jobs/practice.sh` gives it one for a run, good for 45 minutes, hands it to the container by name in the environment, and takes it away at the end. So there is no new secret in `.env`, none to turn over, and a copy of the database or of the file brings no way in.
+2. It has no password and cannot log in. `scripts/data-jobs/practice.sh` gives it one for a run, good for 45 minutes, hands it to the container by name in the environment, and takes it away at the end. So there is no new secret in `.env`, none to turn over, and a copy of the database or of the file brings no way in. One run at a time, by a lock of its own: a second one waits five minutes, and then gives up before it touches the first.
 3. The API's role no longer adds to those three tables: it reads them.
 4. `bash deploy/app-role.sh` sets both roles, once and again after a restore. An edition is made by hand through the same script, never as the owner.
 

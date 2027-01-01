@@ -19,10 +19,10 @@ Type=oneshot
 User=fmip
 WorkingDirectory=/opt/fmip
 ExecStart=/usr/bin/bash scripts/data-jobs/data-job.sh practice
-# A quarter of an hour for another data job to end, then under a minute of work;
-# the script itself stops a run after 25 minutes.
+# A quarter of an hour for another data job to end, five minutes for a run by
+# hand, then a few minutes of work; the script itself stops a run after 25.
 Environment=DATA_JOBS_LOCK_WAIT=900
-TimeoutStartSec=45min
+TimeoutStartSec=50min
 Nice=10
 IOSchedulingClass=best-effort
 IOSchedulingPriority=7

@@ -51,7 +51,8 @@ interface Run {
 }
 
 let n = 0;
-function run(args: string[], env: Record<string, string>): Run {
+/** `first` is a line of bash before the job's own, in the same shell. */
+function run(args: string[], env: Record<string, string>, first = ''): Run {
   n += 1;
   const dir = join(base, `t${String(n)}`);
   for (const sub of ['scripts/data-jobs', 'scripts/backup', 'deploy', 'bin']) {
@@ -75,6 +76,8 @@ function run(args: string[], env: Record<string, string>): Run {
     `export STUB_LOG="${posix(log)}"`,
     `export DATA_JOBS_LOCK="${posix(join(dir, 'jobs.lock'))}"`,
     `export DATA_JOBS_ROLLOUT_LOCK="${posix(join(dir, 'rollout.lock'))}"`,
+    `export PRACTICE_LOCK="${posix(join(dir, 'practice.lock'))}"`,
+    first,
     `bash "${posix(join(dir, 'scripts/data-jobs/data-job.sh'))}" ${args.join(' ')}`,
   ].join('\n');
   const r = spawnSync('bash', ['-c', script], {
@@ -265,6 +268,20 @@ describe('data-job.sh practice (T-2506, D-665)', { timeout: 60_000 }, () => {
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('bash deploy/app-role.sh makes it');
     expect(r.log.some((l) => l.includes('fmip_model.practice'))).toBe(false);
+    expect(r.record).toMatchObject({ kind: 'practice', ok: 'false' });
+  });
+
+  // A developer's Windows machine has no flock; the server and the checks do.
+  const locks = spawnSync('bash', ['-c', 'command -v flock']).status === 0;
+  it.runIf(locks)('leaves a run by hand alone: its container and its password are its own', () => {
+    const r = run(
+      ['practice'],
+      { PRACTICE_LOCK_WAIT: '1', STUB_PRACTICE_OUT: line },
+      'exec 7>> "$PRACTICE_LOCK"; flock 7',
+    );
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('another run of the practice command is still going');
+    expect(r.log.filter((l) => l.startsWith('ROLE ') || l.startsWith('rm '))).toEqual([]);
     expect(r.record).toMatchObject({ kind: 'practice', ok: 'false' });
   });
 
