@@ -3,7 +3,7 @@ import type { PracticeDials } from '@fmip/contracts';
 import type { Pool } from 'pg';
 import { PG_POOL } from '../../database/database.module';
 import { type Chances, type Coming, forecaster } from './internal/arithmetic';
-import { PracticeStore } from './internal/practice-store';
+import { type Edition, PracticeStore } from './internal/practice-store';
 
 interface Missing {
   setting_id: string;
@@ -71,6 +71,8 @@ export class PracticeForecasts {
         ORDER BY f.kickoff_at`,
     );
     const counts = { written: 0, late: 0 };
+    /** Read once a run: after a start the five may all wait for the same one. */
+    const tables = new Map<string, Edition['table']>();
     const broken: unknown[] = [];
     for (const { id, edition_id, dials } of running) {
       const own = missing.filter((one) => one.setting_id === id);
@@ -78,7 +80,9 @@ export class PracticeForecasts {
       let says = this.says.get(id);
       if (says === undefined) {
         try {
-          says = forecaster((await this.store.editionOf(edition_id)).table, dials);
+          const table = tables.get(edition_id) ?? (await this.store.editionOf(edition_id)).table;
+          tables.set(edition_id, table);
+          says = forecaster(table, dials);
         } catch (error) {
           broken.push(error);
           continue;
