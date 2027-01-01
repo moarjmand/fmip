@@ -8,6 +8,7 @@ import {
   barOf,
   comparisonOf,
   dialled,
+  forecaster,
   gainOf,
   linesOf,
   lossOf,
@@ -174,6 +175,46 @@ describe('a dial', () => {
   it('is never for a kind of data the edition has not', () => {
     expect(() => dialled(table, { ...full, form: 100 })).toThrow('no kind of data form');
     expect(() => dialled(table, { strength: 0, shots: 100 })).toThrow('strength is always');
+  });
+});
+
+describe('a match to come', () => {
+  const dials = { strength: 120, shots: 60, cards: 0 };
+  const inHalf = Array.from({ length: MATCHES }, (_, i) => i).filter((i) => table.period[i] === 2);
+  const numbersOf = (i: number) =>
+    [...table.families.values()].flat().map((one) => (Number.isNaN(one[i]!) ? null : one[i]!));
+  const baseOf = (i: number) => [table.base[0][i]!, table.base[1][i]!] as const;
+
+  it('is told what the table’s own matches are told by the same fit', () => {
+    // As if the third half-year were the matches to come.
+    const says = forecaster({ families: table.families, sums: table.sums.slice(0, 3) }, dials);
+    const { home, away } = dialled(table, dials);
+    for (const i of inHalf.slice(0, 200)) {
+      const { home: h, draw: d, away: a } = says({ base: baseOf(i), numbers: numbersOf(i) });
+      expect(h + d + a).toBeCloseTo(1, 12);
+      expect(Math.log(h / d)).toBeCloseTo(home[i]!, 9);
+      expect(Math.log(a / d)).toBeCloseTo(away[i]!, 9);
+    }
+    expect(inHalf.slice(0, 200).some((i) => numbersOf(i).includes(null))).toBe(true);
+  });
+
+  it('is told by the last fit, and a kind of data that is off changes nothing', () => {
+    const [i] = inHalf as [number];
+    const given = { base: baseOf(i), numbers: numbersOf(i) };
+    const says = forecaster(table, dials);
+    const { start, first, second } = table.sums.at(-1)!;
+    const other = { start, first: first.map((one) => one * 2), second };
+    expect(says(given)).not.toEqual(
+      forecaster({ ...table, sums: [...table.sums.slice(0, -1), other] }, dials)(given),
+    );
+    expect(says({ ...given, numbers: [...given.numbers.slice(0, 3), 4] })).toEqual(says(given));
+  });
+
+  it('is refused with another table’s numbers', () => {
+    expect(() => forecaster(table, dials)({ base: [0.4, 0.1], numbers: [1, 2, 3] })).toThrow(
+      'has 3 numbers, and its edition 4',
+    );
+    expect(() => forecaster(table, { ...dials, form: 50 })).toThrow('no kind of data form');
   });
 });
 

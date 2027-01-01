@@ -6,12 +6,13 @@ import { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DatabaseModule } from '../../database/database.module';
 import { withTriggersOff } from '../../testing/cleanup';
-import { MATCHES, SHAPE, madeEdition } from '../../testing/practice-table';
+import { TURN_MS, holdTurn } from '../../testing/one-at-a-time';
+import { MATCHES, SHAPE, madeEdition, storeEdition } from '../../testing/practice-table';
 import { CONSOLE_OPTIONS } from '../agents-console/agents-console.controller';
 import { ConsoleAudit } from '../agents-console/console-audit.service';
 import { ConsoleSessions } from '../agents-console/console-sessions.service';
 import { barAt } from './internal/bar';
-import { type PackedColumn, type StoredScale, contentSha256 } from './internal/edition-bytes';
+import type { PackedColumn } from './internal/edition-bytes';
 import { PracticeStore, REFUSED } from './internal/practice-store';
 import { PracticeModule } from './practice.module';
 
@@ -42,6 +43,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
   const editions: string[] = [];
   let leagues: string[];
   let before: number;
+  /** One newest edition and five places for everybody: the settings' spec waits its turn. */
+  let done: () => Promise<void>;
 
   async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown) {
     const answer = await app.inject({
@@ -75,6 +78,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
 
   beforeAll(async () => {
     pool = new Pool({ connectionString: DATABASE_URL });
+    done = await holdTurn(pool, 'practice');
     const module = await Test.createTestingModule({ imports: [DatabaseModule, PracticeModule] })
       .overrideProvider(CONSOLE_OPTIONS)
       .useValue({ secret: 'console-practice-'.repeat(3), cookieSecure: false })
@@ -90,7 +94,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
         [one.id, one.username, one.display_name],
       );
     before = await count();
-  });
+  }, TURN_MS);
   beforeEach(async () => {
     person = PEOPLE[0]!;
     // Each test has its own hour's room.
@@ -112,6 +116,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
       await client.query(`DELETE FROM console_user WHERE id = ANY ($1)`, [people]);
     });
     await app?.close();
+    await done?.();
     await pool.end();
   });
 
@@ -120,52 +125,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
     sums: Uint8Array = MADE.sums,
     columns: readonly PackedColumn[] = MADE.columns,
   ): Promise<void> {
-    const client = await pool.connect();
-    try {
-      await client.query('BEGIN');
-      const { rows: found } = await client.query<{ id: string }>(
-        `SELECT id FROM competition ORDER BY id LIMIT 3`,
-      );
-      leagues = found.map((row) => row.id);
-      const scale = (name: string): StoredScale => ({
-        name,
-        ...{ mean: [0, 0, 0, 0], spread: [1, 1, 1, 1], slope: [0, 0, 0, 0] },
-        ...{ centre: [0, 0, 0, 0], rest: [1, 1, 1, 1], silent: [false, false, false, false] },
-      });
-      const fits = [...PERIODS, 'coming'].map(scale);
-      const { rows } = await client.query<{ id: string }>(
-        `INSERT INTO practice_edition (number, recipe, families, competitions, periods, fit, sums,
-                                       first_day, last_day, learned_to, matches, records_sha256,
-                                       content_sha256, built_by, reason)
-         VALUES ((SELECT coalesce(max(number), 0) + 1 FROM practice_edition), $1, $2, $3, $4, $5, $6,
-                 '2024-06-27', '2026-09-04', '2026-09-04', $7, $8, $9, 'the spec', 'the spec')
-         RETURNING id`,
-        [
-          SHAPE.recipe,
-          JSON.stringify(SHAPE.families.map((family) => ({ ...family, covered: 0.8 }))),
-          leagues,
-          PERIODS,
-          JSON.stringify({ fits }),
-          Buffer.from(sums),
-          MATCHES,
-          'a'.repeat(64),
-          contentSha256({ ...SHAPE, competitions: leagues }, columns, fits, MADE.sums),
-        ],
-      );
-      const id = rows[0]!.id;
-      for (const { name, width, bytes } of columns)
-        await client.query(
-          `INSERT INTO practice_column (edition_id, name, width, bytes) VALUES ($1, $2, $3, $4)`,
-          [id, name, width, Buffer.from(bytes)],
-        );
-      await client.query('COMMIT');
-      editions.push(id);
-    } catch (error) {
-      await client.query('ROLLBACK');
-      throw error;
-    } finally {
-      client.release();
-    }
+    const { rows: found } = await pool.query<{ id: string }>(
+      `SELECT id FROM competition ORDER BY id LIMIT 3`,
+    );
+    leagues = found.map((row) => row.id);
+    editions.push(await storeEdition(pool, leagues, MADE, sums, columns));
   }
 
   it('says that there is no table yet, and takes no run', async () => {
@@ -335,28 +299,23 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
     // Worse than the machine, which has the shots; cards alone say nothing.
     expect(run.comparisons.map((one) => one.answer)).toEqual(['no_difference', 'worse']);
     expect(run.frozen).toBe(false);
-    const { rows } = await pool.query<{ id: string }>(
-      `SELECT id FROM practice_setting WHERE ended_at IS NULL AND place = 5`,
-    );
     await withTriggersOff(pool, async (client) => {
       await client.query(
         `UPDATE practice_run SET result = jsonb_set(result, '{machine,answer}', '"too_few"') WHERE id = $1`,
         [run.id],
       );
-      if (rows.length === 0)
-        await client.query(
-          `INSERT INTO practice_setting (run_id, place, name, reason, matches_needed, level, frozen_by)
+      await client.query(
+        `INSERT INTO practice_setting (run_id, place, name, reason, matches_needed, level, frozen_by)
            VALUES ($1, 5, 'the spec', 'the spec', 1000, 0.01, $2)`,
-          [run.id, PEOPLE[0]!.id],
-        );
+        [run.id, PEOPLE[0]!.id],
+      );
     });
     const again = (await call<PracticeRun>('GET', `practice/runs/${run.id}`)).body;
-    // Another spec may want all five places.
     await withTriggersOff(pool, async (client) => {
       await client.query(`DELETE FROM practice_setting WHERE run_id = $1`, [run.id]);
     });
     expect(again.comparisons[1]!.answer).toBe('too_few');
-    expect(again.frozen).toBe(rows.length === 0);
+    expect(again.frozen).toBe(true);
   });
 
   it('refuses the two settings that are always there, and what is no question', async () => {

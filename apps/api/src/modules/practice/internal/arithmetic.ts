@@ -116,9 +116,15 @@ export interface Said {
   pulls: ReadonlyMap<string, Float64Array>;
 }
 
-/** Every match under the dials. A kind of data at 0 is not in the fit at all. */
-export function dialled(table: EditionTable, dials: PracticeDials): Said {
-  const on: { key: string; dial: number; numbers: readonly Float32Array[]; from: number }[] = [];
+/** The kinds of data that are on, and the places of their numbers in the edition's order. */
+function turnedOn(
+  table: Pick<EditionTable, 'families'>,
+  dials: PracticeDials,
+): {
+  on: { key: string; dial: number; numbers: readonly Float32Array[]; from: number }[];
+  chosen: number[];
+} {
+  const on: ReturnType<typeof turnedOn>['on'] = [];
   const chosen: number[] = [];
   let place = 0;
   for (const [key, numbers] of table.families) {
@@ -131,7 +137,56 @@ export function dialled(table: EditionTable, dials: PracticeDials): Said {
   }
   for (const key of Object.keys(dials))
     if (!table.families.has(key)) throw new Error(`no kind of data ${key}`);
+  return { on, chosen };
+}
 
+/** A match to come: the league's usual rates, and its numbers in the edition's order, scaled. */
+export interface Coming {
+  base: readonly [home: number, away: number];
+  numbers: readonly (number | null)[];
+}
+
+/** The three chances of a match to come. */
+export interface Chances {
+  home: number;
+  draw: number;
+  away: number;
+}
+
+/**
+ * What the dials say of matches to come, by the edition's last fit: the one
+ * learned from all of its matches. It is worked out once and never again, so a
+ * frozen setting says of a match what it would have said on its first day.
+ */
+export function forecaster(
+  table: Pick<EditionTable, 'families' | 'sums'>,
+  dials: PracticeDials,
+): (match: Coming) => Chances {
+  const { on, chosen } = turnedOn(table, dials);
+  const fit = refit(table.sums.at(-1)!, chosen);
+  const all = [...table.families.values()].reduce((sum, numbers) => sum + numbers.length, 0);
+  const dialOf = on.flatMap(({ dial, numbers }) => numbers.map(() => dial));
+  return ({ base, numbers }) => {
+    if (numbers.length !== all)
+      throw new Error(`a match to come has ${numbers.length} numbers, and its edition ${all}`);
+    let [home, away] = [base[0] + fit.constant[0], base[1] + fit.constant[1]];
+    chosen.forEach((place, n) => {
+      // What is missing adds nothing.
+      const value = (numbers[place] ?? 0) * dialOf[n]!;
+      home += value * fit.home[n]!;
+      away += value * fit.away[n]!;
+    });
+    return {
+      home: Math.exp(-lossOf(home, away, 0)),
+      draw: Math.exp(-lossOf(home, away, 1)),
+      away: Math.exp(-lossOf(home, away, 2)),
+    };
+  };
+}
+
+/** Every match under the dials. A kind of data at 0 is not in the fit at all. */
+export function dialled(table: EditionTable, dials: PracticeDials): Said {
+  const { on, chosen } = turnedOn(table, dials);
   const fits = table.sums.slice(0, -1).map((sums) => refit(sums, chosen));
   const home = Float64Array.from(table.base[0]);
   const away = Float64Array.from(table.base[1]);

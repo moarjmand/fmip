@@ -1641,6 +1641,7 @@ export type {
   PracticeDials,
   PracticeEdition,
   PracticeFamily,
+  PracticeFreezeRequest,
   PracticeLine,
   PracticeLineName,
   PracticeResponse,
@@ -1649,5 +1650,6 @@ export type {
   PracticeRunRow,
   PracticeRunsResponse,
   PracticeSetting,
+  PracticeStopRequest,
   PracticeVerdict,
 } from './console-practice';

@@ -1,20 +1,5 @@
-import {
-  BadRequestException,
-  Body,
-  ConflictException,
-  Controller,
-  Get,
-  HttpCode,
-  NotFoundException,
-  Param,
-  Post,
-  Query,
-  Req,
-  Res,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Query, Req, Res } from '@nestjs/common';
 import type {
-  ApiError,
   ConsoleMe,
   PracticeResponse,
   PracticeRun,
@@ -22,31 +7,11 @@ import type {
 } from '@fmip/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { ConsoleSessions } from '../agents-console/console-sessions.service';
-import type { Checked } from '../console-acting/console-reasons';
 import { refuseOverRate } from '../rate-limits/rate-limits.service';
-import { checkBefore, checkRun } from './internal/practice-rules';
+import { absent, checked, conflict, signedOut } from './internal/practice-answers';
+import { UUID, checkBefore, checkRun } from './internal/practice-rules';
 import { PracticeStore, REFUSED } from './internal/practice-store';
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
-function checked<T>(answer: Checked<T>): T {
-  if (!answer.ok)
-    throw new BadRequestException({
-      error: 'validation',
-      message: Object.values(answer.fields)[0] ?? 'The request is not valid.',
-      fields: answer.fields,
-    } satisfies ApiError);
-  return answer.value;
-}
-
-const signedOut = (): UnauthorizedException =>
-  new UnauthorizedException({
-    error: 'unauthenticated',
-    message: 'Sign in to the console.',
-  } satisfies ApiError);
-
-const conflict = (message: string): ConflictException =>
-  new ConflictException({ error: 'conflict', message } satisfies ApiError);
+import { PracticeSettings } from './internal/settings';
 
 /**
  * The agents console's practice page of the forecast model (T-2502, D-662),
@@ -58,12 +23,15 @@ export class PracticeController {
   constructor(
     private readonly sessions: ConsoleSessions,
     private readonly store: PracticeStore,
+    private readonly settings: PracticeSettings,
   ) {}
 
   @Get('practice')
   async page(@Req() request: FastifyRequest): Promise<PracticeResponse> {
     await this.person(request);
-    return this.store.page(new Date());
+    const now = new Date();
+    const [page, settings] = await Promise.all([this.store.page(now), this.settings.shown(now)]);
+    return { ...page, ...settings };
   }
 
   @Get('practice/runs')
@@ -79,11 +47,7 @@ export class PracticeController {
   async run(@Param('id') id: string, @Req() request: FastifyRequest): Promise<PracticeRun> {
     await this.person(request);
     const run = UUID.test(id) ? await this.store.run(id) : null;
-    if (run === null)
-      throw new NotFoundException({
-        error: 'not_found',
-        message: 'No such run here.',
-      } satisfies ApiError);
+    if (run === null) throw absent('run');
     return run;
   }
 
