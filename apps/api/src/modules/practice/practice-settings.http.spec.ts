@@ -4,7 +4,7 @@ import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DatabaseModule } from '../../database/database.module';
+import { DatabaseModule, PG_POOL } from '../../database/database.module';
 import { withTriggersOff } from '../../testing/cleanup';
 import { TURN_MS, holdTurn } from '../../testing/one-at-a-time';
 import { madeEdition, storeEdition } from '../../testing/practice-table';
@@ -426,6 +426,34 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the frozen s
     }
     expect((await said(setting.id)).map((one) => one.coming_id)).toEqual([rows[2]]);
     expect(await forecasts.run()).toEqual({ written: 0, late: 0 });
+  });
+
+  it('are not held up by one setting or one match that breaks, and the run has failed', async () => {
+    const [first, second] = [await frozen(), await frozen()];
+    const rows = [await aRow(await aMatch(soon())), await aRow(await aMatch(soon()))];
+    const table = vi
+      .spyOn(app.get(PracticeStore), 'editionOf')
+      .mockRejectedValueOnce(new Error('this table is broken'));
+    const database = app.get<Pool>(PG_POOL);
+    const ask = database.query.bind(database) as (...of: unknown[]) => Promise<unknown>;
+    const one = vi.spyOn(database, 'query').mockImplementation(((...of: unknown[]) => {
+      const values = of[1] as unknown[] | undefined;
+      return String(of[0]).includes('INSERT INTO practice_forecast') && values?.[1] === rows[0]
+        ? Promise.reject(new Error('this match is broken'))
+        : ask(...of);
+    }) as never);
+    try {
+      await expect(forecasts.run()).rejects.toThrow(
+        /^practice forecasts not made for 2: Error: this table is broken$/,
+      );
+    } finally {
+      table.mockRestore();
+      one.mockRestore();
+    }
+    expect(await said(first.id)).toEqual([]);
+    expect((await said(second.id)).map((its) => its.coming_id)).toEqual([rows[1]]);
+    // The next one makes what the last could not.
+    expect(await forecasts.run()).toEqual({ written: 3, late: 0 });
   });
 
   it('count a match by the forecast of the day it was played on, and say nothing of how they did', async () => {

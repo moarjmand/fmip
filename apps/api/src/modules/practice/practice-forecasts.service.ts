@@ -40,7 +40,11 @@ export class PracticeForecasts {
     private readonly store: PracticeStore,
   ) {}
 
-  /** Writes what is missing, and says how many were written. */
+  /**
+   * Writes what is missing, and says how many were written. What breaks costs
+   * its own match or setting alone: the rest are written, and then it is thrown,
+   * so that the job has failed and the watchdog says so.
+   */
   async run(): Promise<{ written: number; late: number }> {
     const { rows: running } = await this.pool.query<{
       id: string;
@@ -67,21 +71,27 @@ export class PracticeForecasts {
         ORDER BY f.kickoff_at`,
     );
     const counts = { written: 0, late: 0 };
+    const broken: unknown[] = [];
     for (const { id, edition_id, dials } of running) {
       const own = missing.filter((one) => one.setting_id === id);
       if (own.length === 0) continue;
       let says = this.says.get(id);
       if (says === undefined) {
-        says = forecaster((await this.store.editionOf(edition_id)).table, dials);
+        try {
+          says = forecaster((await this.store.editionOf(edition_id)).table, dials);
+        } catch (error) {
+          broken.push(error);
+          continue;
+        }
         this.says.set(id, says);
       }
       // One at a time, so that a match that begins now costs no other its forecast.
       for (const one of own) {
-        const { home, draw, away } = says({
-          base: [one.base_home, one.base_away],
-          numbers: one.numbers,
-        });
         try {
+          const { home, draw, away } = says({
+            base: [one.base_home, one.base_away],
+            numbers: one.numbers,
+          });
           const { rowCount } = await this.pool.query(
             `INSERT INTO practice_forecast (setting_id, coming_id, p_home, p_draw, p_away)
              VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING`,
@@ -89,14 +99,19 @@ export class PracticeForecasts {
           );
           counts.written += rowCount ?? 0;
         } catch (error) {
-          if (!TOO_LATE(error)) throw error;
-          counts.late += 1;
+          if (TOO_LATE(error)) counts.late += 1;
+          else broken.push(error);
         }
       }
     }
     // How many, and nothing of what they say.
     if (counts.written > 0 || counts.late > 0)
       this.log.log('practice forecasts written', { event: 'practice.forecasts', ...counts });
+    if (broken.length > 0)
+      throw new AggregateError(
+        broken,
+        `practice forecasts not made for ${broken.length}: ${String(broken[0])}`,
+      );
     return counts;
   }
 }
