@@ -43,6 +43,7 @@ from fmip_model.practice.edition import (
 from fmip_model.practice.families import DAY, FAMILIES, NUMBERS, build
 from fmip_model.practice.fit import HalfYear, losses, practise, score
 from fmip_model.practice.records import Records
+from fmip_model.practice.site_line import SiteLine
 
 DATABASE_URL = os.environ.get("DATABASE_URL")
 needs_db = pytest.mark.skipif(not DATABASE_URL, reason="DATABASE_URL not set")
@@ -486,6 +487,25 @@ def test_an_edition_is_made_whole_numbered_and_read_back(
     assert command.check_edition("", number) == 0
     assert f"edition {number} is whole" in caplog.text
     assert command.check_edition("", 1_000_000) == 1
+    # With the site's method walked over the same matches it is another one (T-2511).
+    commands.execute("SET CONSTRAINTS ALL DEFERRED")
+    inside = [m for m in made.finished if m.is_league and last - 70 * DAY <= m.kickoff < last]
+    days = {m.id: datetime.fromtimestamp(m.kickoff, UTC).date() for m in inside[1:]}
+    line = SiteLine("method@9", dict.fromkeys(days, (0.5, 0.25, 0.25)), days)
+    assert command.make_edition("", "the test", "with a line", line) == 0
+    assert f"method@9: {len(days)} of {len(inside)} matches" in caplog.text
+    second = store.read_edition(commands, number + 1)
+    assert second is not None and not second.flaws
+    site = np.frombuffer(second.edition.column("site_home").bytes, "<f4")
+    assert np.isnan(site).sum() == 1
+    assert np.nanmax(site) == pytest.approx(np.log(2))
+    row = commands.execute("SELECT reason FROM practice_edition WHERE number = %s", (number + 1,))
+    assert row.fetchone() == ("with a line (the site's method: method@9)",)
+    # The first one's numbers are its own still, and a line of other matches makes no edition.
+    assert second.edition.sums_bytes == first.edition.sums_bytes
+    strangers = SiteLine("method@9", {"x": (0.5, 0.25, 0.25)}, {"x": WHEN.date()})
+    assert command.make_edition("", "the test", "a wrong file", strangers) == 1
+    assert store.editions_to_serve(commands)[-1] == number + 1
 
 
 @needs_db

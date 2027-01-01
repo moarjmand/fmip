@@ -1,14 +1,16 @@
 """The practice table's commands (T-2500, D-662).
 
-    python -m fmip_model.practice edition --by <who> --reason <why>
+    python -m fmip_model.practice edition --by <who> --reason <why> [--site-line <file>|-]
     python -m fmip_model.practice coming
     python -m fmip_model.practice check --edition <number>
 
 ``edition`` makes one more fixed version of the table of past matches, seldom
-and by hand. ``coming`` writes the numbers of the league matches still to begin
-today, and from 23:30 UTC of tomorrow's too, for the newest edition and each one
-a running setting was made on; a second run the same day adds only what the
-first could not.
+and by hand; with ``--site-line`` it also holds the site's method walked over
+the same matches, from the file ``backtest.practice_line`` wrote.
+``coming`` writes the numbers of the league matches still to begin today, and
+from 23:30 UTC of tomorrow's too, for the newest edition and each one a running
+setting was made on; a second run the same day adds only what the first could
+not.
 ``check`` reads an edition back and says whether it is the one written and
 what its two fixed lines score. None of them reads or writes a forecast of the
 site, and ``edition`` reads no match of the sealed half-year. The database is
@@ -24,7 +26,9 @@ import sys
 import time
 from collections.abc import Sequence
 from datetime import UTC, datetime
+from pathlib import Path
 
+import numpy as np
 import psycopg
 
 from . import store
@@ -32,6 +36,7 @@ from .edition import content_sha256, days_of, log_chances_of, make, outcomes_of
 from .families import DAY, Table, build
 from .fit import half_years, log_chances, losses
 from .judge import spread, weeks_of
+from .site_line import SiteLine, read_line
 
 log = logging.getLogger("fmip_model.practice")
 
@@ -57,11 +62,20 @@ def _past(url: str, ends: datetime) -> tuple[Table, store.Prices, str]:
     return table, prices, store.records_sha256(records, prices)
 
 
-def make_edition(url: str, by: str, reason: str) -> int:
+def make_edition(url: str, by: str, reason: str, line: SiteLine | None = None) -> int:
     started = time.monotonic()
     periods = half_years()
     table, prices, read = _past(url, datetime.fromtimestamp(periods[-1].ends, UTC))
-    edition = make(table, prices, read, periods)
+    site = None if line is None else line.of(table)
+    edition = make(table, prices, read, periods, site)
+    if line is not None and site is not None:
+        known = int((~np.isnan(np.frombuffer(edition.column("site_home").bytes, "<f4"))).sum())
+        log.info("the site's method, %s: %d of %d matches", line.version, known, edition.matches)
+        if not known:
+            log.error("the line has no match of the edition: nothing is written")
+            return 1
+        # Which version was walked: kept with the reason, as no column can say it.
+        reason = f"{reason} (the site's method: {line.version})"
     content = content_sha256(edition)
     with store.connect_writer(url) as writer:
         if (there := store.edition_holding(writer, content)) is not None:
@@ -164,12 +178,22 @@ def check_edition(url: str, number: int) -> int:
     return 0
 
 
+def _line_of(path: str | None) -> SiteLine | None:
+    if path is None:
+        return None
+    if path == "-":
+        return read_line(sys.stdin)
+    with Path(path).open(encoding="utf-8", newline="") as file:
+        return read_line(file)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m fmip_model.practice")
     commands = parser.add_subparsers(dest="command", required=True)
     edition = commands.add_parser("edition", help="make one more edition of the past")
     edition.add_argument("--by", required=True)
     edition.add_argument("--reason", required=True)
+    edition.add_argument("--site-line", help="the walk's file, or - to read it from the input")
     commands.add_parser("coming", help="write the numbers of the matches to come")
     check = commands.add_parser("check", help="read an edition back and prove it")
     check.add_argument("--edition", type=int, required=True)
@@ -180,7 +204,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("DATABASE_URL is not set", file=sys.stderr)
         return 2
     if args.command == "edition":
-        return make_edition(url, args.by, args.reason)
+        return make_edition(url, args.by, args.reason, _line_of(args.site_line))
     if args.command == "coming":
         return make_coming(url)
     return check_edition(url, args.edition)

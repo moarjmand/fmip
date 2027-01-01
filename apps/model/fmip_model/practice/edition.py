@@ -11,7 +11,9 @@ another scale is another edition, and a run names the one it was made on.
 2 away), ``base_home`` and ``base_away`` (the league's usual rates as log-odds
 against the draw), ``price_home`` and ``price_away`` (a bookmaker's price
 without its margin, the same way; a line to compare with, never an input,
-D-303), and ``number:<family>:<n>``. What is not known is ``nan``, is counted
+D-303), ``site_home`` and ``site_away`` (the site's method walked over the same
+matches, another such line: an edition made without one lacks both columns,
+T-2511), and ``number:<family>:<n>``. What is not known is ``nan``, is counted
 as missing and adds nothing (rule 3).
 
 **The hash** is over what a run reads, in an order both languages can follow
@@ -132,8 +134,12 @@ def make(
     prices: Mapping[str, tuple[float, float, float]],
     records_sha256: str,
     periods: Sequence[HalfYear] | None = None,
+    site: Mapping[str, tuple[float, float, float]] | None = None,
 ) -> Edition:
-    """The edition of a table. ``prices`` are the chances a price gave, by match id."""
+    """The edition of a table. ``prices`` are the chances a price gave, by match id.
+
+    So are ``site``'s, the site's method walked over the past; None is no such line.
+    """
     spans = tuple(periods or half_years())
     halves = practise(table, spans)
     rows = np.concatenate([half.rows for half in halves])
@@ -155,9 +161,6 @@ def make(
     competitions = tuple(sorted({table.competitions[i] for i in rows}))
     place = {competition: i for i, competition in enumerate(competitions)}
     bases = table.bases[rows]
-    priced = np.array(
-        [prices.get(table.ids[i], (np.nan, np.nan, np.nan)) for i in rows], dtype=np.float64
-    )
     days = table.kickoffs[rows] // DAY
     columns = [
         Column("fixture", ID, b"".join(UUID(table.ids[i]).bytes for i in rows)),
@@ -167,9 +170,10 @@ def make(
         _small("outcome", table.outcomes[rows]),
         _floats("base_home", bases[:, HOME_WIN] - bases[:, DRAW]),
         _floats("base_away", bases[:, AWAY_WIN] - bases[:, DRAW]),
-        _floats("price_home", np.log(priced[:, HOME_WIN] / priced[:, DRAW])),
-        _floats("price_away", np.log(priced[:, AWAY_WIN] / priced[:, DRAW])),
+        *_line("price", prices, [table.ids[i] for i in rows]),
     ]
+    if site is not None:
+        columns += _line("site", site, [table.ids[i] for i in rows])
     at = 0
     covered = []
     for family in FAMILIES:
@@ -189,6 +193,18 @@ def make(
         matches=len(rows),
         records_sha256=records_sha256,
     )
+
+
+def _line(
+    name: str, chances: Mapping[str, tuple[float, float, float]], ids: Sequence[str]
+) -> list[Column]:
+    """Another way's three chances a match, as two log-odds against the draw."""
+    unknown = (np.nan, np.nan, np.nan)
+    three = np.array([chances.get(id_, unknown) for id_ in ids], dtype=np.float64)
+    return [
+        _floats(f"{name}_home", np.log(three[:, HOME_WIN] / three[:, DRAW])),
+        _floats(f"{name}_away", np.log(three[:, AWAY_WIN] / three[:, DRAW])),
+    ]
 
 
 def _fitted(name: str, before: int, matches: int, scale: Scale, stored: Sums) -> Fitted:
