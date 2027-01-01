@@ -20,8 +20,9 @@ from .families import Table
 
 FIELDS = ("version", "id", "day", "home", "draw", "away")
 Chances = tuple[float, float, float]
-#: Less of a league that it has, or of all the matches, is a walk that did not end.
-LEAGUE, WHOLE = 0.95, 0.85
+#: Less of a league that it has, or of all the matches, is a walk that did not end:
+#: of four seasons it has 0.99 of its worst league and 0.92 of all, without the smallest 0.89.
+LEAGUE, WHOLE = 0.95, 0.90
 
 
 @dataclass(frozen=True, slots=True)
