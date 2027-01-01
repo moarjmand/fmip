@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3693), grouped by folder, with one line on
+Every file in the repository (3694), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -364,7 +364,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/tests/e2e/fixtures/match-band`](#appswebtestse2efixturesmatch-band) — 14
 - [`apps/web/tests/e2e/journeys`](#appswebtestse2ejourneys) — 34
 - [`apps/web/tests/e2e/visual.spec.ts-snapshots`](#appswebtestse2evisualspects-snapshots) — 32
-- [`deploy`](#deploy) — 19
+- [`deploy`](#deploy) — 20
 - [`deploy/certs`](#deploycerts) — 1
 - [`deploy/preview`](#deploypreview) — 2
 - [`docs`](#docs) — 36
@@ -5102,6 +5102,7 @@ machine, `docs/18-handover.md`.
 | `end-sessions.sql` | End members' open sessions at once (T-1998): the first step of docs/19-launch-runbook.md §12, a security incident. |
 | `env-file.sh` | load_env_file <file>: the compose project's .env into this shell, exported, read the way Docker Compose reads it -- each KEY=VALUE line taken literally -- and never run as shell code (T-2110). |
 | `fmip-console-gate` | — |
+| `fmipbuild.slice` | — |
 | `match-guard.sql` | The match guard of deploy/rollout.sh (T-1998, the launch weeks of D-459). |
 | `practice-role.sql` | The practice command's own database role (T-2506, D-665). |
 | `report-capabilities.mjs` | What the API says about itself, in lines a shell can read (T-075). |

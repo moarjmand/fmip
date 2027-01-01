@@ -103,6 +103,14 @@ if [ "$1" = compose ]; then
   esac
 fi
 
+if [ "$1" = buildx ]; then
+  while [ "$#" -gt 0 ]; do if [ "$1" = -t ]; then tag="$2"; fi; shift; done
+  svc="\${tag#fmip-}"; svc="\${svc%:latest}"
+  if [ -f "$S/buildfail.$svc" ]; then echo "ERROR: failed to solve: $svc" >&2; exit 1; fi
+  if [ -f "$S/build.$svc" ]; then name_to "$tag" "$(cat "$S/build.$svc")"; fi
+  exit 0
+fi
+
 case "$1" in
   inspect)
     c="$(last "$@")"
@@ -231,9 +239,9 @@ const serving = (w: World, service: string): string[] =>
   );
 /** The calls that change something; a refusal or a dry run makes none. */
 const CHANGE =
-  /^(compose (--profile tools )?build|compose run|compose up|tag |stop |rm |image rm|builder )/;
+  /^(compose (--profile tools )?build|buildx build|compose run|compose up|tag |stop |rm |image rm|builder )/;
 const changes = (w: World): string[] => calls(w).filter((c) => CHANGE.test(c));
-const BUILD_OR_MIGRATE = /^compose (--profile tools )?build|^compose run/;
+const BUILD_OR_MIGRATE = /^compose (--profile tools )?build|^buildx build|^compose run/;
 const indexOf = (w: World, pattern: RegExp): number => calls(w).findIndex((c) => pattern.test(c));
 
 function guard(w: World, out: string, status = 0, err = ''): void {
@@ -440,6 +448,72 @@ describe('deploy/rollout.sh: the match guard (T-1998)', { timeout: 120_000 }, ()
     expect(r.code).toBe(2);
     expect(r.err).toContain('unknown option --force');
     expect(calls(w)).toEqual([]);
+  });
+});
+
+describe('deploy/rollout.sh: the build behind the site (T-2525)', { timeout: 120_000 }, () => {
+  const IMAGES = { model: 'apps/model', api: 'apps/api', web: 'apps/web', migrate: 'packages/db' };
+
+  /** A server where deploy/fmipbuild.slice is installed and started. */
+  function withSlice(w: World): World {
+    writeFileSync(
+      join(w.bin, 'systemctl'),
+      '#!/usr/bin/env bash\n[ "$*" = "is-active --quiet fmipbuild.slice" ]\n',
+    );
+    chmodSync(join(w.bin, 'systemctl'), 0o755);
+    return w;
+  }
+
+  it('builds one image after another in the slice, each by its own file', async () => {
+    const w = withSlice(world('containerd'));
+    guard(w, '');
+    for (const s of SERVICES) writeFileSync(join(w.state, `build.${s}`), ID(`${s}2`));
+    const r = await rollout(w, []);
+    expect(r.code, r.err).toBe(0);
+    expect(calls(w).filter((c) => /\bbuild\b/.test(c))).toEqual(
+      Object.entries(IMAGES).map(
+        ([image, folder]) =>
+          `buildx build --cgroup-parent=fmipbuild.slice --load -t fmip-${image}:latest -f ${folder}/Dockerfile .`,
+      ),
+    );
+    for (const s of SERVICES) {
+      expect(serving(w, s), s).toEqual([ID(`${s}2`)]);
+      expect(named(w, `fmip-${s}:previous`), s).toBe(ID(`${s}1`));
+    }
+    expect(indexOf(w, /-t fmip-migrate:latest/)).toBeLessThan(indexOf(w, /^compose run/));
+  });
+
+  it('only says so in a dry run', async () => {
+    const w = withSlice(world());
+    guard(w, '');
+    const r = await rollout(w, ['--dry-run']);
+    expect(r.code, r.err).toBe(0);
+    expect(r.out.match(/would run: docker buildx build .*fmipbuild\.slice/g)).toHaveLength(4);
+    expect(changes(w)).toEqual([]);
+  });
+
+  it('goes no further when one image cannot be built', async () => {
+    const w = withSlice(world());
+    guard(w, '');
+    writeFileSync(join(w.state, 'buildfail.api'), '');
+    const r = await rollout(w, []);
+    expect(r.code).toBe(1);
+    expect(changes(w).filter((c) => /^compose (run|up)|fmip-web:latest -f/.test(c))).toEqual([]);
+    for (const s of SERVICES) expect(serving(w, s), s).toEqual([ID(`${s}1`)]);
+  });
+
+  it('builds as Compose would: nothing but a folder and a file is said of an image', () => {
+    const compose = readFileSync(join(DEPLOY, 'docker-compose.prod.yml'), 'utf8').replace(
+      /\r\n/g,
+      '\n',
+    );
+    for (const [image, folder] of Object.entries(IMAGES)) {
+      const service = compose.split(new RegExp(`^  ${image}:\\n`, 'm'))[1]?.split(/^ {2}\w/m)[0];
+      const build = /^ {4}build:\n((?: {6}.*\n)+)/m.exec(service ?? '')?.[1];
+      // Said beside `build:`, they would change what Compose builds and not what the script does.
+      expect(service, image).not.toMatch(/^ {4}(image|platform|pull_policy):/m);
+      expect(build, image).toBe(`      context: ..\n      dockerfile: ${folder}/Dockerfile\n`);
+    }
   });
 });
 

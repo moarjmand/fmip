@@ -915,7 +915,20 @@ same limit as the old one.
   Postgres may not use. That is the overcommitted case above, not a state a roll
   reaches: no container is near its limit.
 - The image build happens before any roll, while the old stack serves, and is
-  not under these limits (the Next.js build already relies on the swap).
+  not under these limits (the Next.js build already relies on the swap). It is
+  behind the site all the same, in a slice of its own (T-2525, D-668), once
+  that is installed:
+
+  ```bash
+  cd /opt/fmip
+  sudo cp deploy/fmipbuild.slice /etc/systemd/system/
+  sudo systemctl daemon-reload
+  sudo systemctl enable --now fmipbuild.slice
+  cat /sys/fs/cgroup/fmipbuild.slice/cpu.weight   # 10; the containers' slice has 100
+  ```
+
+  Undo with `sudo systemctl disable --now fmipbuild.slice`: the next rollout
+  builds the four images at once, as it did before.
 - Postgres connections during a roll: two API pools of 10 + the model +
   backups, about 25 of `max_connections` 100; the 30 in the peak sum above
   covers it.

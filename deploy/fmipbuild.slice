@@ -1,0 +1,15 @@
+# The image build's own share of the server (T-2525, D-668). While the cores are
+# free it takes what it likes; while the site wants them it gets a tenth of what
+# everything under system.slice (every container) gets. rollout.sh builds in it
+# when it is active, and as before when it is not. Install: docs/09-deploy.md, 10.
+# No dash in the name: systemd reads `a-b.slice` as a slice inside `a.slice`, and
+# the build would run in another one, beside the weight rather than under it.
+[Unit]
+Description=FMIP image builds, behind the site's own containers
+
+[Slice]
+CPUWeight=10
+IOWeight=10
+
+[Install]
+WantedBy=slices.target

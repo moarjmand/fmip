@@ -632,6 +632,30 @@ pinned_of() {
   fi
 }
 
+# The image build, behind the site (T-2525, D-668). Four images at once made pages
+# take up to 9.6 s for minutes: each has a container's default share of the cores,
+# more than the web has (D-490), and two Node builds left 303 MB of memory. So
+# they are built one at a time, in a slice where the whole build has a tenth of
+# what the containers have together while the site wants the cores. Compose cannot
+# ask for a slice: each image is built by the file its compose service names
+# (deploy-safety.spec.ts holds the two together). A server without the slice
+# builds as before.
+BUILD_SLICE='fmipbuild.slice'
+build_images() {
+  local image
+  if ! systemctl is-active --quiet "$BUILD_SLICE" 2>/dev/null; then
+    log "no $BUILD_SLICE here: the build takes its share of the cores from the site"
+    run docker compose --profile tools build model api web migrate
+    return
+  fi
+  for image in model:apps/model api:apps/api web:apps/web migrate:packages/db; do
+    log "building ${image%%:*}, behind the site"
+    # --load: a builder of another kind would end well and hand over no image.
+    run docker buildx build --cgroup-parent="$BUILD_SLICE" --load \
+      -t "$(repo_of "${image%%:*}"):latest" -f "${image#*:}/Dockerfile" .
+  done
+}
+
 # After the build: when it changed any image, the pinned set becomes :previous
 # and the image :previous named before goes; otherwise the set stays as it is.
 # The pins are removed either way (another name always holds their image).
@@ -800,7 +824,7 @@ if [ -n "$FULL" ]; then
     if [ -n "$DRY_RUN" ]; then
       BUILD_PENDING=1
     fi
-    run docker compose --profile tools build model api web migrate
+    build_images
   fi
 fi
 

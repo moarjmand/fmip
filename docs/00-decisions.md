@@ -2095,3 +2095,15 @@ Accepted · 2026-12-29 · T-2422 · The third wave of the design review of 2026-
 **Rejected.** *The training store as it is*: two of the four seasons would have no line in the big leagues. *Loading older seasons into it*: the site's own fits would then read them. *A new fit for the site*: another change, with another bar.
 
 **Consequences.** A new edition carries the line; the first stays as it is, and its runs too. When the site publishes another version, the line is walked again for the next edition.
+
+## D-668 — The images are still built on the server, behind the site
+
+**Status:** Accepted · 2027-01-01 · **Tasks:** T-2525 · **Follows:** D-048, D-490
+
+**Context.** A rollout on 2026-12-30 made pages take up to 9.6 s for about five minutes, with 303 MB of memory left (ops-2026-12-30-01). The build's own processes get Docker's default share of the two cores, 100 each, and three images compile at once; the web container has 59. The limits of D-490 order the containers among themselves and say nothing of a build. The cores are not all of it: beside four busy processes `/en` took 0.41 s with them in the slice below, 0.52 s without, 0.33 s with none (six asks each, 2027-01-01). The memory of two Node builds at once, and the swap they push the site into, is taken for the larger part.
+
+**Decision.** `rollout.sh` builds the four images one after another in a systemd slice, `fmipbuild.slice`, with a tenth of the weight of the slice that holds every container. It is a share, not a limit: on an idle server each image builds as fast as before, and the four of them longer, as one waits for another. Where the slice is not active the build is as it was, so a new server needs nothing first.
+
+**Rejected.** *Building in CI and pulling*: a registry, and a credential for it on the server, for a build that is minutes a day; to be looked at again if the measure below is not met. *A BuildKit builder in a container of its own*: limits are easy there, but it has another cache on a disk that builds filled once (T-1344), and every image is carried over as an archive. *Only deploying in quiet hours*: done already where it can be, and a fix cannot always wait.
+
+**Consequences.** A build takes longer, and longer still while the site is busy. The match guard asks once, before it, and looks 30 minutes ahead: a rollout is started with that in mind. The next rollouts are measured: `/en` under 2 s all through the build, and the build's own minutes.
