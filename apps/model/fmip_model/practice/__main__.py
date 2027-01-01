@@ -36,7 +36,7 @@ from .edition import content_sha256, days_of, log_chances_of, make, outcomes_of
 from .families import DAY, Table, build
 from .fit import half_years, log_chances, losses
 from .judge import spread, weeks_of
-from .site_line import SiteLine, read_line
+from .site_line import SiteLine, missing, read_line
 
 log = logging.getLogger("fmip_model.practice")
 
@@ -62,20 +62,28 @@ def _past(url: str, ends: datetime) -> tuple[Table, store.Prices, str]:
     return table, prices, store.records_sha256(records, prices)
 
 
+#: As the database has it: said before the quarter of an hour of reading, not after.
+REASON = 300
+
+
 def make_edition(url: str, by: str, reason: str, line: SiteLine | None = None) -> int:
     started = time.monotonic()
+    if line is not None:
+        # Which version was walked: kept with the reason, as no column can say it.
+        reason = f"{reason} (the site's method: {line.version})"
+    if len(reason) > REASON:
+        log.error("the reason has %d characters, and %d is the most", len(reason), REASON)
+        return 1
     periods = half_years()
     table, prices, read = _past(url, datetime.fromtimestamp(periods[-1].ends, UTC))
     site = None if line is None else line.of(table)
     edition = make(table, prices, read, periods, site)
-    if line is not None and site is not None:
+    if line is not None:
         known = int((~np.isnan(np.frombuffer(edition.column("site_home").bytes, "<f4"))).sum())
         log.info("the site's method, %s: %d of %d matches", line.version, known, edition.matches)
-        if not known:
-            log.error("the line has no match of the edition: nothing is written")
+        if found := missing(edition):
+            log.error("the line is no whole walk, nothing is written: %s", "; ".join(found))
             return 1
-        # Which version was walked: kept with the reason, as no column can say it.
-        reason = f"{reason} (the site's method: {line.version})"
     content = content_sha256(edition)
     with store.connect_writer(url) as writer:
         if (there := store.edition_holding(writer, content)) is not None:

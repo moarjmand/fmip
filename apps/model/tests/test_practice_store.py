@@ -505,6 +505,7 @@ def test_an_edition_is_made_whole_numbered_and_read_back(
     assert second.edition.sums_bytes == first.edition.sums_bytes
     strangers = SiteLine("method@9", {"x": (0.5, 0.25, 0.25)}, {"x": WHEN.date()})
     assert command.make_edition("", "the test", "a wrong file", strangers) == 1
+    assert command.make_edition("", "the test", "w" * 280, line) == 1
     assert store.editions_to_serve(commands)[-1] == number + 1
 
 

@@ -4,18 +4,21 @@ from __future__ import annotations
 
 import csv
 import io
-from collections.abc import Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from uuid import UUID
 
 import numpy as np
 import pytest
 from practice_example import SPANS, a_table
 
+from fmip_model.backtest import practice_line
 from fmip_model.backtest.practice_line import (
     FIELDS,
     MIN_HISTORY,
+    Line,
     Played,
     RunningElo,
     cut_of,
@@ -23,14 +26,22 @@ from fmip_model.backtest.practice_line import (
     main,
     walk,
 )
-from fmip_model.model.dixon_coles import fit
-from fmip_model.model.own_elo import EloMatch, compute
-from fmip_model.model.version import PUBLISHED
+from fmip_model.model.calibration import Calibration
+from fmip_model.model.dixon_coles import MatchObservation, fit
+from fmip_model.model.own_elo import EloMatch, compute, for_division
+from fmip_model.model.version import PUBLISHED, ModelVersion
 from fmip_model.practice import site_line
 from fmip_model.practice.edition import make
 from fmip_model.practice.fit import practise
+from fmip_model.service.contract import Forecast as ServiceForecast
+from fmip_model.service.contract import ForecastRequest
+from fmip_model.service.forecaster import Forecaster, TrainingSource
 
 START = datetime(2024, 1, 6, 15, tzinfo=UTC)
+
+
+def club(n: int) -> str:
+    return str(UUID(int=n + 1))
 
 
 def season(rounds: int = 24, clubs: int = 8, division: str = "E0", seed: int = 3) -> list[Played]:
@@ -47,8 +58,8 @@ def season(rounds: int = 24, clubs: int = 8, division: str = "E0", seed: int = 3
                     f"{division}-{week}-{i}",
                     int(at.timestamp()),
                     division,
-                    f"club-{home}",
-                    f"club-{away}",
+                    club(home),
+                    club(away),
                     int(rng.poisson(1.5 + 0.12 * (away - home))),
                     int(rng.poisson(1.1 + 0.09 * (home - away))),
                 )
@@ -63,7 +74,7 @@ def test_the_exact_climb_ends_where_the_sites_own_does() -> None:
     matches = [m.observed() for m in season()]
     day = matches[-1].date + timedelta(days=1)
     # One club known by its rating alone, and one without a rating.
-    elo = {f"club-{i}": 1600.0 - 25 * i for i in range(7)} | {"newcomer": 1480.0}
+    elo = {club(i): 1600.0 - 25 * i for i in range(7)} | {"newcomer": 1480.0}
     for xi, ridge, weight in ((0.002, 0.003, 0.5), (0.001, 0.3, 0.5), (0.0019, 3.0, 0.0)):
         told = {"elo": elo, "xi": xi, "ridge": ridge, "elo_weight": weight}
         mine = fit_exact(matches, day, **told)  # type: ignore[arg-type]
@@ -77,6 +88,91 @@ def test_the_exact_climb_ends_where_the_sites_own_does() -> None:
                 a, b = mine.predict(home, away), its.predict(home, away)
                 assert a.home_win == pytest.approx(b.home_win, abs=1e-3)
                 assert a.draw == pytest.approx(b.draw, abs=1e-3)
+
+
+class Records(TrainingSource):
+    """The service's own source, over the same matches: what it gives a fit as of a day."""
+
+    def __init__(self, matches: Sequence[Played]):
+        self.played = matches
+
+    def aliases(self, division: str) -> Mapping[str, str]:
+        own = [m for m in self.played if m.division == division]
+        return {c: c for m in own for c in (m.home, m.away)}
+
+    def matches(self, division: str, since: date, until: date) -> Sequence[MatchObservation]:
+        return [
+            m.observed() for m in self.played if m.division == division and since < m.day <= until
+        ]
+
+    def own_elo(self, day: date, division: str) -> Mapping[str, float]:
+        rated = compute(
+            [
+                EloMatch(m.division, m.day, m.home, m.away, m.home_goals, m.away_goals)
+                for m in self.played
+            ],
+            day,
+        )
+        ratings = {c: r.elo for c, r in rated.ratings.items()}
+        return for_division(ratings, division, self.aliases(division))
+
+
+def test_it_says_what_the_service_would_have_said() -> None:
+    """Every part of the method is in it: without one, it says something else."""
+    # Each round within one day, and the clubs' matches across leagues three days
+    # later: what kicks off after the eve's 21:00 the walk leaves out on purpose.
+    league = [replace(m, kickoff=m.kickoff - 6 * 3600) for m in season(rounds=34, clubs=12)]
+    across = [
+        replace(m, kickoff=m.kickoff + 3 * 86400)
+        for m in season(rounds=34, clubs=8, division="XL", seed=8)
+    ]
+    matches = [*league, *across]
+    # The day the window opens after is a day of matches: not one of them is in it.
+    version = replace(PUBLISHED, history_days=104)
+    days = {league[-1].day, league[150].day, league[120].day}
+    asked = [m for m in league if m.day in days]
+    window = (min(days), max(days))
+
+    def walked(how: ModelVersion, of: Sequence[Played] = matches) -> np.ndarray:
+        said = {line.id: line.forecast for line in walk(of, "E0", window, how)}
+        return np.array([(said[m.id].home, said[m.id].draw, said[m.id].away) for m in asked])
+
+    its = []
+    for m in asked:
+        at = datetime.fromtimestamp(m.kickoff, UTC)
+        answer = Forecaster(Records(matches), version, lambda at=at: at).forecast(
+            ForecastRequest(
+                fixture_id=str(UUID(int=1)),
+                home_team_id=m.home,
+                away_team_id=m.away,
+                division="E0",
+                kickoff_at=at,
+            )
+        )
+        assert isinstance(answer, ServiceForecast)
+        three = answer.probabilities
+        its.append((three.home, three.draw, three.away))
+    service = np.array(its)
+    # The service rounds to four places.
+    assert np.abs(walked(version) - service).max() < 6e-4
+    for other in (
+        replace(version, elo_weight=0.0),
+        replace(version, elo_weight=2.0),
+        replace(version, per_division={}),
+        replace(version, history_days=97),
+        replace(version, history_days=105),
+    ):
+        assert np.abs(walked(other) - service).max() > 1e-3
+    assert np.abs(walked(version, league) - service).max() > 1e-3
+
+
+MAPPED = Calibration(1.1, 0.1, 1.1, 0.1, 1.0, date(2026, 1, 1), date(2026, 2, 1), 500, "D-0")
+
+
+def test_a_version_that_recalibrates_is_refused() -> None:
+    ours = replace(PUBLISHED, calibration=MAPPED)
+    with pytest.raises(ValueError, match="recalibrates"):
+        list(walk(season(), "E0", WHOLE, ours))
 
 
 def test_the_ratings_carried_forward_are_our_own_elo() -> None:
@@ -159,11 +255,28 @@ def test_the_file_it_writes_is_the_one_an_edition_reads(tmp_path: Path) -> None:
     args = ["--matches", str(tmp_path / "matches.csv"), "--out", str(out)]
     assert main([*args, "--from", "2024-01-01", "--to", "2024-12-31"]) == 0
     assert FIELDS == site_line.FIELDS
+    assert not out.with_name("line.csv.part").exists()
     with out.open(encoding="utf-8", newline="") as file:
         line = site_line.read_line(file)
     assert line.version == PUBLISHED.id
     # Austria is not forecast by the published version, so it is not in the line.
     assert set(line.chances) == set(told(matches))
+
+
+def test_a_walk_that_was_stopped_leaves_no_file_of_its_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write(tmp_path / "matches.csv", season())
+    first = list(walk(season(), "E0", WHOLE))[:3]
+
+    def stopped(*_: object) -> Iterator[Line]:
+        yield from first
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(practice_line, "walk", stopped)
+    with pytest.raises(KeyboardInterrupt):
+        main(["--matches", str(tmp_path / "matches.csv"), "--out", str(tmp_path / "line.csv")])
+    assert [p.name for p in tmp_path.glob("line*")] == ["line.csv.part"]
 
 
 HEAD = ",".join(site_line.FIELDS)
@@ -178,6 +291,8 @@ HEAD = ",".join(site_line.FIELDS)
         (["m@1,a,2024-01-01,0.5,0.3,0.2"] * 2, "has a twice"),
         (["m@1,a,2024-01-01,0.5,0.3,0.2", "m@2,b,2024-01-01,0.5,0.3,0.2"], "one version"),
         ([], "one version"),
+        (["m@1,a,2024-01-01,0.5,0.3"], "row 2 is not whole"),
+        (["m@1,a,2024-01-", "m@1"], "row 2 is not whole"),
     ],
 )
 def test_a_spoilt_line_is_refused_whole(rows: list[str], why: str) -> None:
@@ -208,3 +323,27 @@ def test_it_is_a_line_beside_the_numbers_and_never_in_them() -> None:
     assert np.isnan(home[1:]).all()
     assert [c for c in edition.columns if not c.name.startswith("site")] == list(plain.columns)
     assert edition.sums_bytes == plain.sums_bytes
+
+
+def test_half_a_walk_is_no_line() -> None:
+    table = a_table()
+    rows = np.concatenate([half.rows for half in practise(table, SPANS)])
+    ids = [table.ids[i] for i in rows]
+    leagues = {table.ids[i]: table.competitions[i] for i in rows}
+    one, other = sorted(set(leagues.values()))
+
+    def gaps(has: Sequence[str]) -> list[str]:
+        edition = make(table, {}, "0" * 64, SPANS, dict.fromkeys(has, (0.5, 0.3, 0.2)))
+        return site_line.missing(edition)
+
+    assert gaps(ids) == []
+    assert gaps(ids[len(ids) // 50 :]) == []  # a few clubs nobody had met
+    of_one = [i for i in ids if leagues[i] == one]
+    of_other = [i for i in ids if leagues[i] == other]
+    # One league whole and the other not there: a walk of a few divisions.
+    assert gaps(of_one) == [f"it has {len(of_one)} of {len(ids)} matches"]
+    cut = of_other[: len(of_other) * 9 // 10]
+    assert gaps([*of_one, *cut]) == [
+        f"it has {len(cut)} of {len(of_other)} matches of league {other}"
+    ]
+    assert len(gaps(ids[:5])) == 3

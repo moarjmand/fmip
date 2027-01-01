@@ -20,10 +20,12 @@ big leagues from 2023 only; and ``fit_exact`` climbs the same objective as
 fits needs (a test holds the two to each other).
 
 A league the published version does not forecast has no row, and neither has a
-match before its league's first 60: missing, never guessed (rule 3). This file
-reads and writes files alone. ``matches.csv`` holds every finished match by
-kick-off: ``id,kickoff,division,home,away,home_goals,away_goals``, the division
-``XL`` across leagues, as ``training.records`` reads them.
+match of a club our records had never met, or one before its league's first 60:
+missing, never guessed (rule 3). This module reads and writes files alone, and
+the one it writes gets its name only when the whole walk has ended.
+``matches.csv`` holds every finished match by kick-off:
+``id,kickoff,division,home,away,home_goals,away_goals``, the division ``XL``
+across leagues, as ``training.records`` reads them.
 """
 
 from __future__ import annotations
@@ -44,7 +46,7 @@ from scipy.optimize import minimize
 
 from ..model.dixon_coles import ELO_SCALE, FittedModel, MatchObservation, time_weights
 from ..model.own_elo import RULES, goal_multiplier
-from ..model.version import PUBLISHED, ModelVersion
+from ..model.version import PUBLISHED, ModelVersion, refuse_calibrated
 from .metrics import Forecast
 
 #: As the harness: no forecast from fewer matches of the league.
@@ -225,8 +227,10 @@ def walk(
     """The version's forecast of every match of one league in the window, day after day.
 
     ``matches`` is every match of every league and across them: the prior reads
-    them all, the fit the league's own.
+    them all, the fit the league's own. A version that recalibrates its three
+    chances afterwards is refused, as by every harness here: this does not.
     """
+    refuse_calibrated(version)
     league = sorted((m for m in matches if m.division == division), key=lambda m: (m.kickoff, m.id))
     xi, ridge = version.constants_for(division)
     ratings = RunningElo(matches)
@@ -237,14 +241,16 @@ def walk(
     for day, todays in days.items():
         cut, eve = cut_of(day), day - timedelta(days=1)
         known = [m for m in league if m.kickoff < cut]
-        if len(known) < MIN_HISTORY:
-            continue
         since = eve - timedelta(days=version.history_days)
+        # The service reads its window so: after its first day, to the eve (`model/data.py`).
+        recent = [m.observed() for m in known if m.day > since]
+        if len(recent) < MIN_HISTORY:
+            continue
         elo = ratings.until(cut)
         # The league's clubs so far and the day's own, which its fixture list names.
         clubs = {c for m in (*known, *todays) for c in (m.home, m.away)}
         model = fit_exact(
-            [m.observed() for m in known if m.day >= since],
+            recent,
             eve,
             elo={c: round(elo[c], 2) for c in clubs if c in elo},
             xi=xi,
@@ -288,7 +294,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     forecast = PUBLISHED.divisions or frozenset()
     asked = args.divisions or sorted({m.division for m in matches} & forecast - {ACROSS})
     outcome = {m.id: m.home_goals - m.away_goals for m in matches}
-    with args.out.open("w", encoding="utf-8", newline="") as file:
+    # Half a walk must not pass for a whole one: an edition that took it could not be taken back.
+    unfinished = args.out.with_name(f"{args.out.name}.part")
+    with unfinished.open("w", encoding="utf-8", newline="") as file:
         writer = csv.writer(file, lineterminator="\n")
         writer.writerow(FIELDS)
         for division in asked:
@@ -310,6 +318,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             mean = f"{lost / count:.4f}" if count else "-"
             took = time.monotonic() - started
             print(f"{division}: {count} matches, log loss {mean}, {took:.0f} s", flush=True)
+    unfinished.replace(args.out)
     return 0
 
 

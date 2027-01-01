@@ -13,10 +13,15 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 
+import numpy as np
+
+from .edition import Edition
 from .families import Table
 
 FIELDS = ("version", "id", "day", "home", "draw", "away")
 Chances = tuple[float, float, float]
+#: Less of a league that it has, or of all the matches, is a walk that did not end.
+LEAGUE, WHOLE = 0.95, 0.85
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,14 +55,35 @@ def read_line(lines: Iterable[str]) -> SiteLine:
     days: dict[str, date] = {}
     for row in reader:
         id_ = row["id"]
-        three = (float(row["home"]), float(row["draw"]), float(row["away"]))
+        try:
+            three = (float(row["home"]), float(row["draw"]), float(row["away"]))
+            days[id_] = date.fromisoformat(row["day"])
+        except (TypeError, ValueError) as error:
+            raise ValueError(f"the line's row {reader.line_num} is not whole") from error
         if not all(0 < p < 1 for p in three) or abs(sum(three) - 1) > 1e-6:
             raise ValueError(f"the line's chances for {id_} are not three that make one")
         if id_ in chances:
             raise ValueError(f"the line has {id_} twice")
         versions.add(row["version"])
         chances[id_] = three
-        days[id_] = date.fromisoformat(row["day"])
     if len(versions) != 1:
         raise ValueError("the line is not of one version")
     return SiteLine(versions.pop(), chances, days)
+
+
+def missing(edition: Edition) -> list[str]:
+    """Why the edition's line is not a whole walk; an edition cannot be taken back.
+
+    A league with no match at all may be one the version does not forecast. One
+    with a part of its matches is not, and neither is a line of a few leagues.
+    """
+    known = ~np.isnan(np.frombuffer(edition.column("site_home").bytes, dtype="<f4"))
+    league = np.frombuffer(edition.column("competition").bytes, dtype="u1")
+    found = []
+    if known.mean() < WHOLE:
+        found.append(f"it has {known.sum()} of {len(known)} matches")
+    for i, competition in enumerate(edition.competitions):
+        own = known[league == i]
+        if 0 < own.mean() < LEAGUE:
+            found.append(f"it has {own.sum()} of {len(own)} matches of league {competition}")
+    return found

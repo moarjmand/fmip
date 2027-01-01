@@ -2085,11 +2085,12 @@ Accepted · 2026-12-29 · T-2422 · The third wave of the design review of 2026-
 
 **Decision.**
 1. `fmip_model.backtest.practice_line` walks the published version's file (0.7.0: its constants, its window of 1,100 days, our own Elo as its prior) over our own finished matches, by our ids, for every league it forecasts. It is fitted anew for every day with a match, from what kicked off before 21:00 UTC on the eve, as the page's own numbers are.
-2. It climbs the same objective with its exact gradient, and a test holds the two ends to each other. The site's own fit is not touched. The walk takes minutes.
-3. Its chances are two columns of an edition, as a bookmaker's price: a line to compare with, never an input. They come as a file, so that the page's arithmetic still imports nothing of the site's model; the version walked is written with the edition's reason.
-4. A league the published version does not forecast (Austria, Poland and Qatar), a league's first 60 matches and a match put on another day since the walk have no line, and the page says "limited".
+2. It climbs the same objective with its exact gradient, and a test holds the two ends to each other, and the walk to what the service itself answers. The site's own fit is not touched. The walk takes minutes.
+3. Its chances are two columns of an edition, as a bookmaker's price: a line to compare with, never an input. They come as a file, so that the page's arithmetic still imports nothing of the site's model; the version walked is written with the edition's reason. A file that is not a whole walk (a league with a part of its matches, or few of all) is refused, since an edition cannot be taken back, and so is a version that recalibrates its chances, which the walk does not do.
+4. A league the published version does not forecast (Austria, Poland and Qatar), a club our records had never met before that day (81 matches), and a match put on another day since the walk have no line, and the page says "limited".
 5. The page names it the site's method on past matches, never the site's forecast. What the site really said before a match stays a line of its own, on coming matches only.
 6. Nothing of the sealed half-year is walked.
+7. Two things about the line are known and said here. Its past is shorter at first: our records of most leagues begin in the autumn of 2020, so 28% of its matches, those of its first season and a few months, were answered with less than the window the site now has, which is against it. Its constants by league and its list of leagues were chosen with the seasons from 2024/25 on in sight, which is for it. Neither can be undone; the coming matches, where the site's own forecasts are the line, are free of both.
 
 **Rejected.** *The training store as it is*: two of the four seasons would have no line in the big leagues. *Loading older seasons into it*: the site's own fits would then read them. *A new fit for the site*: another change, with another bar.
 
