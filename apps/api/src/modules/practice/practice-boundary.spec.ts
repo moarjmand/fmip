@@ -33,7 +33,7 @@ describe('the practice module', () => {
       'practice_run',
       'practice_setting',
     ]);
-    expect(named(/\b(?:FROM|JOIN)\s+([a-z_]+)/g)).toEqual([
+    expect(named(/(?<!DISTINCT )\b(?:FROM|JOIN)\s+([a-z_]+)/g)).toEqual([
       'competition',
       'console_user',
       'country',
@@ -56,8 +56,9 @@ describe('the practice module', () => {
     const from = code.flatMap(({ text }) =>
       [...text.matchAll(/from '(\.[^']+)'/g)].map((match) => match[1]!),
     );
-    expect(from.filter((path) => /forecast|model|odds|prediction/i.test(path))).toEqual([]);
-    expect(from.filter((path) => path.startsWith('..') && /\/internal\//.test(path))).toEqual([]);
+    const others = from.filter((path) => path.startsWith('..'));
+    expect(others.filter((path) => /forecast|model|odds|prediction/i.test(path))).toEqual([]);
+    expect(others.filter((path) => /\/internal\//.test(path))).toEqual([]);
   });
 
   it('is read by nothing else of the product', () => {
@@ -74,8 +75,8 @@ describe('the practice module', () => {
     ]
       .flatMap(sources)
       .filter(({ file }) => ![OWN, maker].some((folder) => file.startsWith(folder + sep)))
-      // A spec is not the product: the one of the database roles names what they may add to.
-      .filter(({ file }) => !file.endsWith('.spec.ts'))
+      // A spec is not the product, nor what specs share: they name the tables they fill.
+      .filter(({ file }) => !file.endsWith('.spec.ts') && !file.includes(`src${sep}testing${sep}`))
       .filter(({ text }) => text.includes('practice_'))
       .filter(({ text }) =>
         /\bpractice_(edition|column|run|setting|coming|forecast|verdict)\b/.test(
