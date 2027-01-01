@@ -648,19 +648,36 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the watchdog
     }
   }, 20_000);
 
-  it('tells a practice run skipped for a rollout from one that did its work (T-2507)', async () => {
+  it('tells a data job skipped for a rollout from one that did its work (T-2507, T-2520)', async () => {
     const base = Date.now() + 6 * 3600_000;
     const ahead = (hours: number): Date => new Date(base + hours * 3600_000);
     const { rows } = await pool.query<{ id: string }>(
       `INSERT INTO backup_run (kind, started_at, finished_at, ok, detail) VALUES
          ('practice', $1, $1, true, '120 rows written'),
          ('practice', $2, $2, false, 'practice.sh coming exited 1'),
-         ('practice', $3, $3, true, 'skipped: a rollout holds its lock')
+         ('practice', $3, $3, true, 'skipped: a rollout holds its lock'),
+         ('training_aliases', $1, $1, true, 'Every division agrees in full.'),
+         ('training_aliases', $2, $2, true, 'skipped: a rollout holds its lock'),
+         ('person_adoption', $1, $1, true, 'skipped: a rollout holds its lock'),
+         ('person_adoption', $2, $2, true, 'skipped: no API-Football person or ground is waiting')
        RETURNING id`,
       [ahead(1), ahead(2), ahead(3)],
     );
     try {
-      expect((await app.get(WatchdogStore).backupRuns()).practice).toEqual({
+      const seen = await app.get(WatchdogStore).backupRuns();
+      const rollout = 'skipped: a rollout holds its lock';
+      expect(seen.aliases).toEqual({
+        lastSucceededAt: ahead(1),
+        newest: { at: ahead(1), ok: true, detail: 'Every division agrees in full.' },
+        skipped: { at: ahead(2), detail: rollout },
+      });
+      // Nothing to adopt is the job's own answer, and a run like any other.
+      expect(seen.adoption).toMatchObject({
+        lastSucceededAt: ahead(2),
+        newest: { at: ahead(2), ok: true },
+        skipped: { at: ahead(1), detail: rollout },
+      });
+      expect(seen.practice).toEqual({
         lastSucceededAt: ahead(1),
         newest: { at: ahead(2), ok: false, detail: 'practice.sh coming exited 1' },
         skipped: { at: ahead(3), detail: 'skipped: a rollout holds its lock' },
