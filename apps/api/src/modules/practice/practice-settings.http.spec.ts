@@ -64,7 +64,12 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the frozen s
     return made.body.id;
   }
   const freeze = (run_id: string, more: object = {}) =>
-    call<Places>('POST', 'practice/settings', { run_id, name: 'Half the shots', reason: 'To see', ...more });
+    call<Places>('POST', 'practice/settings', {
+      run_id,
+      name: 'Half the shots',
+      reason: 'To see',
+      ...more,
+    });
   const stop = (id: string, body: unknown = { reason: 'Enough' }) =>
     call<Places>('POST', `practice/settings/${id}/stop`, body);
   const places = async (): Promise<(PracticeSetting | null)[]> =>
@@ -132,20 +137,19 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the frozen s
       );
     for (const at of [0, 1, 2]) {
       const [competition, season, team] = [randomUUID(), randomUUID(), randomUUID()];
-      await pool.query(`INSERT INTO competition (id, name, slug, type) VALUES ($1, $2, $3, 'league')`, [
-        competition,
-        `League ${at} ${RUN}`,
-        `${RUN}-${at}`,
-      ]);
+      await pool.query(
+        `INSERT INTO competition (id, name, kind, scope, gender)
+         VALUES ($1, $2, 'league', 'international', 'men')`,
+        [competition, `League ${at} ${RUN}`],
+      );
       await pool.query(
         `INSERT INTO season (id, competition_id, label, start_date, end_date)
          VALUES ($1, $2, '2026/27', '2026-07-01', '2027-06-30')`,
         [season, competition],
       );
-      await pool.query(`INSERT INTO team (id, name, slug) VALUES ($1, $2, $3)`, [
+      await pool.query(`INSERT INTO team (id, name, kind, gender) VALUES ($1, $2, 'club', 'men')`, [
         team,
         `Team ${at} ${RUN}`,
-        `${RUN}-team-${at}`,
       ]);
       league.competitions.push(competition);
       league.seasons.push(season);
@@ -202,7 +206,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the frozen s
   it('take a place, a count of matches and a level nobody chose', async () => {
     const before = await ever();
     const run = await aRun();
-    const made = await freeze(run, { name: '  Half the shots ', reason: 'To see what it is worth' });
+    const made = await freeze(run, {
+      name: '  Half the shots ',
+      reason: 'To see what it is worth',
+    });
     expect(made.status, JSON.stringify(made.body)).toBe(201);
     const [first] = made.body.places;
     expect(first).toMatchObject({
@@ -248,7 +255,14 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the frozen s
   });
 
   it('are five at a time, also when two people take the last place at once', async () => {
-    const runs = [await aRun(), await aRun(), await aRun(), await aRun(), await aRun(), await aRun()];
+    const runs = [
+      await aRun(),
+      await aRun(),
+      await aRun(),
+      await aRun(),
+      await aRun(),
+      await aRun(),
+    ];
     for (const run of runs.slice(0, 4)) expect((await freeze(run)).status).toBe(201);
     const last = await Promise.all(runs.slice(4).map((run) => freeze(run)));
     expect(last.map((answer) => answer.status).sort()).toEqual([201, 409]);
@@ -270,7 +284,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the frozen s
       ended_why: 'Another is better',
       expected_on: null,
     });
-    expect((await call<PracticeRun>('GET', `practice/runs/${second.run.id}`)).body.frozen).toBe(false);
+    expect((await call<PracticeRun>('GET', `practice/runs/${second.run.id}`)).body.frozen).toBe(
+      false,
+    );
     expect(await stop(second.id)).toMatchObject({
       status: 409,
       body: { message: SETTING_REFUSED.ended },
@@ -290,7 +306,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the frozen s
 
   it('are refused what is no setting to be judged, and what nobody may send', async () => {
     const part = await aRun({ competitions: [league.competitions[0]] });
-    expect(await freeze(part)).toMatchObject({ status: 409, body: { message: SETTING_REFUSED.part } });
+    expect(await freeze(part)).toMatchObject({
+      status: 409,
+      body: { message: SETTING_REFUSED.part },
+    });
     expect((await freeze(randomUUID())).status).toBe(404);
     const run = await aRun();
     for (const wrong of [
@@ -314,7 +333,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the frozen s
     edition = await storeEdition(pool, league.competitions, MADE);
     editions.push(edition);
     expect(older).not.toBe(edition);
-    expect(await freeze(run)).toMatchObject({ status: 409, body: { message: SETTING_REFUSED.older } });
+    expect(await freeze(run)).toMatchObject({
+      status: 409,
+      body: { message: SETTING_REFUSED.older },
+    });
   });
 
   it('are ten an hour from a person, and stopping one is never refused for that', async () => {
@@ -342,7 +364,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the frozen s
     const row = await aRow(match);
     expect(await forecasts.run()).toEqual({ written: 1, late: 0 });
     const { table } = (await app.get(PracticeStore).edition())!;
-    const { home, draw, away } = forecaster(table, setting.run.dials)({
+    const { home, draw, away } = forecaster(
+      table,
+      setting.run.dials,
+    )({
       base: [0.4, 0.1],
       numbers: [1, null, 0.5, 2],
     });
@@ -358,7 +383,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the frozen s
     expect(first!.last_updated_at).not.toBeNull();
     expect(await forecasts.run()).toEqual({ written: 3, late: 0 });
     expect([(await said(setting.id)).length, (await said(other.id)).length]).toEqual([2, 2]);
-    expect((await places()).slice(0, 2).map((one) => one!.coverage)).toEqual(['available', 'available']);
+    expect((await places()).slice(0, 2).map((one) => one!.coverage)).toEqual([
+      'available',
+      'available',
+    ]);
 
     // A stopped one says nothing more.
     await stop(other.id);
@@ -380,11 +408,15 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the frozen s
     const setting = await frozen();
     const [begun, next, other] = [await aMatch(soon()), await aMatch(soon()), await aMatch(soon())];
     const rows = [await aRow(begun), await aRow(next), await aRow(other)];
-    await pool.query(`UPDATE fixture SET status = 'live', first_live_at = now() WHERE id = $1`, [begun]);
+    await pool.query(`UPDATE fixture SET status = 'live', first_live_at = now() WHERE id = $1`, [
+      begun,
+    ]);
     const store = app.get(PracticeStore);
     const read = store.editionOf.bind(store);
     const late = vi.spyOn(store, 'editionOf').mockImplementation(async (id) => {
-      await pool.query(`UPDATE fixture SET status = 'live', first_live_at = now() WHERE id = $1`, [next]);
+      await pool.query(`UPDATE fixture SET status = 'live', first_live_at = now() WHERE id = $1`, [
+        next,
+      ]);
       return read(id);
     });
     try {
@@ -440,7 +472,6 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the frozen s
     await played(-1, -5, 'cancelled');
     // Before this setting was there.
     await pool.query(SCORES, [await aMatch(day(-4), 'finished'), 1]);
-    // And one of a league that is not the table's.
     const now = (await places())[0]!;
     expect(now).toMatchObject({ counted: 1, missed: 2, verdict: null });
 
@@ -455,9 +486,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the frozen s
       ].sort(),
     );
     // Turned round since: a forecast of the other team at home is none of this match.
+    await pool.query(`DELETE FROM fixture_participant WHERE fixture_id = $1`, [good]);
     await pool.query(
-      `UPDATE fixture_participant SET team_id = CASE side WHEN 'home' THEN $2::uuid ELSE $3::uuid END
-        WHERE fixture_id = $1`,
+      `INSERT INTO fixture_participant (fixture_id, team_id, side) VALUES ($1, $2, 'home'), ($1, $3, 'away')`,
       [good, league.teams[1], league.teams[0]],
     );
     expect((await places())[0]).toMatchObject({ counted: 0, missed: 3 });
@@ -465,10 +496,6 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the frozen s
 
   it('expect their verdict two days after the day that fills the count', async () => {
     const setting = await frozen();
-    await withTriggersOff(pool, async (client) => {
-      // The table's own floor is a thousand; what is asked here is only the day.
-      await client.query(`ALTER TABLE practice_setting DROP CONSTRAINT IF EXISTS none_such`);
-    });
     expect(setting.expected_on).toBeNull();
     const ids = Array.from({ length: 1000 }, () => randomUUID());
     fixtures.push(...ids);
