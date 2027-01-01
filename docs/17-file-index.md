@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3688), grouped by folder, with one line on
+Every file in the repository (3689), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -384,7 +384,7 @@ machine, `docs/18-handover.md`.
 - [`packages/contracts/src`](#packagescontractssrc) — 101
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 276
+- [`packages/db/migrations`](#packagesdbmigrations) — 277
 - [`packages/db/scripts`](#packagesdbscripts) — 16
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 4
 - [`packages/db/seed`](#packagesdbseed) — 7
@@ -5708,6 +5708,7 @@ machine, `docs/18-handover.md`.
 | `1765907200000_practice-run-ceiling.sql` | T-2502 (D-662): runs on the console's practice page of the forecast model, an hour a person. |
 | `1765907300000_backup-run-practice.sql` | T-2506 (D-662, D-665): the numbers of the matches to come, for the console's practice page, are written twice a day by scripts/data-jobs/data-job.sh (fmip-practice.timer). |
 | `1765907400000_practice-setting-ceiling.sql` | T-2508 (D-662): settings frozen on the console's practice page, an hour a person. |
+| `1765907500000_news-west-ham-united.sql` | A headline that says "West Ham United" names West Ham (T-2524, qa-2026-12-31-01). |
 
 ## packages/db/scripts
 

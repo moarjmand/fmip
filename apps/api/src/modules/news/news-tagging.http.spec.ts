@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PostgresNewsStore, type LinkRule } from './internal/news-store';
@@ -15,6 +17,10 @@ import { FIXTURE_WINDOW, MINIMUM_NAME_LENGTH } from './news-clustering.service';
  */
 const DATABASE_URL = process.env.DATABASE_URL;
 const ENGLAND = '00000000-0000-4000-8000-000000000101';
+const WEST_HAM_UNITED = readFileSync(
+  join(__dirname, '../../../../../packages/db/migrations/1765907500000_news-west-ham-united.sql'),
+  'utf8',
+).split('-- Down Migration')[0]!;
 const RULE: LinkRule = {
   minimumKeyLength: MINIMUM_NAME_LENGTH,
   fixtureWindow: FIXTURE_WINDOW,
@@ -31,6 +37,8 @@ const ids = {
   championship: randomUUID(),
   europaLeague: randomUUID(),
   persianClub: randomUUID(),
+  westHam: randomUUID(),
+  hamUnited: randomUUID(),
 };
 
 describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('news tagging (T-1396)', () => {
@@ -91,6 +99,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('news tagging
       [ids.junior, 'Junior'],
       [ids.europa, 'Europa'],
       [ids.persianClub, 'Tastabad'],
+      [ids.westHam, 'West Ham'],
+      [ids.hamUnited, 'Ham United'],
     ];
     for (const [id, name] of teams) {
       await pool.query(
@@ -100,8 +110,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('news tagging
     }
     await pool.query(
       `INSERT INTO entity_alias (entity_type, entity_id, alias, language, kind, source)
-         VALUES ('team', $1, 'تست‌آباد', 'fa', 'transliteration', 'test')`,
-      [ids.persianClub],
+         VALUES ('team', $1, 'تست‌آباد', 'fa', 'transliteration', 'test'),
+                ('team', $2, 'West Ham United', 'en', 'alias', 'test')`,
+      // The second is what migration 1765907500000 records for the provider's team 48.
+      [ids.persianClub, ids.westHam],
     );
     await pool.query(
       `INSERT INTO competition (id, country_id, name, kind, scope, gender)
@@ -159,6 +171,57 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('news tagging
     }
     // The club, written as a name, is still filed.
     expect((await filed('Derby defeat ‘one that got away’ for Pompey')).links).toEqual([ids.derby]);
+  });
+
+  it('files West Ham United under West Ham, and not under the Ham United inside it (T-2524)', async () => {
+    const both = [ids.westHam, ids.hamUnited];
+    for (const headline of [
+      'Ex-Manchester City and West Ham United boss on Felipe Anderson',
+      'West Ham United confirm new signing',
+    ]) {
+      expect((await filed(headline, both)).links, headline).toEqual([ids.westHam]);
+    }
+    expect((await filed('West Ham hold on for a point')).links).toEqual([ids.westHam]);
+    // The Belgian club is still filed by its own name, beside the other or alone.
+    expect((await filed('Ham United reach the cup’s next round')).links).toEqual([ids.hamUnited]);
+  });
+
+  it('drops the links stored before the catalogue knew the full name, and no other (T-2524)', async () => {
+    const wrong = await filed('West Ham United name their captain');
+    const right = await filed('Ham United name their captain');
+    const client = await pool.connect();
+    try {
+      // The migration itself, over these two clubs: nothing of it stays.
+      await client.query('BEGIN');
+      await client.query(
+        `DELETE FROM provider_mapping WHERE provider = 'api_football' AND entity_type = 'team'
+            AND external_id IN ('48', '24152')`,
+      );
+      await client.query(
+        `INSERT INTO provider_mapping (provider, entity_type, external_id, internal_id)
+           VALUES ('api_football', 'team', '48', $1), ('api_football', 'team', '24152', $2)`,
+        [ids.westHam, ids.hamUnited],
+      );
+      await client.query(`DELETE FROM entity_alias WHERE entity_id = $1`, [ids.westHam]);
+      await client.query(
+        `INSERT INTO article_entity (article_id, entity_type, entity_id) VALUES ($1, 'team', $2)`,
+        [wrong.id, ids.hamUnited],
+      );
+      await client.query(WEST_HAM_UNITED);
+      const { rows } = await client.query<{ article_id: string; entity_id: string }>(
+        `SELECT article_id, entity_id FROM article_entity
+          WHERE article_id = ANY($1::uuid[]) AND entity_type = 'team'`,
+        [[wrong.id, right.id]],
+      );
+      expect(Object.fromEntries(rows.map((r) => [r.article_id, r.entity_id]))).toEqual({
+        [wrong.id]: ids.westHam,
+        [right.id]: ids.hamUnited,
+      });
+      expect(rows).toHaveLength(2);
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+    }
   });
 
   it('does not file the Championship under a lower-case championship', async () => {
