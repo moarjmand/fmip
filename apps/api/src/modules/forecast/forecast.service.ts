@@ -336,6 +336,17 @@ export class ForecastService {
     const summaries = await this.store.preKickoffSummaries(fixtureIds);
     return fixtureIds.map((id) => ({ fixture_id: id, pre_kickoff: summaries.get(id) ?? null }));
   }
+
+  /**
+   * The published chances that stood at a moment before kick-off, by fixture
+   * (T-2510): what the practice page's verdict is set beside. A fixture with no
+   * available forecast then is not in the answer.
+   */
+  publishedAt(
+    asked: readonly { fixture_id: string; at: Date }[],
+  ): Promise<Map<string, { home: number; draw: number; away: number }>> {
+    return asked.length === 0 ? Promise.resolve(new Map()) : this.store.publishedAt(asked);
+  }
 }
 
 /** The coverage state a list of versions amounts to (rule 3, rule 4). */

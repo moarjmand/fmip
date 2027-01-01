@@ -272,6 +272,35 @@ export class PostgresForecastStore {
     );
   }
 
+  /** The newest published version computed by each fixture's moment, where it has chances. */
+  async publishedAt(
+    asked: readonly { fixture_id: string; at: Date }[],
+  ): Promise<Map<string, { home: number; draw: number; away: number }>> {
+    const { rows } = await this.pool.query<{
+      fixture_id: string;
+      home: number | null;
+      draw: number | null;
+      away: number | null;
+    }>(
+      `SELECT DISTINCT ON (f.fixture_id) f.fixture_id, f.p_home::float8 AS home,
+              f.p_draw::float8 AS draw, f.p_away::float8 AS away
+         FROM unnest($1::uuid[], $2::timestamptz[]) AS one (fixture_id, at)
+         JOIN fixture fx ON fx.id = one.fixture_id
+         JOIN forecast f ON f.fixture_id = one.fixture_id
+        WHERE f.role = 'published' AND f.computed_at <= one.at AND f.computed_at < fx.kickoff_at
+          AND ${SHOWN}
+        ORDER BY f.fixture_id, f.computed_at DESC, f.version_number DESC`,
+      [asked.map((one) => one.fixture_id), asked.map((one) => one.at)],
+    );
+    return new Map(
+      rows.flatMap(({ fixture_id, home, draw, away }) =>
+        home === null || draw === null || away === null
+          ? []
+          : [[fixture_id, { home, draw, away }] as const],
+      ),
+    );
+  }
+
   /** Writes one version. Returns it as the API serves it. */
   async record(input: NewForecast): Promise<ForecastVersion> {
     const client: PoolClient = await this.pool.connect();

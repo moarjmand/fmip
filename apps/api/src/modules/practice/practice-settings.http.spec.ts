@@ -15,12 +15,17 @@ import { PracticeStore } from './internal/practice-store';
 import { PracticeSettings, SETTING_REFUSED, levelOf } from './internal/settings';
 import { PracticeForecasts } from './practice-forecasts.service';
 import { PracticeScheduler } from './practice-scheduler.service';
+import { PracticeVerdicts } from './practice-verdicts.service';
+import { type Ending, judgementOf } from './internal/verdict';
+import { ForecastService } from '../forecast/forecast.service';
+import { POINTS } from './internal/arithmetic';
 import { PracticeModule } from './practice.module';
 
 /**
  * Frozen settings of the practice page (T-2508, D-662): five places, the level
  * and the count set by the server, forecasts written before a match begins or
- * never, and nothing of how a setting does before its verdict.
+ * never, and nothing of how a setting does before its verdict. The verdict
+ * itself (T-2510): once, two days after the day that fills the count.
  */
 const DATABASE_URL = process.env['DATABASE_URL'];
 const RUN = `freeze_${Date.now().toString(36)}`;
@@ -168,6 +173,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the frozen s
     await withTriggersOff(pool, async (client) => {
       const own = `SELECT s.id FROM practice_setting s WHERE s.frozen_by = ANY ($1)`;
       const people = PEOPLE.map((one) => one.id);
+      await client.query(`DELETE FROM practice_verdict WHERE setting_id IN (${own})`, [people]);
       await client.query(`DELETE FROM practice_forecast WHERE setting_id IN (${own})`, [people]);
       await client.query(`DELETE FROM practice_coming WHERE edition_id = ANY ($1)`, [editions]);
       await client.query(`DELETE FROM practice_setting WHERE frozen_by = ANY ($1)`, [people]);
@@ -607,5 +613,190 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the frozen s
   it('start no queue in a test', () => {
     expect(PracticeScheduler.enabled({})).toBe(false);
     expect(PracticeScheduler.enabled({ INGESTION_SCHEDULE: 'on' })).toBe(true);
+  });
+
+  describe('get a verdict', () => {
+    const DAY = 24 * HOUR;
+    /** Midnight UTC, thirty days ago. */
+    const START = Math.floor(Date.now() / DAY) * DAY - 30 * DAY;
+    /** 1,040 matches, 52 a day from the first day on: the thousandth is on the twentieth. */
+    const ids = (): string[] => Array.from({ length: 1040 }, () => randomUUID());
+    const LAST = new Date(START + 20 * DAY).toISOString().slice(0, 10);
+    const dueAt = (hours: number): Date => new Date(START + 23 * DAY + hours * HOUR);
+
+    /**
+     * A setting frozen before all of them, with a row and a forecast of each.
+     * `knows` is the chance it gave to what came; the scores go round.
+     */
+    async function judged(knows: number): Promise<{ setting: PracticeSetting; matches: string[] }> {
+      const setting = await frozen();
+      const matches = ids();
+      fixtures.push(...matches);
+      await withTriggersOff(pool, async (client) => {
+        await client.query(`UPDATE practice_setting SET frozen_at = $2 WHERE id = $1`, [
+          setting.id,
+          new Date(START),
+        ]);
+        await client.query(
+          `INSERT INTO fixture (id, season_id, kickoff_at, status)
+           SELECT id, $2, $3::timestamptz + ((n - 1) / 52 + 1) * interval '1 day'
+                          + (n % 20) * interval '1 hour', 'finished'
+             FROM unnest($1::uuid[]) WITH ORDINALITY AS one (id, n)`,
+          [matches, league.seasons[0], new Date(START)],
+        );
+        await client.query(
+          `INSERT INTO fixture_score (fixture_id, kind, home, away)
+           SELECT id, 'full_time', CASE n % 3 WHEN 0 THEN 2 ELSE 1 END, CASE n % 3 WHEN 2 THEN 3 ELSE 1 END
+             FROM unnest($1::uuid[]) WITH ORDINALITY AS one (id, n)`,
+          [matches],
+        );
+        await client.query(
+          `WITH row AS (
+             INSERT INTO practice_coming (edition_id, fixture_id, match_day, kickoff_at, home_team_id,
+                                          away_team_id, base_home, base_away, numbers)
+             SELECT $1, f.id, (kickoff_at AT TIME ZONE 'UTC')::date, kickoff_at, $3, $4, 0.4, 0.1,
+                    jsonb_build_array((n % 7) / 7.0 - 0.5, null, (n % 5) / 5.0, 1)
+               FROM fixture f JOIN unnest($2::uuid[]) WITH ORDINALITY AS one (id, n) USING (id)
+             RETURNING id, fixture_id, kickoff_at)
+           INSERT INTO practice_forecast (setting_id, coming_id, p_home, p_draw, p_away, made_at)
+           SELECT $5, row.id, CASE WHEN x.home > x.away THEN $6::float8 ELSE (1 - $6::float8) / 2 END,
+                  CASE WHEN x.home = x.away THEN $6::float8 ELSE (1 - $6::float8) / 2 END,
+                  CASE WHEN x.home < x.away THEN $6::float8 ELSE (1 - $6::float8) / 2 END, kickoff_at - interval '5 hours'
+             FROM row JOIN fixture_score x ON x.fixture_id = row.fixture_id`,
+          [edition, matches, league.teams[0], league.teams[1], setting.id, knows],
+        );
+      });
+      return { setting, matches };
+    }
+    const verdicts = () => app.get(PracticeVerdicts);
+    const page = async () => (await call<PracticeResponse>('GET', 'practice')).body;
+
+    it('once, two days after the day that fills the count, also when two jobs run together', async () => {
+      const { setting, matches } = await judged(0.45);
+      // Put off, awarded and broken off: a forecast each, and no match for the verdict.
+      for (const [at, status] of ['postponed', 'awarded', 'abandoned'].entries())
+        await pool.query(`UPDATE fixture SET status = $2 WHERE id = $1`, [matches[at], status]);
+      // Played on its day, and nobody made its row.
+      const without = await aMatch(new Date(START + 2 * DAY), 'finished');
+      await pool.query(SCORES, [without, 1]);
+      const site = vi
+        .spyOn(app.get(ForecastService), 'publishedAt')
+        .mockImplementation(async (asked) => {
+          expect(asked).toHaveLength(1037);
+          return new Map([[asked[0]!.fixture_id, { home: 0.5, draw: 0.3, away: 0.2 }]]);
+        });
+      try {
+        // The last minute before it: nothing is made, and nothing is told.
+        expect(await verdicts().run(dueAt(-0.1))).toEqual({ made: 0 });
+        expect((await places())[0]).toMatchObject({ counted: 1037, verdict: null });
+        const made = await Promise.all([verdicts().run(dueAt(0)), verdicts().run(dueAt(0))]);
+        expect(made.map((one) => one.made).sort()).toEqual([0, 1]);
+      } finally {
+        site.mockRestore();
+      }
+      expect(await verdicts().run(dueAt(1))).toEqual({ made: 0 });
+
+      const { places: now, ended } = await page();
+      expect(now.every((one) => one === null)).toBe(true);
+      const shown = ended.find((one) => one.id === setting.id)!;
+      expect(shown).toMatchObject({
+        ...{ counted: 1037, missed: 1, expected_on: null, ended_by: null, ended_why: 'verdict' },
+        verdict: { through_day: LAST, matches: 1037, days: 20, missed: 1, left_out: 3 },
+      });
+      const [first, second] = shown.verdict!.comparisons;
+      expect([first!.against, first!.answer, second!.against]).toEqual([
+        'strength',
+        'better',
+        'machine',
+      ]);
+      expect(first!.low).toBeGreaterThan(0);
+      expect(shown.verdict!.lines.map((one) => [one.line, one.coverage, one.matches])).toEqual([
+        ['usual_rates', 'available', 1037],
+        ['strength', 'available', 1037],
+        ['machine', 'available', 1037],
+        ['published', 'limited', 1],
+      ]);
+      expect(shown.verdict!.lines[0]!.own_loss).toBeCloseTo(-Math.log(0.45), 6);
+
+      const { rows: trail } = await pool.query(
+        `SELECT actor_id, actor_name, action, previous, next FROM console_audit
+          WHERE target_id = $1 AND action = 'practice.verdict_made'`,
+        [setting.id],
+      );
+      expect(trail).toEqual([
+        {
+          actor_id: null,
+          actor_name: 'automation',
+          action: 'practice.verdict_made',
+          previous: { name: 'Half the shots' },
+          next: {
+            ...{ through_day: LAST, matches: 1037, answer: 'better' },
+            machine: second!.answer,
+          },
+        },
+      ]);
+    });
+
+    it('that says the same again from what it kept, after a result is corrected', async () => {
+      const { setting, matches } = await judged(0.3);
+      expect(await verdicts().run(dueAt(0))).toEqual({ made: 1 });
+      const before = (await page()).ended.find((one) => one.id === setting.id)!;
+      await pool.query(`UPDATE fixture_score SET home = 0, away = 9 WHERE fixture_id = ANY ($1)`, [
+        matches.slice(0, 50),
+      ]);
+      await pool.query(`UPDATE fixture SET status = 'awarded' WHERE id = $1`, [matches[60]]);
+      // The page tells what was said, and no more is counted.
+      expect((await page()).ended.find((one) => one.id === setting.id)).toEqual(before);
+
+      const { rows: kept } = await pool.query<{ evidence: [string, Ending][]; gain: number }>(
+        `SELECT evidence, gain FROM practice_verdict WHERE setting_id = $1`,
+        [setting.id],
+      );
+      const { rows } = await pool.query<{
+        id: string;
+        day: number;
+        base_home: number;
+        base_away: number;
+        numbers: (number | null)[];
+        home: number;
+        draw: number;
+        away: number;
+      }>(
+        `SELECT c.id, c.match_day - DATE '1970-01-01' AS day, c.base_home, c.base_away, c.numbers,
+                p.p_home AS home, p.p_draw AS draw, p.p_away AS away
+           FROM practice_coming c JOIN practice_forecast p ON p.coming_id = c.id
+          WHERE p.setting_id = $1`,
+        [setting.id],
+      );
+      const byId = new Map(rows.map((row) => [row.id, row]));
+      const { table } = await app.get(PracticeStore).editionOf(edition);
+      const again = judgementOf(
+        table,
+        kept[0]!.evidence.map(([id, ending]) => {
+          const { day, base_home, base_away, numbers, ...said } = byId.get(id)!;
+          return { day, base: [base_home, base_away], numbers, said, published: null, ending };
+        }),
+        setting.level,
+      );
+      expect(again.strength.gain).toBe(kept[0]!.gain);
+      expect(again).toMatchObject({ matches: 1040, days: 20 });
+      expect(before.verdict!.comparisons[0]!.gain).toBeCloseTo(again.strength.gain, 5);
+      // A point is a thousandth of log loss: what was given 30% costs more than a blind guess.
+      expect(again.strength.gain).toBeLessThan(POINTS * (Math.log(3) + Math.log(0.3)) + 20);
+    });
+
+    it('not when a person has stopped it, and not at the cost of the forecasts', async () => {
+      const { setting } = await judged(0.45);
+      expect((await stop(setting.id)).status).toBe(200);
+      expect(await verdicts().run(dueAt(0))).toEqual({ made: 0 });
+      const calls: string[] = [];
+      const job = new PracticeScheduler(
+        { run: () => (calls.push('forecasts'), Promise.reject(new Error('one broke'))) } as never,
+        { run: () => (calls.push('verdicts'), Promise.reject(new Error('another did'))) } as never,
+        {} as never,
+      );
+      await expect(job.work()).rejects.toThrow('Error: one broke; Error: another did');
+      expect(calls).toEqual(['forecasts', 'verdicts']);
+    });
   });
 });

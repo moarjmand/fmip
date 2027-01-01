@@ -13,7 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DatabaseModule } from '../../database/database.module';
 import { IDENTITY_OPTIONS, DEFAULT_IDENTITY_OPTIONS } from '../identity/identity.service';
 import { ForecastModule } from './forecast.module';
-import { MODEL_CLIENT, ModelClient } from './forecast.service';
+import { ForecastService, MODEL_CLIENT, ModelClient } from './forecast.service';
 import { withTriggersOff } from '../../testing/cleanup';
 
 // Forecast versions are decided by the database: the next version number,
@@ -289,6 +289,44 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       ]);
       try {
         await preKickoffCase();
+      } finally {
+        await pool.query(`UPDATE fixture SET kickoff_at = $2 WHERE id = $1`, [
+          FIXTURE,
+          before.rows[0]?.kickoff_at,
+        ]);
+      }
+    });
+
+    it('says which published chances stood at a moment before kick-off (T-2510)', async () => {
+      const at = (value: string, more = 0) => new Date(Date.parse(value) + more);
+      const before = await pool.query<{ kickoff_at: Date }>(
+        `SELECT kickoff_at FROM fixture WHERE id = $1`,
+        [FIXTURE],
+      );
+      const stood = async (moment: Date) => [
+        ...(await app
+          .get(ForecastService)
+          .publishedAt([
+            { fixture_id: FIXTURE, at: moment },
+            { fixture_id: NO_FORECAST, at: moment },
+          ])),
+      ];
+      try {
+        // Played a day after `first` was computed, so that both versions are before it.
+        await pool.query(`UPDATE fixture SET kickoff_at = $2 WHERE id = $1`, [
+          FIXTURE,
+          at(first.computed_at, 24 * 3600_000),
+        ]);
+        expect(await stood(at('2025-01-04T17:59:00Z'))).toEqual([]);
+        // `second` stood then, and had no chances to give.
+        expect(await stood(at('2025-01-04T18:00:00Z'))).toEqual([]);
+        expect(await stood(at(first.computed_at, -1))).toEqual([]);
+        expect(await stood(at(first.computed_at))).toEqual([[FIXTURE, first.probabilities]]);
+        // What was computed after the kick-off is none of them, whenever it is asked.
+        await pool.query(`UPDATE fixture SET kickoff_at = '2025-01-04T17:00:00Z' WHERE id = $1`, [
+          FIXTURE,
+        ]);
+        expect(await stood(at(first.computed_at, 1000))).toEqual([]);
       } finally {
         await pool.query(`UPDATE fixture SET kickoff_at = $2 WHERE id = $1`, [
           FIXTURE,
