@@ -7,8 +7,10 @@ by the fit made on the matches before it.
 
 **A press of the button refits without the matches.** An edition stores, for
 each half-year, the strength-only fit and the first and second derivatives of
-the penalised log loss there over all the numbers (``Sums``). Choosing some
-families takes their rows and columns and solves once (``refit``). That step
+the log loss there over all the numbers, without the penalty (``Sums``).
+Choosing some families takes their rows and columns, adds ``PENALTY`` to the
+second derivative of each but strength and the constant, and solves once
+(``refit``). That step
 *is* the page's fit, here and in the API's TypeScript: its score is within 0.2
 points of the fit iterated to the end, and the tests hold it there.
 """
