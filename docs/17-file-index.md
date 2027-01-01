@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3629), grouped by folder, with one line on
+Every file in the repository (3637), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -177,7 +177,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/testing`](#appsapisrctesting) — 11
 - [`apps/api/src/text`](#appsapisrctext) — 6
 - [`apps/model`](#appsmodel) — 3
-- [`apps/model/contract`](#appsmodelcontract) — 3
+- [`apps/model/contract`](#appsmodelcontract) — 4
 - [`apps/model/fmip_model`](#appsmodelfmip-model) — 1
 - [`apps/model/fmip_model/backtest`](#appsmodelfmip-modelbacktest) — 18
 - [`apps/model/fmip_model/inputs`](#appsmodelfmip-modelinputs) — 19
@@ -185,7 +185,7 @@ machine, `docs/18-handover.md`.
 - [`apps/model/fmip_model/model/candidates`](#appsmodelfmip-modelmodelcandidates) — 2
 - [`apps/model/fmip_model/model/published`](#appsmodelfmip-modelmodelpublished) — 1
 - [`apps/model/fmip_model/model/retired`](#appsmodelfmip-modelmodelretired) — 2
-- [`apps/model/fmip_model/practice`](#appsmodelfmip-modelpractice) — 5
+- [`apps/model/fmip_model/practice`](#appsmodelfmip-modelpractice) — 8
 - [`apps/model/fmip_model/season`](#appsmodelfmip-modelseason) — 3
 - [`apps/model/fmip_model/service`](#appsmodelfmip-modelservice) — 6
 - [`apps/model/fmip_model/training`](#appsmodelfmip-modeltraining) — 12
@@ -198,8 +198,8 @@ machine, `docs/18-handover.md`.
 - [`apps/model/reports/dixon-coles-elo-0.9.0`](#appsmodelreportsdixon-coles-elo-090) — 3
 - [`apps/model/reports/season-outlook`](#appsmodelreportsseason-outlook) — 2
 - [`apps/model/scripts`](#appsmodelscripts) — 1
-- [`apps/model/tests`](#appsmodeltests) — 46
-- [`apps/model/tests/fixtures`](#appsmodeltestsfixtures) — 1
+- [`apps/model/tests`](#appsmodeltests) — 49
+- [`apps/model/tests/fixtures`](#appsmodeltestsfixtures) — 2
 - [`apps/renderer`](#appsrenderer) — 5
 - [`apps/renderer/src`](#appsrenderersrc) — 5
 - [`apps/web`](#appsweb) — 12
@@ -2643,6 +2643,7 @@ machine, `docs/18-handover.md`.
 | `forecast-request.example.json` | JSON data or settings. |
 | `forecast-response.example.json` | JSON data or settings. |
 | `forecast-unavailable.example.json` | JSON data or settings. |
+| `practice-edition.example.json` | JSON data or settings. |
 
 ## apps/model/fmip_model
 
@@ -2736,10 +2737,13 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `__init__.py` | The forecast practice table (T-2498 on, D-662): what each match looked like on its eve. |
+| `__main__.py` | The practice table's commands (T-2500, D-662). python -m fmip_model.practice edition --by <who> --reason <why> python -m fmip_model.practice coming python -m fmip_model.practice check --edition <number> ``edition`` make… |
+| `edition.py` | One fixed version of the practice table, as it is stored (T-2500, D-662). |
 | `families.py` | The kinds of data of the practice page and their numbers (T-2498, D-662). |
 | `fit.py` | The fit of the practice page and the sums it refits from (T-2498, D-662). |
 | `judge.py` | How a run is judged (T-2498, D-662): its gain, the error of it, and the rising bar. |
 | `records.py` | What the practice table is made from (T-2498, D-662), as plain records. |
+| `store.py` | The practice table's two ways to the database (T-2500, D-662). **Reading** is on a connection that cannot write (``connect_reader``), in one snapshot, and in slices: the players' figures are 21 million rows, and the job… |
 
 ## apps/model/fmip_model/season
 
@@ -2866,6 +2870,8 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `practice_example.py` | A small edition of the practice table, for the tests of both languages (T-2500, D-662). python -m tests.practice_example # writes contract/practice-edition.example.json Made-up matches in real bytes: the API's reader is… |
+| `practice_world.py` | A made-up league of two seasons with every source the numbers read (T-2500, D-662). python -m tests.practice_world # writes fixtures/practice-numbers.json Ten clubs, weekly rounds, a summer longer than the silence betwe… |
 | `test_absences.py` | Past seasons' absences as training data (T-1650, D-306). |
 | `test_backtest_inputs.py` | The input harness (T-1101, D-139): a planted effect passes the bar, no effect fails it. |
 | `test_backtest_season.py` | T-2429: the measurement of a season's outlook, on leagues made up for the purpose. |
@@ -2902,6 +2908,7 @@ machine, `docs/18-handover.md`.
 | `test_poisson.py` | Tests for `poisson`. |
 | `test_practice_families.py` | The numbers of the practice table, each worked by hand (T-2498, D-662). |
 | `test_practice_fit.py` | The practice page's fit, its refit from stored sums, and its judgement (T-2498, D-662). |
+| `test_practice_store.py` | The practice table and the database (T-2500, D-662). |
 | `test_recalibration.py` | D-450 (T-1876): the temperature and draw map, its fitter, and dixon-coles-elo@0.9.0. |
 | `test_records.py` | Our own records as training data (T-512, D-083). |
 | `test_season_rules.py` | A league's own order of clubs level on points (T-2428, D-655). |
@@ -2918,6 +2925,7 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `football-data_E0_2425_head.csv` | CSV data (fixture or reference). |
+| `practice-numbers.json` | JSON data or settings. |
 
 ## apps/renderer
 

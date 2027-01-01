@@ -10,9 +10,9 @@ each half-year, the strength-only fit and the first and second derivatives of
 the log loss there over all the numbers, without the penalty (``Sums``).
 Choosing some families takes their rows and columns, adds ``PENALTY`` to the
 second derivative of each but strength and the constant, and solves once
-(``refit``). That step
-*is* the page's fit, here and in the API's TypeScript: its score is within 0.2
-points of the fit iterated to the end, and the tests hold it there.
+(``refit``). That step *is* the page's fit, here and in the API's TypeScript:
+its score is within 0.2 points of the fit iterated to the end, and the tests
+hold it there.
 """
 
 from __future__ import annotations
@@ -261,7 +261,9 @@ class Practised:
 
 
 def practise(table: Table, periods: Sequence[HalfYear]) -> tuple[Practised, ...]:
-    """Each half-year as the edition keeps it. Matches from ``SEALED_FROM`` on are in none."""
+    """Each half-year as the edition keeps it. One that reaches past ``SEALED_FROM`` is refused."""
+    if any(period.ends > _month(*SEALED_FROM) for period in periods):
+        raise ValueError("the matches from July 2026 on are sealed: no run scores them")
     out: list[Practised] = []
     for period in periods:
         scale, stored, learned = learn(table, period.begins)
@@ -278,6 +280,8 @@ def learn(table: Table, before: int) -> tuple[Scale, Sums, int]:
         (table.kickoffs >= LEARN_FROM) & (table.kickoffs < before) & (table.outcomes >= 0)
     )
     scale = learn_scale(table.values[rows])
+    if scale.silent[0]:
+        raise ValueError(f"{len(rows)} matches are too few to learn from")
     scaled = scale.apply(table.values[rows])
     return scale, sums(scaled, table.bases[rows], table.outcomes[rows]), len(rows)
 

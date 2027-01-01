@@ -151,10 +151,12 @@ class _Coach:
 
 
 def _less(x: float | None, y: float | None) -> float:
+    """A number of the table: the home side's less the away side's, ``nan`` if either is unknown."""
     return math.nan if x is None or y is None else x - y
 
 
 def _gap(x: float | None, y: float | None) -> float | None:
+    """The same for what is still to be averaged, where unknown is ``None``."""
     return None if x is None or y is None else x - y
 
 

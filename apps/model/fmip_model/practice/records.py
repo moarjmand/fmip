@@ -4,10 +4,10 @@ No database here: ``store`` (T-2500) fills these, and the tests write them by
 hand. Every identity is the site's own (rule 1); a player is an integer given
 by the reader, since the table only asks whether two line-ups share one.
 
-A figure the source did not send is ``None``, never 0. The two exceptions are
-the reader's to know and are measured in the decision: a side's red cards are
-read as none when its yellow cards are there, and a player who has a row but
-no value of a counted metric did none of it.
+A figure the source did not send is ``None``, never 0. There are two
+exceptions, measured in the decision: ``families`` reads a side's red cards as
+none when its yellow cards are there, and ``store`` takes a player who has a
+row but no value of a counted metric to have done none of it.
 
 The figures read are named here and nowhere else. Expected goals is not among
 them until the half-year D-334 set aside for it has been judged, and no

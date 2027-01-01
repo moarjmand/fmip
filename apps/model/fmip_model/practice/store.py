@@ -40,6 +40,8 @@ from .families import DAY, EVE, FAMILIES, LAST, Family, Table
 from .records import Lineup, Match, Moves, PlayerSums, Records, TeamFigures
 
 Conn = Connection[tuple[Any, ...]]
+#: The chances a price gave, home, draw and away, by match.
+Prices = dict[str, tuple[float, float, float]]
 
 #: No single statement holds the database longer than this.
 STATEMENT_TIMEOUT = "120s"
@@ -340,9 +342,7 @@ _PRICES: LiteralString = """
 """
 
 
-def read_prices(
-    conn: Conn, matches: Sequence[Match], before: date
-) -> dict[str, tuple[float, float, float]]:
+def read_prices(conn: Conn, matches: Sequence[Match], before: date) -> Prices:
     """The chances a bookmaker's price gave, by match: a line to compare with (D-303).
 
     The price store names a match by its clubs and its local day, which may be
@@ -354,7 +354,7 @@ def read_prices(
         day = (when - date(1970, 1, 1)).days
         chances = (inverse[0] / sum(inverse), inverse[1] / sum(inverse), inverse[2] / sum(inverse))
         listed[(home, away)].setdefault(day, chances)
-    out: dict[str, tuple[float, float, float]] = {}
+    out: Prices = {}
     for match in matches:
         if not match.is_league:
             continue
@@ -366,7 +366,7 @@ def read_prices(
     return out
 
 
-def records_sha256(records: Records, prices: Mapping[str, tuple[float, float, float]]) -> str:
+def records_sha256(records: Records, prices: Prices) -> str:
     """The hash of everything an edition was made from, whatever order it was read in."""
     out = hashlib.sha256()
 

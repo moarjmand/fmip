@@ -13,6 +13,7 @@ from fmip_model.practice.fit import (
     fit,
     forecast,
     half_years,
+    learn,
     learn_scale,
     log_chances,
     losses,
@@ -190,3 +191,24 @@ def test_every_family_has_its_columns_together() -> None:
     for family in FAMILIES:
         columns = numbers_of([family.key])
         assert columns == list(range(columns[0], columns[0] + len(family.numbers)))
+
+
+def test_a_finished_fit_pays_the_penalty_on_all_but_strength(table: Table) -> None:
+    """Where the fit ends, each weight pulls back by the slope of 1,000 times its square."""
+    scaled = learn_scale(table.values).apply(table.values)
+    weights = fit(scaled, table.bases, table.outcomes)
+    m = len(NUMBERS) + 1
+    chances = np.exp(forecast(scaled, table.bases, weights, [1.0] * (m - 1)))
+    design = np.column_stack([scaled, np.ones(len(scaled))])
+    for side, outcome in ((0, 0), (m, 2)):
+        pull = design.T @ (chances[:, outcome] - (table.outcomes == outcome))
+        own = weights[side : side + m]
+        assert pull[[0, m - 1]] == pytest.approx([0, 0], abs=0.01)
+        assert pull[1 : m - 1] == pytest.approx(-2 * 1000 * own[1 : m - 1], abs=0.01)
+
+
+def test_the_sealed_matches_are_refused_and_so_are_too_few(table: Table) -> None:
+    with pytest.raises(ValueError, match="sealed"):
+        practise(table, half_years(end=(2027, 1)))
+    with pytest.raises(ValueError, match="too few"):
+        learn(a_table(900), half_years()[-1].ends)

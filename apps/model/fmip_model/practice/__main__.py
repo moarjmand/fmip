@@ -10,9 +10,8 @@ whose eve has closed, for the newest edition and each one a running setting
 was made on; a second run the same day adds only what the first could not.
 ``check`` reads an edition back and says whether it is the one written and
 what its two fixed lines score. None of them reads or writes a forecast of the
-site, and ``edition`` reads no match of the sealed half-year.
-
-The database is ``PRACTICE_DATABASE_URL``, else ``DATABASE_URL``.
+site, and ``edition`` reads no match of the sealed half-year. The database is
+``DATABASE_URL``.
 """
 
 from __future__ import annotations
@@ -27,17 +26,16 @@ from datetime import UTC, datetime
 
 from . import store
 from .edition import content_sha256, days_of, log_chances_of, make, outcomes_of
-from .families import DAY, build
+from .families import DAY, Table, build
 from .fit import half_years, log_chances, losses
 from .judge import spread, weeks_of
 
 log = logging.getLogger("fmip_model.practice")
 
 
-def make_edition(url: str, by: str, reason: str) -> int:
+def _past(url: str, ends: datetime) -> tuple[Table, store.Prices, str]:
+    """The table, the prices and the hash of what both came from; the records end here."""
     started = time.monotonic()
-    periods = half_years()
-    ends = datetime.fromtimestamp(periods[-1].ends, UTC)
     with store.connect_reader(url) as reader:
         matches = store.read_matches(reader, ends)
         log.info("read %d matches in %.0f s", len(matches), time.monotonic() - started)
@@ -51,9 +49,15 @@ def make_edition(url: str, by: str, reason: str) -> int:
             len(prices),
             time.monotonic() - started,
         )
-    read = store.records_sha256(records, prices)
     table = build(records)
     log.info("built %d league matches in %.0f s", len(table.ids), time.monotonic() - started)
+    return table, prices, store.records_sha256(records, prices)
+
+
+def make_edition(url: str, by: str, reason: str) -> int:
+    started = time.monotonic()
+    periods = half_years()
+    table, prices, read = _past(url, datetime.fromtimestamp(periods[-1].ends, UTC))
     edition = make(table, prices, read, periods)
     with store.connect_writer(url) as writer:
         number = store.write_edition(writer, edition, by, reason)
@@ -140,7 +144,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     check.add_argument("--edition", type=int, required=True)
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
-    url = os.environ.get("PRACTICE_DATABASE_URL") or os.environ.get("DATABASE_URL")
+    url = os.environ.get("DATABASE_URL")
     if not url:
         print("DATABASE_URL is not set", file=sys.stderr)
         return 2
