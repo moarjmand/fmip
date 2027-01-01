@@ -105,7 +105,6 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
   afterAll(async () => {
     const people = PEOPLE.map((one) => one.id);
     await withTriggersOff(pool, async (client) => {
-      await client.query(`DELETE FROM practice_setting WHERE frozen_by = ANY ($1)`, [people]);
       await client.query(`DELETE FROM practice_run WHERE run_by = ANY ($1)`, [people]);
       await client.query(`DELETE FROM practice_column WHERE edition_id = ANY ($1)`, [editions]);
       await client.query(`DELETE FROM practice_edition WHERE id = ANY ($1)`, [editions]);
@@ -352,6 +351,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
         );
     });
     const again = (await call<PracticeRun>('GET', `practice/runs/${run.id}`)).body;
+    // Another spec may want all five places.
+    await withTriggersOff(pool, async (client) => {
+      await client.query(`DELETE FROM practice_setting WHERE run_id = $1`, [run.id]);
+    });
     expect(again.comparisons[1]!.answer).toBe('too_few');
     expect(again.frozen).toBe(rows.length === 0);
   });
