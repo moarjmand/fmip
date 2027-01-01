@@ -184,7 +184,7 @@ Refresh it with the same steps whenever a move is planned. It is a snapshot.
 - **The daily run.** The scheduled task `stadiomind-daily-team` (09:00 Tehran) runs the auditor, ops-release, QA and crew-watch (content-community, social-media, seo-search, growth-analyst and the marketing manager on Mondays), then the chief of staff's Persian brief for the maintainer and the teammate.
 - **The console** at `https://agents.traveltohormuz.ir` (D-340; the `/agents` path ended 2026-12-22, D-341), fully Persian (D-352): the agents with a schematic of each (D-352), findings, reports, decisions, the board (456 cards imported 2026-11-03), chat with any agent (D-350, answered on demand since 2026-11-04), «درخواست‌های هم‌تیمی» (D-354; with images, D-357) and «مدل پیش‌بینی» (D-355).
   - Accounts: `mostafa` (maintainer) and `mohammad` (teammate). New ones only from one-time invitations made on the server (`agents-console.js invite`).
-  - The computer pushes a snapshot to it and pulls its commands back through `packages/console-publisher` and the hourly task `stadiomind-console-sync`.
+  - The computer pushes a snapshot to it and pulls its commands back through `packages/console-publisher` and the task `stadiomind-console-sync`, twice a day (09:25 and 21:25 Tehran).
   - Teammate requests: `node packages/console-publisher/src/publish.ts requests-pull` (text and images to `E:\FMIP\ops\console\`), `request-result`, `request-ask`; Claude acts on a request only when the maintainer says so in chat (skill `teammate-requests`).
   - Chat: `chat-pull` / `chat-reply`, run when the maintainer asks (or "Run now" on `stadiomind-console-chat`).
   - «تقویم و یادآورها» (D-391, T-1788, since 2026-11-08): the calendar and its reminders moved from the old board artifact; a reminder is a Web Push to each browser a console person switched on. «خریدها و اشتراک‌ها» sits beside it (the board's subscriptions, imported). The old board artifact's calendar is read-only.
@@ -197,7 +197,7 @@ Checked and refreshed on 2026-11-16 by a full audit (report
 | Task | When | What |
 |---|---|---|
 | `stadiomind-daily-team` | daily 09:00 Tehran | Agent team's read-only checks and the Persian morning brief |
-| `stadiomind-console-sync` | 09:25, 15:25, 21:25 Tehran | Console commands in, snapshot out (hourly before 2026-11-17, cut to save Claude usage) |
+| `stadiomind-console-sync` | 09:25, 21:25 Tehran | Console commands in, snapshot out (hourly before 2026-11-17 and three times a day to 2026-11-27, cut to save Claude usage) |
 | `stadiomind-dashboard-refresh` | every 3 h | Dashboard snapshot from the server and the lab |
 | `fmip-server-followup` | every 6 h | Server health, backlog, cup stages (since T-2515 the watchdog asks the same of the errors, the tables and the stages: this task goes on beside it for a week, D-664); adoption and the weekly training reload move to server timers (section 6.6, D-517) |
 | `fmip-promotion-watch` | Mondays | Model candidates against the published version; one line while there is none (0.7.0 published, D-410) |

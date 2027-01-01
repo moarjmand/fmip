@@ -1772,9 +1772,7 @@ describe('the Persian-only scan', () => {
         expect(englishWords(html), state).toEqual([]);
         const agent = await agentPage();
         expect(agent, state).toContain(`data-testid="pc-heartbeat-compact" data-state="${state}"`);
-        expect(agent, state).toContain(
-          'هم‌گام‌سازی روزی سه بار است (۰۹:۲۵، ۱۵:۲۵، ۲۱:۲۵؛ وقت تهران)',
-        );
+        expect(agent, state).toContain('هم‌گام‌سازی روزی دو بار است (۰۹:۲۵، ۲۱:۲۵؛ وقت تهران)');
         // One spelling: «هم‌گام» with its half-space, never joined.
         expect(agent, state).not.toContain('همگام');
         expect(html, state).not.toContain('همگام');

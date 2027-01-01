@@ -1413,6 +1413,7 @@ describe('what the data’s own rules say (T-2515)', () => {
 
 describe('person_adoption and training_aliases (T-2123)', () => {
   const DAY = 24 * 3600;
+  const HOUR = 3600;
 
   it('is unknown when the record cannot be read, or the timer never recorded a run here', () => {
     expect(dataJob('person_adoption', undefined, NOW)).toMatchObject({
@@ -1430,7 +1431,7 @@ describe('person_adoption and training_aliases (T-2123)', () => {
   it('ages from the newest finished run: adoption daily (2 / 4 days), aliases weekly (8 / 15)', () => {
     expect(DATA_JOB_THRESHOLDS.person_adoption).toEqual({
       unit: 'seconds',
-      degraded: 2 * DAY,
+      degraded: 2 * DAY + HOUR,
       failing: 4 * DAY,
     });
     expect(DATA_JOB_THRESHOLDS.training_aliases).toEqual({
@@ -1442,7 +1443,9 @@ describe('person_adoption and training_aliases (T-2123)', () => {
       level: 'ok',
       observed: DAY,
     });
-    expect(dataJob('person_adoption', passed(ago(2 * DAY)), NOW).level).toBe('degraded');
+    // A day skipped for a rollout is two days, and the timer may start ten minutes late.
+    expect(dataJob('person_adoption', passed(ago(2 * DAY + 600)), NOW).level).toBe('ok');
+    expect(dataJob('person_adoption', passed(ago(2 * DAY + HOUR)), NOW).level).toBe('degraded');
     expect(dataJob('person_adoption', passed(ago(4 * DAY)), NOW).level).toBe('failing');
     expect(dataJob('training_aliases', passed(ago(7 * DAY)), NOW).level).toBe('ok');
     expect(dataJob('training_aliases', passed(ago(8 * DAY)), NOW).level).toBe('degraded');

@@ -5,7 +5,7 @@ import type { ConsoleFinding, ConsoleHeartbeat } from '@fmip/contracts';
  * `finding-triage.spec.tsx` and local screenshots. Every word is invented
  * for the fixture: no line is a real finding's. The clock they are read at
  * is `FIXTURE_NOW` (11:00 in Tehran on 1 Azar): the last sync was the 09:25
- * one, so the next is 15:25.
+ * one, so the next is 21:25.
  */
 
 export const FIXTURE_NOW = new Date('2026-11-22T07:30:00.000Z');

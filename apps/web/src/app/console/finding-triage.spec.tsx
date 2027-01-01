@@ -303,7 +303,7 @@ describe('a command that waits', () => {
     const html = row(PENDING_REJECT);
     expect(html).toContain('رد · در انتظار');
     expect(html).toContain('ثبت شده، ولی رایانه هنوز آن را انجام نداده است.');
-    expect(html).toContain('هم‌گام‌سازی بعدی حدود ۱۵:۲۵ است.');
+    expect(html).toContain('هم‌گام‌سازی بعدی حدود ۲۱:۲۵ است.');
     expect(html).toContain('تا آن‌وقت وضعیت یافته همان است که بود.');
     expect(html).toContain('<bdi dir="rtl">مریم</bdi> ·');
     // The badges are the snapshot's: still open, with the waiting command beside it.
@@ -344,7 +344,7 @@ describe('a command that waits', () => {
     expect(taken).toContain('رایانه دستور را برداشته و در حال انجام آن است');
     expect(taken).toContain('دیگر نمی‌شود از این دستور انصراف داد.');
     expect(buttons(taken)).toEqual([]);
-    expect(taken).not.toContain('۱۵:۲۵');
+    expect(taken).not.toContain('۲۱:۲۵');
     // The computer silent: the command waits until it is back, and no time is named.
     const silent = { ...FIXTURE_HEARTBEAT, loaded_at: '2026-11-20T05:58:00.000Z' };
     expect(nextSyncWords(silent, FIXTURE_NOW, CONSOLE_T.fa)).toBe(
@@ -358,7 +358,7 @@ describe('a command that waits', () => {
     );
     // A sync overdue inside its grace: "the next sync", without a time.
     expect(
-      nextSyncWords(FIXTURE_HEARTBEAT, new Date('2026-11-22T12:10:00.000Z'), CONSOLE_T.fa),
+      nextSyncWords(FIXTURE_HEARTBEAT, new Date('2026-11-22T18:10:00.000Z'), CONSOLE_T.fa),
     ).toBe('در هم‌گام‌سازی بعدی انجام می‌شود.');
   });
 
@@ -581,7 +581,7 @@ describe('a refused command', () => {
       );
       expect(snoozed).toEqual({
         error: null,
-        done: 'تعویق ثبت شد. رایانه هنوز آن را انجام نداده است؛ هم‌گام‌سازی بعدی حدود ۱۵:۲۵ است.',
+        done: 'تعویق ثبت شد. رایانه هنوز آن را انجام نداده است؛ هم‌گام‌سازی بعدی حدود ۲۱:۲۵ است.',
       });
     } finally {
       vi.useRealTimers();

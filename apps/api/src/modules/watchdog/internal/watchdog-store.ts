@@ -404,8 +404,9 @@ export class WatchdogStore {
    * T-2123): per kind, the
    * newest successful run and the newest run of any outcome. Written by
    * `scripts/backup/*.sh` on the host through psql, never by the API.
-   * A `practice` run skipped for a rollout is recorded as no failure, but it
-   * did nothing: it is told apart, and is neither of the two (T-2507).
+   * A data job skipped for a rollout is recorded as no failure, but it did
+   * nothing: it is told apart, and is neither of the two (T-2507, T-2520).
+   * What `person_adoption` skips by its own rules is a run like any other.
    */
   async backupRuns(): Promise<{
     backup: RunRecord;
@@ -431,7 +432,7 @@ export class WatchdogStore {
               max(finished_at) FILTER (WHERE skipped) AS skipped_at,
               (array_agg(detail ORDER BY finished_at DESC, id DESC) FILTER (WHERE skipped))[1] AS skipped_detail
          FROM (SELECT id, kind, ok, detail, finished_at,
-                      kind = 'practice' AND ok AND coalesce(detail, '') LIKE 'skipped:%' AS skipped
+                      ok AND coalesce(detail, '') LIKE 'skipped: a rollout%' AS skipped
                  FROM backup_run) run
         GROUP BY kind`,
     );
