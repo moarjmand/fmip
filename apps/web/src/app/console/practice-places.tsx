@@ -30,16 +30,32 @@ function Fact({ term, children }: { term: string; children: ReactNode }) {
   );
 }
 
-function Of({ setting, base }: { setting: PracticeSetting; base: string }) {
+/** Its name, its place while it has one, and the run it is. */
+function Head({
+  setting,
+  base,
+  place,
+}: {
+  setting: PracticeSetting;
+  base: string;
+  place: boolean;
+}) {
   const t = useT();
   return (
-    <p className="text-sm text-fg">
-      {dialsWords(setting.run.dials, t)}
-      {' · '}
-      <Link href={`${base}${PRACTICE_PATH}/runs/${setting.run.id}`} className={LINK}>
-        {t(`اجرای ${t.n(setting.run.number)}`, `Run ${t.n(setting.run.number)}`)}
-      </Link>
-    </p>
+    <div>
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <h3 className="text-sm font-bold text-fg">
+          <Own>{setting.name}</Own>
+        </h3>
+        <div className="flex items-center gap-3 text-xs text-muted">
+          {place && t(`جای ${t.n(setting.place)}`, `Place ${t.n(setting.place)}`)}
+          <Link href={`${base}${PRACTICE_PATH}/runs/${setting.run.id}`} className={LINK}>
+            {t(`اجرای ${t.n(setting.run.number)}`, `Run ${t.n(setting.run.number)}`)}
+          </Link>
+        </div>
+      </div>
+      <p className="text-sm text-fg">{dialsWords(setting.run.dials, t)}</p>
+    </div>
   );
 }
 
@@ -62,21 +78,20 @@ function Place({ setting, base }: { setting: PracticeSetting; base: string }) {
   const { counted, matches_needed: needed, expected_on: day, coverage } = setting;
   return (
     <li className="flex flex-col gap-2 border-t border-default py-3 first:border-t-0">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <h3 className="text-sm font-bold text-fg">
-          <Own>{setting.name}</Own>
-        </h3>
-        <span className="text-xs text-muted">
-          {t(`جای ${t.n(setting.place)}`, `Place ${t.n(setting.place)}`)}
-        </span>
-      </div>
-      <Of setting={setting} base={base} />
-      <progress
-        value={Math.min(counted, needed)}
-        max={needed}
+      <Head setting={setting} base={base} place />
+      <div
+        role="progressbar"
         aria-label={t('بازی‌های شمرده‌شده', 'Matches counted')}
-        className="h-2 w-full accent-brand"
-      />
+        aria-valuemin={0}
+        aria-valuemax={needed}
+        aria-valuenow={Math.min(counted, needed)}
+        className="h-2 overflow-hidden rounded-pill border border-default bg-canvas"
+      >
+        <div
+          className="h-full bg-brand"
+          style={{ inlineSize: `${String(Math.min(100, (100 * counted) / needed))}%` }}
+        />
+      </div>
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Fact term={t('شمرده‌شده', 'Counted')}>
           {t(
@@ -112,7 +127,12 @@ function Place({ setting, base }: { setting: PracticeSetting; base: string }) {
       <Why setting={setting} />
       <details>
         <summary className={SUMMARY}>{t('متوقف کردن…', 'Stop it…')}</summary>
-        <ConsoleForm action={stopPractice} submit={t('متوقف کن', 'Stop')} submitClassName={DANGER}>
+        <ConsoleForm
+          action={stopPractice}
+          submit={t('متوقف کن', 'Stop')}
+          className="flex max-w-measure flex-col gap-3"
+          submitClassName={DANGER}
+        >
           <input type="hidden" name="setting" value={setting.id} />
           <p className="max-w-measure text-sm text-fg">
             {t(
@@ -141,10 +161,7 @@ function Ended({ setting, base }: { setting: PracticeSetting; base: string }) {
   const t = useT();
   return (
     <li className="flex flex-col gap-1 border-t border-default py-3 first:border-t-0">
-      <h3 className="text-sm font-bold text-fg">
-        <Own>{setting.name}</Own>
-      </h3>
-      <Of setting={setting} base={base} />
+      <Head setting={setting} base={base} place={false} />
       <Why setting={setting} />
       <p className="text-xs text-muted">
         {setting.ended_by === null ? (

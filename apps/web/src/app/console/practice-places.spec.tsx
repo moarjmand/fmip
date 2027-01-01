@@ -66,7 +66,8 @@ describe('the five places', () => {
     const html = drawn({ places: places(setting(1)) });
     expect(text(html)).toContain('Counted 120 of 1,000 matches Missed 3 matches Last forecast');
     expect(text(html)).toContain('Day of the verdict About 18 March');
-    expect(html).toContain('<progress value="120" max="1000"');
+    expect(html).toContain('aria-valuemax="1000" aria-valuenow="120"');
+    expect(html).toContain('style="inline-size:12%"');
     expect(html).toContain(`href="/agents/practice/runs/${setting(1).run.id}"`);
     expect(text(html)).toContain('4 of 5 places free.');
     expect(text(html)).not.toMatch(/Late:/);

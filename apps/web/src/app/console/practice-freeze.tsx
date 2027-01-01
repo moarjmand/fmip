@@ -107,7 +107,7 @@ export function PracticeFreeze({
               )}
         </p>
       </div>
-      <div className="mt-3">
+      <div className="mt-3 max-w-measure">
         <ConsoleForm action={freezePractice} submit={t('قفل کن', 'Freeze')}>
           <input type="hidden" name="run" value={run.id} />
           <label className="flex flex-col gap-1 text-sm">
