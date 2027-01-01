@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# The API's own database role (T-2270, D-563): rows, not structure.
+# The API's own database role (T-2270, D-563): rows, not structure. And the
+# practice command's (T-2506, D-665), which has no password of its own here:
+# practice-role.sql says what it may do, scripts/data-jobs/practice.sh runs as it.
 #
 #     bash deploy/app-role.sh            # make the role, grant, check (run it again after a restore)
 #     bash deploy/app-role.sh --check    # only check what it may and may not do
@@ -49,7 +51,9 @@ export APP_DB_USER APP_DB_PASSWORD
 if [ "$check_only" -eq 0 ]; then
   docker compose exec -T -e APP_DB_USER -e APP_DB_PASSWORD postgres \
     psql -X -q -U "$POSTGRES_USER" -d "$POSTGRES_DB" < deploy/app-role.sql
-  echo 'the role is there and its grants are set'
+  docker compose exec -T postgres \
+    psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" < deploy/practice-role.sql
+  echo 'the roles are there and their grants are set'
 fi
 
 # As the role itself, over the network name the API uses, so the password is

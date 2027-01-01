@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3674), grouped by folder, with one line on
+Every file in the repository (3671), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -140,8 +140,8 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/notifications/internal`](#appsapisrcmodulesnotificationsinternal) — 2
 - [`apps/api/src/modules/panel`](#appsapisrcmodulespanel) — 13
 - [`apps/api/src/modules/panel/internal`](#appsapisrcmodulespanelinternal) — 5
-- [`apps/api/src/modules/practice`](#appsapisrcmodulespractice) — 9
-- [`apps/api/src/modules/practice/internal`](#appsapisrcmodulespracticeinternal) — 8
+- [`apps/api/src/modules/practice`](#appsapisrcmodulespractice) — 5
+- [`apps/api/src/modules/practice/internal`](#appsapisrcmodulespracticeinternal) — 5
 - [`apps/api/src/modules/predictions`](#appsapisrcmodulespredictions) — 28
 - [`apps/api/src/modules/predictions/internal`](#appsapisrcmodulespredictionsinternal) — 12
 - [`apps/api/src/modules/profile`](#appsapisrcmodulesprofile) — 9
@@ -176,7 +176,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/observability`](#appsapisrcobservability) — 6
 - [`apps/api/src/pictures`](#appsapisrcpictures) — 6
 - [`apps/api/src/security`](#appsapisrcsecurity) — 4
-- [`apps/api/src/testing`](#appsapisrctesting) — 13
+- [`apps/api/src/testing`](#appsapisrctesting) — 12
 - [`apps/api/src/text`](#appsapisrctext) — 6
 - [`apps/model`](#appsmodel) — 3
 - [`apps/model/contract`](#appsmodelcontract) — 4
@@ -200,7 +200,7 @@ machine, `docs/18-handover.md`.
 - [`apps/model/reports/dixon-coles-elo-0.9.0`](#appsmodelreportsdixon-coles-elo-090) — 3
 - [`apps/model/reports/season-outlook`](#appsmodelreportsseason-outlook) — 2
 - [`apps/model/scripts`](#appsmodelscripts) — 1
-- [`apps/model/tests`](#appsmodeltests) — 49
+- [`apps/model/tests`](#appsmodeltests) — 50
 - [`apps/model/tests/fixtures`](#appsmodeltestsfixtures) — 2
 - [`apps/renderer`](#appsrenderer) — 5
 - [`apps/renderer/src`](#appsrenderersrc) — 5
@@ -364,7 +364,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/tests/e2e/fixtures/match-band`](#appswebtestse2efixturesmatch-band) — 14
 - [`apps/web/tests/e2e/journeys`](#appswebtestse2ejourneys) — 34
 - [`apps/web/tests/e2e/visual.spec.ts-snapshots`](#appswebtestse2evisualspects-snapshots) — 32
-- [`deploy`](#deploy) — 18
+- [`deploy`](#deploy) — 19
 - [`deploy/certs`](#deploycerts) — 1
 - [`deploy/preview`](#deploypreview) — 2
 - [`docs`](#docs) — 36
@@ -420,7 +420,7 @@ machine, `docs/18-handover.md`.
 - [`packages/social-video/src/scenes`](#packagessocial-videosrcscenes) — 4
 - [`scripts`](#scripts) — 10
 - [`scripts/backup`](#scriptsbackup) — 12
-- [`scripts/data-jobs`](#scriptsdata-jobs) — 5
+- [`scripts/data-jobs`](#scriptsdata-jobs) — 8
 - [`scripts/dev-proxy`](#scriptsdev-proxy) — 1
 
 ## root
@@ -2124,11 +2124,7 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `arithmetic.spec.ts` | The arithmetic of the practice page (T-2501, D-662): that it is Python's, figure by figure, and what a dial, a gain, its error and the bar are. |
-| `practice-boundary.spec.ts` | The practice page is apart from the site's own forecasts (T-2502, D-662): it writes nothing but its own runs, settings and forecasts and their audit, and nothing else of the product reads what it keeps. |
-| `practice-forecasts.service.ts` | What each frozen setting says of the matches to come (T-2508, D-662), written before they begin. |
-| `practice-scheduler.service.ts` | The frozen settings' BullMQ queue and worker (T-2508, D-662). |
-| `practice-settings.controller.ts` | Freezing a setting for matches to come, and stopping one (T-2508, D-662): for either of the console's people, and for nobody and nothing else. |
-| `practice-settings.http.spec.ts` | Frozen settings of the practice page (T-2508, D-662): five places, the level and the count set by the server, forecasts written before a match begins or never, and nothing of how a setting does before its verdict. |
+| `practice-boundary.spec.ts` | The practice page is apart from the site's own forecasts (T-2502, D-662): it writes nothing but its own runs and their audit, and nothing else of the product reads what it keeps. |
 | `practice.controller.ts` | The agents console's practice page of the forecast model (T-2502, D-662), for either of its people and nobody else. |
 | `practice.http.spec.ts` | The runs of the practice page over HTTP (T-2502, D-662): only for the console's people, one count for both of them, the same question once, and no result that was not stored. |
 | `practice.module.ts` | The practice page of the forecast model (T-2498 to T-2512, D-662). |
@@ -2140,11 +2136,8 @@ machine, `docs/18-handover.md`.
 | `arithmetic.ts` | The arithmetic of a run (T-2501, D-662), from an edition alone. |
 | `bar.ts` | How sure a run must be (T-2501, D-662). With every further run one more setting had its chance of looking better by luck, so the bar rises with the count: 0.05 / (n · (n + 1)) adds up to 0.05 over runs without end. |
 | `edition-bytes.ts` | An edition of the practice table as arrays (T-2501, D-662). |
-| `practice-answers.ts` | The refusals the practice page's routes share. |
 | `practice-rules.ts` | What a person may ask of the practice table (T-2502, D-662): every kind of data of the edition with a dial, and leagues and half-years of that edition. |
 | `practice-store.ts` | The practice page's reads and its one write, a run (T-2502, D-662). |
-| `practice-writes.ts` | Why this person changes nothing now. |
-| `settings.ts` | The frozen settings of the practice page (T-2508, D-662): a run is kept as it is in one of five places, and matches that have not been played then judge it, once. |
 
 ## apps/api/src/modules/predictions
 
@@ -2641,10 +2634,9 @@ machine, `docs/18-handover.md`.
 | `cleanup.ts` | Deleting the rows a cascade cannot reach, without turning a guard off for everybody else. **The bug this exists to stop happening a third time.** Immutable tables are guarded by `refuse_change()` triggers, so a spec's o… |
 | `closed-to-robots.ts` | The `GET` routes about what people wrote, follow or belong to: the database refuses one of the twelve robots there (T-2351), and lets the crew in (T-2441). |
 | `console-owner.spec.ts` | Tests for `console-owner`. |
-| `console-owner.ts` | Waits until no other spec file has the console's owner, and keeps it until the function it returns is called (T-2419). |
+| `console-owner.ts` | How long a hook may wait for its turn: the other file holds the owner for all of its tests, on a slow machine too. |
 | `crew-site.ts` | The whole site for the crew's acts (T-2457, D-658): a league with a table, a match tomorrow, one being played, a story, some people, and two of the crew. |
 | `news-sources.ts` | Takes away the news sources a spec made, with the articles that go with them, and the stories nothing is left in. |
-| `one-at-a-time.ts` | How long a hook may wait for its turn: the other file keeps it for all of its tests. |
 | `one-pool.ts` | A pool that is one connection, whose own transactions are steps inside ours. |
 | `practice-table.ts` | A made-up edition of the practice table (T-2501): four half-years of 3,200 matches, three leagues, and three kinds of data: strength, which tells most, shots, which add a little and are unknown for a fifth of the matche… |
 | `raw-reads.ts` | The raw reads of a table in the code, by file and line (T-2355, T-2442). |
@@ -2942,6 +2934,7 @@ machine, `docs/18-handover.md`.
 | `test_poisson.py` | Tests for `poisson`. |
 | `test_practice_families.py` | The numbers of the practice table, each worked by hand (T-2498, D-662). |
 | `test_practice_fit.py` | The practice page's fit, its refit from stored sums, and its judgement (T-2498, D-662). |
+| `test_practice_role.py` | The practice command as its own database role (T-2506, D-665). |
 | `test_practice_store.py` | The practice table and the database (T-2500, D-662). |
 | `test_recalibration.py` | D-450 (T-1876): the temperature and draw map, its fitter, and dixon-coles-elo@0.9.0. |
 | `test_records.py` | Our own records as training data (T-512, D-083). |
@@ -5079,7 +5072,7 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `Caddyfile` | The edge inside the VPS (T-074, D-048). Cloudflare terminates the public TLS; this is the origin it talks to, over TLS with the Cloudflare origin certificate (SSL mode "Full (strict)"). Plain HTTP on :80 is redirected b… |
 | `app-role-check.sql` | Run by deploy/app-role.sh as the API's role: it can do its work, and cannot change the structure. |
-| `app-role.sh` | The API's own database role (T-2270, D-563): rows, not structure. bash deploy/app-role.sh # make the role, grant, check (run it again after a restore) bash deploy/app-role.sh --check # only check what it may and may not… |
+| `app-role.sh` | The API's own database role (T-2270, D-563): rows, not structure. |
 | `app-role.sql` | The API's own database role (T-2270, D-563). |
 | `backup-verdict.sh` | The Backups line of check-setup.sh (T-075, T-1427, D-219), as a function of what was read, so the decision can be tested without a server. |
 | `check-setup.sh` | One command that says what this deployment can and cannot do (T-075). bash deploy/check-setup.sh On the VPS, from /opt/fmip. |
@@ -5090,6 +5083,7 @@ machine, `docs/18-handover.md`.
 | `env-file.sh` | load_env_file <file>: the compose project's .env into this shell, exported, read the way Docker Compose reads it -- each KEY=VALUE line taken literally -- and never run as shell code (T-2110). |
 | `fmip-console-gate` | — |
 | `match-guard.sql` | The match guard of deploy/rollout.sh (T-1998, the launch weeks of D-459). |
+| `practice-role.sql` | The practice command's own database role (T-2506, D-665). |
 | `report-capabilities.mjs` | What the API says about itself, in lines a shell can read (T-075). |
 | `rollout.sh` | Zero-downtime redeploy of the production stack (T-074, D-048); refused while a match members predicted is on, and keeping the release before for a rollback without a build (T-1998). bash deploy/rollout.sh # build, migra… |
 | `smoke-signed-in.mjs` | The session cookie out of a Set-Cookie header, or null. |
@@ -5696,7 +5690,7 @@ machine, `docs/18-handover.md`.
 | `1765907000000_practice.sql` | The practice page of the forecast model (T-2499, D-662): a person sets how much of each kind of data's learned effect is used, tries it on past matches, and may freeze a setting that coming matches then judge. |
 | `1765907100000_competitor-pictures-everywhere.sql` | Every page of the competitors' list may hold pictures (T-2516, D-663): the maintainer asked for them on 2027-01-01 and took the responsibility for what the sites' terms say. |
 | `1765907200000_practice-run-ceiling.sql` | T-2502 (D-662): runs on the console's practice page of the forecast model, an hour a person. |
-| `1765907400000_practice-setting-ceiling.sql` | T-2508 (D-662): settings frozen on the console's practice page, an hour a person. |
+| `1765907300000_backup-run-practice.sql` | T-2506 (D-662, D-665): the numbers of the matches to come, for the console's practice page, are written twice a day by scripts/data-jobs/data-job.sh (fmip-practice.timer). |
 
 ## packages/db/scripts
 
@@ -6153,8 +6147,11 @@ machine, `docs/18-handover.md`.
 | `data-job.sh` | The production data jobs that ran only from the maintainer's PC, through a Claude desktop scheduled task (fmip-server-followup), now run on the server from systemd timers (T-2123, D-517). |
 | `fmip-person-adoption.service` | systemd unit for the VPS (T-2123, D-517). |
 | `fmip-person-adoption.timer` | Runs fmip-person-adoption.service daily at 05:20 UTC (T-2123, D-517): after the backup (03:30) and outside the European evening's matches. |
+| `fmip-practice.service` | systemd unit for the VPS (T-2506, D-662). |
+| `fmip-practice.timer` | Runs fmip-practice.service at 23:40 and 11:40 UTC (T-2506, D-662). |
 | `fmip-training-aliases.service` | systemd unit for the VPS (T-2123, D-517). |
 | `fmip-training-aliases.timer` | Runs fmip-training-aliases.service on Mondays at 06:10 UTC (T-2123, D-517): after the weekend's matches, the model service's daily reload of the main leagues (T-1770) and the adoption's 05:20 run, which shares its lock. |
+| `practice.sh` | One command of the forecast practice page's table (T-2506, D-662, D-665), in the model's image, as a database role that can add to three tables only: bash scripts/data-jobs/practice.sh coming # fmip-practice.timer, thro… |
 
 ## scripts/dev-proxy
 
