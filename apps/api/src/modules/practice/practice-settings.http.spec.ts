@@ -381,9 +381,11 @@ describe.skipIf(NO_DATABASE)('the frozen settings', SLOW, () => {
     // A second setting and a second match, after the first run.
     const other = await frozen();
     await aRow(await aMatch(soon()), [0, 1, 1, 0]);
-    const [first] = await places();
+    // Minutes before it: near midnight, a match of the next day waits for nothing until then.
+    const at = new Date(soon().getTime() - HOUR / 12);
+    const first = (await app.get(PracticeSettings).shown(at)).places[0]!;
     expect(first).toMatchObject({ coverage: 'delayed', counted: 0, missed: 0 });
-    expect(first!.last_updated_at).not.toBeNull();
+    expect(first.last_updated_at).not.toBeNull();
     expect(await forecasts.run()).toEqual({ written: 3, late: 0 });
     expect([(await said(setting.id)).length, (await said(other.id)).length]).toEqual([2, 2]);
     expect((await places()).slice(0, 2).map((one) => one!.coverage)).toEqual([
