@@ -178,14 +178,23 @@ export class PracticeStore {
     // A damaged edition answers nothing: what was stored is what is read.
     if (contentSha256(row, columns, row.fit.fits, row.sums) !== row.content_sha256)
       throw new Error(`practice edition ${row.number} is not the one that was stored`);
-    const { rows: names } = await this.pool.query<{ id: string; name: string }>(
-      `SELECT id, name FROM competition WHERE id = ANY ($1::uuid[])`,
+    const { rows: names } = await this.pool.query<{
+      id: string;
+      name: string;
+      country: string | null;
+    }>(
+      `SELECT c.id, c.name, k.name AS country
+         FROM competition c LEFT JOIN country k ON k.id = c.country_id
+        WHERE c.id = ANY ($1::uuid[])`,
       [row.competitions],
     );
-    const nameOf = new Map(names.map((one) => [one.id, one.name]));
+    const named = new Map(names.map((one) => [one.id, one]));
     const families = row.families.map((family) => family.key);
     const table = readEdition(row, columns, row.sums);
     const beside = linesOf(table);
+    const counts = row.competitions.map(() => row.periods.map(() => 0));
+    for (let i = 0; i < table.matches; i += 1)
+      counts[table.competition[i]!]![table.period[i]!]! += 1;
     const whole = outcomeOf(table, beside, {
       dials: Object.fromEntries(families.map((key) => [key, PRACTICE_DIAL_FULL])),
       competitions: null,
@@ -213,8 +222,11 @@ export class PracticeStore {
           covered,
           warning: null,
         })),
-        competitions: row.competitions.map((one) => ({ id: one, name: nameOf.get(one) ?? one })),
+        competitions: row.competitions.map(
+          (one) => named.get(one) ?? { id: one, name: one, country: null },
+        ),
         periods: row.periods,
+        counts,
       },
     };
   }
