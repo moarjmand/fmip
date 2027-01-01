@@ -321,22 +321,26 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         expect(await stood(at(first.computed_at, -1))).toEqual([]);
         expect(await stood(at(first.computed_at))).toEqual([[FIXTURE, first.probabilities]]);
         // A candidate's, which no visitor was shown, and one taken back are not what stood.
-        await withTriggersOff(pool, (client) =>
-          client.query(`UPDATE forecast SET role = 'shadow' WHERE fixture_id = $1`, [FIXTURE]),
-        );
+        await withTriggersOff(pool, async (client) => {
+          await client.query(`UPDATE forecast SET role = 'shadow' WHERE fixture_id = $1`, [
+            FIXTURE,
+          ]);
+        });
         expect(await stood(at(first.computed_at))).toEqual([]);
-        await withTriggersOff(pool, (client) =>
-          client.query(`UPDATE forecast SET role = 'published' WHERE fixture_id = $1`, [FIXTURE]),
-        );
+        await withTriggersOff(pool, async (client) => {
+          await client.query(`UPDATE forecast SET role = 'published' WHERE fixture_id = $1`, [
+            FIXTURE,
+          ]);
+        });
         await pool.query(
           `INSERT INTO forecast_exclusion (forecast_id, actor_id, reason)
            SELECT id, $2, 'spec' FROM forecast WHERE fixture_id = $1`,
           [FIXTURE, adminId],
         );
         expect(await stood(at(first.computed_at))).toEqual([]);
-        await withTriggersOff(pool, (client) =>
-          client.query(`DELETE FROM forecast_exclusion WHERE actor_id = $1`, [adminId]),
-        );
+        await withTriggersOff(pool, async (client) => {
+          await client.query(`DELETE FROM forecast_exclusion WHERE actor_id = $1`, [adminId]);
+        });
         expect(await stood(at(first.computed_at))).toEqual([[FIXTURE, first.probabilities]]);
         // What was computed after the kick-off is none of them, whenever it is asked.
         await pool.query(`UPDATE fixture SET kickoff_at = '2025-01-04T17:00:00Z' WHERE id = $1`, [
