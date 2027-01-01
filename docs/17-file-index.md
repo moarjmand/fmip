@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3637), grouped by folder, with one line on
+Every file in the repository (3638), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -379,7 +379,7 @@ machine, `docs/18-handover.md`.
 - [`packages/contracts/src`](#packagescontractssrc) — 100
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 272
+- [`packages/db/migrations`](#packagesdbmigrations) — 273
 - [`packages/db/scripts`](#packagesdbscripts) — 16
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 4
 - [`packages/db/seed`](#packagesdbseed) — 7
@@ -5630,6 +5630,7 @@ machine, `docs/18-handover.md`.
 | `1765906300000_social-clean-run-recount.sql` | The clean runs of the social posts, counted again (T-2495, D-660). |
 | `1765906400000_competitor-link-only.sql` | The competitors' pages whose terms forbid a person's copy too become `link_only` (T-2496, D-661), as D-620 point 2 has it: the live link stays, and no picture is added. |
 | `1765907000000_practice.sql` | The practice page of the forecast model (T-2499, D-662): a person sets how much of each kind of data's learned effect is used, tries it on past matches, and may freeze a setting that coming matches then judge. |
+| `1765907100000_competitor-pictures-everywhere.sql` | Every page of the competitors' list may hold pictures (T-2516, D-663): the maintainer asked for them on 2027-01-01 and took the responsibility for what the sites' terms say. |
 
 ## packages/db/scripts
 
