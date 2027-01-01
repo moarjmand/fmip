@@ -1999,3 +1999,21 @@ Accepted · 2026-12-29 · T-2422 · The third wave of the design review of 2026-
 **Rejected.** *One stored effect a family, from a fit on all of them together*: a setting of few families would be undervalued (shots 4.1 points instead of 5.9). *A new table every night*: two runs of different days would not be on the same matches. *A schema of its own*: the API's rights, the backup's count, the restore drill and the append-only check know only `public` and `training`. *The features in TypeScript*: a winner needs them in Python for D-139. *Arithmetic in the browser*: the count could be passed by. *Not storing the forecasts, since they follow from stored inputs*: a later fault in the arithmetic would rewrite them.
 
 **Consequences.** Seven tables, two ceilings (each with its own route's migration), one timer, no backfill, about 6 MB an edition. Nothing is deleted while the page lives. It is removed by stopping the timer and dropping the module, the package and the seven tables; nothing else refers to them.
+
+---
+
+## D-664 — The simple checks of the six-hourly follow-up are the watchdog's, on the server
+
+**Status:** Accepted · 2027-01-01 (the maintainer: yes to moving them) · **Tasks:** T-2515 · **Follows:** D-095, D-517
+
+**Context.** A scheduled task on the maintainer's computer opened a Claude session every six hours to ask the production database whether the ingestion repeated an unexpected error, whether the tables agree with the provider, and whether the next cup rounds have their stage. Each is a query and a rule. With the computer off, nobody asked.
+
+**Decision.**
+1. Three watchdog conditions, read every minute like the others: `ingest_errors` (the same unexpected error of one job three times in six hours), `table_behind` (a club's matches played differ from the provider's table in the last twelve standings runs, or a current season has been played without a complete table) and `stage_gap` (a cup match of the next seven days in a round no stage holds, in a season that has stages).
+2. The errors that are usual are named in the code, each with the condition or the queue that already holds it. A new usual one is added there.
+3. What needs judgement stays with a session: choosing a new stage's kind, legs and order, and reading the pull requests.
+4. The task on the computer goes on beside the new conditions until both have said the same for a week, and is then made smaller or switched off.
+
+**Rejected.** *A session on the server*: it needs a model's key there and money a call, for three queries. *Alerting on the first error or the first gap*: the provider's table moves before our result does, so every match day would alert; the thresholds are from thirty days of production's own runs.
+
+**Consequences.** No table, no job, no migration. Three queries of about 5 ms a minute.

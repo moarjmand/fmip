@@ -494,6 +494,76 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the watchdog
     });
   });
 
+  it('reads the errors that come back, the tables behind and the rounds with no stage (T-2515)', async () => {
+    const store = app.get(WatchdogStore);
+    // Ahead of now, so these are the newest runs whatever else the database holds.
+    const ahead = (minutes: number): Date => new Date(Date.now() + minutes * 60_000);
+    const runs: string[] = [];
+    const run = async (job: string, minutes: number, error: string | null): Promise<void> => {
+      const { rows } = await pool.query<{ id: string }>(
+        `INSERT INTO ingest_run (provider, job, status, started_at, finished_at, error)
+         VALUES ('highlightly', $1, $2, $3, $3, $4) RETURNING id`,
+        [job, error === null ? 'succeeded' : 'partial', ahead(minutes), error],
+      );
+      runs.push(rows[0]!.id);
+    };
+    const competition = randomUUID();
+    const season = randomUUID();
+    try {
+      for (let i = 1; i <= 12; i += 1) {
+        // One club stays behind; the other catches up in the last run.
+        const other = i < 12 ? '; T2515 Town: provider 5 played, we hold no table row' : '';
+        await run('standings', i, `T2515 United: provider ${String(i)} played, we have 0${other}`);
+      }
+      const id = randomUUID();
+      await run('live', 1, `${String(1)} provider ids have no mapping and are queued for review`);
+      await run('live', 2, `1234: shape: t2515 ${id}; quota: requests: the day is over`);
+      await run('live', 3, `99: shape: t2515 ${randomUUID()}`);
+
+      const errors = await store.ingestErrors(new Date());
+      expect(errors.filter((e) => e.kind.includes('t#'))).toEqual([
+        { job: 'live', kind: '#: shape: t# #', runs: 2 },
+      ]);
+      expect(errors.some((e) => /no mapping|quota|played/.test(e.kind))).toBe(false);
+      expect((await store.tablesBehind()).clubs).toEqual(['T2515 United']);
+
+      await pool.query(
+        `INSERT INTO competition (id, name, kind, scope, gender)
+         VALUES ($1, 'T2515 Cup', 'cup', 'continental', 'men')`,
+        [competition],
+      );
+      await pool.query(
+        `INSERT INTO season (id, competition_id, label, start_date, end_date, is_current)
+         VALUES ($1, $2, '2099', '2099-01-01', '2099-12-31', true)`,
+        [season, competition],
+      );
+      const from = new Date('2099-03-01T00:00:00Z');
+      const until = new Date('2099-03-08T00:00:00Z');
+      await pool.query(
+        `INSERT INTO fixture (season_id, kickoff_at, status, round) VALUES
+           ($1, '2099-03-02T18:00:00Z', 'scheduled', 'Final'),
+           ($1, '2099-03-09T18:00:00Z', 'scheduled', 'Replay')`,
+        [season],
+      );
+      // A cup with no stage at all goes by the round's own name.
+      expect(await store.stageGap(from, until)).toEqual({ matches: 0, rounds: [] });
+      await pool.query(
+        `INSERT INTO stage (season_id, name, kind, sort_order) VALUES ($1, 'Semi-finals', 'knockout', 1)`,
+        [season],
+      );
+      expect(await store.stageGap(from, until)).toEqual({
+        matches: 1,
+        rounds: ['T2515 Cup: Final'],
+      });
+    } finally {
+      await pool.query('DELETE FROM ingest_run WHERE id = ANY($1)', [runs]);
+      await pool.query('DELETE FROM fixture WHERE season_id = $1', [season]);
+      await pool.query('DELETE FROM stage WHERE season_id = $1', [season]);
+      await pool.query('DELETE FROM season WHERE id = $1', [season]);
+      await pool.query('DELETE FROM competition WHERE id = $1', [competition]);
+    }
+  }, 20_000);
+
   it('reads what the backup scripts recorded in backup_run (T-805)', async () => {
     // Stamped ahead of now, so they are the newest rows whatever else a shared
     // database holds (a developer's own backup runs, say).

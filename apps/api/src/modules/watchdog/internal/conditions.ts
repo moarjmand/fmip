@@ -1809,6 +1809,145 @@ export function dataJob(kind: DataJobKind, seen: RunRecord | undefined, now: Dat
 }
 
 /**
+ * What the six-hourly check from the maintainer's PC looked for by hand until
+ * T-2515 (D-664): each was a query and a rule, so the server asks itself.
+ *
+ * `ingest_errors` is a job repeating an error nobody expects. A run that ends
+ * `partial` is usual -- a person waiting for adoption does it every match
+ * day -- so the usual parts are set aside (`EXPECTED_INGEST_ERRORS`), and of
+ * the rest one kind must come back: a single timeout is the provider's own
+ * bad minute. In the nine days to 2027-01-01 no kind came twice.
+ */
+export const INGEST_ERRORS_WINDOW_HOURS = 6;
+export const INGEST_ERRORS_THRESHOLD: WatchdogThreshold = {
+  unit: 'count',
+  degraded: 3,
+  failing: 12,
+};
+/**
+ * Parts of a run's error that another condition or a person's queue already
+ * holds, as Postgres regular expressions.
+ */
+export const EXPECTED_INGEST_ERRORS: readonly string[] = [
+  // People and grounds waiting for the daily adoption (`person_adoption`).
+  'provider ids have no mapping and are queued for review',
+  // A deploy or a restart, in the API's own words (`ingest-runs.service.ts`).
+  '^interrupted: ',
+  // The provider never sent this match's line-ups.
+  '(no lineup|no line-up) for (fixture|match)',
+  // `api_football_refused` and `highlightly_refused`.
+  'quota: ',
+  // `db_pool_wait`.
+  'timeout exceeded when trying to connect',
+  // `table_behind`, which waits until the gap has lasted.
+  ': provider [0-9]+ played, we (have|hold)',
+];
+
+/** One kind of error a job repeated: its numbers and ids taken out. */
+export interface IngestErrorSeen {
+  job: string;
+  kind: string;
+  runs: number;
+}
+
+export function ingestErrors(seen: readonly IngestErrorSeen[]): Reading {
+  const [worst] = [...seen].sort((a, b) => b.runs - a.runs);
+  const observed = worst?.runs ?? 0;
+  const within = `in the last ${String(INGEST_ERRORS_WINDOW_HOURS)} hours`;
+  return {
+    key: 'ingest_errors',
+    level: levelOf(observed, INGEST_ERRORS_THRESHOLD),
+    observed,
+    threshold: INGEST_ERRORS_THRESHOLD,
+    note:
+      worst === undefined
+        ? `no job met an error nobody expects ${within}`
+        : `runs of the ${worst.job} job with the same unexpected error ${within}: ${worst.kind.slice(0, 160)}`,
+  };
+}
+
+/**
+ * Clubs whose number of matches played has differed from the provider's table
+ * in each of the last twelve standings runs (hourly), and current seasons
+ * whose league or group matches have been played without a complete table.
+ * The provider's table moves before our result does, so a gap of one to four
+ * hours is every match day's; of 930 gaps in the thirty days to 2027-01-01
+ * seven lasted twelve runs, and each was a real one (the four days of
+ * 2026-12-02 to 12-07). One is worth a look; five is a competition.
+ */
+export const TABLE_BEHIND_RUNS = 12;
+export const TABLE_BEHIND_THRESHOLD: WatchdogThreshold = {
+  unit: 'count',
+  degraded: 1,
+  failing: 5,
+};
+
+export interface TablesSeen {
+  /** As the standings job names them in its messages; for the note alone. */
+  clubs: readonly string[];
+  /** Competitions of the current seasons without a complete table. */
+  competitions: readonly string[];
+}
+
+/** The first few of a list, and how many more. */
+const someOf = (names: readonly string[]): string =>
+  names.slice(0, 4).join(', ') + (names.length > 4 ? ` and ${String(names.length - 4)} more` : '');
+
+export function tableBehind(seen: TablesSeen): Reading {
+  const observed = seen.clubs.length + seen.competitions.length;
+  const parts = [
+    ...(seen.clubs.length > 0
+      ? [
+          `matches played differ from the provider's table in the last ${String(TABLE_BEHIND_RUNS)} runs: ${someOf(seen.clubs)}`,
+        ]
+      : []),
+    ...(seen.competitions.length > 0
+      ? [`played and without a complete table: ${someOf(seen.competitions)}`]
+      : []),
+  ];
+  return {
+    key: 'table_behind',
+    level: levelOf(observed, TABLE_BEHIND_THRESHOLD),
+    observed,
+    threshold: TABLE_BEHIND_THRESHOLD,
+    note: parts.length > 0 ? parts.join('; ') : 'every table agrees with the provider',
+  };
+}
+
+/**
+ * Matches of the next seven days in a round of a cup nobody has added as a
+ * stage, in a season that has stages (docs/14-maintainer.md, step 4): the
+ * page's list of rounds then ends before the round being played. A label is
+ * missing and nothing else, so it is never `failing`. A cup with no stage at
+ * all is not counted: its pages go by the round's own name.
+ */
+export const STAGE_GAP_DAYS = 7;
+export const STAGE_GAP_THRESHOLD: WatchdogThreshold = {
+  unit: 'count',
+  degraded: 1,
+  failing: 1_000,
+};
+
+export interface StageGapSeen {
+  matches: number;
+  /** "Competition: round", the soonest first. */
+  rounds: readonly string[];
+}
+
+export function stageGap(seen: StageGapSeen): Reading {
+  return {
+    key: 'stage_gap',
+    level: levelOf(seen.matches, STAGE_GAP_THRESHOLD),
+    observed: seen.matches,
+    threshold: STAGE_GAP_THRESHOLD,
+    note:
+      seen.matches === 0
+        ? `every cup round of the next ${String(STAGE_GAP_DAYS)} days has its stage`
+        : `matches in a round with no stage yet: ${someOf(seen.rounds)}`,
+  };
+}
+
+/**
  * The server itself (T-2274, D-566): the shares `SERVER_THRESHOLDS` names,
  * the same numbers the console's page colours by. Processor and memory are
  * the lowest of the last `SERVER_LASTING_MINUTES`, so a deploy's or a

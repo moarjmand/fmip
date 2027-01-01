@@ -8,14 +8,19 @@ import type {
 } from '@fmip/contracts';
 import type { Pool, PoolClient } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
-import type {
-  BackupSizeRecord,
-  ForecastGapSeen,
-  LiveMatchSeen,
-  ModerationQueueSeen,
-  Reading,
-  RunRecord,
-  WalArchiveRecord,
+import {
+  type BackupSizeRecord,
+  type ForecastGapSeen,
+  type LiveMatchSeen,
+  type ModerationQueueSeen,
+  type Reading,
+  type RunRecord,
+  type WalArchiveRecord,
+  EXPECTED_INGEST_ERRORS,
+  TABLE_BEHIND_RUNS,
+  type IngestErrorSeen,
+  type TablesSeen,
+  type StageGapSeen,
 } from './conditions';
 import { type StoredCondition, isAlert } from './transition';
 
@@ -573,6 +578,83 @@ export class WatchdogStore {
       lastFailedAt: row?.last_failed_time ?? null,
       lastFailedWal: row?.last_failed_wal ?? null,
       waiting: row?.waiting ?? null,
+    };
+  }
+
+  /**
+   * The errors nobody expects in the runs since `since`, by job and kind
+   * (T-2515): a run's error is its parts joined by "; ", and two parts are one
+   * kind when they differ only in their numbers and ids.
+   */
+  async ingestErrors(since: Date): Promise<IngestErrorSeen[]> {
+    const { rows } = await this.pool.query<IngestErrorSeen>(
+      `SELECT job, kind, count(DISTINCT id)::int AS runs
+         FROM (SELECT r.id, r.job,
+                      regexp_replace(
+                        regexp_replace(part, '[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}', '#', 'gi'),
+                        '[0-9]+', '#', 'g') AS kind
+                 FROM ingest_run r
+                CROSS JOIN LATERAL unnest(string_to_array(r.error, '; ')) AS part
+                WHERE r.started_at > $1 AND r.status IN ('partial', 'failed')
+                  AND NOT (part ~ ANY ($2::text[]))) AS met
+        GROUP BY job, kind
+        ORDER BY runs DESC, job, kind
+        LIMIT 5`,
+      [since, EXPECTED_INGEST_ERRORS],
+    );
+    return rows;
+  }
+
+  /**
+   * The clubs every one of the last twelve standings runs found behind, and
+   * the current seasons whose played table is not complete (T-2515). The names
+   * are the job's own message compared with itself, never an identity.
+   */
+  async tablesBehind(): Promise<TablesSeen> {
+    const { rows } = await this.pool.query<{ clubs: string[]; competitions: string[] }>(
+      `WITH run AS (
+         SELECT id, error FROM ingest_run
+          WHERE job = 'standings' AND status IN ('succeeded', 'partial')
+          ORDER BY started_at DESC, id DESC LIMIT $1),
+       behind AS (
+         SELECT split_part(part, ': provider ', 1) AS club
+           FROM run CROSS JOIN LATERAL unnest(string_to_array(run.error, '; ')) AS part
+          WHERE part ~ ': provider [0-9]+ played, we (have|hold)'
+          GROUP BY 1 HAVING count(DISTINCT run.id) = $1)
+       SELECT ARRAY(SELECT club FROM behind ORDER BY club) AS clubs,
+              ARRAY(SELECT c.name
+                      FROM season s
+                      JOIN competition c ON c.id = s.competition_id
+                      JOIN coverage_profile cp ON cp.season_id = s.id
+                       AND cp.module = 'standings' AND cp.state <> 'available'
+                     WHERE s.is_current
+                       AND EXISTS (SELECT 1 FROM fixture f
+                                     LEFT JOIN stage st ON st.id = f.stage_id
+                                    WHERE f.season_id = s.id AND f.status = 'finished'
+                                      AND (st.kind IN ('league', 'group')
+                                           OR (f.stage_id IS NULL AND c.kind = 'league')))
+                     ORDER BY c.name) AS competitions`,
+      [TABLE_BEHIND_RUNS],
+    );
+    return rows[0] ?? { clubs: [], competitions: [] };
+  }
+
+  /** Scheduled cup matches up to `until` in a round no stage holds (T-2515). */
+  async stageGap(now: Date, until: Date): Promise<StageGapSeen> {
+    const { rows } = await this.pool.query<{ round: string; matches: number }>(
+      `SELECT c.name || ': ' || coalesce(f.round, '?') AS round, count(*)::int AS matches
+         FROM fixture f
+         JOIN season s ON s.id = f.season_id AND s.is_current
+         JOIN competition c ON c.id = s.competition_id AND c.kind <> 'league'
+        WHERE f.stage_id IS NULL AND f.status = 'scheduled'
+          AND f.kickoff_at >= $1 AND f.kickoff_at < $2
+          AND EXISTS (SELECT 1 FROM stage st WHERE st.season_id = f.season_id)
+        GROUP BY 1 ORDER BY min(f.kickoff_at), 1`,
+      [now, until],
+    );
+    return {
+      matches: rows.reduce((sum, row) => sum + row.matches, 0),
+      rounds: rows.map((row) => row.round),
     };
   }
 }

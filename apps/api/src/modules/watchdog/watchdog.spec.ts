@@ -53,6 +53,9 @@ import {
   restoreDrill,
   dataJob,
   serverReadings,
+  ingestErrors,
+  stageGap,
+  tableBehind,
 } from './internal/conditions';
 import { type Observations, readingsOf, retiredConditions } from './internal/readings';
 import { type StoredCondition, isAlert, step } from './internal/transition';
@@ -1361,6 +1364,42 @@ describe('restore_drill', () => {
   });
 });
 
+describe('what the data’s own rules say (T-2515)', () => {
+  it('one kind of unexpected error must come back before it is a condition', () => {
+    expect(ingestErrors([])).toMatchObject({ key: 'ingest_errors', level: 'ok', observed: 0 });
+    const met = (runs: number) => ({ job: 'live', kind: '#: transport: aborted', runs });
+    expect(ingestErrors([met(2)]).level).toBe('ok');
+    expect(ingestErrors([met(3)]).level).toBe('degraded');
+    expect(ingestErrors([met(12)]).level).toBe('failing');
+    // The worst one is named, whatever the order.
+    const reading = ingestErrors([{ job: 'squads', kind: 'x', runs: 1 }, met(4)]);
+    expect(reading).toMatchObject({ observed: 4, level: 'degraded' });
+    expect(reading.note).toMatch(/live job .*#: transport: aborted/);
+  });
+
+  it('a table behind is named, and so is a competition without one', () => {
+    expect(tableBehind({ clubs: [], competitions: [] })).toMatchObject({
+      key: 'table_behind',
+      level: 'ok',
+      observed: 0,
+    });
+    const reading = tableBehind({ clubs: ['A', 'B', 'C', 'D', 'E'], competitions: ['Cup'] });
+    expect(reading).toMatchObject({ level: 'failing', observed: 6 });
+    expect(reading.note).toContain('last 12 runs: A, B, C, D and 1 more; played');
+    expect(tableBehind({ clubs: [], competitions: ['Cup'] }).level).toBe('degraded');
+  });
+
+  it('a round without a stage is a warning and never a failure', () => {
+    expect(stageGap({ matches: 0, rounds: [] }).level).toBe('ok');
+    expect(stageGap({ matches: 64, rounds: ['Cup: Round of 128'] })).toMatchObject({
+      key: 'stage_gap',
+      level: 'degraded',
+      observed: 64,
+      note: 'matches in a round with no stage yet: Cup: Round of 128',
+    });
+  });
+});
+
 describe('person_adoption and training_aliases (T-2123)', () => {
   const DAY = 24 * 3600;
 
@@ -1638,6 +1677,27 @@ describe('readingsOf', () => {
     expect(byKey.get('ingest:fixtures')).toMatchObject({ level: 'unknown' });
     expect(byKey.get('live_feed')).toMatchObject({ level: 'unknown', note: 'timeout' });
     expect(byKey.get('request_budget')?.level).toBe('ok');
+  });
+
+  it('each of the data’s own rules (T-2515) is unknown, with the reason, when it could not be read', () => {
+    const seen = observations({
+      followUp: {
+        errors: { unreadable: 'timeout' },
+        tables: { clubs: [], competitions: [] },
+        stages: { unreadable: 'refused' },
+      },
+    });
+    const byKey = new Map(readingsOf(seen, new Map(), NOW, []).map((r) => [r.key, r]));
+    expect(byKey.get('ingest_errors')).toMatchObject({
+      level: 'unknown',
+      observed: null,
+      note: 'timeout',
+    });
+    expect(byKey.get('table_behind')?.level).toBe('ok');
+    expect(byKey.get('stage_gap')).toMatchObject({ level: 'unknown', note: 'refused' });
+    // An observation without them lists none.
+    const keys = readingsOf(observations({}), new Map(), NOW, []).map((r) => r.key);
+    expect(keys).not.toContain('ingest_errors');
   });
 
   it('an unreadable data-quality view is unknown with the reason', () => {
