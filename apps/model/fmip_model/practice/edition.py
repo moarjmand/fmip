@@ -195,6 +195,34 @@ def _fitted(name: str, before: int, matches: int, scale: Scale, stored: Sums) ->
     return Fitted(name, _day(before - DAY), matches, scale, stored)
 
 
+def flaws(edition: Edition) -> list[str]:
+    """What makes an edition unfit to be stored or used: a number that is none, or one short.
+
+    An unknown number in a column is NaN and no flaw; in a league's rates, a
+    scale or a sum it is one, and infinity is one everywhere.
+    """
+    found = []
+    numbers = sum(len(family.numbers) for family in edition.families)
+    for column in edition.columns:
+        if column.width != FLOAT:
+            continue
+        values = np.frombuffer(column.bytes, dtype="<f4")
+        known = not column.name.startswith("base_")
+        if np.isinf(values).any() or (not known and np.isnan(values).any()):
+            found.append(f"{column.name} has a number that is none")
+    for fitted in edition.fits:
+        scale, own = fitted.scale, fitted.sums
+        for name in ("mean", "spread", "slope", "centre", "rest"):
+            part = getattr(scale, name)
+            if len(part) != numbers or not np.isfinite(part).all():
+                found.append(f"{fitted.name}: the scale's {name}")
+        if len(scale.silent) != numbers:
+            found.append(f"{fitted.name}: the scale's silent")
+        if not all(np.isfinite(part).all() for part in (own.start, own.first, own.second)):
+            found.append(f"{fitted.name}: the sums")
+    return found
+
+
 def content_sha256(edition: Edition) -> str:
     """The hash of what a run reads, part by part.
 

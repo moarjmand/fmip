@@ -33,6 +33,7 @@ from .edition import (
     content_sha256,
     families_json,
     fit_json,
+    flaws,
     scale_from_json,
     sums_from_bytes,
 )
@@ -43,19 +44,26 @@ Conn = Connection[tuple[Any, ...]]
 #: The chances a price gave, home, draw and away, by match.
 Prices = dict[str, tuple[float, float, float]]
 
-#: No single statement holds the database longer than this.
-STATEMENT_TIMEOUT = "120s"
+#: No statement, no transaction and no wait between two statements lasts longer than these:
+#: a run that hangs must not keep an old snapshot, or a lock, from the live site.
+TIMEOUTS = {
+    "statement_timeout": "120s",
+    "transaction_timeout": "15min",
+    "idle_in_transaction_session_timeout": "3min",
+}
+#: Seconds to wait for the database to answer at all.
+CONNECT_TIMEOUT = 10
 #: The sides are read by the first byte of their id, this many slices of them.
 SLICES = 32
 #: The first transfer read: four months before the first match of the store.
 MOVES_FROM = date(2019, 10, 1)
-#: The writer of an edition or a row, whichever comes second, waits for the first.
+#: Of two editions made at once the second waits, for its number.
 LOCK = "practice-edition"
 
 
 def connect_reader(url: str) -> Conn:
     """A connection that only reads, all of it from one moment."""
-    conn = psycopg.connect(url)
+    conn = psycopg.connect(url, connect_timeout=CONNECT_TIMEOUT)
     conn.read_only = True
     conn.isolation_level = IsolationLevel.REPEATABLE_READ
     _hold(conn)
@@ -67,14 +75,15 @@ def connect_reader(url: str) -> Conn:
 
 
 def connect_writer(url: str) -> Conn:
-    conn = psycopg.connect(url)
+    conn = psycopg.connect(url, connect_timeout=CONNECT_TIMEOUT)
     _hold(conn)
     return conn
 
 
 def _hold(conn: Conn) -> None:
     with conn.cursor() as cur:
-        cur.execute("SELECT set_config('statement_timeout', %s, false)", (STATEMENT_TIMEOUT,))
+        for name, limit in TIMEOUTS.items():
+            cur.execute("SELECT set_config(%s, %s, false)", (name, limit))
     conn.commit()
 
 
@@ -388,7 +397,12 @@ def records_sha256(records: Records, prices: Prices) -> str:
 
 
 def write_edition(conn: Conn, edition: Edition, by: str, reason: str) -> int:
-    """Store an edition and its columns; its number. Nothing of it is there until the commit."""
+    """Store an edition and its columns; its number. Nothing of it is there until the commit.
+
+    It can never be taken back, so one with a number that is none is refused here.
+    """
+    if found := flaws(edition):
+        raise ValueError(f"this edition is not sound: {'; '.join(found)}")
     with conn.cursor() as cur:
         cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (LOCK,))
         cur.execute(
@@ -439,9 +453,17 @@ class Stored:
     content_sha256: str
     edition: Edition
 
+    @property
+    def flaws(self) -> list[str]:
+        """Why it must not be used: other bytes than were written, or numbers that are none."""
+        whole = content_sha256(self.edition)
+        if whole != self.content_sha256:
+            return [f"it is not what was written: {whole}"]
+        return flaws(self.edition)
 
-def read_edition(conn: Conn, number: int, columns: bool = True) -> Stored | None:
-    """An edition as it is stored. Without its columns it still scales a coming match."""
+
+def read_edition(conn: Conn, number: int) -> Stored | None:
+    """An edition as it is stored."""
     with conn.cursor() as cur:
         cur.execute(
             """
@@ -455,9 +477,8 @@ def read_edition(conn: Conn, number: int, columns: bool = True) -> Stored | None
         if row is None:
             return None
         cur.execute(
-            "SELECT name, width, bytes FROM practice_column WHERE edition_id = %s AND %s"
-            " ORDER BY name",
-            (row[0], columns),
+            "SELECT name, width, bytes FROM practice_column WHERE edition_id = %s ORDER BY name",
+            (row[0],),
         )
         stored = tuple(Column(name, width, bytes(data)) for name, width, data in cur)
     families = tuple(_family(one) for one in row[3])

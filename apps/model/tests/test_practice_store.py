@@ -33,6 +33,7 @@ from fmip_model.practice.edition import (
     content_sha256,
     families_json,
     fit_json,
+    flaws,
     log_chances_of,
     make,
     outcomes_of,
@@ -116,6 +117,30 @@ def test_the_hash_tells_a_changed_byte_and_what_was_read_is_not_part_of_it(
     assert content_sha256(replace(edition, columns=others)) != whole
     turned = tuple(reversed(edition.competitions))
     assert content_sha256(replace(edition, competitions=turned)) != whole
+
+
+def test_a_number_that_is_none_is_refused_and_an_unknown_one_is_not(edition: Edition) -> None:
+    assert flaws(edition) == []
+    first, *others = edition.fits
+    sums = replace(first.sums, second=first.sums.second * np.nan)
+    assert flaws(replace(edition, fits=(replace(first, sums=sums), *others))) == [
+        "2023-H1: the sums"
+    ]
+    short = replace(first.scale, rest=first.scale.rest[:-1])
+    assert flaws(replace(edition, fits=(replace(first, scale=short), *others))) == [
+        "2023-H1: the scale's rest"
+    ]
+    for name, value, bad in (
+        ("base_home", np.nan, True),
+        ("number:strength:1", np.inf, True),
+        ("number:strength:1", np.nan, False),
+    ):
+        column = edition.column(name)
+        values = np.frombuffer(column.bytes, "<f4").copy()
+        values[0] = value
+        spoilt = replace(column, bytes=values.tobytes())
+        columns = tuple(spoilt if c.name == name else c for c in edition.columns)
+        assert bool(flaws(replace(edition, columns=columns))) is bad
 
 
 def test_the_example_both_languages_read_is_what_this_code_writes() -> None:
@@ -491,9 +516,8 @@ def test_rows_of_matches_to_come_are_written_once_and_a_begun_match_stops_no_oth
         got = np.array([np.nan if v is None else v for v in row[5]])
         np.testing.assert_allclose(got, scaled[i], atol=2e-3)
     # A second run of the day adds nothing and changes nothing.
-    stored = store.read_edition(commands, number, columns=False)
+    stored = store.read_edition(commands, number)
     assert stored is not None
-    assert stored.edition.columns == ()
     again = store.write_coming(commands, stored, table)
     assert (again.written, again.kept, again.passed) == (0, len(others), 0)
 
@@ -506,6 +530,48 @@ def test_half_an_edition_is_refused_whole(conn: Conn, edition: Edition) -> None:
         psycopg.errors.CheckViolation, match="is not whole, it lacks: number:load:2"
     ):
         conn.execute("SET CONSTRAINTS ALL IMMEDIATE")
+
+
+@needs_db
+def test_an_edition_that_is_not_what_was_written_is_left_out_and_stops_no_other(
+    commands: Conn,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    edition: Edition,
+) -> None:
+    now = datetime.now(UTC).replace(microsecond=0)
+    made = world(now + timedelta(hours=2))
+    put(commands, made)
+    only(monkeypatch, made)
+    own = replace(edition, competitions=(made.league,))
+    good, bad = (store.write_edition(commands, own, "the test", "two of them") for _ in range(2))
+    read = store.read_edition
+
+    def other_bytes(conn: Conn, number: int) -> store.Stored | None:
+        stored = read(conn, number)
+        return (
+            stored if number != bad or stored is None else replace(stored, content_sha256="f" * 64)
+        )
+
+    monkeypatch.setattr(store, "read_edition", other_bytes)
+    monkeypatch.setattr(store, "editions_to_serve", lambda _conn: [bad, good])
+    assert command.make_coming("", now) == 1
+    assert f"edition {bad} is left out: it is not what was written" in caplog.text
+    assert command.check_edition("", bad) == 1
+    counted = commands.execute(
+        "SELECT e.number, count(*) FROM practice_coming c JOIN practice_edition e"
+        " ON e.id = c.edition_id WHERE e.number = ANY(%s) GROUP BY 1",
+        ([good, bad],),
+    ).fetchall()
+    assert counted == [(good, len(made.to_come))]
+    with pytest.raises(ValueError, match="not sound"):
+        sums = replace(own.fits[0].sums, first=own.fits[0].sums.first + np.inf)
+        store.write_edition(
+            commands,
+            replace(own, fits=(replace(own.fits[0], sums=sums), *own.fits[1:])),
+            "the test",
+            "never stored",
+        )
 
 
 def test_only_the_practice_tables_are_ever_written() -> None:
