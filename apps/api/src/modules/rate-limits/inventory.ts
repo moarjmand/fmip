@@ -616,9 +616,9 @@ export const EXEMPT: Readonly<Record<string, string>> = {
     'Counts what a removal would take and changes nothing: the work is done once and taken back, for an administrator alone.',
   'POST /console/crew/removal/give-up':
     'Ends the removal that runs: with none running it is refused, and starting one is what is counted.',
-  // T-1908: withdrawing a finding's triage command still in the queue; it creates nothing.
   'POST /console/practice/settings/:id/stop':
     'Ends one of at most five frozen settings of the practice page, once, with a reason: a repeat is refused as already ended, and freezing another is what is counted.',
+  // T-1908: withdrawing a finding's triage command still in the queue; it creates nothing.
   'DELETE /console/commands/:id': CONSOLE_PERSON,
   'POST /console/board': CONSOLE_PERSON,
   'PATCH /console/board/:id': CONSOLE_PERSON,
