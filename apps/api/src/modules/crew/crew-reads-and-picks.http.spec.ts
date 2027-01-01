@@ -111,7 +111,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew, al
 
   it('keeps a story, and says on its page what it is', async () => {
     const [writer, persian] = site.crew;
-    const row = await site.act(writer, 'save_story');
+    // Another spec's story may be gone between the list and the save: the site says 404 then.
+    let row = await site.act(writer, 'save_story');
+    for (let again = 0; again < 4 && row.http_status === 404; again += 1)
+      row = await site.act(writer, 'save_story');
     expect(row).toMatchObject({ status: 'done', seen: true });
     expect(Object.keys(row.target)).toEqual(['story']);
     for (const [member, words] of [
