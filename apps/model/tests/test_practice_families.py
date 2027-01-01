@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import json
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import fields, replace
@@ -11,6 +12,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from practice_world import NUMBERS_FILE, world
 
 import fmip_model.practice as practice
 from fmip_model.practice.families import DAY, FAMILIES, NUMBERS, Floats, build
@@ -334,3 +336,19 @@ def test_the_package_stands_apart_from_the_sites_model() -> None:
                 assert not (node.module or "").startswith("fmip_model"), file.name
             if isinstance(node, ast.Import):
                 assert not [a for a in node.names if a.name.startswith("fmip_model")], file.name
+
+
+def test_every_number_of_a_made_up_league_is_what_it_was() -> None:
+    """All 35 over two seasons with every source and its gaps, two rounds of cups and a summer."""
+    table = build(world().records())
+    kept = json.loads(NUMBERS_FILE.read_text(encoding="utf-8"))["rows"]
+    assert len(kept) == 48
+    for row in kept:
+        want = np.array([math.nan if v is None else v for v in row["numbers"]])
+        np.testing.assert_allclose(
+            table.values[row["row"]], want, atol=1e-7, err_msg=str(row["row"])
+        )
+        np.testing.assert_allclose(table.bases[row["row"]], row["base"], atol=1e-7)
+    # And the file is no proof of a number it never holds.
+    for j, number in enumerate(NUMBERS):
+        assert len({row["numbers"][j] for row in kept} - {None}) >= 2, number
