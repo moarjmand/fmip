@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type {
   ConsoleCrewAct,
+  ConsoleCrewChoice,
   ConsoleCrewContact,
   ConsoleCrewDay,
   ConsoleCrewMark,
@@ -70,6 +71,8 @@ const DAY_OF = (where: string): string => `(
     FROM crew_action a WHERE a.day = ${TODAY}${where})`;
 
 const LANGUAGES = ['en', 'fa'] as const;
+/** As many members as one form offers to choose from; the username of another is typed. */
+const CHOICES_MAX = 200;
 
 function wholePersona(name: string, stored: Record<string, unknown>): Persona | null {
   try {
@@ -288,6 +291,22 @@ export class CrewDeskStore {
       active,
       added: { by, at: iso(at)!, reason },
     }));
+  }
+
+  /** The active members off the list, by username: whom an administrator may put on it. */
+  async contactChoices(): Promise<{ members: ConsoleCrewChoice[]; total: number }> {
+    const { rows } = await this.pool.query<ConsoleCrewChoice & { total: number }>(
+      `SELECT p.username, p.display_name, count(*) OVER ()::int AS total
+         FROM person_account p
+        WHERE p.status = 'active'
+          AND NOT EXISTS (SELECT 1 FROM crew_contact c WHERE c.member_id = p.id)
+        ORDER BY p.username LIMIT $1`,
+      [CHOICES_MAX],
+    );
+    return {
+      members: rows.map(({ username, display_name }) => ({ username, display_name })),
+      total: rows[0]?.total ?? 0,
+    };
   }
 
   /** The removal that runs, else the last one. */

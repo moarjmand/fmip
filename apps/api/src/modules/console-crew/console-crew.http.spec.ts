@@ -411,6 +411,14 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
 
     it('keeps the list of members they may speak with: people alone, active to be put on', async () => {
       const { ada, bo } = site.people;
+      const offered = async () =>
+        (await get('/contacts')).json<ConsoleCrewContactsResponse>().choices!.members;
+      const names = async () => (await offered()).map((one) => one.username);
+      expect(await offered()).toContainEqual({
+        username: ada.username,
+        display_name: expect.any(String) as string,
+      });
+      expect(await names()).not.toContain(site.crew[0].username);
       // Only who is listed: the specs beside this one make members of their own in the same database.
       const before = (await page()).contacts.listed;
       expect((await post(`contacts/${ada.username}/add`)).json()).toEqual({
@@ -425,10 +433,14 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         active: true,
         added: { by: site.people.fay.username, reason: WHY },
       });
+      // Who is on the list is no choice, and who left the site is none either.
+      expect(await names()).not.toContain(ada.username);
+      expect(await names()).toContain(bo.username);
       // Neither one of the crew, nor nobody, nor one who is gone.
       await q("UPDATE user_account SET status = 'suspended' WHERE id = ANY ($1)", [
         [ada.id, bo.id],
       ]);
+      expect(await names()).not.toContain(bo.username);
       for (const wrong of [site.crew[0].username, 'nobody_here', bo.username, 'x'.repeat(90)])
         expect((await post(`contacts/${wrong}/add`)).statusCode).toBe(404);
       expect((await listed()).find((one) => one.username === ada.username)?.active).toBe(false);
@@ -562,6 +574,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         await post('removal/give-up'),
       ])
         expect([answer.statusCode, answer.json<ApiError>().error]).toEqual([403, 'forbidden']);
+      expect((await get('/contacts')).json<ConsoleCrewContactsResponse>().choices).toBeNull();
       expect(preview).not.toHaveBeenCalled();
       preview.mockRestore();
       expect((await page()).members.every((one) => one.acting)).toBe(true);

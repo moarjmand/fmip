@@ -652,6 +652,7 @@ export type {
   ConsoleCrewAct,
   ConsoleCrewActsResponse,
   ConsoleCrewChangedResponse,
+  ConsoleCrewChoice,
   ConsoleCrewContact,
   ConsoleCrewContactChangedResponse,
   ConsoleCrewContactsResponse,
