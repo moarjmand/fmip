@@ -112,6 +112,9 @@ on_exit() {
   if [ -n "$LOCK_DIR" ]; then rmdir "$LOCK_DIR" 2> /dev/null || true; fi
 }
 trap on_exit EXIT
+# systemd ends a stuck job with SIGTERM: leave through the EXIT trap, so that
+# the stop is recorded too.
+trap 'exit 143' TERM INT HUP
 
 take_lock() {
   if command -v flock > /dev/null 2>&1; then
@@ -260,7 +263,7 @@ run_practice() {
   # address, and the record is read on the console. The journal has the rest.
   said="$(printf '%s\n' "$out" | tr -d '\r' | sed -nE \
     -e '/^edition [0-9]+: [0-9]+ matches written, [0-9]+ there already, [0-9]+ begun or moved$/p' \
-    -e '/^edition [0-9]+: not written \([0-9A-Z]{5}\)$/p' \
+    -e '/^edition [0-9]+: not written \((None|[0-9A-Z]{5})\)$/p' \
     -e 's/^(edition [0-9]+ is left out):.*$/\1/p' \
     -e '/^[0-9]+ matches wait for the last result of one of their clubs$/p' \
     -e '/^no (edition to write for|league match to write)$/p' |

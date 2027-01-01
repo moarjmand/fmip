@@ -261,6 +261,7 @@ sudo -u fmip bash scripts/data-jobs/data-job.sh aliases --dry-run
 sudo cp scripts/data-jobs/fmip-*.{service,timer} /etc/systemd/system/
 sudo systemctl daemon-reload
 bash deploy/app-role.sh                                              # the practice job's role, and the API's (D-665)
+bash scripts/data-jobs/data-job.sh practice                          # once by hand, after migration 1765907300000, before its timer
 sudo systemctl enable --now fmip-person-adoption.timer fmip-training-aliases.timer fmip-practice.timer
 systemctl list-timers 'fmip-*'
 # One real run of each now rather than waiting for the timer:
