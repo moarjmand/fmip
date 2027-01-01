@@ -1755,9 +1755,9 @@ export function restoreDrill(seen: RunRecord | undefined, now: Date): Reading {
  * twice a day, and a match it has no row for before kick-off is missed for
  * good: `degraded` past a day and an hour, so that the second of two runs has
  * the time to end, and `failing` past two days. A newest run that failed is at
- * least `degraded` at once: its note says why. What `person_adoption` skips is
- * its own decision and a run like any other; `practice` is skipped only for a
- * rollout, and then no match got its row: the age goes on, and a failure stays one.
+ * least `degraded` at once: its note says why. What `person_adoption` skips by
+ * its own rules is a run like any other. A job skipped for a rollout did
+ * nothing: the age goes on, and a failure stays one (T-2507, T-2520).
  */
 export type DataJobKind = 'person_adoption' | 'training_aliases' | 'practice';
 
