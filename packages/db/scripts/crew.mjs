@@ -306,13 +306,15 @@ const DO = { create, start, persona };
 /** The list of members the crew may speak with; what was done, in words, without addresses. */
 async function contacts(client, { command, member }, who) {
   const add = command === 'contact';
+  // Held to the end: an account that goes meanwhile would fail the whole command.
   const { rows: members } = await client.query(
     `SELECT u.id, u.username, u.kind, u.status, c.member_id IS NOT NULL AS listed
        FROM user_account u LEFT JOIN crew_contact c ON c.member_id = u.id
       WHERE CASE WHEN $1 = 'every-member'
                  THEN u.kind = 'person' AND (u.status = 'active' OR c.member_id IS NOT NULL)
                  ELSE u.username = $1 END
-      ORDER BY u.username`,
+      ORDER BY u.username
+        FOR KEY SHARE OF u`,
     [member],
   );
   // Not repeated: somebody may have typed an address.
