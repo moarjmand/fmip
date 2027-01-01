@@ -479,13 +479,6 @@ $$;
 CREATE TRIGGER practice_verdict_ends
   AFTER INSERT ON practice_verdict FOR EACH ROW EXECUTE FUNCTION practice_verdict_ends();
 
--- Two ceilings for a console account, in a clock hour: a run is the arithmetic
--- of every past match and raises everybody's bar; a setting is frozen for weeks.
-INSERT INTO rate_limit (action, per_hour) VALUES
-  ('console_practice_run', 60),
-  ('console_practice_setting', 10)
-ON CONFLICT (action) DO NOTHING;
-
 -- ---------------------------------------------------------------------------
 -- Append-only.
 -- ---------------------------------------------------------------------------
@@ -537,7 +530,6 @@ COMMENT ON TABLE practice_verdict IS
 
 SET LOCAL lock_timeout = '5s';
 
-DELETE FROM rate_limit WHERE action IN ('console_practice_run', 'console_practice_setting');
 DROP TABLE practice_verdict;
 DROP TABLE practice_forecast;
 DROP TABLE practice_coming;
