@@ -44,6 +44,9 @@ from fmip_model.practice.families import DAY, FAMILIES, NUMBERS, build
 from fmip_model.practice.fit import HalfYear, losses, practise, score
 from fmip_model.practice.records import Records
 
+# From now to the last round of a made-up league: less than the three hours before midnight UTC
+# in which the day after is open, so that the round is on an open day whatever the hour.
+SOON = timedelta(minutes=30)
 DATABASE_URL = os.environ.get("DATABASE_URL")
 needs_db = pytest.mark.skipif(not DATABASE_URL, reason="DATABASE_URL not set")
 Conn = psycopg.Connection[tuple[Any, ...]]
@@ -339,7 +342,7 @@ def test_the_reader_adds_the_rows_up_as_the_rules_say(conn: Conn) -> None:
 @needs_db
 def test_a_match_to_come_reads_the_same_numbers_from_far_fewer_rows(conn: Conn) -> None:
     now = datetime.now(UTC).replace(microsecond=0)
-    made = world(now + timedelta(hours=2))
+    made = world(now + SOON)
     put(conn, made)
     coming = store.read_coming(conn, [made.league], now)
     assert {m.id for m in coming} == {m.id for m in made.to_come}
@@ -452,17 +455,17 @@ def test_an_edition_is_made_whole_numbered_and_read_back(
     )
     monkeypatch.setattr(command, "half_years", lambda: spans)
     caplog.set_level("INFO")
-    numbers = []
-    for _ in range(2):
-        assert command.make_edition("", "the test", "a made-up league") == 0
-        numbers.append(store.editions_to_serve(commands)[-1])
-    assert numbers[1] == numbers[0] + 1
-    first, second = (store.read_edition(commands, n) for n in numbers)
+    before = store.editions_to_serve(commands)
+    assert command.make_edition("", "the test", "a made-up league") == 0
+    number = store.editions_to_serve(commands)[-1]
+    assert number == max([0, *before]) + 1
+    first = store.read_edition(commands, number)
     assert first is not None
-    assert second is not None
-    # The same records give the same edition.
-    assert first.content_sha256 == second.content_sha256 == content_sha256(first.edition)
-    assert first.edition.records_sha256 == second.edition.records_sha256
+    assert first.content_sha256 == content_sha256(first.edition)
+    # The same records give the same edition, which is then not stored a second time.
+    assert command.make_edition("", "the test", "again, by mistake") == 0
+    assert store.editions_to_serve(commands)[-1] == number
+    assert f"edition {number} holds just this" in caplog.text
     assert first.edition.competitions == (made.league,)
     assert first.edition.periods == ("2026-H1", "2026-H2")
     assert first.edition.matches == sum(
@@ -470,8 +473,8 @@ def test_an_edition_is_made_whole_numbered_and_read_back(
     )
     # The database itself says an edition is whole only at the commit.
     commands.execute("SET CONSTRAINTS ALL IMMEDIATE")
-    assert command.check_edition("", numbers[0]) == 0
-    assert f"edition {numbers[0]} is whole" in caplog.text
+    assert command.check_edition("", number) == 0
+    assert f"edition {number} is whole" in caplog.text
     assert command.check_edition("", 1_000_000) == 1
 
 
@@ -480,7 +483,7 @@ def test_rows_of_matches_to_come_are_written_once_and_a_begun_match_stops_no_oth
     commands: Conn, monkeypatch: pytest.MonkeyPatch, edition: Edition
 ) -> None:
     now = datetime.now(UTC).replace(microsecond=0)
-    made = world(now + timedelta(hours=2))
+    made = world(now + SOON)
     put(commands, made)
     only(monkeypatch, made)
     number = store.write_edition(
@@ -498,7 +501,7 @@ def test_rows_of_matches_to_come_are_written_once_and_a_begun_match_stops_no_oth
     rows = commands.execute(
         """
         SELECT c.fixture_id::text, c.match_day, c.home_team_id::text, c.away_team_id::text,
-               c.base_home, c.numbers
+               c.base_home, c.base_away, c.numbers
           FROM practice_coming c JOIN practice_edition e ON e.id = c.edition_id AND e.number = %s
          ORDER BY c.kickoff_at, c.fixture_id
         """,
@@ -512,8 +515,9 @@ def test_rows_of_matches_to_come_are_written_once_and_a_begun_match_stops_no_oth
         i = table.ids.index(row[0])
         kickoff = datetime.fromtimestamp(own[row[0]].kickoff, UTC)
         assert row[1:4] == (kickoff.date(), own[row[0]].home, own[row[0]].away)
-        assert row[4] == pytest.approx(table.bases[i][0] - table.bases[i][1])
-        got = np.array([np.nan if v is None else v for v in row[5]])
+        home, draw, away = table.bases[i]
+        assert row[4:6] == pytest.approx((home - draw, away - draw))
+        got = np.array([np.nan if v is None else v for v in row[6]])
         np.testing.assert_allclose(got, scaled[i], atol=2e-3)
     # A second run of the day adds nothing and changes nothing.
     stored = store.read_edition(commands, number)
@@ -540,7 +544,7 @@ def test_an_edition_that_is_not_what_was_written_is_left_out_and_stops_no_other(
     edition: Edition,
 ) -> None:
     now = datetime.now(UTC).replace(microsecond=0)
-    made = world(now + timedelta(hours=2))
+    made = world(now + SOON)
     put(commands, made)
     only(monkeypatch, made)
     own = replace(edition, competitions=(made.league,))

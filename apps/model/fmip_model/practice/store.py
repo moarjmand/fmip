@@ -396,6 +396,15 @@ def records_sha256(records: Records, prices: Prices) -> str:
 # --------------------------------------------------------------------------- an edition
 
 
+def edition_holding(conn: Conn, content: str) -> int | None:
+    """The edition that holds just this, if one does: none is taken back, so none is made twice."""
+    row = conn.execute(
+        "SELECT number FROM practice_edition WHERE content_sha256 = %s ORDER BY number LIMIT 1",
+        (content,),
+    ).fetchone()
+    return None if row is None else int(row[0])
+
+
 def write_edition(conn: Conn, edition: Edition, by: str, reason: str) -> int:
     """Store an edition and its columns; its number. Nothing of it is there until the commit.
 

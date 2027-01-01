@@ -1635,3 +1635,19 @@ export type {
   CompetitorTopic,
   CompetitorsResponse,
 } from './console-competitors';
+export type {
+  PracticeAnswer,
+  PracticeComparison,
+  PracticeDials,
+  PracticeEdition,
+  PracticeFamily,
+  PracticeLine,
+  PracticeLineName,
+  PracticeResponse,
+  PracticeRun,
+  PracticeRunRequest,
+  PracticeRunRow,
+  PracticeRunsResponse,
+  PracticeSetting,
+  PracticeVerdict,
+} from './console-practice';

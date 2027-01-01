@@ -300,6 +300,24 @@ export {
   competitorKeepDays,
   isSocialKind,
 } from './console-competitors';
+// T-2501 (D-662): the practice page of the forecast model.
+export {
+  PRACTICE_ANSWERS,
+  PRACTICE_DIAL_FULL,
+  PRACTICE_DIAL_MAX,
+  PRACTICE_DIAL_STEP,
+  PRACTICE_GAIN_MIN,
+  PRACTICE_LINES,
+  PRACTICE_MATCHES_MIN,
+  PRACTICE_NAME_MAX,
+  PRACTICE_NOTE_MAX,
+  PRACTICE_PLACES,
+  PRACTICE_REASON_MAX,
+  PRACTICE_RUNS_PAGE,
+  PRACTICE_STRENGTH,
+  PRACTICE_STRENGTH_MIN,
+  PRACTICE_WEEKS_MIN,
+} from './console-practice';
 // T-2303 (D-590): the site's settings page.
 export {
   CONSOLE_SITE_ACTIONS,
