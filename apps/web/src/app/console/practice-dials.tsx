@@ -17,6 +17,7 @@ import {
   PRACTICE_STRENGTH_MIN,
   PRACTICE_WEEKS_MIN,
 } from '@fmip/contracts/console';
+import Link from '@/components/ui/link';
 import { useT } from '#console-t';
 import { runPractice } from '@/lib/console-practice-actions';
 import { FIELD, LINK, PRIMARY, SECONDARY } from './form-styles';
@@ -42,6 +43,7 @@ import {
   FAMILY_WORDS,
   GROUP_WORDS,
   PRACTICE_GROUPS,
+  PRACTICE_PATH,
   READY,
   barWords,
   familyName,
@@ -228,10 +230,13 @@ function Choice({
 }
 
 export function PracticeDesk({
+  base = '',
   edition,
   page,
   opened,
 }: {
+  /** The console's own base, since its pages are mapped under it. */
+  base?: string;
   edition: PracticeEdition;
   page: PracticeResponse;
   /** The dials to open with: a run's of the list, or the machine's. */
@@ -490,6 +495,15 @@ export function PracticeDesk({
                     </p>
                   )}
                   <PracticeAnswerBlock run={asked.run} known={asked.known} />
+                  <Link
+                    href={`${base}${PRACTICE_PATH}/runs/${asked.run.id}`}
+                    className={`${LINK} mt-2`}
+                  >
+                    {t(
+                      'صفحه‌ی این اجرا و قفل کردنش برای بازی‌های آینده',
+                      'This run’s page, and freezing it for matches to come',
+                    )}
+                  </Link>
                 </>
               )}
             </Card>

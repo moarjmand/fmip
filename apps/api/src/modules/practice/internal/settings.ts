@@ -84,14 +84,15 @@ const HAS_FORECAST = `EXISTS (
  * hour of the freeze had no forecast to wait for, so it is not a missed one.
  * The verdict is made two days after the last day it counts. The model service
  * makes a day's rows from 23:40 UTC on its eve, so a match of the next day is
- * not late before ten to midnight, however near its kick-off is.
+ * not late before ten to midnight, however near its kick-off is. Nor is a
+ * setting late in its first quarter of an hour, before the job has met it.
  */
 const SETTINGS = `
   SELECT s.id, s.run_id, s.place, s.name, s.reason, s.matches_needed, s.level, s.frozen_at,
          s.ended_at, s.ended_why, fu.display_name AS frozen_by, eu.display_name AS ended_by,
          n.counted, n.missed,
          (SELECT max(p.made_at) FROM practice_forecast p WHERE p.setting_id = s.id) AS last_at,
-         s.ended_at IS NULL AND EXISTS (
+         s.ended_at IS NULL AND s.frozen_at < $1::timestamptz - interval '15 minutes' AND EXISTS (
            SELECT 1 FROM fixture f JOIN season se ON se.id = f.season_id
             WHERE se.competition_id = ANY (e.competitions) AND f.status = 'scheduled'
               AND f.kickoff_at > $1 AND f.kickoff_at < $1::timestamptz + interval '6 hours'
@@ -263,4 +264,4 @@ const settingOf = (row: SettingRow, run: RunRow): PracticeSetting => ({
 });
 
 const coverageOf = ({ last_at, late }: SettingRow): CoverageState =>
-  last_at === null ? 'not_supplied' : late ? 'delayed' : 'available';
+  late ? 'delayed' : last_at === null ? 'not_supplied' : 'available';

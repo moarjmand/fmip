@@ -363,7 +363,12 @@ describe.skipIf(NO_DATABASE)('the frozen settings', SLOW, () => {
   it('say of each match to come what their own weights say, once', async () => {
     const setting = await frozen();
     const match = await aMatch(soon());
+    // Minutes before it: near midnight, a match of the next day waits for nothing until then.
+    const later = async () =>
+      (await app.get(PracticeSettings).shown(new Date(soon().getTime() - HOUR / 12))).places[0]!;
     expect((await places())[0]!.coverage).toBe('not_supplied');
+    // The job meets a new setting within ten minutes: after that, nothing at all is late too.
+    expect(await later()).toMatchObject({ coverage: 'delayed', last_updated_at: null });
     const row = await aRow(match);
     expect(await forecasts.run()).toEqual({ written: 1, late: 0 });
     const { table } = (await app.get(PracticeStore).edition())!;
@@ -381,9 +386,7 @@ describe.skipIf(NO_DATABASE)('the frozen settings', SLOW, () => {
     // A second setting and a second match, after the first run.
     const other = await frozen();
     await aRow(await aMatch(soon()), [0, 1, 1, 0]);
-    // Minutes before it: near midnight, a match of the next day waits for nothing until then.
-    const at = new Date(soon().getTime() - HOUR / 12);
-    const first = (await app.get(PracticeSettings).shown(at)).places[0]!;
+    const first = await later();
     expect(first).toMatchObject({ coverage: 'delayed', counted: 0, missed: 0 });
     expect(first.last_updated_at).not.toBeNull();
     expect(await forecasts.run()).toEqual({ written: 3, late: 0 });

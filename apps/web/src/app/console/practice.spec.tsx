@@ -62,7 +62,11 @@ vi.mock('@/lib/console-practice', () => ({
       : { ok: false, status: 404, error: null, setCookie: null },
   consolePracticeRuns: async (before: number) => now.older(before),
 }));
-vi.mock('@/lib/console-practice-actions', () => ({ runPractice: vi.fn() }));
+vi.mock('@/lib/console-practice-actions', () => ({
+  runPractice: vi.fn(),
+  freezePractice: vi.fn(),
+  stopPractice: vi.fn(),
+}));
 
 const KEYS = Object.keys(FAMILY_WORDS);
 const text = (html: string) =>

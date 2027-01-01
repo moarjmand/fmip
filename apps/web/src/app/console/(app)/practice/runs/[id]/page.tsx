@@ -3,9 +3,11 @@ import { notFound } from 'next/navigation';
 import { ConsoleLink as Link } from '../../../../console-link';
 import { LINK, SECONDARY } from '../../../../form-styles';
 import { Own } from '../../../../own';
+import { PracticeFreeze } from '../../../../practice-freeze';
 import { PracticeAnswerBlock, PracticeDetails } from '../../../../practice-result';
 import { PRACTICE_PATH, PRACTICE_TITLE, dialsWords, partWords } from '../../../../practice-words';
 import { Card } from '../../../../ui';
+import { consoleBase } from '@/lib/console-base';
 import { consolePractice, consolePracticeRun } from '@/lib/console-practice';
 import { consoleT } from '@/lib/console-t-server';
 
@@ -27,9 +29,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /** One run as it was stored, whoever asked it (T-2505, D-662). */
 export default async function ConsolePracticeRunPage({ params }: Props) {
   const t = await consoleT();
-  const [answer, page] = await Promise.all([
+  const [answer, page, base] = await Promise.all([
     consolePracticeRun((await params).id),
     consolePractice(),
+    consoleBase(),
   ]);
   if (!answer.ok && answer.status === 404) notFound();
   const back = (
@@ -85,6 +88,7 @@ export default async function ConsolePracticeRunPage({ params }: Props) {
           <PracticeAnswerBlock run={run} known={false} />
         </Card>
       </div>
+      <PracticeFreeze run={run} page={page.data} base={base} />
       <PracticeDetails run={run} edition={edition} />
     </>
   );

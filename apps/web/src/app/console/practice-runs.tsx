@@ -16,6 +16,7 @@ import {
   partWords,
   pointsOf,
 } from './practice-words';
+import { Badge } from './ui';
 
 /**
  * Every run, the poor ones too, newest first (T-2505, D-662). The word beside
@@ -98,6 +99,7 @@ export function PracticeRuns({
                   >
                     {t(`اجرای ${t.n(run.number)}`, `Run ${t.n(run.number)}`)}
                   </Link>
+                  {run.frozen && <Badge>{t('قفل‌شده', 'Frozen')}</Badge>}
                   <span className={`text-sm font-bold ${word.tone}`}>
                     <span aria-hidden="true">{word.sign} </span>
                     {t(word.words)}

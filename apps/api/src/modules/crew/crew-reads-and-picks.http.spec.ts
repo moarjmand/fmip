@@ -58,6 +58,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the crew, al
       const rows = await site.acts(site.crew[0], act, routes.length === 1 ? 2 : 60);
       expect(rows.filter((row) => row.status !== 'done')).toEqual([]);
       expect([...new Set(rows.map((row) => row.route))].sort()).toEqual(routes);
+      // Another file's story may be gone before it is opened: the site's own is the only one met.
+      if (act === 'read_story')
+        expect(rows.map((row) => row.target)).toEqual(rows.map(() => ({ story: site.story })));
     },
     240_000,
   );
