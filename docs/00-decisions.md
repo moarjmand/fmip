@@ -2011,8 +2011,9 @@ Accepted · 2026-12-29 · T-2422 · The third wave of the design review of 2026-
 **Decision.**
 1. Three watchdog conditions, read every minute like the others: `ingest_errors` (the same unexpected error of one job three times in six hours), `table_behind` (a club's matches played differ from the provider's table in the last twelve standings runs, or a current season has been played without a complete table) and `stage_gap` (a cup match of the next seven days in a round no stage holds, in a season that has stages).
 2. The errors that are usual are named in the code, each with the condition or the queue that already holds it. A new usual one is added there.
-3. What needs judgement stays with a session: choosing a new stage's kind, legs and order, and reading the pull requests.
-4. The task on the computer goes on beside the new conditions until both have said the same for a week, and is then made smaller or switched off.
+3. One key for every job: while one error is open, another's first one sends no mail of its own; the page shows the worst, and the next level says so.
+4. What needs judgement stays with a session: choosing a new stage's kind, legs and order, and reading the pull requests.
+5. The task on the computer goes on beside the new conditions until both have said the same for a week, and is then made smaller or switched off.
 
 **Rejected.** *A session on the server*: it needs a model's key there and money a call, for three queries. *Alerting on the first error or the first gap*: the provider's table moves before our result does, so every match day would alert; the thresholds are from thirty days of production's own runs.
 

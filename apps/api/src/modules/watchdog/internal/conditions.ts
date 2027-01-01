@@ -1835,8 +1835,11 @@ export const EXPECTED_INGEST_ERRORS: readonly string[] = [
   '^interrupted: ',
   // The provider never sent this match's line-ups.
   '(no lineup|no line-up) for (fixture|match)',
-  // `api_football_refused` and `highlightly_refused`.
-  'quota: ',
+  // `api_football_refused` and `highlightly_refused`, which leave the ceiling
+  // of a minute alone: that one is said here.
+  'quota: (?!rateLimit)',
+  // Our own ceiling for bulk jobs, met by design (D-183).
+  '^budget: ',
   // `db_pool_wait`.
   'timeout exceeded when trying to connect',
   // `table_behind`, which waits until the gap has lasted.
@@ -1847,6 +1850,8 @@ export const EXPECTED_INGEST_ERRORS: readonly string[] = [
 export interface IngestErrorSeen {
   job: string;
   kind: string;
+  /** One of them in full: what its numbers were is what a person asks first. */
+  sample: string;
   runs: number;
 }
 
@@ -1862,7 +1867,7 @@ export function ingestErrors(seen: readonly IngestErrorSeen[]): Reading {
     note:
       worst === undefined
         ? `no job met an error nobody expects ${within}`
-        : `runs of the ${worst.job} job with the same unexpected error ${within}: ${worst.kind.slice(0, 160)}`,
+        : `runs of the ${worst.job} job with the same unexpected error ${within}: ${worst.sample.slice(0, 160)}`,
   };
 }
 
@@ -1910,7 +1915,10 @@ export function tableBehind(seen: TablesSeen): Reading {
     level: levelOf(observed, TABLE_BEHIND_THRESHOLD),
     observed,
     threshold: TABLE_BEHIND_THRESHOLD,
-    note: parts.length > 0 ? parts.join('; ') : 'every table agrees with the provider',
+    note:
+      parts.length > 0
+        ? parts.join('; ')
+        : `no club has differed from the provider's table in all of the last ${String(TABLE_BEHIND_RUNS)} runs, and every season being played has its table`,
   };
 }
 

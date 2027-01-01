@@ -1367,14 +1367,19 @@ describe('restore_drill', () => {
 describe('what the data’s own rules say (T-2515)', () => {
   it('one kind of unexpected error must come back before it is a condition', () => {
     expect(ingestErrors([])).toMatchObject({ key: 'ingest_errors', level: 'ok', observed: 0 });
-    const met = (runs: number) => ({ job: 'live', kind: '#: transport: aborted', runs });
+    const met = (runs: number) => ({
+      job: 'live',
+      kind: '#: transport: aborted',
+      sample: '1234: transport: aborted',
+      runs,
+    });
     expect(ingestErrors([met(2)]).level).toBe('ok');
     expect(ingestErrors([met(3)]).level).toBe('degraded');
     expect(ingestErrors([met(12)]).level).toBe('failing');
     // The worst one is named, whatever the order.
-    const reading = ingestErrors([{ job: 'squads', kind: 'x', runs: 1 }, met(4)]);
+    const reading = ingestErrors([{ job: 'squads', kind: 'x', sample: 'x', runs: 1 }, met(4)]);
     expect(reading).toMatchObject({ observed: 4, level: 'degraded' });
-    expect(reading.note).toMatch(/live job .*#: transport: aborted/);
+    expect(reading.note).toMatch(/live job .*1234: transport: aborted/);
   });
 
   it('a table behind is named, and so is a competition without one', () => {

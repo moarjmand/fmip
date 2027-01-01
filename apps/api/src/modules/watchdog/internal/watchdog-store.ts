@@ -588,8 +588,8 @@ export class WatchdogStore {
    */
   async ingestErrors(since: Date): Promise<IngestErrorSeen[]> {
     const { rows } = await this.pool.query<IngestErrorSeen>(
-      `SELECT job, kind, count(DISTINCT id)::int AS runs
-         FROM (SELECT r.id, r.job,
+      `SELECT job, kind, min(part) AS sample, count(DISTINCT id)::int AS runs
+         FROM (SELECT r.id, r.job, part,
                       regexp_replace(
                         regexp_replace(part, '[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}', '#', 'gi'),
                         '[0-9]+', '#', 'g') AS kind
@@ -608,13 +608,16 @@ export class WatchdogStore {
   /**
    * The clubs every one of the last twelve standings runs found behind, and
    * the current seasons whose played table is not complete (T-2515). The names
-   * are the job's own message compared with itself, never an identity.
+   * are the job's own message compared with itself, never an identity. A run
+   * of one past season (T-2012) or one the provider gave no table at all says
+   * nothing of these clubs, so it is none of the twelve.
    */
   async tablesBehind(): Promise<TablesSeen> {
     const { rows } = await this.pool.query<{ clubs: string[]; competitions: string[] }>(
       `WITH run AS (
          SELECT id, error FROM ingest_run
           WHERE job = 'standings' AND status IN ('succeeded', 'partial')
+            AND scope IS NULL AND items_seen > 0
           ORDER BY started_at DESC, id DESC LIMIT $1),
        behind AS (
          SELECT split_part(part, ': provider ', 1) AS club
