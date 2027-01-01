@@ -4,7 +4,17 @@ import type { PracticeResponse } from '@fmip/contracts';
 import { CONSOLE_T, type ConsoleLang } from '@/lib/console-lang';
 import { EDITION, NO_EDITION, practiceAnswer, row, runOf } from './practice.fixture';
 import { PracticeCompare } from './practice-compare';
-import { PracticeDesk, dialOf } from './practice-dials';
+import {
+  afterPress,
+  askedOf,
+  dialOf,
+  isOf,
+  matchesOf,
+  noAnswer,
+  requestOf,
+  whyNot,
+} from './practice-ask';
+import { PracticeDesk } from './practice-dials';
 import { PracticeAnswerBlock, PracticeDetails, PracticeLines, scaleOf } from './practice-result';
 import { PracticeRuns } from './practice-runs';
 import {
@@ -86,7 +96,7 @@ beforeEach(() => {
 describe('the practice page', () => {
   it('says that there is no table yet, with no dial to turn', async () => {
     const html = await page(ok(NO_EDITION));
-    expect(text(html)).toContain('No table yet');
+    expect(text(html)).toContain('No practice data yet');
     expect(html).not.toContain('type="range"');
     expect(html).not.toContain('<button');
   });
@@ -99,7 +109,7 @@ describe('the practice page', () => {
 
   it('opens with the table’s days, a dial a kind of data, and the fixed lines', async () => {
     const html = await page(ok(practiceAnswer()));
-    expect(text(html)).toContain('3,400 matches from 1 July 2024 to 30 June 2026, in 3 leagues');
+    expect(text(html)).toContain('3,400 matches in 3 leagues, from 1 July 2024 to 30 June 2026');
     expect(html.match(/type="range"/g)).toHaveLength(23);
     expect(text(html)).toContain('Earlier runs are at the foot of this page.');
     expect(text(html)).toContain('Strength alone The line every run is held to. 3,400 36.7%');
@@ -111,7 +121,7 @@ describe('the practice page', () => {
     const [open, folded] = html.split('<details')!;
     expect(open!.match(/type="range"/g)).toHaveLength(10);
     expect(text(open!)).not.toContain('Head to head');
-    expect(text(folded!)).toContain('13 more, which added nothing clear beside team strength');
+    expect(text(folded!)).toContain('13 more (all at 100, and counted)');
     expect(text(folded!)).toContain('Head to head');
     for (const family of Object.values(FAMILY_WORDS))
       expect(PRACTICE_GROUPS).toContain(family.group);
@@ -139,7 +149,9 @@ describe('the practice page', () => {
     const own = desk({}, { ...readyDials('machine', KEYS), shots: 50 });
     expect(button(own)).not.toContain('disabled=""');
     expect(text(own)).toContain('This will be run 7 , over 3,400 matches.');
-    expect(text(own)).toContain('the gain must be at least 1 point and 3.2 times its error');
+    expect(text(own)).toContain(
+      'the gain must be at least 1 point and too large to be luck (now 3.2 times its error)',
+    );
   });
 
   it('is not a form, so that a key in a number never counts a run', () => {
@@ -156,10 +168,21 @@ describe('a run’s result', () => {
 
   it('puts the word first, then the points, their range and the matches', () => {
     expect(block('better')).toMatch(
-      /Run 7 ▲ Better than strength alone .*\+5\.5 points between \+3\.1 and \+7\.9 Better .*−1\.7 points between −3\.8 and \+0\.4 No difference seen Over 3,400 matches in 96 weeks/,
+      /Run 7 ▲ Better than strength alone Against the machine’s setting: no difference seen .*\+5\.5 points between \+3\.1 and \+7\.9 Better .*−1\.7 points between −3\.8 and \+0\.4 No difference seen worse zero better Above zero is a better forecast\. To compare: strength alone is about 68 points ahead of knowing nothing\. Over 3,400 matches in 96 weeks/,
     );
     expect(block('worse')).toContain('▼ Worse than strength alone');
     expect(block('no_difference')).toContain('＝ No difference seen');
+  });
+
+  it('keeps green and red for a verdict', () => {
+    const strips = (answer: 'better' | 'worse' | 'no_difference' | 'too_few') =>
+      renderToStaticMarkup(<PracticeAnswerBlock run={runOf(answer)} known={false} />).match(
+        /-translate-y-1\/2 rounded-pill (bg-[a-z]+)/g,
+      )![0];
+    expect(strips('better')).toContain('bg-model');
+    expect(strips('worse')).toContain('bg-danger');
+    expect(strips('no_difference')).toContain('bg-fg');
+    expect(strips('too_few')).toContain('bg-fg');
   });
 
   it('gives no word to too few matches, and says how many it takes', () => {
@@ -167,6 +190,8 @@ describe('a run’s result', () => {
     expect(words).toContain('Too few matches for an answer');
     expect(words).toContain('at least 2,500 matches in 40 weeks');
     expect(words).not.toContain('Better');
+    // How sure a few matches were is no figure worth a sentence.
+    expect(words).not.toContain('The chances this setting gave');
   });
 
   it('says when the same question had been asked', () => {
@@ -176,8 +201,12 @@ describe('a run’s result', () => {
 
   it('draws both ranges on one scale that holds them', () => {
     const { comparisons } = runOf('better');
-    expect(scaleOf(comparisons)).toBeCloseTo(7.9);
-    expect(scaleOf([{ ...comparisons[0]!, gain: 0, low: 0, high: 0 }])).toBe(2);
+    expect(scaleOf([{ ...comparisons[0]!, gain: -17, low: -20.5, high: -13 }])).toBe(20.5);
+    // A small gain is drawn small: ten points a side at the least.
+    expect(scaleOf(comparisons)).toBe(10);
+    const thin = runOf('better', { by_period: [{ period: '2026-H1', gain: 0.5, matches: 400 }] });
+    const bars = renderToStaticMarkup(<PracticeDetails run={thin} edition={EDITION} />);
+    expect(bars).toContain('inset-inline-start:50%;inline-size:2.5%');
   });
 
   it('shows each kind’s real part with its dial, and what was left out', () => {
@@ -196,6 +225,39 @@ describe('a run’s result', () => {
   it('sets prices beside the run on just the matches that have one', () => {
     const html = text(renderToStaticMarkup(<PracticeLines lines={runOf('better').lines} run />));
     expect(html).toMatch(/Bookmakers’ prices .* 2,900 38\.0% 37\.0%/);
+    expect(html).toContain('Compare only the figures of one row.');
+    expect(html).not.toContain('got into the data');
+    const before = text(
+      renderToStaticMarkup(<PracticeLines lines={runOf('better').lines} run={false} />),
+    );
+    expect(before).not.toContain('Compare only');
+  });
+
+  it('calls a run that beat the prices a fault to look for, and few prices few', () => {
+    const with_ = (change: object) =>
+      text(
+        renderToStaticMarkup(
+          <PracticeLines
+            lines={runOf('better').lines.map((line) =>
+              line.line === 'prices' ? { ...line, ...change } : line,
+            )}
+            run
+          />,
+        ),
+      );
+    expect(with_({ loss: 0.97, own_loss: 0.96 })).toContain('got into the data');
+    const few = with_({ loss: null, own_loss: null, matches: 120, coverage: 'not_supplied' });
+    expect(few).toContain('Too few of these matches have a bookmaker’s price.');
+    expect(few).not.toMatch(/Not there yet: [^.]*prices/);
+  });
+
+  it('does not call a league of an older version of the data by its id', () => {
+    const part = { competition: 'c0ffee00-0000-4000-8000-000000000000', gain: 1, matches: 400 };
+    const html = renderToStaticMarkup(
+      <PracticeDetails run={runOf('better', { by_competition: [part] })} edition={EDITION} />,
+    );
+    expect(html).not.toContain('c0ffee00');
+    expect(text(html)).toContain('A league the newest data has not');
   });
 });
 
@@ -215,7 +277,7 @@ describe('every run, kept (T-2505)', () => {
     expect(said).toMatch(/Run 3 .*Worse −6\.2/);
     expect(said).toContain('Just a guess');
     expect(said).toContain('1 league, 1 half-year · 400 matches');
-    expect(said).toMatch(/all leagues, table 2/);
+    expect(said).toMatch(/all leagues, data version 2/);
     expect(html).toContain(`href="/agents/practice/runs/${row(3).id}"`);
     expect(html.match(/type="checkbox"/g)).toHaveLength(3);
     expect(html).toContain('aria-label="Choose run 3 to compare"');
@@ -226,6 +288,19 @@ describe('every run, kept (T-2505)', () => {
     expect(text(list([]))).toContain('No run yet.');
     expect(list(undefined, '/practice?before=6')).toContain('href="/agents/practice?before=6"');
     expect(list()).not.toContain('before=');
+    expect(list()).not.toContain('Newest runs');
+    const back = (runs: ReturnType<typeof row>[]) =>
+      renderToStaticMarkup(
+        <PracticeRuns
+          base="/agents"
+          runs={runs}
+          edition={EDITION}
+          older={null}
+          newest="/practice"
+        />,
+      );
+    expect(back([row(2)])).toContain('href="/agents/practice"');
+    expect(text(back([]))).toContain('There is no older run than that. Newest runs');
   });
 
   it('keeps runs of other tables or other matches apart', () => {
@@ -235,7 +310,9 @@ describe('every run, kept (T-2505)', () => {
     expect(
       comparable([row(1, { competitions: [a, b] }), row(2, { competitions: [b, a] })], t),
     ).toBeNull();
-    expect(comparable([row(1), row(2, { edition: 2 })], t)).toContain('not of one table');
+    expect(comparable([row(1), row(2, { edition: 2 })], t)).toContain(
+      'not of one version of the data',
+    );
     expect(comparable([row(1), row(2, { periods: ['2026-H1'] })], t)).toContain('same matches');
     expect(comparable([row(1), row(2), row(3, { competitions: [a] })], t)).toContain(
       'same matches',
@@ -249,6 +326,7 @@ describe('every run, kept (T-2505)', () => {
     const said = text(html);
     expect(said).toContain('over the same 3,400 matches');
     expect(said).toMatch(/Shots 150 25/);
+    expect(said).toContain('For “better”, times the error 3.2 3.2');
     const all = { ...one, dials: readyDials('strength', KEYS) };
     const most = { ...two, dials: Object.fromEntries(KEYS.map((key) => [key, 150])) };
     const every = text(renderToStaticMarkup(<PracticeCompare runs={[all, most]} />));
@@ -278,7 +356,9 @@ describe('the addresses of a run (T-2505)', () => {
     expect(html).toContain('<h1');
     expect(text(html)).toContain('With more shots');
     expect(text(html)).toContain('Shots 150; without Form; the rest at 100');
-    expect(text(html)).toContain('at least 1 point and 3.2 times the error');
+    expect(text(html)).toContain(
+      'For “better” at this number: at least 1 point and 3.2 times the error.',
+    );
     expect(html).toContain(`href="/agents/practice?from=${row(7).id}"`);
     await expect(Page({ params: Promise.resolve({ id: 'none' }) })).rejects.toThrow('not found');
   });
@@ -289,8 +369,25 @@ describe('the addresses of a run (T-2505)', () => {
     expect(from).toMatch(
       /aria-label="Shots, dial"[^>]*value="150"|value="150"[^>]*aria-label="Shots, dial"/,
     );
+    expect(from).not.toContain('could not be read');
     const missing = await page(ok(practiceAnswer()), { from: 'none' });
     expect(missing).not.toContain('value="150"');
+    expect(text(missing)).toContain('The run you came from could not be read');
+    expect(text(await page(ok(practiceAnswer())))).not.toContain('could not be read');
+  });
+
+  it('keeps the run one came from through the older pages of the list', async () => {
+    now.runs.set(row(7).id, runOf('better'));
+    now.older = (before) => ok({ runs: [row(before - 1)], before: before - 1 } as never);
+    const answer = ok(practiceAnswer({ runs: [row(7)] }));
+    const first = await page(answer, { from: row(7).id });
+    expect(first).toContain(`/practice?from=${row(7).id}&amp;before=7"`);
+    const second = await page(answer, { from: row(7).id, before: '7' });
+    expect(second).toContain(`/practice?from=${row(7).id}&amp;before=6"`);
+    expect(second).toContain(`/practice?from=${row(7).id}"`);
+    const plain = await page(answer, { before: '7' });
+    expect(plain).toContain('/practice?before=6"');
+    expect(plain).toContain('/practice"');
   });
 
   it('does not take an unread older page for the end of the list', async () => {
@@ -314,16 +411,108 @@ describe('the addresses of a run (T-2505)', () => {
   });
 });
 
+describe('one press (T-2504)', () => {
+  const t = CONSOLE_T.en;
+  const all = {
+    dials: { ...readyDials('machine', KEYS), shots: 130 },
+    leagues: new Set(EDITION.competitions.map((one) => one.id)),
+    periods: new Set(EDITION.periods),
+    note: '',
+  };
+  const league = EDITION.competitions[1]!.id;
+  const one = { ...all, leagues: new Set([league]), periods: new Set([EDITION.periods[0]!]) };
+
+  it('asks for all of them by naming none, and for some by their names', () => {
+    expect(requestOf(all, EDITION)).toEqual({
+      dials: all.dials,
+      competitions: null,
+      periods: null,
+      note: null,
+    });
+    expect(requestOf({ ...one, note: ' why ' }, EDITION)).toMatchObject({
+      competitions: [league],
+      periods: [EDITION.periods[0]],
+      note: ' why ',
+    });
+    expect(matchesOf(all, EDITION)).toBe(EDITION.matches);
+    expect(matchesOf(one, EDITION)).toBe(EDITION.counts[1]![0]);
+  });
+
+  it('refuses the two lines of comparison over everything alone, and a choice of nothing', () => {
+    const machine = readyDials('machine', KEYS);
+    expect(whyNot(all, EDITION, t)).toBeNull();
+    expect(whyNot({ ...all, dials: machine }, EDITION, t)).toContain('Change a dial');
+    // Of some matches its figure is nowhere on the page.
+    expect(whyNot({ ...one, dials: machine }, EDITION, t)).toBeNull();
+    expect(whyNot({ ...all, leagues: new Set<string>() }, EDITION, t)).toContain(
+      'at least one league',
+    );
+  });
+
+  it('knows whether the answer on the page is of what is chosen now', () => {
+    const run = runOf('better', { dials: all.dials, competitions: null, periods: null });
+    expect(isOf(run, all, EDITION)).toBe(true);
+    expect(isOf(run, { ...all, dials: { ...all.dials, shots: 125 } }, EDITION)).toBe(false);
+    expect(isOf(run, one, EDITION)).toBe(false);
+    const part = { ...run, competitions: [league], periods: [EDITION.periods[0]!] };
+    expect(isOf(part, one, EDITION)).toBe(true);
+  });
+
+  it('says a run was not counted only when the API said so', () => {
+    const no = (status: number, message?: string) =>
+      askedOf(
+        {
+          ok: false,
+          status,
+          error: message === undefined ? null : ({ message } as never),
+          setCookie: null,
+        },
+        t,
+      );
+    for (const status of [0, 500, 503])
+      expect(no(status, 'The console is busy.').error, String(status)).toContain(
+        'may have been counted',
+      );
+    expect(no(400, 'Xyz').error).not.toContain('may have been');
+    expect(no(429, 'That is the most runs an hour allows.').error).toContain('next hour');
+    const run = runOf('better');
+    const made = (status: number) => askedOf({ ok: true, status, data: run, setCookie: null }, t);
+    expect(made(201)).toEqual({ run, known: false, error: null });
+    expect(made(200).known).toBe(true);
+  });
+
+  it('leaves the last answer where it was when the next one is refused', () => {
+    const run = runOf('better');
+    const before = { run, known: true, error: null };
+    const after = afterPress(before, noAnswer(t));
+    expect(after).toMatchObject({ run, known: true });
+    expect(after.error).not.toBeNull();
+    expect(afterPress(null, noAnswer(t)).run).toBeNull();
+    const next = { run: runOf('worse'), known: false, error: null };
+    expect(afterPress(after, next)).toBe(next);
+  });
+});
+
 describe('the page’s words', () => {
   const t = CONSOLE_T.en;
   it('puts a typed number on the nearest step a dial may have', () => {
-    expect(dialOf('52', 'shots')).toBe(50);
-    expect(dialOf('400', 'shots')).toBe(150);
-    expect(dialOf('-3', 'shots')).toBe(0);
-    expect(dialOf('', 'strength')).toBe(50);
-    expect(dialOf('10', 'strength')).toBe(50);
-    expect(dialOf('x', 'shots')).toBe(0);
-    expect(dialOf('۱۲۵', 'shots')).toBe(125);
+    for (const [typed, dial] of [
+      ['52', 50],
+      ['400', 150],
+      ['-3', 0],
+      ['۱۲۵', 125],
+      ['١٢٥', 125],
+      ['۱۰۲٫۶', 105],
+      ['100%', 100],
+      ['۱۰۰ ٪', 100],
+    ] as const)
+      expect(dialOf(typed, 'shots', 130), typed).toBe(dial);
+    expect(dialOf('10', 'strength', 100)).toBe(50);
+  });
+
+  it('leaves a dial as it was when what is typed is no number', () => {
+    for (const typed of ['', ' ', 'x', '1x', '1.2.3', '%', '-'])
+      expect(dialOf(typed, 'shots', 130), typed).toBe(130);
   });
 
   it('calls a run by what differs from the machine', () => {
@@ -343,12 +532,14 @@ describe('the page’s words', () => {
   it('writes points, half-years and sureness in both languages', () => {
     expect(pointsOf(-0.04, t)).toBe('\u200e0.0');
     expect(pointsOf(4.46, CONSOLE_T.fa)).toBe('\u200e+۴٫۵');
-    expect(periodWords('2025-H1', CONSOLE_T.fa)).toBe('ژانویه تا ژوئن ۲۰۲۵');
+    expect(periodWords('2025-H1', CONSOLE_T.fa)).toBe('دی ۱۴۰۳ تا تیر ۱۴۰۴');
+    expect(periodWords('2022-H2', CONSOLE_T.fa)).toBe('تیر تا دی ۱۴۰۱');
+    expect(periodWords('2022-H2', t)).toBe('Jul to Dec 2022');
     expect(confidenceWords(0.91, CONSOLE_T.fa)).toBe(
-      'این پیش‌بینی‌ها حدود ۹٪ بیش از حد مطمئن بودند.',
+      'درصدهای این تنظیم حدود ۹٪ بیش از اندازه قاطع بودند.',
     );
-    expect(confidenceWords(1.005, t)).toContain('about as sure');
-    expect(confidenceWords(1.2, t)).toContain('less sure');
+    expect(confidenceWords(1.005, t)).toContain('about as bold');
+    expect(confidenceWords(1.2, t)).toContain('too careful');
   });
 
   it('has words for every refusal of a run', () => {
@@ -359,9 +550,14 @@ describe('the page’s words', () => {
       'This choice has the matches of less than two weeks: no error can be told from them.',
       'That is the most runs an hour allows.',
       'A note is one line of up to 200 characters.',
+      'A note is one line, with no hidden or direction character.',
+      'A note holds no e-mail address.',
       'Sign in to the console.',
     ])
       expect(refusalOf(message, CONSOLE_T.fa), message).toMatch(/[\u0600-\u06ff]/);
     expect(refusalOf('Something else.', t)).toBeUndefined();
+    expect(refusalOf('A note is one line, with no hidden or direction character.', t)).toContain(
+      'hidden character',
+    );
   });
 });

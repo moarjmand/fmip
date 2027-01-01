@@ -2,6 +2,7 @@ import type { PracticeRun } from '@fmip/contracts';
 import { useT } from '#console-t';
 import {
   ANSWER_WORDS,
+  barWords,
   chanceOf,
   familyName,
   inOrder,
@@ -43,7 +44,7 @@ export function PracticeCompare({ runs }: { runs: PracticeRun[] }) {
         )}
       </p>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="w-full max-w-3xl text-sm">
           <thead>
             <tr>
               <th className={name}>
@@ -87,6 +88,16 @@ export function PracticeCompare({ runs }: { runs: PracticeRun[] }) {
                 })}
               </tr>
             ))}
+            <tr className="border-t border-default">
+              <th scope="row" className={name}>
+                {t('شرط «بهتر»، چند برابر خطا', 'For “better”, times the error')}
+              </th>
+              {runs.map((run) => (
+                <td key={run.id} className={cell}>
+                  {barWords(run.bar, t)}
+                </td>
+              ))}
+            </tr>
             <tr className="border-t border-default">
               <th scope="row" className={name}>
                 {t('احتمالی که به نتیجه‌ی واقعی داد', 'The chance given to what happened')}

@@ -33,8 +33,8 @@ export default async function ConsolePracticePage({ searchParams }: Props) {
   const title = (
     <PageTitle
       note={t(
-        'یک مدل ساده‌ی تمرین، جدا از مدل سایت: برای هر داده می‌گویید چقدر از اثری که ماشین پیدا کرده به کار برود و نتیجه را روی بازی‌های گذشته می‌بینید. گذشته تمرین است؛ داور بازی‌های آینده‌اند.',
-        'A simple practice model, apart from the site’s: you say how much of each learned effect is used and see it on past matches. The past is practice; coming matches judge.',
+        'یک مدل تمرینی، جدا از مدل سایت. درجه‌ها را عوض کنید، «اجرا» را بزنید و ببینید بازی‌های گذشته بهتر پیش‌بینی می‌شدند یا بدتر. داور آخر بازی‌های آینده‌اند.',
+        'A practice model, apart from the site’s. Move the dials, press Run, and see whether past matches would have been forecast better or worse. Coming matches are the last judge.',
       )}
     >
       {t(PRACTICE_TITLE)}
@@ -59,11 +59,11 @@ export default async function ConsolePracticePage({ searchParams }: Props) {
     return (
       <>
         {title}
-        <Card title={t('هنوز جدولی نیست', 'No table yet')}>
+        <Card title={t('هنوز داده‌ی تمرین آماده نیست', 'No practice data yet')}>
           <p className="max-w-measure text-sm text-muted">
             {t(
-              'جدول بازی‌های گذشته هنوز ساخته نشده است، پس درجه‌ای هم برای چرخاندن نیست. ساختنش کار سرور است و چند دقیقه طول می‌کشد.',
-              'The table of past matches is not made yet, so there is no dial to turn. Making it is the server’s work and takes a few minutes.',
+              'داده‌ی بازی‌های گذشته هنوز ساخته نشده است، پس درجه‌ای هم برای چرخاندن نیست. ساختنش کار سرور است و چند دقیقه طول می‌کشد.',
+              'The data of past matches is not made yet, so there is no dial to turn. Making it is the server’s work and takes a few minutes.',
             )}
           </p>
         </Card>
@@ -79,6 +79,12 @@ export default async function ConsolePracticePage({ searchParams }: Props) {
     start?.ok === true && keys.every((key) => start.data.dials[key] !== undefined)
       ? Object.fromEntries(keys.map((key) => [key, start.data.dials[key]!]))
       : undefined;
+  // The dials one came with stay through the pages of the list.
+  const kept = opened === undefined ? '' : `from=${encodeURIComponent(String(from))}`;
+  const at = (query: string): string =>
+    [query, kept].some(Boolean)
+      ? `${PRACTICE_PATH}?${[kept, query].filter(Boolean).join('&')}`
+      : PRACTICE_PATH;
   const runs = list?.ok === true ? list.data.runs : answer.data.runs;
   const next =
     list?.ok === true
@@ -91,12 +97,20 @@ export default async function ConsolePracticePage({ searchParams }: Props) {
       {title}
       <p className="text-sm text-muted">
         {t(
-          `جدول ${t.n(edition.number)}: ${matchesWords(edition.matches, t)} لیگ از ${first ?? ''} تا ${last ?? ''}، در ${t.n(edition.competitions.length)} لیگ. هر بازی فقط با آنچه پیش از روز خودش معلوم بود پیش‌بینی شده است.`,
-          `Table ${t.n(edition.number)}: ${matchesWords(edition.matches, t)} from ${first ?? ''} to ${last ?? ''}, in ${t.n(edition.competitions.length)} leagues. Each was forecast with what was known before its own day alone.`,
+          `داده‌ی تمرین، نسخه‌ی ${t.n(edition.number)}: ${matchesWords(edition.matches, t)} از ${t.n(edition.competitions.length)} لیگ، از ${first ?? ''} تا ${last ?? ''}. هر بازی فقط با اطلاعات پیش از روز خودش پیش‌بینی شده است.`,
+          `Practice data, version ${t.n(edition.number)}: ${matchesWords(edition.matches, t)} in ${t.n(edition.competitions.length)} leagues, from ${first ?? ''} to ${last ?? ''}. Each was forecast with what was known before its own day alone.`,
         )}
       </p>
+      {start !== null && opened === undefined && (
+        <p role="status" className="text-sm text-warning">
+          {t(
+            'اجرایی که از آن آمدید خوانده نشد یا از داده‌ی دیگری است؛ صفحه با تنظیم ماشین باز شده است.',
+            'The run you came from could not be read, or is of other data; the page is open on the machine’s setting.',
+          )}
+        </p>
+      )}
       <PracticeDesk
-        key={opened === undefined ? 'machine' : String(from)}
+        key={`${String(edition.number)} ${opened === undefined ? 'machine' : String(from)}`}
         edition={edition}
         page={answer.data}
         opened={opened}
@@ -119,7 +133,8 @@ export default async function ConsolePracticePage({ searchParams }: Props) {
             base={base}
             runs={runs}
             edition={edition}
-            older={next === null ? null : `${PRACTICE_PATH}?before=${String(next)}`}
+            older={next === null ? null : at(`before=${String(next)}`)}
+            newest={older === null ? null : at('')}
           />
         )}
       </Card>

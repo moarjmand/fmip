@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3663), grouped by folder, with one line on
+Every file in the repository (3664), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -299,7 +299,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/api/search/suggest`](#appswebsrcappapisearchsuggest) — 2
 - [`apps/web/src/app/brand`](#appswebsrcappbrand) — 9
 - [`apps/web/src/app/brand-card.png`](#appswebsrcappbrand-cardpng) — 1
-- [`apps/web/src/app/console`](#appswebsrcappconsole) — 169
+- [`apps/web/src/app/console`](#appswebsrcappconsole) — 170
 - [`apps/web/src/app/console/(app)`](#appswebsrcappconsoleapp) — 4
 - [`apps/web/src/app/console/(app)/[...path]`](#appswebsrcappconsoleapppath) — 1
 - [`apps/web/src/app/console/(app)/agents/[name]`](#appswebsrcappconsoleappagentsname) — 1
@@ -3758,6 +3758,7 @@ machine, `docs/18-handover.md`.
 | `own.tsx` | What a person or an agent wrote, inside a line of the console's own (T-2299, D-584): on the English console a Persian text keeps its own direction, where the line around it would put its words in another order. |
 | `pager.tsx` | How many pages a list of `total` rows has, and the one asked for, kept inside them. |
 | `password-words.ts` | The console password asked for again before a change, wherever one asks (T-2289, T-2308). |
+| `practice-ask.ts` | One press of «اجرا» (T-2504, D-662): what it asks, why it may not, and what stays on the page after it. |
 | `practice-compare.tsx` | Two to four runs of the same table and matches, a column each (T-2505, D-662): the word each was given, what it gained, and then only the dials that differ, since the rest say nothing of why they part. |
 | `practice-dials.tsx` | The practice page's table of dials and the one press that counts (T-2504, D-662). |
 | `practice-result.tsx` | What a run found (T-2504, D-662): the word first, then the points with their range and how many matches they are from. |

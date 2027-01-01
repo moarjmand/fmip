@@ -255,7 +255,7 @@ export const READY: { key: string; words: Words; dial: (family: string) => numbe
   },
   {
     key: 'most',
-    words: { fa: 'داده‌های دیگر ۱۵۰', en: 'Other data at 150' },
+    words: { fa: 'همه جز قدرت تیم: ۱۵۰', en: 'All but strength: 150' },
     dial: (family) => (family === PRACTICE_STRENGTH ? PRACTICE_DIAL_FULL : PRACTICE_DIAL_MAX),
   },
 ];
@@ -301,8 +301,8 @@ export const LINE_WORDS: Record<PracticeLineName, { name: Words; says: Words }> 
   prices: {
     name: { fa: 'قیمت بازار', en: 'Bookmakers’ prices' },
     says: {
-      fa: 'فقط برای مقایسه؛ هیچ‌وقت داده‌ی مدل نیست.',
-      en: 'For comparison only; never given to a model.',
+      fa: 'فقط برای مقایسه و فقط روی بازی‌هایی که قیمت دارند؛ هیچ‌وقت داده‌ی مدل نیست.',
+      en: 'For comparison only, on just the matches that have one; never given to a model.',
     },
   },
   site_method: {
@@ -321,12 +321,19 @@ export const LINE_WORDS: Record<PracticeLineName, { name: Words; says: Words }> 
   },
 };
 
-/** '2025-H1' is a half-year of the Gregorian calendar, in either language. */
+/**
+ * '2025-H1' is a half-year of the Gregorian calendar. Persian names it by its
+ * own months, as the console's other dates: 1 January and 1 July are 11 Dey and
+ * 10 Tir, a day either way.
+ */
 export function periodWords(period: string, t: ConsoleT): string {
   const [year = '', half] = period.split('-');
   return half === 'H1'
-    ? t(`ژانویه تا ژوئن ${t.digits(year)}`, `Jan to Jun ${year}`)
-    : t(`ژوئیه تا دسامبر ${t.digits(year)}`, `Jul to Dec ${year}`);
+    ? t(
+        `دی ${t.digits(String(Number(year) - 622))} تا تیر ${t.digits(String(Number(year) - 621))}`,
+        `Jan to Jun ${year}`,
+      )
+    : t(`تیر تا دی ${t.digits(String(Number(year) - 621))}`, `Jul to Dec ${year}`);
 }
 
 /** A gain in points, with its sign in front in both directions: «‎+۴٫۵». */
@@ -345,17 +352,17 @@ export function confidenceWords(factor: number, t: ConsoleT): string {
   const off = Math.round(Math.abs(1 - factor) * 100);
   if (off < 2)
     return t(
-      'اطمینان این پیش‌بینی‌ها به‌اندازه بود.',
-      'These forecasts were about as sure as they should be.',
+      'درصدهای این تنظیم به‌اندازه قاطع بودند.',
+      'The chances this setting gave were about as bold as they should be.',
     );
   return factor < 1
     ? t(
-        `این پیش‌بینی‌ها حدود ${t.percent(off)} بیش از حد مطمئن بودند.`,
-        `These forecasts were about ${t.percent(off)} too sure.`,
+        `درصدهای این تنظیم حدود ${t.percent(off)} بیش از اندازه قاطع بودند.`,
+        `The chances this setting gave were about ${t.percent(off)} too bold.`,
       )
     : t(
-        `این پیش‌بینی‌ها حدود ${t.percent(off)} کمتر از حد مطمئن بودند.`,
-        `These forecasts were about ${t.percent(off)} less sure than they should be.`,
+        `درصدهای این تنظیم حدود ${t.percent(off)} کمتر از اندازه قاطع بودند.`,
+        `The chances this setting gave were about ${t.percent(off)} too careful.`,
       );
 }
 
@@ -436,6 +443,20 @@ const REFUSALS: [string, Words][] = [
     },
   ],
   [
+    'A note is one line, with no hidden',
+    {
+      fa: 'یادداشت نویسه‌ی پنهان دارد؛ آن را پاک کنید و دوباره بنویسید.',
+      en: 'The note has a hidden character. Clear it and type it again.',
+    },
+  ],
+  [
+    'A note holds no e-mail address.',
+    {
+      fa: 'یادداشت نباید نشانی ایمیل داشته باشد، چون برای همیشه می‌ماند.',
+      en: 'A note holds no e-mail address, since it is kept for good.',
+    },
+  ],
+  [
     'A note is',
     {
       fa: 'یادداشت باید یک خط، تا ۲۰۰ نویسه باشد.',
@@ -472,7 +493,7 @@ export function partWords(
       : t.comma + t(`${t.n(run.periods.length)} نیمه‌سال`, plural(run.periods.length, 'half-year'));
   const table =
     edition !== null && edition.number !== run.edition
-      ? t.comma + t(`جدول ${t.n(run.edition)}`, `table ${t.n(run.edition)}`)
+      ? t.comma + t(`داده‌ی نسخه‌ی ${t.n(run.edition)}`, `data version ${t.n(run.edition)}`)
       : '';
   return `${leagues}${halves}${table}`;
 }
@@ -486,8 +507,8 @@ export function comparable(
   if (first === undefined) return null;
   if (rest.some((run) => run.edition !== first.edition))
     return t(
-      'این اجراها روی یک جدول نیستند، پس عددهایشان کنار هم معنا ندارد.',
-      'These runs are not of one table, so their figures mean nothing side by side.',
+      'این اجراها روی یک نسخه از داده نیستند، پس عددهایشان کنار هم معنا ندارد.',
+      'These runs are not of one version of the data, so their figures mean nothing side by side.',
     );
   const part = (run: (typeof runs)[number]): string =>
     JSON.stringify([run.competitions, run.periods].map((one) => one && [...one].sort()));

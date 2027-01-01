@@ -35,14 +35,25 @@ import { Card } from './ui';
 const NUMBERS = 'tabular-nums';
 const AGAINST = { strength: LINE_WORDS.strength.name, machine: LINE_WORDS.machine.name } as const;
 
+/** Half a scale is ten points at least: a gain of half a point must look small. */
+const HALF_MIN = 10;
+
 /** The widest of both ranges, so one scale serves the two. */
 export const scaleOf = (comparisons: readonly PracticeComparison[]): number =>
-  Math.max(2, ...comparisons.flatMap((one) => [Math.abs(one.low), Math.abs(one.high)]));
+  Math.max(HALF_MIN, ...comparisons.flatMap((one) => [Math.abs(one.low), Math.abs(one.high)]));
+
+/** Green and red are verdicts: a figure without one wears neither. */
+const STRIP_TONE = {
+  better: 'bg-model',
+  worse: 'bg-danger',
+  no_difference: 'bg-fg',
+  too_few: 'bg-fg',
+} as const;
 
 /** A gain as a dot and its range as a line, with «no difference» in the middle. */
 function RangeStrip({ one, half }: { one: PracticeComparison; half: number }) {
   const at = (value: number) => `${String(((value + half) / (2 * half)) * 100)}%`;
-  const tone = one.answer === 'worse' ? 'bg-danger' : 'bg-model';
+  const tone = STRIP_TONE[one.answer];
   return (
     <div aria-hidden="true" dir="ltr" className="relative my-1 h-6 px-2">
       <div className="relative h-full">
@@ -72,6 +83,10 @@ export function PracticeAnswerBlock({ run, known }: { run: PracticeRun; known: b
   const t = useT();
   const first = run.comparisons.find((one) => one.against === 'strength')!;
   const word = ANSWER_WORDS[first.answer];
+  const machine = run.comparisons.find((one) => one.against === 'machine');
+  const [usual, strength] = (['usual_rates', 'strength'] as const).map(
+    (name) => run.lines.find((line) => line.line === name)?.loss ?? null,
+  );
   const half = scaleOf(run.comparisons);
   return (
     <div className="flex flex-col gap-3">
@@ -92,6 +107,15 @@ export function PracticeAnswerBlock({ run, known }: { run: PracticeRun; known: b
             ? t(`${word.words.fa} از «فقط قدرت تیم»`, `${word.words.en} than strength alone`)
             : t(word.words)}
         </p>
+        {/* A green «better» is over strength alone: it must not be read as over the machine. */}
+        {machine !== undefined && first.answer !== 'too_few' && (
+          <p className="text-base font-bold text-fg">
+            {t(
+              `در برابر تنظیم ماشین: ${ANSWER_WORDS[machine.answer].words.fa}`,
+              `Against the machine’s setting: ${ANSWER_WORDS[machine.answer].words.en.toLowerCase()}`,
+            )}
+          </p>
+        )}
       </div>
       <ul className="flex flex-col gap-3">
         {run.comparisons.map((one) => (
@@ -104,7 +128,7 @@ export function PracticeAnswerBlock({ run, known }: { run: PracticeRun; known: b
                 )}
               </span>
               <span className={`font-bold ${NUMBERS}`}>
-                {t(`${pointsOf(one.gain, t)} امتیاز`, `${pointsOf(one.gain, t)} points`)}
+                {t(`${pointsOf(one.gain, t)} امتیاز پیش‌بینی`, `${pointsOf(one.gain, t)} points`)}
               </span>
             </div>
             <RangeStrip one={one} half={half} />
@@ -122,10 +146,24 @@ export function PracticeAnswerBlock({ run, known }: { run: PracticeRun; known: b
           </li>
         ))}
       </ul>
+      <div dir="ltr" className="flex justify-between px-2 text-xs text-caption">
+        <span>{t('بدتر', 'worse')}</span>
+        <span>{t('صفر', 'zero')}</span>
+        <span>{t('بهتر', 'better')}</span>
+      </div>
+      <p className="text-sm text-muted">
+        {t('بالای صفر یعنی پیش‌بینی بهتر.', 'Above zero is a better forecast.')}
+        {usual != null &&
+          strength != null &&
+          ` ${t(
+            `برای مقایسه: «فقط قدرت تیم» حدود ${t.n(Math.round((usual - strength) * 1000))} امتیاز از «هیچ نمی‌دانیم» جلوتر است.`,
+            `To compare: strength alone is about ${t.n(Math.round((usual - strength) * 1000))} points ahead of knowing nothing.`,
+          )}`}
+      </p>
       <p className="text-sm text-muted">
         {t(
-          `روی ${matchesWords(run.matches, t)} در ${t.n(run.weeks)} هفته. هر امتیاز یعنی یک‌هزارم خطای کمتر در هر بازی.`,
-          `Over ${matchesWords(run.matches, t)} in ${t.n(run.weeks)} weeks. A point is a thousandth less error a match.`,
+          `روی ${matchesWords(run.matches, t)} در ${t.n(run.weeks)} هفته.`,
+          `Over ${matchesWords(run.matches, t)} in ${t.n(run.weeks)} weeks.`,
         )}
         {first.answer === 'too_few'
           ? ` ${t(
@@ -133,11 +171,12 @@ export function PracticeAnswerBlock({ run, known }: { run: PracticeRun; known: b
               `An answer needs at least ${t.n(PRACTICE_MATCHES_MIN)} matches in ${t.n(PRACTICE_WEEKS_MIN)} weeks; here is the figure alone.`,
             )}`
           : ` ${t(
-              `شرط جواب در این شماره: دست‌کم ${t.n(PRACTICE_GAIN_MIN)} امتیاز و ${barWords(run.bar, t)} برابر خطای سنجش.`,
-              `What its answer was held to at this number: at least ${t.n(PRACTICE_GAIN_MIN)} point and ${barWords(run.bar, t)} times the error.`,
+              `شرط «بهتر» در این شماره: دست‌کم ${t.n(PRACTICE_GAIN_MIN)} امتیاز و ${barWords(run.bar, t)} برابر خطای سنجش.`,
+              `For “better” at this number: at least ${t.n(PRACTICE_GAIN_MIN)} point and ${barWords(run.bar, t)} times the error.`,
             )}`}
       </p>
-      {run.confidence !== null && (
+      {/* Of a few matches it is a figure with no meaning, which can pass a hundred. */}
+      {run.confidence !== null && first.answer !== 'too_few' && (
         <p className="text-sm text-muted">{confidenceWords(run.confidence, t)}</p>
       )}
     </div>
@@ -153,16 +192,20 @@ function GainRows({
   rows: { key: string; name: ReactNode; gain: number; matches: number }[];
 }) {
   const t = useT();
-  const most = Math.max(1, ...rows.map((row) => Math.abs(row.gain)));
+  const most = Math.max(HALF_MIN, ...rows.map((row) => Math.abs(row.gain)));
   return (
     <table className="w-full text-sm">
       <caption className="sr-only">{caption}</caption>
-      <thead className="sr-only">
+      <thead className="text-xs text-caption">
         <tr>
-          <th>{t('بخش', 'Part')}</th>
-          <th>{t('نمودار', 'Chart')}</th>
-          <th>{t('امتیاز', 'Points')}</th>
-          <th>{t('بازی‌ها', 'Matches')}</th>
+          <th>
+            <span className="sr-only">{t('بخش', 'Part')}</span>
+          </th>
+          <th>
+            <span className="sr-only">{t('نمودار', 'Chart')}</span>
+          </th>
+          <th className="py-1 ps-3 text-end font-normal">{t('بهتری', 'Gain')}</th>
+          <th className="py-1 ps-3 text-end font-normal">{t('بازی', 'Matches')}</th>
         </tr>
       </thead>
       <tbody>
@@ -178,7 +221,7 @@ function GainRows({
                   style={{ insetInlineStart: '50%' }}
                 />
                 <span
-                  className={`absolute inset-y-0.5 ${row.gain < 0 ? 'rounded-s bg-danger' : 'rounded-e bg-model'}`}
+                  className={`absolute inset-y-0.5 bg-caption ${row.gain < 0 ? 'rounded-s' : 'rounded-e'}`}
                   style={{
                     insetInlineStart: `${String(row.gain < 0 ? 50 - (Math.abs(row.gain) / most) * 50 : 50)}%`,
                     inlineSize: `${String((Math.abs(row.gain) / most) * 50)}%`,
@@ -206,13 +249,12 @@ function Influence({ run }: { run: PracticeRun }) {
     .filter((one) => run.dials[one.key] !== 0)
     .sort((a, b) => b.influence - a.influence);
   const off = run.families.length - on.length;
-  const most = Math.max(0.01, ...on.map((one) => one.influence));
   return (
     <Card title={t('سهم واقعی هر داده', 'What each kind of data really did')}>
       <p className="mb-2 max-w-measure text-sm text-muted">
         {t(
-          'چقدر از جابه‌جا شدن پیش‌بینی‌ها کار هر داده بود. درجه‌ی بالا روی داده‌ای که حرفی ندارد سهمی نمی‌سازد.',
-          'How much of the forecasts’ movement each made. A high dial on data with nothing to say makes no part of it.',
+          'هر داده چقدر پیش‌بینی‌ها را جابه‌جا کرده است. سهم بیشتر یعنی اثر بیشتر، نه لزوماً بهتر.',
+          'How much each moved the forecasts. A larger part is a larger effect, not for that a better one.',
         )}
       </p>
       <table className="w-full text-sm">
@@ -224,7 +266,7 @@ function Influence({ run }: { run: PracticeRun }) {
             </th>
             <th className="py-1 ps-3 text-end font-normal">{t('سهم', 'Part')}</th>
             <th className="py-1 ps-3 text-end font-normal">{t('درجه', 'Dial')}</th>
-            <th className="py-1 ps-3 text-end font-normal">{t('بی‌داده', 'Missing')}</th>
+            <th className="py-1 ps-3 text-end font-normal">{t('بازی بدون آن', 'Without it')}</th>
           </tr>
         </thead>
         <tbody>
@@ -237,7 +279,7 @@ function Influence({ run }: { run: PracticeRun }) {
                 <div aria-hidden="true" className="h-3 rounded-e bg-surface-raised">
                   <div
                     className="h-full min-w-0.5 rounded-e bg-model"
-                    style={{ inlineSize: `${String((one.influence / most) * 100)}%` }}
+                    style={{ inlineSize: `${String(one.influence * 100)}%` }}
                   />
                 </div>
               </td>
@@ -270,22 +312,30 @@ function Influence({ run }: { run: PracticeRun }) {
 export function PracticeLines({ lines, run }: { lines: readonly PracticeLine[]; run: boolean }) {
   const t = useT();
   const known = lines.filter((line) => line.loss !== null);
-  const without = lines.filter((line) => line.loss === null);
+  const prices = lines.find((line) => line.line === 'prices');
+  const without = lines.filter((line) => line.loss === null && line.line !== 'prices');
   return (
-    <Card title={t('کنار خط‌های ثابت', 'Beside the fixed lines')}>
+    <Card title={t('کنار روش‌های دیگر', 'Beside the other ways')}>
       <p className="mb-2 max-w-measure text-sm text-muted">
         {t(
-          'به‌طور معمول به نتیجه‌ای که واقعاً رخ داد چند درصد احتمال داده بود؛ بیشتر بهتر است.',
-          'The chance each typically gave to the result that happened; more is better.',
+          'هر روش به نتیجه‌ای که واقعاً رخ داد معمولاً چند درصد احتمال داده بود؛ بیشتر بهتر است. حدس کور حدود ۳۳٪ است و چند دهم درصد هم فرق کمی نیست.',
+          'The chance each way typically gave to the result that happened; more is better. A blind guess is about 33%, and a few tenths are no small difference.',
         )}
+        {run &&
+          ` ${t(
+            'فقط عددهای یک سطر را با هم مقایسه کنید.',
+            'Compare only the figures of one row.',
+          )}`}
       </p>
       <table className="w-full text-sm">
         <thead className="text-xs text-caption">
           <tr>
-            <th className="py-1 text-start font-normal">{t('خط', 'Line')}</th>
+            <th className="py-1 text-start font-normal">{t('روش', 'Way')}</th>
             <th className="py-1 ps-3 text-end font-normal">{t('بازی', 'Matches')}</th>
-            <th className="py-1 ps-3 text-end font-normal">{t('خودش', 'Its own')}</th>
-            {run && <th className="py-1 ps-3 text-end font-normal">{t('این اجرا', 'This run')}</th>}
+            <th className="py-1 ps-3 text-end font-normal">{t('آن روش', 'That way')}</th>
+            {run && (
+              <th className="py-1 ps-3 text-end font-normal">{t('اجرای شما', 'Your run')}</th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -306,6 +356,23 @@ export function PracticeLines({ lines, run }: { lines: readonly PracticeLine[]; 
           ))}
         </tbody>
       </table>
+      {/* Nothing a run is made of knows what the market does: beating it is a fault to look for. */}
+      {prices?.loss != null && prices.own_loss !== null && prices.own_loss < prices.loss && (
+        <p className="mt-2 max-w-measure text-sm text-warning">
+          {t(
+            'این تنظیم از قیمت بازار هم بهتر شده است. این معمولاً یعنی چیزی از خود بازی به داده‌ها راه پیدا کرده، نه این‌که از بازار بهتر می‌دانیم؛ پیش از باور کردنش خبر بدهید.',
+            'This setting did better than the bookmakers’ prices. That usually means something of the match itself got into the data, not that we know more than the market; say so before believing it.',
+          )}
+        </p>
+      )}
+      {prices !== undefined && prices.loss === null && (
+        <p className="mt-2 text-xs text-muted">
+          {t(
+            'برای این بازی‌ها به‌اندازه‌ی کافی قیمت بازار نداریم.',
+            'Too few of these matches have a bookmaker’s price.',
+          )}
+        </p>
+      )}
       {without.length > 0 && (
         <p className="mt-2 text-xs text-muted">
           {t(
@@ -351,7 +418,7 @@ export function PracticeDetails({ run, edition }: { run: PracticeRun; edition: P
             )}
           </p>
           <details>
-            <summary className="inline-flex min-h-touch cursor-pointer items-center text-sm font-bold text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+            <summary className="list-item cursor-pointer py-3 text-sm font-bold text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
               {t(
                 `${t.n(run.by_competition.filter((part) => part.gain > 0).length)} لیگ از ${t.n(run.by_competition.length)} بالای صفر؛ همه را ببینید`,
                 `${t.n(run.by_competition.filter((part) => part.gain > 0).length)} of ${t.n(run.by_competition.length)} above zero; see them all`,
@@ -364,7 +431,7 @@ export function PracticeDetails({ run, edition }: { run: PracticeRun; edition: P
                 .map((part) => ({
                   ...part,
                   key: part.competition,
-                  name: <LeagueName league={leagues.get(part.competition)} id={part.competition} />,
+                  name: <LeagueName league={leagues.get(part.competition)} />,
                 }))}
             />
           </details>
@@ -377,14 +444,18 @@ export function PracticeDetails({ run, edition }: { run: PracticeRun; edition: P
 /** A league's own name with its country under it: three are called "Super League". */
 export function LeagueName({
   league,
-  id,
 }: {
   league: PracticeEdition['competitions'][number] | undefined;
-  id: string;
 }) {
+  const t = useT();
   return (
-    <span className="flex min-w-0 flex-col">
-      <bdi dir="ltr">{league?.name ?? id}</bdi>
+    <span className="flex min-w-0 flex-col items-start">
+      {league === undefined ? (
+        // Of an older version of the data, which this one does not have.
+        <span>{t('لیگی که در داده‌ی تازه نیست', 'A league the newest data has not')}</span>
+      ) : (
+        <bdi dir="ltr">{league.name}</bdi>
+      )}
       {league !== undefined && league.country !== null && (
         <bdi dir="ltr" className="text-xs text-muted">
           {league.country}

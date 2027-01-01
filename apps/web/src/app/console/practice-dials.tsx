@@ -8,6 +8,7 @@ import type {
   PracticeResponse,
 } from '@fmip/contracts';
 import {
+  PRACTICE_DIAL_FULL,
   PRACTICE_DIAL_MAX,
   PRACTICE_DIAL_STEP,
   PRACTICE_GAIN_MIN,
@@ -17,8 +18,19 @@ import {
   PRACTICE_WEEKS_MIN,
 } from '@fmip/contracts/console';
 import { useT } from '#console-t';
-import { type PracticeAsked, runPractice } from '@/lib/console-practice-actions';
-import { FIELD, PRIMARY, SECONDARY } from './form-styles';
+import { runPractice } from '@/lib/console-practice-actions';
+import { FIELD, LINK, PRIMARY, SECONDARY } from './form-styles';
+import { useWordedNow } from './lang-context';
+import {
+  type PracticeAsked,
+  afterPress,
+  dialOf,
+  isOf,
+  matchesOf,
+  noAnswer,
+  requestOf,
+  whyNot,
+} from './practice-ask';
 import {
   LeagueName,
   PracticeAnswerBlock,
@@ -48,15 +60,8 @@ import { Card } from './ui';
  */
 
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
-const SUMMARY = `inline-flex min-h-touch cursor-pointer items-center text-sm font-bold text-accent ${FOCUS}`;
-
-/** The nearest step a dial may stand on; its digits may be Persian. */
-export function dialOf(value: string, family: string): number {
-  const least = isStrength(family) ? PRACTICE_STRENGTH_MIN : 0;
-  const latin = value.replace(/[۰-۹]/g, (digit) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)));
-  const near = Math.round(Number(latin) / PRACTICE_DIAL_STEP) * PRACTICE_DIAL_STEP;
-  return Number.isFinite(near) ? Math.min(PRACTICE_DIAL_MAX, Math.max(least, near)) : least;
-}
+// A list item keeps the browser's triangle, which says that it opens.
+const SUMMARY = `list-item cursor-pointer py-3 text-sm font-bold text-accent ${FOCUS}`;
 
 function Dial({
   family,
@@ -74,7 +79,7 @@ function Dial({
   const name = familyName(family.key, t);
   const words = FAMILY_WORDS[family.key];
   const settle = () => {
-    if (typed !== null) set(dialOf(typed, family.key));
+    if (typed !== null) set(dialOf(typed, family.key, value));
     setTyped(null);
   };
   return (
@@ -92,7 +97,7 @@ function Dial({
           step={PRACTICE_DIAL_STEP}
           value={value}
           aria-describedby={`${id}-says`}
-          onChange={(event) => set(dialOf(event.target.value, family.key))}
+          onChange={(event) => set(dialOf(event.target.value, family.key, value))}
           className={`order-last col-span-2 h-11 w-full cursor-pointer accent-brand sm:order-none sm:col-span-1 ${FOCUS}`}
         />
         <input
@@ -108,7 +113,9 @@ function Dial({
             if (event.key === 'Enter') settle();
             if (step === undefined) return;
             event.preventDefault();
-            set(dialOf(String(value + step * PRACTICE_DIAL_STEP), family.key));
+            // From what is typed, when it has not been left yet.
+            const now = typed === null ? value : dialOf(typed, family.key, value);
+            set(dialOf(String(now + step * PRACTICE_DIAL_STEP), family.key, now));
             setTyped(null);
           }}
           className={`${FIELD} min-h-touch text-center tabular-nums`}
@@ -238,70 +245,52 @@ export function PracticeDesk({
   const [note, setNote] = useState('');
   const [asked, setAsked] = useState<PracticeAsked | null>(null);
   const [pending, start] = useTransition();
+  const [more, setMore] = useState(false);
   const answer = useRef<HTMLDivElement>(null);
 
+  const [askedFor, setAskedFor] = useState('');
+  const worded = useWordedNow(asked);
+
   // The answer is under the button on a phone: it comes into view, and a
-  // screen reader is taken to it.
+  // screen reader is taken to it. A refusal is beside the button and stays there.
   useEffect(() => {
-    if (asked?.run != null) answer.current?.focus();
+    if (asked?.run != null && asked.error === null) answer.current?.focus();
   }, [asked]);
 
   const open = edition.families.filter((one) => FAMILY_WORDS[one.key]?.spoke === true);
   const folded = edition.families.filter((one) => FAMILY_WORDS[one.key]?.spoke !== true);
   const set = (key: string, value: number) => setDials((now) => ({ ...now, [key]: value }));
+  const foldedAt = new Set(folded.map((one) => dials[one.key] ?? 0));
+  const apart = folded.filter((one) => dials[one.key] !== PRACTICE_DIAL_FULL).length;
+  /** A ready setting may move dials that are folded away: then they are shown. */
+  const ready = (key: string) => {
+    const next = readyDials(key, keys);
+    setDials(next);
+    if (new Set(folded.map((one) => next[one.key])).size > 1) setMore(true);
+  };
 
-  const whole =
-    leagues.size === edition.competitions.length && periods.size === edition.periods.length;
-  const matches = edition.competitions.reduce(
-    (sum, league, i) =>
-      leagues.has(league.id)
-        ? sum +
-          edition.periods.reduce(
-            (n, period, j) => n + (periods.has(period) ? edition.counts[i]![j]! : 0),
-            0,
-          )
-        : sum,
-    0,
-  );
+  const choice = { dials, leagues, periods, note };
+  const matches = matchesOf(choice, edition);
   const few = matches < PRACTICE_MATCHES_MIN || periods.size < 2;
-  // The two lines of comparison are on the page already, and are never runs.
-  const line = ['strength', 'machine'].find((key) => sameDials(dials, readyDials(key, keys)));
-  const why =
-    matches === 0
-      ? t(
-          'دست‌کم یک لیگ و یک نیمه‌سال را انتخاب کنید.',
-          'Choose at least one league and one half-year.',
-        )
-      : whole && line !== undefined
-        ? line === 'machine'
-          ? t(
-              'این تنظیم ماشین است و خودش خط مقایسه است. یک درجه را عوض کنید تا اجرا شود.',
-              'This is the machine’s setting, a line of comparison itself. Change a dial to run.',
-            )
-          : t(
-              'این «فقط قدرت تیم» است و خودش خط مقایسه است. یک درجه را بالا ببرید تا اجرا شود.',
-              'This is strength alone, a line of comparison itself. Raise a dial to run.',
-            )
-        : null;
+  const why = whyNot(choice, edition, t);
+  const question = JSON.stringify(requestOf(choice, edition));
 
   const press = () => {
+    if (pending) return;
+    setAskedFor(question);
     start(async () => {
-      const next = await runPractice({
-        dials,
-        competitions: leagues.size === edition.competitions.length ? null : [...leagues],
-        periods: periods.size === edition.periods.length ? null : [...periods],
-        note: note.trim() === '' ? null : note,
-      });
-      // A refusal leaves the last answer where it was.
-      setAsked((before) =>
-        next.run === null
-          ? { ...next, run: before?.run ?? null, known: before?.known ?? false }
-          : next,
-      );
-      if (next.run !== null) setNote('');
+      // A cut connection never reaches the action: it is caught here, and the dials stay.
+      const next = await runPractice(requestOf(choice, edition)).catch(() => noAnswer(t));
+      setAsked((before) => afterPress(before, next));
+      // A note is kept with a new run alone.
+      if (next.run !== null && !next.known) setNote('');
     });
   };
 
+  // An answer stays when a dial moves, and must not be read as the new setting's.
+  const current = asked?.run != null && isOf(asked.run, choice, edition);
+  // A refusal is of the choice it refused, in the language it was worded in.
+  const refused = worded && askedFor === question ? (asked?.error ?? null) : null;
   const number = page.count + 1;
   const bar = page.next_bar;
   return (
@@ -310,40 +299,63 @@ export function PracticeDesk({
         <Card title={t('درجه‌ها', 'The dials')}>
           <p className="max-w-measure text-sm text-muted">
             {t(
-              '۱۰۰ یعنی همان اندازه‌ای که ماشین یاد گرفته، کنار داده‌های دیگری که روشن‌اند و اضافه بر آنچه قدرت تیم می‌گوید. صفر یعنی این داده کنار برود. ۱۵۰ یعنی شما بیشتر از ماشین باورش دارید.',
-              'A hundred is as much as the machine learned, beside the other data that is on and on top of what team strength says. Zero leaves it out. 150 is believing it more than the machine does.',
+              '۱۰۰ یعنی این داده همان‌قدر اثر بگذارد که ماشین از بازی‌های گذشته یاد گرفته. صفر یعنی حساب نشود. ۱۵۰ یعنی یک‌ونیم برابر.',
+              'A hundred lets this data count as much as the machine learned from past matches. Zero leaves it out. 150 is half as much again.',
             )}
           </p>
+          <p className="mt-3 text-sm text-fg">
+            {t('شروع از یک تنظیم آماده:', 'Start from a ready setting:')}
+          </p>
           <div
-            className="my-3 flex flex-wrap gap-2"
+            className="mt-2 mb-3 flex flex-wrap gap-2"
             role="group"
             aria-label={t('تنظیم‌های آماده', 'Ready settings')}
           >
-            {READY.map((ready) => (
+            {READY.map((one) => (
               <button
-                key={ready.key}
+                key={one.key}
                 type="button"
-                aria-pressed={sameDials(dials, readyDials(ready.key, keys))}
-                onClick={() => setDials(readyDials(ready.key, keys))}
-                className={`${SECONDARY} aria-pressed:border-brand aria-pressed:bg-selected`}
+                aria-pressed={sameDials(dials, readyDials(one.key, keys))}
+                onClick={() => ready(one.key)}
+                className={`${SECONDARY} group aria-pressed:border-accent aria-pressed:bg-selected`}
               >
-                {t(ready.words)}
+                <span aria-hidden="true" className="me-1 hidden group-aria-pressed:inline">
+                  ✓
+                </span>
+                {t(one.words)}
               </button>
             ))}
           </div>
+          <a href="#practice-run" className={`${LINK} xl:hidden`}>
+            {t('برو به «اجرا» و نتیجه', 'Go to Run and the result')}
+          </a>
           <Dials families={open} dials={dials} set={set} />
           {folded.length > 0 && (
-            <details className="mt-3 border-t border-default pt-1">
+            <details
+              open={more}
+              onToggle={(event) => setMore(event.currentTarget.open)}
+              className="mt-3 border-t border-default pt-1"
+            >
               <summary className={SUMMARY}>
-                {t(
-                  `${t.n(folded.length)} داده‌ی دیگر، که کنار قدرت تیم چیز روشنی اضافه نکردند`,
-                  `${t.n(folded.length)} more, which added nothing clear beside team strength`,
-                )}
+                {foldedAt.size === 1 && foldedAt.has(0)
+                  ? t(
+                      `${t.n(folded.length)} داده‌ی دیگر (همه روی صفر، بیرون از حساب)`,
+                      `${t.n(folded.length)} more (all at zero, left out)`,
+                    )
+                  : apart === 0
+                    ? t(
+                        `${t.n(folded.length)} داده‌ی دیگر (همه روی ۱۰۰ و در حساب)`,
+                        `${t.n(folded.length)} more (all at 100, and counted)`,
+                      )
+                    : t(
+                        `${t.n(folded.length)} داده‌ی دیگر (${t.n(apart)} تا روی عددی جز ۱۰۰)`,
+                        `${t.n(folded.length)} more (${t.n(apart)} not at 100)`,
+                      )}
               </summary>
               <p className="max-w-measure text-sm text-muted">
                 {t(
-                  'درجه‌شان حالا همان است که در تنظیم آماده هست؛ اگر به یکی اعتماد ندارید صفر بگذارید.',
-                  'They stand where the ready setting put them; put zero on any you do not trust.',
+                  'این‌ها کنار قدرت تیم چیز روشنی اضافه نکردند. به هرکدام باور ندارید، صفرش کنید.',
+                  'They added nothing clear beside team strength. Put zero on any you do not trust.',
                 )}
               </p>
               <Dials families={folded} dials={dials} set={set} />
@@ -351,7 +363,7 @@ export function PracticeDesk({
           )}
         </Card>
 
-        <div className="flex flex-col gap-4 xl:sticky xl:top-4">
+        <div id="practice-run" className="flex scroll-mt-20 flex-col gap-4 xl:sticky xl:top-4">
           <Card title={t('پیش از اجرا', 'Before the run')}>
             <div className="flex flex-col gap-2">
               <details>
@@ -370,7 +382,7 @@ export function PracticeDesk({
                   legend={t('کدام لیگ‌ها', 'Which leagues')}
                   all={edition.competitions.map((league) => ({
                     key: league.id,
-                    words: <LeagueName league={league} id={league.id} />,
+                    words: <LeagueName league={league} />,
                   }))}
                   chosen={leagues}
                   set={setLeagues}
@@ -430,27 +442,25 @@ export function PracticeDesk({
                         `This choice gives a figure alone: an answer needs at least ${t.n(PRACTICE_MATCHES_MIN)} matches in ${t.n(PRACTICE_WEEKS_MIN)} weeks. It is counted all the same.`,
                       )
                     : t(
-                        `برای گرفتن «بهتر»، بهتری باید دست‌کم ${t.n(PRACTICE_GAIN_MIN)} امتیاز و ${barWords(bar, t)} برابر خطای سنجش باشد. هر اجرای تازه، از هر دو نفرتان، این شرط را سخت‌تر می‌کند تا شانس جای جواب را نگیرد.`,
-                        `For “better”, the gain must be at least ${t.n(PRACTICE_GAIN_MIN)} point and ${barWords(bar, t)} times its error. Each new run by either of you makes that harder, so that luck is not taken for an answer.`,
+                        `برای «بهتر»، بهتری باید دست‌کم ${t.n(PRACTICE_GAIN_MIN)} امتیاز باشد و آن‌قدر بزرگ که کار شانس نباشد (اکنون ${periods.size < edition.periods.length ? 'کمی بیش از ' : ''}${barWords(bar, t)} برابر خطای سنجش). هر اجرای تازه‌ی هرکدامتان این شرط را سخت‌تر می‌کند.`,
+                        `For “better”, the gain must be at least ${t.n(PRACTICE_GAIN_MIN)} point and too large to be luck (now ${periods.size < edition.periods.length ? 'a little over ' : ''}${barWords(bar, t)} times its error). Each new run by either of you makes that harder.`,
                       )}
                 </p>
               )}
               <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
-                  disabled={pending || why !== null}
+                  disabled={why !== null}
+                  // Not disabled while it works: that would take the focus away.
+                  aria-disabled={pending || undefined}
                   aria-describedby="practice-why"
                   onClick={press}
-                  className={`${PRIMARY} px-8`}
+                  className={`${PRIMARY} px-8 aria-disabled:opacity-50`}
                 >
                   {pending ? t('در حال حساب…', 'Working…') : t('اجرا', 'Run')}
                 </button>
                 <p id="practice-why" role="status" className="min-w-0 flex-1 text-xs text-muted">
-                  {asked?.error != null ? (
-                    <span className="text-sm text-danger">{asked.error}</span>
-                  ) : (
-                    why
-                  )}
+                  {refused !== null ? <span className="text-sm text-danger">{refused}</span> : why}
                 </p>
               </div>
             </div>
@@ -470,7 +480,17 @@ export function PracticeDesk({
                       )}
                 </p>
               ) : (
-                <PracticeAnswerBlock run={asked.run} known={asked.known} />
+                <>
+                  {!pending && !current && (
+                    <p className="mb-3 text-sm text-warning">
+                      {t(
+                        `این جواب اجرای ${t.n(asked.run.number)} است. بعد از آن انتخاب‌ها را عوض کرده‌اید؛ برای جواب تازه «اجرا» را بزنید.`,
+                        `This is the answer of run ${t.n(asked.run.number)}. You have changed your choices since; press Run for a new one.`,
+                      )}
+                    </p>
+                  )}
+                  <PracticeAnswerBlock run={asked.run} known={asked.known} />
+                </>
               )}
             </Card>
           </div>

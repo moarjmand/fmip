@@ -4,7 +4,7 @@ import Link from '@/components/ui/link';
 import { useState } from 'react';
 import type { PracticeEdition, PracticeRunRow } from '@fmip/contracts';
 import { useT } from '#console-t';
-import { SECONDARY } from './form-styles';
+import { LINK, SECONDARY } from './form-styles';
 import { Own } from './own';
 import {
   ANSWER_WORDS,
@@ -27,6 +27,7 @@ export function PracticeRuns({
   runs,
   edition,
   older,
+  newest = null,
 }: {
   /** The console's own base, since its pages are mapped under it. */
   base: string;
@@ -34,11 +35,25 @@ export function PracticeRuns({
   edition: PracticeEdition | null;
   /** The next page's address, or null at the first run. */
   older: string | null;
+  /** The way back from an older page. */
+  newest?: string | null;
 }) {
   const t = useT();
   const [picked, setPicked] = useState<string[]>([]);
+  const back = newest !== null && (
+    <Link href={`${base}${newest}`} className={LINK}>
+      {t('تازه‌ترین اجراها', 'Newest runs')}
+    </Link>
+  );
   if (runs.length === 0)
-    return (
+    return back ? (
+      <div>
+        <p className="text-sm text-muted">
+          {t('قدیمی‌تر از این اجرایی نیست.', 'There is no older run than that.')}
+        </p>
+        {back}
+      </div>
+    ) : (
       <p className="text-sm text-muted">
         {t(
           'هنوز هیچ اجرایی نیست. هر اجرا اینجا می‌ماند، چه خوب باشد چه بد.',
@@ -46,6 +61,7 @@ export function PracticeRuns({
         )}
       </p>
     );
+  // Only what is ticked on the page one sees: a box out of sight takes no place.
   const chosen = picked.flatMap((id) => runs.find((run) => run.id === id) ?? []);
   const why = comparable(chosen, t);
   return (
@@ -63,7 +79,7 @@ export function PracticeRuns({
                 <input
                   type="checkbox"
                   checked={on}
-                  disabled={!on && picked.length >= PRACTICE_COMPARE_MAX}
+                  disabled={!on && chosen.length >= PRACTICE_COMPARE_MAX}
                   aria-label={t(
                     `اجرای ${t.n(run.number)} را برای مقایسه انتخاب کن`,
                     `Choose run ${t.n(run.number)} to compare`,
@@ -126,14 +142,14 @@ export function PracticeRuns({
               : why}
           </p>
         )}
-        {older !== null && (
-          <Link
-            href={`${base}${older}`}
-            className="ms-auto inline-flex min-h-touch items-center text-sm text-accent underline underline-offset-4"
-          >
-            {t('اجراهای قدیمی‌تر', 'Older runs')}
-          </Link>
-        )}
+        <div className="ms-auto flex flex-wrap gap-x-4">
+          {back}
+          {older !== null && (
+            <Link href={`${base}${older}`} className={LINK}>
+              {t('اجراهای قدیمی‌تر', 'Older runs')}
+            </Link>
+          )}
+        </div>
       </div>
     </div>
   );
