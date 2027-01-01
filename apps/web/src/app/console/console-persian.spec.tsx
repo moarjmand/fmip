@@ -85,6 +85,7 @@ const CONDITION_KEYS = [
   'restore_drill',
   'person_adoption',
   'training_aliases',
+  'practice',
   'ingest_errors',
   'table_behind',
   'stage_gap',

@@ -1355,7 +1355,13 @@ describe('restore_drill', () => {
       NOW,
       [],
     );
-    for (const key of ['backup', 'restore_drill', 'person_adoption', 'training_aliases']) {
+    for (const key of [
+      'backup',
+      'restore_drill',
+      'person_adoption',
+      'training_aliases',
+      'practice',
+    ]) {
       expect(readings.find((r) => r.key === key)).toMatchObject({
         level: 'unknown',
         note: 'relation "backup_run" does not exist',
@@ -1469,6 +1475,41 @@ describe('person_adoption and training_aliases (T-2123)', () => {
       level: 'failing',
       observed: null,
     });
+  });
+});
+
+describe('practice (T-2507): the matches to come of the console’s practice page', () => {
+  const HOUR = 3600;
+
+  it('is late a day and an hour after the last run that ended, and failing after two days', () => {
+    for (const [hours, level] of [
+      [12, 'ok'],
+      [24, 'ok'],
+      [25, 'degraded'],
+      [47, 'degraded'],
+      [48, 'failing'],
+    ] as const) {
+      expect(dataJob('practice', passed(ago(hours * HOUR)), NOW), String(hours)).toMatchObject({
+        key: 'practice',
+        level,
+        observed: hours * HOUR,
+      });
+    }
+  });
+
+  it('is degraded at once when the newest run failed, and says why', () => {
+    const failed: RunRecord = {
+      lastSucceededAt: ago(12 * HOUR),
+      newest: { at: ago(60), ok: false, detail: 'practice.sh coming exited 1' },
+    };
+    const reading = dataJob('practice', failed, NOW);
+    expect(reading.level).toBe('degraded');
+    expect(reading.note).toMatch(/practice\.sh coming exited 1/);
+  });
+
+  it('names its timer while none has run here', () => {
+    expect(dataJob('practice', NONE, NOW)).toMatchObject({ level: 'unknown', observed: null });
+    expect(dataJob('practice', NONE, NOW).note).toMatch(/fmip-practice\.timer/);
   });
 });
 
@@ -1660,6 +1701,7 @@ describe('readingsOf', () => {
       'restore_drill',
       'person_adoption',
       'training_aliases',
+      'practice',
       'cloudflare_ranges',
     ]);
   });

@@ -332,12 +332,14 @@ export function readingsOf(
     out.push({ ...restoreDrill(undefined, now), note: why });
     out.push({ ...dataJob('person_adoption', undefined, now), note: why });
     out.push({ ...dataJob('training_aliases', undefined, now), note: why });
+    out.push({ ...dataJob('practice', undefined, now), note: why });
   } else {
     out.push(backup(seen.backups.backup, now, seen.backups.wal));
     out.push(backupSize(seen.backups.size, now));
     out.push(restoreDrill(seen.backups.drill, now));
     out.push(dataJob('person_adoption', seen.backups.adoption, now));
     out.push(dataJob('training_aliases', seen.backups.aliases, now));
+    out.push(dataJob('practice', seen.backups.practice, now));
   }
 
   if (seen.followUp !== undefined) {

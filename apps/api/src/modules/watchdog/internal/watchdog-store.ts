@@ -32,7 +32,7 @@ import { type StoredCondition, isAlert } from './transition';
 export const WATCHDOG_LOCK = 801_801;
 
 /** The kinds of run `backup_run` holds (T-805, T-2123). */
-type RunKind = 'backup' | 'restore_drill' | 'person_adoption' | 'training_aliases';
+type RunKind = 'backup' | 'restore_drill' | 'person_adoption' | 'training_aliases' | 'practice';
 
 interface ConditionRow {
   key: string;
@@ -410,6 +410,7 @@ export class WatchdogStore {
     drill: RunRecord;
     adoption: RunRecord;
     aliases: RunRecord;
+    practice: RunRecord;
   }> {
     const { rows } = await this.pool.query<{
       kind: RunKind;
@@ -441,6 +442,7 @@ export class WatchdogStore {
       // The host's data jobs share the table (T-2123, D-517).
       adoption: of('person_adoption'),
       aliases: of('training_aliases'),
+      practice: of('practice'),
     };
   }
 

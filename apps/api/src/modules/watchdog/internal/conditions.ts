@@ -1749,19 +1749,24 @@ export function restoreDrill(seen: RunRecord | undefined, now: Date): Reading {
  * is the time since the job last ran to its end, whatever it decided.
  * `person_adoption` runs daily: `degraded` past two days (one missed run with
  * slack), `failing` past four. `training_aliases` runs on Mondays: `degraded`
- * past eight days, `failing` past fifteen. A newest run that failed is at
+ * past eight days, `failing` past fifteen. `practice` (T-2506, T-2507) runs
+ * twice a day, and a match it has no row for before kick-off is missed for
+ * good: `degraded` past a day and an hour, so that the second of two runs has
+ * the time to end, and `failing` past two days. A newest run that failed is at
  * least `degraded` at once: its note says why.
  */
-export type DataJobKind = 'person_adoption' | 'training_aliases';
+export type DataJobKind = 'person_adoption' | 'training_aliases' | 'practice';
 
 export const DATA_JOB_THRESHOLDS: Record<DataJobKind, WatchdogThreshold> = {
   person_adoption: { unit: 'seconds', degraded: 2 * DAY, failing: 4 * DAY },
   training_aliases: { unit: 'seconds', degraded: 8 * DAY, failing: 15 * DAY },
+  practice: { unit: 'seconds', degraded: DAY + HOUR, failing: 2 * DAY },
 };
 
 const DATA_JOB_TIMER: Record<DataJobKind, string> = {
   person_adoption: 'fmip-person-adoption.timer',
   training_aliases: 'fmip-training-aliases.timer',
+  practice: 'fmip-practice.timer',
 };
 
 export function dataJob(kind: DataJobKind, seen: RunRecord | undefined, now: Date): Reading {

@@ -104,6 +104,7 @@ describe('the words', () => {
     expect(conditionName('stage_gap')).toMatch(/without a stage/);
     expect(conditionName('person_adoption')).toBe('People and grounds adoption (daily)');
     expect(conditionName('training_aliases')).toBe("The model's training names checked (weekly)");
+    expect(conditionName('practice')).toBe('Forecast practice: matches to come (twice a day)');
     expect(conditionName('cloudflare_ranges')).toBe("Cloudflare's address ranges (weekly)");
     expect(conditionName('something_new')).toBe('something_new');
   });
