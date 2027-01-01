@@ -99,6 +99,8 @@ function run(
   const r = spawnSync('bash', ['-c', script], {
     encoding: 'utf8',
     env: { ...process.env, ...env },
+    // A run that waits for what never comes fails its test, and does not hold the suite.
+    timeout: 60_000,
   });
   const lines = existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean) : [];
   const recorded = lines.find((l) => l.startsWith('RECORD '));
