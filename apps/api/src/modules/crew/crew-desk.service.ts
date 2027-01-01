@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type {
   ConsoleCrewActsResponse,
+  ConsoleCrewChoice,
   ConsoleCrewContact,
   ConsoleCrewMemberResponse,
   ConsoleCrewRemovalPreview,
@@ -99,6 +100,10 @@ export class CrewDeskService {
 
   contacts(): Promise<ConsoleCrewContact[]> {
     return this.store.contacts();
+  }
+
+  contactChoices(): Promise<{ members: ConsoleCrewChoice[]; total: number }> {
+    return this.store.contactChoices();
   }
 
   stopWithin(client: PoolClient, which: WhichCrew, by: By): Promise<CrewChange> {

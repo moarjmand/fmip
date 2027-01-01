@@ -3671,7 +3671,7 @@ machine, `docs/18-handover.md`.
 | `console-persian.spec.tsx` | The console is Persian, with English a button away (T-1725, D-352; T-2299, D-584), and each agent page draws how the agent works. |
 | `console.css` | — |
 | `console.spec.tsx` | The agents console's web side (T-1698, D-340): served on its own host only, its cookie read back from the API's, and an open security finding shown without its detail. |
-| `crew-contact-add.tsx` | Putting a member on the list of those the crew may speak with (T-2465): by username, since a list to choose from would read every member's name here. |
+| `crew-contact-add.tsx` | Putting members on the list of those the crew may speak with (T-2465): chosen by username from the active ones who are not on it (T-2513). |
 | `crew-journal.tsx` | The crew's journal on the console (T-2465, D-658): what each act was about, what came of it, and the robot's own words. |
 | `crew-page.spec.tsx` | The page of the robot crew (T-2465, D-658): whether all is well, what they did, what went wrong, and the list of members they speak with. |
 | `crew-page.tsx` | The robot crew on the console (T-2465, D-658): whether all is well, what they did today, what the site refused or broke, what the language model has left, who the twenty are, and whom they may speak with. |
