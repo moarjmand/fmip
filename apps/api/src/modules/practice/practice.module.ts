@@ -1,6 +1,11 @@
 import { Module } from '@nestjs/common';
 import { AgentsConsoleModule } from '../agents-console/agents-console.module';
+import { FailureCountsModule } from '../failure-counts/failure-counts.module';
 import { PracticeStore } from './internal/practice-store';
+import { PracticeSettings } from './internal/settings';
+import { PracticeForecasts } from './practice-forecasts.service';
+import { PracticeScheduler } from './practice-scheduler.service';
+import { PracticeSettingsController } from './practice-settings.controller';
 import { PracticeController } from './practice.controller';
 
 /**
@@ -10,8 +15,8 @@ import { PracticeController } from './practice.controller';
  * site's own forecasts, and no visitor is served anything of it.
  */
 @Module({
-  imports: [AgentsConsoleModule],
-  controllers: [PracticeController],
-  providers: [PracticeStore],
+  imports: [AgentsConsoleModule, FailureCountsModule],
+  controllers: [PracticeController, PracticeSettingsController],
+  providers: [PracticeStore, PracticeSettings, PracticeForecasts, PracticeScheduler],
 })
 export class PracticeModule {}

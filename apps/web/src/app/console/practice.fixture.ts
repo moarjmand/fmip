@@ -124,6 +124,8 @@ export const practiceAnswer = (over: Partial<PracticeResponse> = {}): PracticeRe
   count: 6,
   next_bar: 3.2,
   places: [null, null, null, null, null],
+  ended: [],
+  next_level: 0.01,
   runs: [],
   ...over,
 });

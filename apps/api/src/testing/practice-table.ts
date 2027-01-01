@@ -1,5 +1,11 @@
+import type { Pool } from 'pg';
 import { lossOf } from '../modules/practice/internal/arithmetic';
-import type { EditionShape, PackedColumn } from '../modules/practice/internal/edition-bytes';
+import {
+  type EditionShape,
+  type PackedColumn,
+  type StoredScale,
+  contentSha256,
+} from '../modules/practice/internal/edition-bytes';
 
 /**
  * A made-up edition of the practice table (T-2501): four half-years of 3,200
@@ -38,7 +44,7 @@ const packed = (name: string, values: Float32Array | Int32Array | Uint8Array): P
   return { name, width: values.BYTES_PER_ELEMENT, bytes: all.subarray(1) };
 };
 
-interface Made {
+export interface Made {
   columns: PackedColumn[];
   sums: Uint8Array;
 }
@@ -135,4 +141,60 @@ function sumsOf(
   }
   const { first, second } = derivatives();
   return [...start, ...first, ...second];
+}
+
+/**
+ * The made-up edition of these leagues, stored as the model service would: the
+ * newest from then on. `sums` and `columns` are stored as they are given, and
+ * the hash is of the sums it was made with.
+ */
+export async function storeEdition(
+  pool: Pool,
+  competitions: readonly string[],
+  made: Made,
+  sums: Uint8Array = made.sums,
+  columns: readonly PackedColumn[] = made.columns,
+): Promise<string> {
+  const scale = (name: string): StoredScale => ({
+    name,
+    ...{ mean: [0, 0, 0, 0], spread: [1, 1, 1, 1], slope: [0, 0, 0, 0] },
+    ...{ centre: [0, 0, 0, 0], rest: [1, 1, 1, 1], silent: [false, false, false, false] },
+  });
+  const fits = [...SHAPE.periods, 'coming'].map(scale);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query<{ id: string }>(
+      `INSERT INTO practice_edition (number, recipe, families, competitions, periods, fit, sums,
+                                     first_day, last_day, learned_to, matches, records_sha256,
+                                     content_sha256, built_by, reason)
+       VALUES ((SELECT coalesce(max(number), 0) + 1 FROM practice_edition), $1, $2, $3, $4, $5, $6,
+               '2024-06-27', '2026-09-04', '2026-09-04', $7, $8, $9, 'the spec', 'the spec')
+       RETURNING id`,
+      [
+        SHAPE.recipe,
+        JSON.stringify(SHAPE.families.map((family) => ({ ...family, covered: 0.8 }))),
+        competitions,
+        SHAPE.periods,
+        JSON.stringify({ fits }),
+        Buffer.from(sums),
+        MATCHES,
+        'a'.repeat(64),
+        contentSha256({ ...SHAPE, competitions: [...competitions] }, columns, fits, made.sums),
+      ],
+    );
+    const id = rows[0]!.id;
+    for (const { name, width, bytes } of columns)
+      await client.query(
+        `INSERT INTO practice_column (edition_id, name, width, bytes) VALUES ($1, $2, $3, $4)`,
+        [id, name, width, Buffer.from(bytes)],
+      );
+    await client.query('COMMIT');
+    return id;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
 }

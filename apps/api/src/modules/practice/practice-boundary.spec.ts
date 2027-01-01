@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * The practice page is apart from the site's own forecasts (T-2502, D-662):
- * it writes nothing but its own runs and their audit, and nothing else of the
+ * it writes nothing but its own runs, settings and forecasts and their audit, and nothing else of the
  * product reads what it keeps.
  */
 const ROOT = join(__dirname, '../../../../..');
@@ -23,31 +23,42 @@ const withoutComments = (text: string): string =>
   text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*(\/\/|#).*$/gm, '');
 
 describe('the practice module', () => {
-  it('writes to its own run alone, and reads only its tables, a league’s name and its people', () => {
+  it('writes to its own tables alone, and reads only them, its people, and when its leagues’ matches are', () => {
     expect(code.length).toBeGreaterThanOrEqual(7);
     const sql = code.map(({ text }) => withoutComments(text)).join('\n');
     const named = (pattern: RegExp): string[] =>
       [...new Set([...sql.matchAll(pattern)].map((match) => match[1]!))].sort();
     expect(named(/\b(?:INSERT INTO|UPDATE|DELETE FROM|TRUNCATE)\s+([a-z_]+)/g)).toEqual([
-      'practice_run',
-    ]);
-    expect(named(/\b(?:FROM|JOIN)\s+([a-z_]+)/g)).toEqual([
-      'competition',
-      'console_user',
-      'country',
-      'practice_column',
-      'practice_edition',
+      'practice_forecast',
       'practice_run',
       'practice_setting',
     ]);
+    expect(named(/(?<!DISTINCT )\b(?:FROM|JOIN)\s+([a-z_]+)/g)).toEqual([
+      'competition',
+      'console_user',
+      'country',
+      // When a match begins, whether it was played and whose it is: no score is read.
+      'fixture',
+      'fixture_participant',
+      'fixture_score',
+      'practice_column',
+      'practice_coming',
+      'practice_edition',
+      'practice_forecast',
+      'practice_run',
+      'practice_setting',
+      'season',
+    ]);
+    expect(sql).not.toMatch(/\bx\.(home|away)\b|aggregate|winner/);
   });
 
   it('uses nothing of the site’s own forecasts, and of another module only what it offers', () => {
     const from = code.flatMap(({ text }) =>
       [...text.matchAll(/from '(\.[^']+)'/g)].map((match) => match[1]!),
     );
-    expect(from.filter((path) => /forecast|model|odds|prediction/i.test(path))).toEqual([]);
-    expect(from.filter((path) => path.startsWith('..') && /\/internal\//.test(path))).toEqual([]);
+    const others = from.filter((path) => path.startsWith('..'));
+    expect(others.filter((path) => /forecast|model|odds|prediction/i.test(path))).toEqual([]);
+    expect(others.filter((path) => /\/internal\//.test(path))).toEqual([]);
   });
 
   it('is read by nothing else of the product', () => {
@@ -64,8 +75,8 @@ describe('the practice module', () => {
     ]
       .flatMap(sources)
       .filter(({ file }) => ![OWN, maker].some((folder) => file.startsWith(folder + sep)))
-      // A spec is not the product: the one of the database roles names what they may add to.
-      .filter(({ file }) => !file.endsWith('.spec.ts'))
+      // A spec is not the product, nor what specs share: they name the tables they fill.
+      .filter(({ file }) => !file.endsWith('.spec.ts') && !file.includes(`src${sep}testing${sep}`))
       .filter(({ text }) => text.includes('practice_'))
       .filter(({ text }) =>
         /\bpractice_(edition|column|run|setting|coming|forecast|verdict)\b/.test(

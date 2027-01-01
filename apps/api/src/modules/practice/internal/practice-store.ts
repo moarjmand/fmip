@@ -10,11 +10,10 @@ import type {
   PracticeRunRow,
   PracticeRunsResponse,
 } from '@fmip/contracts';
-import { PRACTICE_DIAL_FULL, PRACTICE_PLACES, PRACTICE_RUNS_PAGE } from '@fmip/contracts/console';
+import { PRACTICE_DIAL_FULL, PRACTICE_RUNS_PAGE } from '@fmip/contracts/console';
 import type { Pool, PoolClient } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
 import { ConsoleAudit } from '../../agents-console/console-audit.service';
-import { overCeiling } from '../../console-acting/console-acting.service';
 import {
   type Gain,
   type Lines,
@@ -42,6 +41,7 @@ import {
   alwaysThere,
   questionHash,
 } from './practice-rules';
+import { type NoRoom, inOneWrite, roomFor } from './practice-writes';
 
 export const RUN_CEILING = 'console_practice_run';
 const RUN_ACTION = 'practice.run';
@@ -59,11 +59,7 @@ export const REFUSED = {
 } as const;
 
 export type RunOutcome =
-  | { kind: 'made' | 'known'; run: PracticeRun }
-  | { kind: 'refused'; reason: string }
-  /** The account was closed while its request was on its way. */
-  | { kind: 'closed' }
-  | { kind: 'limited'; ceiling: string; retryAfterSeconds: number };
+  { kind: 'made' | 'known'; run: PracticeRun } | { kind: 'refused'; reason: string } | NoRoom;
 
 /** An edition with its columns: the same arrays serve every run on it. */
 export interface Edition extends AskedOf {
@@ -104,7 +100,7 @@ interface StoredResult {
   by_competition: PracticeRun['by_competition'];
 }
 
-interface RunRow {
+export interface RunRow {
   id: string;
   number: number;
   edition: number;
@@ -122,7 +118,7 @@ interface RunRow {
   frozen: boolean;
 }
 
-const RUNS = `
+export const RUNS = `
   SELECT r.id, r.number, e.number AS edition, r.question, r.note, u.display_name AS run_by, r.run_at,
          r.matches, r.weeks, r.gain, r.spread, r.bar, r.answer, r.result,
          EXISTS (SELECT 1 FROM practice_setting s WHERE s.run_id = r.id AND s.ended_at IS NULL) AS frozen
@@ -131,7 +127,7 @@ const RUNS = `
     JOIN console_user u ON u.id = r.run_by`;
 
 /** Six decimals: far under what a week's matches can tell, and the same on every machine. */
-const rounded = <T>(value: T): T =>
+export const rounded = <T>(value: T): T =>
   JSON.parse(
     JSON.stringify(value, (_, one: unknown) =>
       typeof one === 'number' ? Math.round(one * 1e6) / 1e6 : one,
@@ -168,6 +164,11 @@ export class PracticeStore {
       });
     }
     return this.held.edition;
+  }
+
+  /** One by its id: a frozen setting stays on its own edition after a newer one is made. */
+  editionOf(id: string): Promise<Edition> {
+    return this.held?.id === id ? this.held.edition : this.load(id);
   }
 
   /** Names may be put right at any time, so they are not held with the edition. */
@@ -246,7 +247,8 @@ export class PracticeStore {
     return rows[0]!.n;
   }
 
-  async page(now: Date): Promise<PracticeResponse> {
+  /** The page but for its frozen settings, which `settings.ts` keeps. */
+  async page(now: Date): Promise<Omit<PracticeResponse, 'places' | 'ended' | 'next_level'>> {
     const [edition, { count, runs }] = await Promise.all([this.edition(), this.runs(null)]);
     return {
       generated_at: now.toISOString(),
@@ -256,7 +258,6 @@ export class PracticeStore {
       lines: edition?.lines ?? [],
       count,
       next_bar: edition === null ? null : rounded(barAt(count + 1, edition.weeks)),
-      places: Array.from({ length: PRACTICE_PLACES }, () => null),
       runs,
     };
   }
@@ -303,7 +304,7 @@ export class PracticeStore {
     const known = await this.asked(edition.id, hash);
     if (known !== null) return { kind: 'known', run: known };
     // Before the sums, so that nobody over the hour's ceiling spends them.
-    const early = await this.write(async (client) => this.room(client, by));
+    const early = await inOneWrite(this.pool, (client) => this.room(client, by));
     if (early !== null) return early;
 
     const found = outcomeOf(edition.table, edition.beside, { dials: question.dials, ...choice });
@@ -323,7 +324,7 @@ export class PracticeStore {
       })),
     });
 
-    const made = await this.write<RunOutcome | string>(async (client) => {
+    const made = await inOneWrite<RunOutcome | string>(this.pool, async (client) => {
       await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [RUN_LOCK]);
       // The same question, asked by the other person a moment ago.
       const first = await this.asked(edition.id, hash, client);
@@ -371,35 +372,8 @@ export class PracticeStore {
   }
 
   /** Why this person takes no run now: a closed account, or the hour's ceiling. */
-  private async room(
-    client: PoolClient,
-    by: ConsoleMe,
-  ): Promise<Extract<RunOutcome, { kind: 'closed' | 'limited' }> | null> {
-    const { rows } = await client.query(
-      `SELECT 1 FROM console_user WHERE id = $1 AND disabled_at IS NULL FOR UPDATE`,
-      [by.id],
-    );
-    if (rows.length === 0) return { kind: 'closed' };
-    const wait = await overCeiling(client, by, RUN_CEILING, [RUN_ACTION]);
-    return wait === null
-      ? null
-      : { kind: 'limited', ceiling: RUN_CEILING, retryAfterSeconds: wait };
-  }
-
-  /** One transaction; a refusal inside it commits too, for the count of refusals. */
-  private async write<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
-    const client = await this.pool.connect();
-    try {
-      await client.query('BEGIN');
-      const done = await work(client);
-      await client.query('COMMIT');
-      return done;
-    } catch (error) {
-      await client.query('ROLLBACK');
-      throw error;
-    } finally {
-      client.release();
-    }
+  private room(client: PoolClient, by: ConsoleMe): Promise<NoRoom | null> {
+    return roomFor(client, by, RUN_CEILING, RUN_ACTION);
   }
 
   private async asked(
@@ -415,7 +389,7 @@ export class PracticeStore {
   }
 }
 
-const rowOf = (row: RunRow): PracticeRunRow => ({
+export const rowOf = (row: RunRow): PracticeRunRow => ({
   id: row.id,
   number: row.number,
   edition: row.edition,

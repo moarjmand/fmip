@@ -30,6 +30,8 @@ export const PRACTICE_NAME_MAX = 60;
 export const PRACTICE_REASON_MAX = 300;
 /** Settings that coming matches judge at the same time, for both founders. */
 export const PRACTICE_PLACES = 5;
+/** Coming matches a frozen setting is judged on, once; fixed when it is frozen. */
+export const PRACTICE_MATCHES_NEEDED = 1000;
 export const PRACTICE_RUNS_PAGE = 30;
 
 /** No word under these: the figure is shown, and that it is too few. */
@@ -152,13 +154,21 @@ export interface PracticeSetting {
   frozen_at: string;
   reason: string;
   matches_needed: number;
+  /** How often chance alone may pass for a difference in its verdict, both ways: 0.01 is one in a hundred. */
+  level: number;
+  /** Matches played to their end with a forecast of this setting made in time. */
   counted: number;
   /** Finished without a forecast in time; never made up. */
   missed: number;
+  /** When its newest forecast was written. */
   last_updated_at: string | null;
+  /** `delayed`: a match of the next six hours has no forecast of it yet. */
   coverage: CoverageState;
+  /** The day of its verdict by the matches now known; null when they are too few. */
   expected_on: string | null;
   ended_at: string | null;
+  /** Who stopped it; null for one that its verdict ended. */
+  ended_by: string | null;
   ended_why: string | null;
   verdict: PracticeVerdict | null;
 }
@@ -173,7 +183,12 @@ export interface PracticeResponse {
   count: number;
   /** Standard errors the next run must clear on all the edition's matches; null without one. */
   next_bar: number | null;
+  /** The five places, in their order; an empty one is null. */
   places: (PracticeSetting | null)[];
+  /** The settings that ran before, newest end first. */
+  ended: PracticeSetting[];
+  /** The level of the next one frozen: stopping one to try another is not free. */
+  next_level: number;
   runs: PracticeRunRow[];
 }
 
@@ -189,4 +204,15 @@ export interface PracticeRunRequest {
   competitions?: string[] | null;
   periods?: string[] | null;
   note?: string | null;
+}
+
+/** A run on every league and half-year of the newest table, to be judged by coming matches. */
+export interface PracticeFreezeRequest {
+  run_id: string;
+  name: string;
+  reason: string;
+}
+
+export interface PracticeStopRequest {
+  reason: string;
 }
