@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3650), grouped by folder, with one line on
+Every file in the repository (3644), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -140,8 +140,8 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/notifications/internal`](#appsapisrcmodulesnotificationsinternal) — 2
 - [`apps/api/src/modules/panel`](#appsapisrcmodulespanel) — 13
 - [`apps/api/src/modules/panel/internal`](#appsapisrcmodulespanelinternal) — 5
-- [`apps/api/src/modules/practice`](#appsapisrcmodulespractice) — 5
-- [`apps/api/src/modules/practice/internal`](#appsapisrcmodulespracticeinternal) — 5
+- [`apps/api/src/modules/practice`](#appsapisrcmodulespractice) — 1
+- [`apps/api/src/modules/practice/internal`](#appsapisrcmodulespracticeinternal) — 3
 - [`apps/api/src/modules/predictions`](#appsapisrcmodulespredictions) — 28
 - [`apps/api/src/modules/predictions/internal`](#appsapisrcmodulespredictionsinternal) — 12
 - [`apps/api/src/modules/profile`](#appsapisrcmodulesprofile) — 9
@@ -2121,10 +2121,6 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `arithmetic.spec.ts` | The arithmetic of the practice page (T-2501, D-662): that it is Python's, figure by figure, and what a dial, a gain, its error and the bar are. |
-| `practice-boundary.spec.ts` | The practice page is apart from the site's own forecasts (T-2502, D-662): it writes nothing but its own runs and their audit, and nothing else of the product reads what it keeps. |
-| `practice.controller.ts` | The agents console's practice page of the forecast model (T-2502, D-662), for either of its people and nobody else. |
-| `practice.http.spec.ts` | The runs of the practice page over HTTP (T-2502, D-662): only for the console's people, one count for both of them, the same question once, and no result that was not stored. |
-| `practice.module.ts` | The practice page of the forecast model (T-2498 to T-2512, D-662). |
 
 ## apps/api/src/modules/practice/internal
 
@@ -2133,8 +2129,6 @@ machine, `docs/18-handover.md`.
 | `arithmetic.ts` | The arithmetic of a run (T-2501, D-662), from an edition alone. |
 | `bar.ts` | How sure a run must be (T-2501, D-662). With every further run one more setting had its chance of looking better by luck, so the bar rises with the count: 0.05 / (n · (n + 1)) adds up to 0.05 over runs without end. |
 | `edition-bytes.ts` | An edition of the practice table as arrays (T-2501, D-662). |
-| `practice-rules.ts` | What a person may ask of the practice table (T-2502, D-662): every kind of data of the edition with a dial, and leagues and half-years of that edition. |
-| `practice-store.ts` | The practice page's reads and its one write, a run (T-2502, D-662). |
 
 ## apps/api/src/modules/predictions
 
@@ -5654,7 +5648,7 @@ machine, `docs/18-handover.md`.
 | `1765906300000_social-clean-run-recount.sql` | The clean runs of the social posts, counted again (T-2495, D-660). |
 | `1765906400000_competitor-link-only.sql` | The competitors' pages whose terms forbid a person's copy too become `link_only` (T-2496, D-661), as D-620 point 2 has it: the live link stays, and no picture is added. |
 | `1765907000000_practice.sql` | The practice page of the forecast model (T-2499, D-662): a person sets how much of each kind of data's learned effect is used, tries it on past matches, and may freeze a setting that coming matches then judge. |
-| `1765907200000_practice-run-ceiling.sql` | T-2502 (D-662): runs on the console's practice page of the forecast model, an hour a person. |
+| `1765907100000_competitor-pictures-everywhere.sql` | Every page of the competitors' list may hold pictures (T-2516, D-663): the maintainer asked for them on 2027-01-01 and took the responsibility for what the sites' terms say. |
 
 ## packages/db/scripts
 

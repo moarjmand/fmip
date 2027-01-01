@@ -494,6 +494,94 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the watchdog
     });
   });
 
+  it('reads the errors that come back, the tables behind and the rounds with no stage (T-2515)', async () => {
+    // In a transaction nobody else sees: other specs look for the newest run.
+    const client = await pool.connect();
+    const store = new WatchdogStore(client as unknown as Pool);
+    // Ahead of now, so these are the newest runs whatever else the database holds.
+    const ahead = (minutes: number): Date => new Date(Date.now() + minutes * 60_000);
+    const run = async (
+      job: string,
+      minutes: number,
+      error: string | null,
+      { scope = null, seen = 20 }: { scope?: string | null; seen?: number } = {},
+    ): Promise<void> => {
+      await client.query(
+        `INSERT INTO ingest_run (provider, job, status, started_at, finished_at, error, scope, items_seen)
+         VALUES ('highlightly', $1, $2, $3, $3, $4, $5, $6)`,
+        [job, error === null ? 'succeeded' : 'partial', ahead(minutes), error, scope, seen],
+      );
+    };
+    try {
+      await client.query('BEGIN');
+      for (let i = 1; i <= 12; i += 1) {
+        // One club stays behind; the other catches up in the last run.
+        const other = i < 12 ? '; T2515 Town: provider 5 played, we hold no table row' : '';
+        await run('standings', i, `T2515 United: provider ${String(i)} played, we have 0${other}`);
+      }
+      // A past season's table, and a run the provider gave no table: neither is an agreement.
+      await run('standings', 6.5, null, { scope: 'past:t2515' });
+      await run('standings', 7.5, 'T2515 League: no standings supplied', { seen: 0 });
+      await run('live', 1, '1 provider ids have no mapping and are queued for review');
+      await run('live', 2, `1234: shape: t2515 ${randomUUID()}; quota: requests: the day is over`);
+      await run('live', 3, '5678: shape: t2515 20; budget: 70% of the day is used');
+      await run('live', 4, `99: shape: t2515 ${randomUUID()}; quota: rateLimit: t2515 a minute`);
+
+      const errors = await store.ingestErrors(new Date());
+      expect(errors.filter((e) => e.kind.includes('t#'))).toEqual([
+        {
+          job: 'live',
+          kind: '#: shape: t# #',
+          sample: expect.stringMatching(/shape: t2515/),
+          runs: 3,
+        },
+        // The ceiling of a minute is no other condition's.
+        {
+          job: 'live',
+          kind: 'quota: rateLimit: t# a minute',
+          sample: 'quota: rateLimit: t2515 a minute',
+          runs: 1,
+        },
+      ]);
+      expect(errors.some((e) => /no mapping|requests|budget|played/.test(e.kind))).toBe(false);
+      expect((await store.tablesBehind()).clubs).toEqual(['T2515 United']);
+
+      const competition = randomUUID();
+      const season = randomUUID();
+      await client.query(
+        `INSERT INTO competition (id, name, kind, scope, gender)
+         VALUES ($1, 'T2515 Cup', 'cup', 'continental', 'men')`,
+        [competition],
+      );
+      await client.query(
+        `INSERT INTO season (id, competition_id, label, start_date, end_date, is_current)
+         VALUES ($1, $2, '2099', '2099-01-01', '2099-12-31', true)`,
+        [season, competition],
+      );
+      const from = new Date('2099-03-01T00:00:00Z');
+      const until = new Date('2099-03-08T00:00:00Z');
+      await client.query(
+        `INSERT INTO fixture (season_id, kickoff_at, status, round) VALUES
+           ($1, '2099-03-02T18:00:00Z', 'scheduled', 'Final'),
+           ($1, '2099-03-09T18:00:00Z', 'scheduled', 'Replay')`,
+        [season],
+      );
+      // A cup with no stage at all goes by the round's own name.
+      expect(await store.stageGap(from, until)).toEqual({ matches: 0, rounds: [] });
+      await client.query(
+        `INSERT INTO stage (season_id, name, kind, sort_order) VALUES ($1, 'Semi-finals', 'knockout', 1)`,
+        [season],
+      );
+      expect(await store.stageGap(from, until)).toEqual({
+        matches: 1,
+        rounds: ['T2515 Cup: Final'],
+      });
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+    }
+  }, 20_000);
+
   it('reads what the backup scripts recorded in backup_run (T-805)', async () => {
     // Stamped ahead of now, so they are the newest rows whatever else a shared
     // database holds (a developer's own backup runs, say).

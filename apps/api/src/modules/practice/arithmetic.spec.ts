@@ -351,4 +351,103 @@ describe('a run', () => {
     expect(line(few, 'prices')).toMatchObject({ coverage: 'not_supplied', loss: null });
     expect(line(few, 'prices').matches).toBeLessThan(300);
   });
+
+  it('is every figure the long way round, on a part of the table', () => {
+    const dials = { strength: 120, shots: 60, cards: 0 };
+    const leagues = new Set([0, 2]);
+    const halves = new Set([1, 2]);
+    const found = run(dials, { competitions: leagues, periods: halves });
+    const mine = Array.from({ length: MATCHES }, (_, i) => i).filter(
+      (i) => leagues.has(table.competition[i]!) && halves.has(table.period[i]!),
+    );
+    const mean = (of: readonly number[]) => of.reduce((a, b) => a + b, 0) / of.length;
+    // The chances of home, draw and away from log-odds, as they are written in books.
+    const chances = (h: number, a: number) => {
+      const all_ = Math.exp(h) + 1 + Math.exp(a);
+      return [Math.exp(h) / all_, 1 / all_, Math.exp(a) / all_] as const;
+    };
+    const loss = (i: number, h: number, a: number) => -Math.log(chances(h, a)[table.outcome[i]!]!);
+
+    // Strength is one number and shots two; cards are off, so the fit never sees them.
+    const fits = table.sums.slice(0, -1).map((sums) => refit(sums, [0, 1, 2]));
+    const [force, near, far] = [
+      table.families.get('strength')![0]!,
+      ...table.families.get('shots')!,
+    ];
+    const or0 = (value: number) => (Number.isNaN(value) ? 0 : value);
+    const pulled = mine.map((i) => {
+      const { home, away, constant } = fits[table.period[i]!]!;
+      const [x, y, z] = [1.2 * or0(force[i]!), 0.6 * or0(near![i]!), 0.6 * or0(far![i]!)];
+      return {
+        i,
+        h: table.base[0][i]! + constant[0] + x * home[0]! + y * home[1]! + z * home[2]!,
+        a: table.base[1][i]! + constant[1] + x * away[0]! + y * away[1]! + z * away[2]!,
+        strength: Math.abs(x * (home[0]! - away[0]!)),
+        shots: Math.abs(y * (home[1]! - away[1]!) + z * (home[2]! - away[2]!)),
+      };
+    });
+    const own = mean(pulled.map(({ i, h, a }) => loss(i, h, a)));
+    const line = (name: string) => found.lines.find((one) => one.line === name)!;
+    expect(line('usual_rates').own_loss).toBeCloseTo(own, 12);
+    expect(line('usual_rates').loss).toBeCloseTo(
+      mean(mine.map((i) => loss(i, table.base[0][i]!, table.base[1][i]!))),
+      12,
+    );
+    const priced = pulled.filter(({ i }) => !Number.isNaN(table.prices![0][i]!));
+    expect(line('prices')).toMatchObject({ coverage: 'limited', matches: priced.length });
+    expect(line('prices').loss).toBeCloseTo(
+      mean(priced.map(({ i }) => loss(i, table.prices![0][i]!, table.prices![1][i]!))),
+      12,
+    );
+    expect(line('prices').own_loss).toBeCloseTo(
+      mean(priced.map(({ i, h, a }) => loss(i, h, a))),
+      12,
+    );
+    expect(found.machine.gain).toBeCloseTo((line('machine').loss! - own) * 1000, 8);
+    expect(found.strength.gain).toBeCloseTo((line('strength').loss! - own) * 1000, 8);
+
+    const [byStrength, byShots] = [
+      mean(pulled.map((one) => one.strength)),
+      mean(pulled.map((one) => one.shots)),
+    ];
+    const [first, second, third] = found.families;
+    expect(first!.influence).toBeCloseTo(byStrength / (byStrength + byShots), 12);
+    expect(second!.influence).toBeCloseTo(byShots / (byStrength + byShots), 12);
+    expect(second!.missing).toBe(
+      mine.filter((i) => Number.isNaN(near![i]!) && Number.isNaN(far![i]!)).length,
+    );
+    expect(third).toEqual({ key: 'cards', influence: 0, missing: 0 });
+
+    // No factor near the one it gives scores better.
+    const at = (factor: number) =>
+      mean(
+        pulled.map(({ i, h, a }) =>
+          loss(
+            i,
+            table.base[0][i]! + factor * (h - table.base[0][i]!),
+            table.base[1][i]! + factor * (a - table.base[1][i]!),
+          ),
+        ),
+      );
+    const factor = found.confidence!;
+    for (const step of [-0.01, 0.01]) expect(at(factor)).toBeLessThan(at(factor + step));
+  });
+
+  it('takes its range from the bar, low below high, and its bar from its own weeks', () => {
+    const gain = { matches: 4000, weeks: 60, gain: 3, spread: 0.5 };
+    expect(comparisonOf('machine', gain, 4)).toEqual({
+      against: 'machine',
+      gain: 3,
+      low: 1,
+      high: 5,
+      answer: 'better',
+    });
+    // Worse needs the bar too, and a week short of forty says nothing.
+    expect(answerOf({ ...gain, gain: -3 }, 4)).toBe('worse');
+    expect(answerOf({ ...gain, gain: -3 }, 7)).toBe('no_difference');
+    expect(answerOf({ ...gain, weeks: 40 }, 4)).toBe('better');
+    expect(answerOf({ ...gain, weeks: 39 }, 4)).toBe('too_few');
+    expect(barOf(5, gain)).toBe(barAt(5, 60));
+    expect(barOf(5, gain)).not.toBe(barOf(5, { ...gain, weeks: 205 }));
+  });
 });
