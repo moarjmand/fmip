@@ -391,7 +391,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the command'
     // lock on that row (its xmax) can only be the reading's own.
     const unlisted = await person('crew_spec_free');
     const lock = async () =>
-      (await one('SELECT xmax::text AS held FROM user_account WHERE id = $1', [unlisted])).held;
+      (
+        await one<{ held: string }>('SELECT xmax::text AS held FROM user_account WHERE id = $1', [
+          unlisted,
+        ])
+      ).held;
     const free = await lock();
     expect(await speak('no-contact', 'crew_spec_free')).toBe(0);
     expect(said).toEqual(['@crew_spec_free is off the list already.']);
