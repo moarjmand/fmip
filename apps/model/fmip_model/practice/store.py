@@ -172,7 +172,7 @@ def open_until(now: datetime) -> datetime:
 
 
 def read_coming(conn: Conn, competitions: Sequence[str], now: datetime) -> list[Match]:
-    """The league matches still to begin, of every day whose eve has closed."""
+    """The league matches still to begin, of every day that is open (``open_until``)."""
     shared: dict[str, str] = {}
     rows = _rows(conn, _MATCHES + _TO_COME, (list(competitions), now, open_until(now)))
     return [_match(row, shared) for row in rows]
