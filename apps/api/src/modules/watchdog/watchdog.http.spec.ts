@@ -648,6 +648,30 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the watchdog
     }
   }, 20_000);
 
+  it('tells a practice run skipped for a rollout from one that did its work (T-2507)', async () => {
+    const base = Date.now() + 6 * 3600_000;
+    const ahead = (hours: number): Date => new Date(base + hours * 3600_000);
+    const { rows } = await pool.query<{ id: string }>(
+      `INSERT INTO backup_run (kind, started_at, finished_at, ok, detail) VALUES
+         ('practice', $1, $1, true, '120 rows written'),
+         ('practice', $2, $2, false, 'practice.sh coming exited 1'),
+         ('practice', $3, $3, true, 'skipped: a rollout holds its lock')
+       RETURNING id`,
+      [ahead(1), ahead(2), ahead(3)],
+    );
+    try {
+      expect((await app.get(WatchdogStore).backupRuns()).practice).toEqual({
+        lastSucceededAt: ahead(1),
+        newest: { at: ahead(2), ok: false, detail: 'practice.sh coming exited 1' },
+        skipped: { at: ahead(3), detail: 'skipped: a rollout holds its lock' },
+      });
+    } finally {
+      await pool.query('DELETE FROM backup_run WHERE id = ANY($1::bigint[])', [
+        rows.map((r) => r.id),
+      ]);
+    }
+  });
+
   it('a retired Club Elo closes its incident, then leaves the report (T-947, D-162)', async () => {
     await clearWatchdog(pool);
     const now = new Date();
