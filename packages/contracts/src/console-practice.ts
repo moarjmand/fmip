@@ -168,7 +168,8 @@ export interface PracticeResponse {
   lines: PracticeLine[];
   /** Runs so far, by both founders; it never starts again. */
   count: number;
-  next_bar: number;
+  /** Standard errors the next run must clear on all the edition's matches; null without one. */
+  next_bar: number | null;
   places: (PracticeSetting | null)[];
   runs: PracticeRunRow[];
 }

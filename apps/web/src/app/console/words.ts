@@ -664,6 +664,8 @@ const AUDIT_ACTIONS: Record<string, Words> = {
   'console.user_disabled': { fa: 'غیرفعال کردن حساب', en: 'Account disabled' },
   'console.user_enabled': { fa: 'فعال کردن دوباره‌ی حساب', en: 'Account enabled again' },
   'console.sessions_ended': { fa: 'پایان دادن به نشست‌های حساب', en: 'Account sessions ended' },
+  // T-2502 (D-662): the practice page of the forecast model.
+  'practice.run': { fa: 'اجرای تمرین مدل', en: 'Practice run' },
   // T-2378: the page of competitors.
   'competitor.added': { fa: 'رقیب تازه', en: 'New competitor' },
   'competitor.changed': { fa: 'تغییر رقیب', en: 'Competitor changed' },

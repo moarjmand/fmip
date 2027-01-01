@@ -385,6 +385,15 @@ export const CEILINGS: readonly CeilingDefinition[] = [
     what: "Pictures added to the agents console's page of competitors: each is decoded and re-encoded on the server.",
     routes: ['POST /console/competitor-pages/:id/pictures'],
   },
+  // T-2502 (D-662): the practice page of the forecast model. Counted from the
+  // person's own `console_audit` rows this hour, in the run's transaction.
+  {
+    action: 'console_practice_run',
+    subject: 'console_user',
+    enforced: 'api',
+    what: "Runs on the agents console's practice page of the forecast model: each is the arithmetic of every past match, and one more in the count that raises the bar. The same question asked again is not counted.",
+    routes: ['POST /console/practice/runs'],
+  },
   // T-1840 (D-428): the pre-launch checklist. Counted from the person's own
   // `console_checklist_event` and `console_checklist_note` rows this hour,
   // before the write.
