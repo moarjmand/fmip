@@ -86,7 +86,7 @@ describe('a competitor and its pages', () => {
     expect(checkPageChanges({ kind: 'site' }).ok).toBe(false);
   });
 
-  it('reads the kind from the address, and starts an X account as a link', () => {
+  it('reads the kind from the address, and lets any page hold pictures', () => {
     expect(checkPage({ url: 'https://x.com/goal', topic: 'account', kind: 'site' })).toEqual({
       ok: true,
       value: {
@@ -94,11 +94,11 @@ describe('a competitor and its pages', () => {
         topic: 'account',
         label: null,
         url: 'https://x.com/goal',
-        mode: 'link_only',
+        mode: 'by_hand',
       },
     });
-    const site = checkPage({ url: 'https://www.goal.com/en', topic: 'home' });
-    expect(site.ok && site.value.mode).toBe('by_hand');
+    const site = checkPage({ url: 'https://www.goal.com/en', topic: 'home', mode: 'link_only' });
+    expect(site.ok && site.value.mode).toBe('link_only');
   });
 });
 
