@@ -330,7 +330,7 @@ function Influence({ run }: { run: PracticeRun }) {
 }
 
 /** A way a row, and under `own` the figure of what is set beside them on just its matches. */
-export function LineRows({ lines, own }: { lines: readonly PracticeLine[]; own: string | null }) {
+export function LineRows({ lines, own }: { lines: readonly PracticeLine[]; own: string }) {
   const t = useT();
   return (
     <table className="w-full text-sm">
@@ -339,7 +339,7 @@ export function LineRows({ lines, own }: { lines: readonly PracticeLine[]; own: 
           <th className="py-1 text-start font-normal">{t('روش', 'Way')}</th>
           <th className="py-1 ps-3 text-end font-normal">{t('بازی', 'Matches')}</th>
           <th className="py-1 ps-3 text-end font-normal">{t('آن روش', 'That way')}</th>
-          {own !== null && <th className="py-1 ps-3 text-end font-normal">{own}</th>}
+          <th className="py-1 ps-3 text-end font-normal">{own}</th>
         </tr>
       </thead>
       <tbody>
@@ -351,11 +351,9 @@ export function LineRows({ lines, own }: { lines: readonly PracticeLine[]; own: 
             </th>
             <td className={`py-2 ps-3 text-end text-muted ${NUMBERS}`}>{t.n(line.matches)}</td>
             <td className={`py-2 ps-3 text-end ${NUMBERS}`}>{chanceOf(line.loss!, t)}</td>
-            {own !== null && (
-              <td className={`py-2 ps-3 text-end font-bold ${NUMBERS}`}>
-                {line.own_loss === null ? '—' : chanceOf(line.own_loss, t)}
-              </td>
-            )}
+            <td className={`py-2 ps-3 text-end font-bold ${NUMBERS}`}>
+              {line.own_loss === null ? '—' : chanceOf(line.own_loss, t)}
+            </td>
           </tr>
         ))}
       </tbody>
@@ -363,7 +361,7 @@ export function LineRows({ lines, own }: { lines: readonly PracticeLine[]; own: 
   );
 }
 
-/** The fixed lines; with a run, its own figure on just the matches a line has. */
+/** The fixed lines, and on just the matches a line has the run's figure, or with no run the machine's. */
 export function PracticeLines({ lines, run }: { lines: readonly PracticeLine[]; run: boolean }) {
   const t = useT();
   const known = lines.filter((line) => line.loss !== null);
@@ -375,14 +373,16 @@ export function PracticeLines({ lines, run }: { lines: readonly PracticeLine[]; 
         {t(
           'هر روش به نتیجه‌ای که واقعاً رخ داد معمولاً چند درصد احتمال داده بود؛ بیشتر بهتر است. حدس کور حدود ۳۳٪ است و چند دهم درصد هم فرق کمی نیست.',
           'The chance each way typically gave to the result that happened; more is better. A blind guess is about 33%, and a few tenths are no small difference.',
+        )}{' '}
+        {t(
+          'فقط عددهای یک سطر را با هم مقایسه کنید: هر سطر بازی‌های خودش را دارد.',
+          'Compare only the figures of one row: each row has matches of its own.',
         )}
-        {run &&
-          ` ${t(
-            'فقط عددهای یک سطر را با هم مقایسه کنید.',
-            'Compare only the figures of one row.',
-          )}`}
       </p>
-      <LineRows lines={known} own={run ? t('اجرای شما', 'Your run') : null} />
+      <LineRows
+        lines={known}
+        own={run ? t('اجرای شما', 'Your run') : t('تنظیم ماشین', 'The machine')}
+      />
       {/* Nothing a run is made of knows what the market does: beating it is a fault to look for. */}
       {prices?.loss != null &&
         prices.own_loss !== null &&

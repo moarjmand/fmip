@@ -229,12 +229,19 @@ describe('a run’s result', () => {
   it('sets prices beside the run on just the matches that have one', () => {
     const html = text(renderToStaticMarkup(<PracticeLines lines={runOf('better').lines} run />));
     expect(html).toMatch(/Bookmakers’ prices .* 2,900 38\.0% 37\.0%/);
-    expect(html).toContain('Compare only the figures of one row.');
+    expect(html).toContain('Compare only the figures of one row');
+    expect(html).toContain('Your run');
     expect(html).not.toContain('got into the data');
-    const before = text(
-      renderToStaticMarkup(<PracticeLines lines={runOf('better').lines} run={false} />),
+  });
+
+  it('before any run sets the machine beside each way, on the matches that way has', () => {
+    const html = text(
+      renderToStaticMarkup(<PracticeLines lines={practiceAnswer().lines} run={false} />),
     );
-    expect(before).not.toContain('Compare only');
+    expect(html).toContain('Way Matches That way The machine ');
+    expect(html).toMatch(/Bookmakers’ prices .* 2,900 38\.0% 37\.0%/);
+    expect(html).toContain('Compare only the figures of one row');
+    expect(html).not.toContain('Your run');
   });
 
   it('calls a run that beat the prices a fault to look for, and few prices few', () => {

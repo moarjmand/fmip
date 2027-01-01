@@ -219,8 +219,8 @@ export class PracticeStore {
       table,
       beside,
       weeks: whole.strength.weeks,
-      // Beside no run there is no figure of its own.
-      lines: rounded(whole.lines).map((line) => ({ ...line, own_loss: null })),
+      // Beside no run, `own_loss` is the machine's: two ways are compared on the same matches only.
+      lines: rounded(whole.lines),
       shown: {
         number: row.number,
         built_at: row.built_at.toISOString(),
