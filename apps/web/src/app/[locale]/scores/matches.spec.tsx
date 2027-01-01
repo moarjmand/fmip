@@ -8,7 +8,7 @@ import type {
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CardDetails, ScoreCard, rowNameFit, rowPick } from '@/components/score-card';
 import { carriesStarted, liveNextHolds, LiveScores } from '@/components/live-scores';
 import { RowForecast } from '@/components/score-card-forecast';
@@ -505,10 +505,17 @@ describe('the competition groups (T-1757, D-374)', () => {
   });
 
   it('says the date briefly: no "days ago", no year in this year (T-1777, D-385)', () => {
-    const html = group([card({ last_updated_at: '2026-10-12T05:07:00.000Z' })]);
-    const stamp = /data-testid="block-updated">([^<]*)</.exec(html)?.[1] ?? '';
-    expect(stamp).toBe('Unchanged since 12 Oct, 05:07');
-    expect(stamp).not.toMatch(/ago|2026/);
+    const stamp = (today: string): string | undefined => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date(today) });
+      try {
+        const html = group([card({ last_updated_at: '2026-10-12T05:07:00.000Z' })]);
+        return /data-testid="block-updated">([^<]*)</.exec(html)?.[1];
+      } finally {
+        vi.useRealTimers();
+      }
+    };
+    expect(stamp('2026-12-31T12:00:00Z')).toBe('Unchanged since 12 Oct, 05:07');
+    expect(stamp('2027-01-01T12:00:00Z')).toBe('Unchanged since 12 Oct 2026, 05:07');
   });
 
   it('turns a group’s stamp amber when a match in it is behind (rule 4)', () => {
