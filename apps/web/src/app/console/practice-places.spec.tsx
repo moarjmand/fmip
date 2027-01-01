@@ -276,6 +276,7 @@ describe('the two presses', () => {
     const html = drawn({ ended: [judged(1, 'better')] });
     expect(text(html)).toContain('It makes this setting a candidate, and no more');
     expect(text(html)).toContain('and then your yes');
+    expect(text(html)).toContain('Chance alone gives such an answer up to about 3 times in 100.');
     expect(html).not.toMatch(/<(button|form|input)/);
     for (const answer of ['worse', 'no_difference'] as const)
       expect(text(drawn({ ended: [judged(1, answer)] }))).not.toContain('candidate');

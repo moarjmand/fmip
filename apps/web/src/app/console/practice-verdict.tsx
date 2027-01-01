@@ -11,6 +11,12 @@ import { matchesWords } from './practice-words';
  * setting and nothing more, so there is no button here.
  */
 
+/** Measured on windows of past matches with the gain taken out: a level of 1% is crossed 2.6% of the time. */
+const BY_CHANCE = {
+  fa: 'شانس خالی هم تا حدود ۳ بار از هر ۱۰۰ بار چنین جوابی می‌دهد.',
+  en: 'Chance alone gives such an answer up to about 3 times in 100.',
+} as const;
+
 /** More than this part of its matches missed, and the reader is told beside the word. */
 const MISSED_MOST = 0.1;
 
@@ -42,7 +48,10 @@ export function PracticeVerdictBlock({ verdict }: { verdict: PracticeVerdict }) 
         </p>
         <AnswerWords of={comparisons} />
         {answer !== 'too_few' && (
-          <p className="mt-1 max-w-measure text-sm text-fg">{t(SAYS[answer])}</p>
+          <p className="mt-1 max-w-measure text-sm text-fg">
+            {t(SAYS[answer])}
+            {answer !== 'no_difference' && ` ${t(BY_CHANCE)}`}
+          </p>
         )}
       </div>
       <Comparisons of={comparisons} />

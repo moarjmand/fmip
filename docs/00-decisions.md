@@ -2056,3 +2056,21 @@ Accepted · 2026-12-29 · T-2422 · The third wave of the design review of 2026-
 **Rejected.** *A second password in `.env`*, as the API's role has: one more secret to keep and turn over, for a command that runs two minutes a day. *The owner with `SET ROLE`*: the command could set it back.
 
 **Consequences.** One file of grants, one script, no new environment variable. A new table the numbers read is added to the list with the code that reads it; the model's test runs both commands as the role and fails without it. The model service itself still connects as the owner.
+
+## D-666 — A frozen setting's one verdict: by days of matches, two days after its count is full, kept with the matches it was made from
+
+**Status:** Accepted · 2027-01-01 · **Tasks:** T-2510 · **Follows:** D-662
+
+**Context.** D-662 gives a frozen setting one verdict after 1,000 coming matches, held to 1% for each of the first five settings and to 5%/n after them. It left open how the error is measured on so few weeks, which day is the last one, what becomes of a match that was put off or corrected, and what the site's own forecast is compared on.
+
+**Decision.**
+1. **When.** Day D is the first whole UTC day by which the matches needed are counted. The verdict is on every match counted up to the end of D, and is made two whole days after D, so that late results are in. Nobody is shown a result before it, and it is made once: it, the setting's end and the audit row are one transaction.
+2. **What counts** is a league match of the edition's leagues played to its end, with the setting's forecast written before it began, for the day and the way round it was really played. Put off, broken off and awarded matches are left out and counted as such; a match with no forecast in time is counted as missed. Over a tenth missed is said beside the verdict.
+3. **The error is between days, not weeks.** A thousand matches hold about fifty days and only seven weeks. A gain is the mean of a match's points; its range is as many standard errors as Student's point for the setting's own level, with a degree less than there are days. "Better" is a range wholly above zero, "worse" one wholly below. A run's least gain of one point is not asked here: that guards against many tries, which the level does here.
+4. **Two comparisons:** strength alone, whose answer is the verdict, and the machine's setting. Both are worked out from the same stored numbers and the same fit as the setting's own forecasts, so a setting that is the machine's own says exactly zero against it.
+5. **The site's published forecast** is a line with no answer: the newest one computed when the match's numbers were stored, on the matches that had one. It is read through `ForecastService.publishedAt` and nowhere else.
+6. **It can be worked out again.** The rows and the endings it used are kept with it. A result corrected later changes neither the verdict nor the page.
+
+**Risk accepted.** On windows of past matches with the gain taken out, a level of 1% was crossed 2.6% of the time at 1,000 matches, since a gain drifts between months. The page says "up to about 3 times in 100".
+
+**Consequences.** The match's score is read in one file of the practice module, and a test holds it there. Nothing on the site changes by a verdict.

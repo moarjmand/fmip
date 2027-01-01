@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { forecaster } from './internal/arithmetic';
+import { forecaster, gainOf } from './internal/arithmetic';
 import { studentAbove } from './internal/bar';
 import type { EditionTable, Sums } from './internal/edition-bytes';
 import { type Counted, type Ending, judgementOf, wordOf } from './internal/verdict';
@@ -71,6 +71,21 @@ describe('a verdict', () => {
     expect(said.strength.low).toBeCloseTo(gain - said.bar * spread, 9);
     expect(said.strength.high).toBeCloseTo(gain + said.bar * spread, 9);
     expect(said.strength.answer).toBe(wordOf(said.strength.low, said.strength.high));
+  });
+
+  it('takes its error between days, by the case worked by hand', () => {
+    // Points of 1 and 3 on one day, −1 and 1 on the next: a gain of 1, and days of +2 and −2.
+    const other = Float64Array.from([0.001, 0.003, -0.001, 0.001]);
+    const { gain, spread, weeks, matches } = gainOf(
+      new Float64Array(4),
+      other,
+      Int32Array.from([5, 5, 6, 6]),
+      () => true,
+      (day) => day,
+    );
+    expect([weeks, matches]).toEqual([2, 4]);
+    expect(gain).toBeCloseTo(1, 12);
+    expect(spread).toBeCloseTo(1, 12);
   });
 
   it('is held to its own level, and not to another one', () => {
