@@ -197,7 +197,7 @@ Checked and refreshed on 2026-11-16 by a full audit (report
 | Task | When | What |
 |---|---|---|
 | `stadiomind-daily-team` | daily 09:00 Tehran | Agent team's read-only checks and the Persian morning brief |
-| `stadiomind-console-sync` | 09:25, 15:25, 21:25 Tehran | Console commands in, snapshot out (hourly before 2026-11-17, cut to save Claude usage) |
+| `stadiomind-console-sync` | 09:25, 21:25 Tehran | Console commands in, snapshot out (hourly before 2026-11-17 and three times a day to 2026-11-27, cut to save Claude usage) |
 | `stadiomind-dashboard-refresh` | every 3 h | Dashboard snapshot from the server and the lab |
 | `fmip-server-followup` | every 6 h | Server health, backlog, cup stages (since T-2515 the watchdog asks the same of the errors, the tables and the stages: this task goes on beside it for a week, D-664); adoption and the weekly training reload move to server timers (section 6.6, D-517) |
 | `fmip-promotion-watch` | Mondays | Model candidates against the published version; one line while there is none (0.7.0 published, D-410) |
