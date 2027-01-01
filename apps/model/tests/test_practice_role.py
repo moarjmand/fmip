@@ -9,14 +9,13 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import replace
-from datetime import UTC, datetime
 from pathlib import Path
 
 import psycopg
 import pytest
 from practice_example import SPANS, a_table
-from practice_world import world
-from test_practice_store import SOON, Conn, commands, conn, needs_db, only, put
+from practice_world import soon, world
+from test_practice_store import Conn, commands, conn, needs_db, only, put
 
 from fmip_model.practice import __main__ as command
 from fmip_model.practice import store
@@ -44,8 +43,8 @@ def role(commands: Conn) -> Iterator[Conn]:
 def test_the_commands_do_all_their_work_as_the_role(
     commands: Conn, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    now = datetime.now(UTC).replace(microsecond=0)
-    made = world(now + SOON)
+    now, when = soon()
+    made = world(when)
     put(commands, made)
     only(monkeypatch, made)
     edition = replace(make(a_table(), {}, "0" * 64, SPANS), competitions=(made.league,))
