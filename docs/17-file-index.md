@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3651), grouped by folder, with one line on
+Every file in the repository (3665), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -299,7 +299,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/api/search/suggest`](#appswebsrcappapisearchsuggest) — 2
 - [`apps/web/src/app/brand`](#appswebsrcappbrand) — 9
 - [`apps/web/src/app/brand-card.png`](#appswebsrcappbrand-cardpng) — 1
-- [`apps/web/src/app/console`](#appswebsrcappconsole) — 162
+- [`apps/web/src/app/console`](#appswebsrcappconsole) — 170
 - [`apps/web/src/app/console/(app)`](#appswebsrcappconsoleapp) — 4
 - [`apps/web/src/app/console/(app)/[...path]`](#appswebsrcappconsoleapppath) — 1
 - [`apps/web/src/app/console/(app)/agents/[name]`](#appswebsrcappconsoleappagentsname) — 1
@@ -321,6 +321,9 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/console/(app)/members`](#appswebsrcappconsoleappmembers) — 1
 - [`apps/web/src/app/console/(app)/members/[id]`](#appswebsrcappconsoleappmembersid) — 1
 - [`apps/web/src/app/console/(app)/model`](#appswebsrcappconsoleappmodel) — 1
+- [`apps/web/src/app/console/(app)/practice`](#appswebsrcappconsoleapppractice) — 1
+- [`apps/web/src/app/console/(app)/practice/compare`](#appswebsrcappconsoleapppracticecompare) — 1
+- [`apps/web/src/app/console/(app)/practice/runs/[id]`](#appswebsrcappconsoleapppracticerunsid) — 1
 - [`apps/web/src/app/console/(app)/providers`](#appswebsrcappconsoleappproviders) — 1
 - [`apps/web/src/app/console/(app)/reports`](#appswebsrcappconsoleappreports) — 1
 - [`apps/web/src/app/console/(app)/requests`](#appswebsrcappconsoleapprequests) — 1
@@ -355,7 +358,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
-- [`apps/web/src/lib`](#appswebsrclib) — 297
+- [`apps/web/src/lib`](#appswebsrclib) — 300
 - [`apps/web/tests/e2e`](#appswebtestse2e) — 33
 - [`apps/web/tests/e2e/budgets`](#appswebtestse2ebudgets) — 1
 - [`apps/web/tests/e2e/fixtures/match-band`](#appswebtestse2efixturesmatch-band) — 14
@@ -3755,6 +3758,14 @@ machine, `docs/18-handover.md`.
 | `own.tsx` | What a person or an agent wrote, inside a line of the console's own (T-2299, D-584): on the English console a Persian text keeps its own direction, where the line around it would put its words in another order. |
 | `pager.tsx` | How many pages a list of `total` rows has, and the one asked for, kept inside them. |
 | `password-words.ts` | The console password asked for again before a change, wherever one asks (T-2289, T-2308). |
+| `practice-ask.ts` | One press of «اجرا» (T-2504, D-662): what it asks, why it may not, and what stays on the page after it. |
+| `practice-compare.tsx` | Two to four runs of the same table and matches, a column each (T-2505, D-662): the word each was given, what it gained, and then only the dials that differ, since the rest say nothing of why they part. |
+| `practice-dials.tsx` | The practice page's table of dials and the one press that counts (T-2504, D-662). |
+| `practice-result.tsx` | What a run found (T-2504, D-662): the word first, then the points with their range and how many matches they are from. |
+| `practice-runs.tsx` | Every run, the poor ones too, newest first (T-2505, D-662). |
+| `practice-words.ts` | The words of the practice page of the forecast model (T-2504, D-662). |
+| `practice.fixture.ts` | What the practice page of the forecast model is given in the specs (T-2504). |
+| `practice.spec.tsx` | The practice page of the forecast model, every state of it (T-2504, D-662). |
 | `providers.fixture.ts` | The data providers' comparison as the snapshot carries it (T-1830, D-423): the publisher's fixture `packages/console-publisher/fixtures/providers-comparison.json` after its check. |
 | `providers.spec.tsx` | The data providers' comparison page (T-1830, D-423): the weighted total counts only scored criteria and says how much weight that is, sorting puts a provider with nothing to sort by last, the filters live in the address… |
 | `providers.tsx` | The football data providers' comparison on the console (T-1830, D-423), drawn on the server from what the snapshot carries: the matrix, the plans, a card per provider. |
@@ -3944,6 +3955,24 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `page.tsx` | The forecast model, in full (T-1729, D-355; rebuilt T-1752, D-371): what is on the site and how good it is now, what the model is made of and what each version changed, every version's record, how versions are compared… |
+
+## apps/web/src/app/console/(app)/practice
+
+| File | What it is |
+|---|---|
+| `page.tsx` | The practice page of the forecast model (T-2504, D-662): how much of each kind of data's learned effect to use, tried on past matches. |
+
+## apps/web/src/app/console/(app)/practice/compare
+
+| File | What it is |
+|---|---|
+| `page.tsx` | Two to four runs, which ones in the address (T-2505, D-662). |
+
+## apps/web/src/app/console/(app)/practice/runs/[id]
+
+| File | What it is |
+|---|---|
+| `page.tsx` | One run as it was stored, whoever asked it (T-2505, D-662). |
 
 ## apps/web/src/app/console/(app)/providers
 
@@ -4659,6 +4688,9 @@ machine, `docs/18-handover.md`.
 | `console-host.ts` | The agents console's host (D-340): `CONSOLE_HOST`, e.g. |
 | `console-lang-action.ts` | The console's language for this browser (T-2299, D-584): a choice of display, so it needs no session and no audit. |
 | `console-lang.ts` | The console's two languages (T-2299, D-584): Persian, the default, and English. |
+| `console-practice-actions.spec.ts` | What a press of «اجرا» sends and draws again (T-2504, D-662). |
+| `console-practice-actions.ts` | One press of «اجرا» (T-2504): the run, or why there is none. |
+| `console-practice.ts` | What the practice page of the forecast model reads (T-2504, T-2505, D-662). |
 | `console-refusals.ts` | Why a change of the site was refused, in the words of the page it was sent from (T-2306): one set for every page whose changes go through the same acts of the API (T-2363). |
 | `console-robots-actions.ts` | Stopping, starting and hiding the site's robots (T-2363, D-615), as a server action. |
 | `console-site-actions.ts` | The forms of the console's page «مدیریت سایت» (T-2306, D-590), as server actions. |
