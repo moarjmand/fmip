@@ -44,8 +44,8 @@ from fmip_model.practice.families import DAY, FAMILIES, NUMBERS, build
 from fmip_model.practice.fit import HalfYear, losses, practise, score
 from fmip_model.practice.records import Records
 
-# From now to the last round of a made-up league: less than the three hours before midnight UTC
-# in which the day after is open, so that the round is on an open day whatever the hour.
+# From now to the last round of a made-up league: no more than the half an hour before midnight
+# UTC in which the day after is open, so that the round is on an open day whatever the hour.
 SOON = timedelta(minutes=30)
 DATABASE_URL = os.environ.get("DATABASE_URL")
 needs_db = pytest.mark.skipif(not DATABASE_URL, reason="DATABASE_URL not set")
@@ -363,10 +363,10 @@ def test_a_match_to_come_reads_the_same_numbers_from_far_fewer_rows(conn: Conn) 
 
 
 @needs_db
-def test_the_eve_closes_at_21_utc() -> None:
+def test_the_next_day_opens_at_23_30_utc() -> None:
     for now, want in (
-        ("2026-12-31T20:59:59", "2027-01-01"),
-        ("2026-12-31T21:00:00", "2027-01-02"),
+        ("2026-12-31T23:29:59", "2027-01-01"),
+        ("2026-12-31T23:30:00", "2027-01-02"),
         ("2027-01-01T11:40:00", "2027-01-02"),
     ):
         at = datetime.fromisoformat(now).replace(tzinfo=UTC)
@@ -524,6 +524,44 @@ def test_rows_of_matches_to_come_are_written_once_and_a_begun_match_stops_no_oth
     assert stored is not None
     again = store.write_coming(commands, stored, table)
     assert (again.written, again.kept, again.passed) == (0, len(others), 0)
+
+
+@needs_db
+def test_a_club_whose_last_result_is_still_out_is_left_to_the_next_run(conn: Conn) -> None:
+    now = datetime.now(UTC).replace(microsecond=0)
+    made = world(now + SOON)
+    put(conn, made)
+    coming = store.read_coming(conn, [made.league], now)
+    assert store.read_waiting(conn, coming) == set()
+    first = coming[0]
+    last = max(
+        (m for m in made.finished if first.home in (m.home, m.away)), key=lambda m: m.kickoff
+    )
+    eve = datetime.fromtimestamp(first.kickoff // DAY * DAY, UTC) - timedelta(hours=3)
+    clubs = {last.home, last.away}
+    own = {m.id for m in coming if clubs & {m.home, m.away}}
+    assert first.id in own and len(own) < len(coming)
+    conn.execute("DELETE FROM fixture_score WHERE fixture_id = %s", (last.id,))
+    for status, hours, waits in (
+        ("live", 1, True),
+        ("suspended", 1, True),
+        # Its result, or a kick-off that passed without a word, has not come in.
+        ("finished", 1, True),
+        ("scheduled", 1, True),
+        # It will have no result to wait for.
+        ("postponed", 1, False),
+        ("abandoned", 1, False),
+        # Nobody waits for ever, nor for a match these numbers do not read.
+        ("live", 71, True),
+        ("live", 73, False),
+        ("live", -1, False),
+    ):
+        conn.execute(
+            "UPDATE fixture SET kickoff_at = %s, status = %s WHERE id = %s",
+            (eve - timedelta(hours=hours), status, last.id),
+        )
+        want = own if waits else set()
+        assert store.read_waiting(conn, coming) == want, (status, hours)
 
 
 @needs_db

@@ -161,9 +161,14 @@ def read_matches(conn: Conn, before: datetime) -> list[Match]:
     return [_match(row, shared) for row in _rows(conn, _MATCHES + _PLAYED, (before,))]
 
 
+#: Before midnight UTC, when the next day opens. Its numbers read the matches that began before
+#: 21:00 (``EVE``), and one that began just before then ends, extra time and kicks too, by now.
+OPENS = 30 * 60
+
+
 def open_until(now: datetime) -> datetime:
-    """The end of the last day whose eve has closed, at 21:00 UTC."""
-    return datetime.fromtimestamp(((int(now.timestamp()) + EVE) // DAY + 1) * DAY, UTC)
+    """The end of the last day a row may be written for."""
+    return datetime.fromtimestamp(((int(now.timestamp()) + OPENS) // DAY + 1) * DAY, UTC)
 
 
 def read_coming(conn: Conn, competitions: Sequence[str], now: datetime) -> list[Match]:
@@ -171,6 +176,30 @@ def read_coming(conn: Conn, competitions: Sequence[str], now: datetime) -> list[
     shared: dict[str, str] = {}
     rows = _rows(conn, _MATCHES + _TO_COME, (list(competitions), now, open_until(now)))
     return [_match(row, shared) for row in rows]
+
+
+#: Looked for from a little before, and told apart by the eve of each match's own day. One that
+#: has no result three days after it began is not waited for any more.
+_WAITING: LiteralString = """
+    SELECT DISTINCT m.id::text
+      FROM (SELECT f.id, date_trunc('day', f.kickoff_at, 'UTC') - make_interval(secs => %s) AS eve
+              FROM fixture f WHERE f.id = ANY(%s::uuid[])) m
+      JOIN fixture_participant own ON own.fixture_id = m.id
+      JOIN fixture_participant other ON other.team_id = own.team_id AND other.fixture_id <> m.id
+      JOIN fixture f ON f.id = other.fixture_id
+       AND f.kickoff_at >= m.eve - interval '3 days' AND f.kickoff_at < m.eve
+     WHERE f.status IN ('scheduled', 'live', 'suspended')
+        OR (f.status = 'finished' AND NOT EXISTS (
+              SELECT 1 FROM fixture_score x WHERE x.fixture_id = f.id AND x.kind = 'full_time'))
+"""
+
+
+def read_waiting(conn: Conn, coming: Sequence[Match]) -> set[str]:
+    """Of these, the matches one of whose clubs has an earlier match without its result.
+
+    A row is never changed, so one written now would lack that result for good.
+    """
+    return {row[0] for row in _rows(conn, _WAITING, (EVE, [m.id for m in coming]))}
 
 
 #: Each is asked either a slice of all sides at a time, or a few sides by name.
