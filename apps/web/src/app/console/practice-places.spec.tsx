@@ -264,7 +264,9 @@ describe('the two presses', () => {
     expect(said).toContain('▲ Better than strength alone');
     expect(said).toContain('Against the machine’s setting: no difference seen');
     expect(said).toContain('Over 1,012 matches on 46 days, up to');
-    expect(said).toContain('4 matches put off, broken off or awarded, and left out.');
+    expect(said).toContain(
+      '4 matches put off, broken off, awarded or without a result in time, and left out.',
+    );
     expect(said).toContain('9 matches had no forecast in time and are not in it.');
     // It stands in view, and is none of the stopped ones.
     expect(said).not.toContain('Stopped (');
@@ -276,10 +278,35 @@ describe('the two presses', () => {
     const html = drawn({ ended: [judged(1, 'better')] });
     expect(text(html)).toContain('It makes this setting a candidate, and no more');
     expect(text(html)).toContain('and then your yes');
-    expect(text(html)).toContain('Chance alone gives such an answer up to about 3 times in 100.');
+    expect(text(html)).toContain(
+      'Chance alone makes each of these two answers a better or a worse',
+    );
     expect(html).not.toMatch(/<(button|form|input)/);
     for (const answer of ['worse', 'no_difference'] as const)
       expect(text(drawn({ ended: [judged(1, answer)] }))).not.toContain('candidate');
+  });
+
+  it('call none a candidate that the machine’s setting beat', () => {
+    const { comparisons } = judged(1, 'better').verdict!;
+    const against = (answer: 'better' | 'worse') =>
+      comparisons.map((one) => (one.against === 'machine' ? { ...one, answer } : one));
+    const behind = text(drawn({ ended: [judged(1, 'better', { comparisons: against('worse') })] }));
+    expect(behind).toContain('if anything here is a candidate it is the machine’s setting');
+    expect(behind).not.toContain('It makes this setting a candidate');
+    expect(
+      text(drawn({ ended: [judged(1, 'better', { comparisons: against('better') })] })),
+    ).toContain('It makes this setting a candidate');
+  });
+
+  it('say which difference was not seen, and what chance does, when only the machine’s was', () => {
+    const { comparisons } = judged(1, 'no_difference').verdict!;
+    const worse = comparisons.map((one) =>
+      one.against === 'machine' ? { ...one, answer: 'worse' as const } : one,
+    );
+    const said = text(drawn({ ended: [judged(1, 'no_difference', { comparisons: worse })] }));
+    expect(said).toContain('Its difference from strength alone was not large enough');
+    expect(said).toContain('Chance alone');
+    expect(text(drawn({ ended: [judged(1, 'no_difference')] }))).not.toContain('Chance alone');
   });
 
   it('say of a gain under a point that it is too small to matter', () => {

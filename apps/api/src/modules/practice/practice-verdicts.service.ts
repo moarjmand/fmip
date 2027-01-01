@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { PG_POOL } from '../../database/database.module';
 import { ConsoleAudit } from '../agents-console/console-audit.service';
 import { ForecastService } from '../forecast/forecast.service';
@@ -104,15 +104,18 @@ export class PracticeVerdicts {
 
   /** False when it ended meanwhile: stopped by a person, or judged by another process. */
   private async judge({ id, name, level, edition_id, through_day }: Due): Promise<boolean> {
-    const { rows } = await this.pool.query<Row>(
-      `SELECT one.* FROM practice_setting s CROSS JOIN LATERAL (
+    const { rows, left } = await this.atOnce(async (client) => {
+      const counted = await client.query<Row>(
+        `SELECT one.* FROM practice_setting s CROSS JOIN LATERAL (
          SELECT c.id AS coming_id, c.fixture_id, c.made_at, c.match_day - DATE '1970-01-01' AS day,
                 c.base_home, c.base_away, c.numbers, p.p_home, p.p_draw, p.p_away,
                 CASE WHEN x.home > x.away THEN 0 WHEN x.home = x.away THEN 1 ELSE 2 END AS ending
          ${COUNTED} AND c.match_day <= $2::date) one
         WHERE s.id = $1 ORDER BY one.day, one.coming_id`,
-      [id, through_day],
-    );
+        [id, through_day],
+      );
+      return { rows: counted.rows, left: await leftOut(client, id, through_day, counted.rows) };
+    });
     const { table } = await this.store.editionOf(edition_id);
     const site = await this.forecasts.publishedAt(
       rows.map((row) => ({ fixture_id: row.fixture_id, at: row.made_at })),
@@ -122,7 +125,6 @@ export class PracticeVerdicts {
       rows.map((row) => countedOf(row, site.get(row.fixture_id) ?? null)),
       level,
     );
-    const left = await this.leftOut(id, through_day, rows);
     const { strength, machine, matches, days, bar, lines } = said;
     return inOneWrite(this.pool, async (client) => {
       await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [SETTINGS_LOCK]);
@@ -167,45 +169,59 @@ export class PracticeVerdicts {
     });
   }
 
-  /**
-   * What the verdict is not on, up to its day: `missed` were played without a
-   * forecast that counts; `left_out` had one, and were put off, broken off or
-   * awarded.
-   */
-  private async leftOut(
-    id: string,
-    through_day: string,
-    counted: readonly Row[],
-  ): Promise<{ missed: number; left_out: number }> {
-    const { rows: played } = await this.pool.query<{ id: string }>(
-      `SELECT f.id
-         FROM practice_setting s
-         JOIN practice_run r ON r.id = s.run_id
-         JOIN practice_edition e ON e.id = r.edition_id
-         JOIN season se ON se.competition_id = ANY (e.competitions)
-         JOIN fixture f ON f.season_id = se.id
-        WHERE s.id = $1 AND f.status = 'finished'
-          AND f.kickoff_at >= s.frozen_at + interval '15 minutes'
-          AND (f.kickoff_at AT TIME ZONE 'UTC')::date <= $2::date
-          AND EXISTS (SELECT 1 FROM fixture_score x WHERE x.fixture_id = f.id AND x.kind = 'full_time')`,
-      [id, through_day],
-    );
-    const { rows } = await this.pool.query<{ left_out: number }>(
-      `SELECT count(DISTINCT c.fixture_id)::int AS left_out
-         FROM practice_forecast p
-         JOIN practice_coming c ON c.id = p.coming_id
-         JOIN fixture f ON f.id = c.fixture_id
-        WHERE p.setting_id = $1 AND c.match_day <= $2::date
-          AND (f.status <> 'finished' OR NOT EXISTS (
-                 SELECT 1 FROM fixture_score x WHERE x.fixture_id = f.id AND x.kind = 'full_time'))`,
-      [id, through_day],
-    );
-    const has = new Set(counted.map((row) => row.fixture_id));
-    return {
-      missed: played.filter((match) => !has.has(match.id)).length,
-      left_out: rows[0]!.left_out,
-    };
+  /** Reads of one moment: a result that comes in between them is in all of them, or in none. */
+  private async atOnce<T>(read: (client: PoolClient) => Promise<T>): Promise<T> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+      const found = await read(client);
+      await client.query('COMMIT');
+      client.release();
+      return found;
+    } catch (error) {
+      // Its transaction goes with it.
+      client.release(true);
+      throw error;
+    }
   }
+}
+
+/**
+ * What a verdict is not on, up to its day: `missed` were played then without a
+ * forecast that counts; `left_out` had one for such a day, and were put off,
+ * broken off or awarded, or had no result in time.
+ */
+async function leftOut(
+  client: PoolClient,
+  id: string,
+  through_day: string,
+  counted: readonly Row[],
+): Promise<{ missed: number; left_out: number }> {
+  const played = await client.query<{ id: string }>(
+    `SELECT f.id
+       FROM practice_setting s
+       JOIN practice_run r ON r.id = s.run_id
+       JOIN practice_edition e ON e.id = r.edition_id
+       JOIN season se ON se.competition_id = ANY (e.competitions)
+       JOIN fixture f ON f.season_id = se.id
+      WHERE s.id = $1 AND f.status = 'finished'
+        AND f.kickoff_at >= s.frozen_at + interval '15 minutes'
+        AND (f.kickoff_at AT TIME ZONE 'UTC')::date <= $2::date
+        AND EXISTS (SELECT 1 FROM fixture_score x WHERE x.fixture_id = f.id AND x.kind = 'full_time')`,
+    [id, through_day],
+  );
+  const forecast = await client.query<{ id: string }>(
+    `SELECT DISTINCT c.fixture_id AS id
+       FROM practice_forecast p JOIN practice_coming c ON c.id = p.coming_id
+      WHERE p.setting_id = $1 AND c.match_day <= $2::date`,
+    [id, through_day],
+  );
+  const has = new Set(counted.map((row) => row.fixture_id));
+  const missed = new Set(played.rows.map((match) => match.id).filter((match) => !has.has(match)));
+  return {
+    missed: missed.size,
+    left_out: forecast.rows.filter((match) => !has.has(match.id) && !missed.has(match.id)).length,
+  };
 }
 
 const countedOf = (row: Row, published: Counted['published']): Counted => ({

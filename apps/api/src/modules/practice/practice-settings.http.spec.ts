@@ -627,8 +627,12 @@ describe.skipIf(NO_DATABASE)('the frozen settings', SLOW, () => {
     const DAY = 24 * HOUR;
     /** Midnight UTC, thirty days ago. */
     const START = Math.floor(Date.now() / DAY) * DAY - 30 * DAY;
-    /** 1,040 matches, 52 a day from the first day on: the thousandth is on the twentieth. */
-    const ids = (): string[] => Array.from({ length: 1040 }, () => randomUUID());
+    /**
+     * 52 matches a day from the first day on: the thousandth is on the twentieth, and
+     * its day is the verdict's last. Those of the two days after it are played in time
+     * for the verdict, and are none of its matches.
+     */
+    const ids = (): string[] => Array.from({ length: 1144 }, () => randomUUID());
     const LAST = new Date(START + 20 * DAY).toISOString().slice(0, 10);
     const dueAt = (hours: number): Date => new Date(START + 23 * DAY + hours * HOUR);
 
@@ -684,19 +688,30 @@ describe.skipIf(NO_DATABASE)('the frozen settings', SLOW, () => {
       // Put off, awarded and broken off: a forecast each, and no match for the verdict.
       for (const [at, status] of ['postponed', 'awarded', 'abandoned'].entries())
         await pool.query(`UPDATE fixture SET status = $2 WHERE id = $1`, [matches[at], status]);
+      // Put off to the day after the last one, and played then.
+      await pool.query(`UPDATE fixture SET kickoff_at = $2 WHERE id = $1`, [
+        matches[3],
+        new Date(START + 21 * DAY + 12 * HOUR),
+      ]);
       // Played on its day, and nobody made its row.
       const without = await aMatch(new Date(START + 2 * DAY), 'finished');
       await pool.query(SCORES, [without, 1]);
       const site = vi
         .spyOn(app.get(ForecastService), 'publishedAt')
         .mockImplementation(async (asked) => {
-          expect(asked).toHaveLength(1037);
+          expect(asked).toHaveLength(1036);
+          // As it stood when the numbers of the match were stored.
+          const { rows } = await pool.query<{ made_at: Date }>(
+            `SELECT made_at FROM practice_coming WHERE fixture_id = $1`,
+            [asked[0]!.fixture_id],
+          );
+          expect(asked[0]!.at).toEqual(rows[0]!.made_at);
           return new Map([[asked[0]!.fixture_id, { home: 0.5, draw: 0.3, away: 0.2 }]]);
         });
       try {
         // The last minute before it: nothing is made, and nothing is told.
         expect(await verdicts().run(dueAt(-0.1))).toEqual({ made: 0 });
-        expect((await places())[0]).toMatchObject({ counted: 1037, verdict: null });
+        expect((await places())[0]).toMatchObject({ counted: 1140, verdict: null });
         const made = await Promise.all([verdicts().run(dueAt(0)), verdicts().run(dueAt(0))]);
         expect(made.map((one) => one.made).sort()).toEqual([0, 1]);
       } finally {
@@ -708,8 +723,8 @@ describe.skipIf(NO_DATABASE)('the frozen settings', SLOW, () => {
       expect(now.every((one) => one === null)).toBe(true);
       const shown = ended.find((one) => one.id === setting.id)!;
       expect(shown).toMatchObject({
-        ...{ counted: 1037, missed: 1, expected_on: null, ended_by: null, ended_why: 'verdict' },
-        verdict: { through_day: LAST, matches: 1037, days: 20, missed: 1, left_out: 3 },
+        ...{ counted: 1036, missed: 1, expected_on: null, ended_by: null, ended_why: 'verdict' },
+        verdict: { through_day: LAST, matches: 1036, days: 20, missed: 1, left_out: 4 },
       });
       const [first, second] = shown.verdict!.comparisons;
       expect([first!.against, first!.answer, second!.against]).toEqual([
@@ -719,9 +734,9 @@ describe.skipIf(NO_DATABASE)('the frozen settings', SLOW, () => {
       ]);
       expect(first!.low).toBeGreaterThan(0);
       expect(shown.verdict!.lines.map((one) => [one.line, one.coverage, one.matches])).toEqual([
-        ['usual_rates', 'available', 1037],
-        ['strength', 'available', 1037],
-        ['machine', 'available', 1037],
+        ['usual_rates', 'available', 1036],
+        ['strength', 'available', 1036],
+        ['machine', 'available', 1036],
         ['published', 'limited', 1],
       ]);
       expect(shown.verdict!.lines[0]!.own_loss).toBeCloseTo(-Math.log(0.45), 6);
@@ -738,7 +753,7 @@ describe.skipIf(NO_DATABASE)('the frozen settings', SLOW, () => {
           action: 'practice.verdict_made',
           previous: { name: 'Half the shots' },
           next: {
-            ...{ through_day: LAST, matches: 1037, answer: 'better' },
+            ...{ through_day: LAST, matches: 1036, answer: 'better' },
             machine: second!.answer,
           },
         },

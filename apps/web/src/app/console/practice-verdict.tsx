@@ -14,8 +14,14 @@ import { matchesWords } from './practice-words';
 
 /** Measured on windows of past matches with the gain taken out: a level of 1% is crossed 2.6% of the time. */
 const BY_CHANCE = {
-  fa: 'شانس خالی هم تا حدود ۳ بار از هر ۱۰۰ بار چنین جوابی می‌دهد.',
-  en: 'Chance alone gives such an answer up to about 3 times in 100.',
+  fa: 'شانس خالی هم هرکدام از این دو جواب را تا حدود ۳ بار از هر ۱۰۰ بار «بهتر» یا «بدتر» می‌کند.',
+  en: 'Chance alone makes each of these two answers a better or a worse up to about 3 times in 100.',
+} as const;
+
+/** Better than strength alone, where the machine's setting was better still. */
+const BEHIND_MACHINE = {
+  fa: 'از «فقط قدرت تیم» بهتر بود، ولی تنظیم ماشین روی همین بازی‌ها از آن هم بهتر بود. پس اگر از اینجا نامزدی بیرون بیاید، تنظیم ماشین است، نه این. پیش‌بینی‌های سایت با این داوری عوض نمی‌شود.',
+  en: 'It was better than strength alone, and on the same matches the machine’s setting was better still. So if anything here is a candidate it is the machine’s setting, not this one. Nothing of the site’s forecasts changes by it.',
 } as const;
 
 /** More than this part of its matches missed, and the reader is told beside the word. */
@@ -31,8 +37,8 @@ const SAYS = {
     en: 'On matches whose results nobody knew, these dials did worse than strength alone.',
   },
   no_difference: {
-    fa: 'یعنی فرق آن‌قدر بزرگ نبود که این تعداد بازی نشانش بدهد؛ نه این‌که فرقی نیست. برای یک تنظیم خوب هم محتمل‌ترین جواب همین بود.',
-    en: 'The difference was not large enough for this many matches to show, which is not that there is none. It was the likeliest answer for a good setting too.',
+    fa: 'یعنی فرقش با «فقط قدرت تیم» آن‌قدر بزرگ نبود که این تعداد بازی نشانش بدهد؛ نه این‌که فرقی نیست. برای یک تنظیم خوب هم محتمل‌ترین جواب همین بود.',
+    en: 'Its difference from strength alone was not large enough for this many matches to show, which is not that there is none. It was the likeliest answer for a good setting too.',
   },
 } as const;
 
@@ -40,6 +46,7 @@ export function PracticeVerdictBlock({ verdict }: { verdict: PracticeVerdict }) 
   const t = useT();
   const { comparisons, lines, matches, days, missed, left_out } = verdict;
   const { answer, gain } = comparisons.find((one) => one.against === 'strength')!;
+  const machine = comparisons.find((one) => one.against === 'machine')!.answer;
   const published = lines.find((line) => line.line === 'published');
   return (
     <div className="flex flex-col gap-3">
@@ -50,8 +57,8 @@ export function PracticeVerdictBlock({ verdict }: { verdict: PracticeVerdict }) 
         <AnswerWords of={comparisons} />
         {answer !== 'too_few' && (
           <p className="mt-1 max-w-measure text-sm text-fg">
-            {t(SAYS[answer])}
-            {answer !== 'no_difference' && ` ${t(BY_CHANCE)}`}
+            {t(answer === 'better' && machine === 'worse' ? BEHIND_MACHINE : SAYS[answer])}
+            {(answer !== 'no_difference' || machine !== 'no_difference') && ` ${t(BY_CHANCE)}`}
             {/* Two settings that are nearly one differ by little and steadily: seen, and worth nothing. */}
             {answer === 'better' &&
               gain < PRACTICE_GAIN_MIN &&
@@ -70,8 +77,8 @@ export function PracticeVerdictBlock({ verdict }: { verdict: PracticeVerdict }) 
         )}
         {left_out > 0 &&
           ` ${t(
-            `${matchesWords(left_out, t)} عقب افتاد، نیمه‌کاره ماند یا نتیجه‌اش بدون بازی اعلام شد و کنار رفت.`,
-            `${matchesWords(left_out, t)} put off, broken off or awarded, and left out.`,
+            `${matchesWords(left_out, t)} عقب افتاد، نیمه‌کاره ماند، نتیجه‌اش بدون بازی اعلام شد یا به‌موقع نرسید، و کنار رفت.`,
+            `${matchesWords(left_out, t)} put off, broken off, awarded or without a result in time, and left out.`,
           )}`}
       </p>
       {missed > 0 && (
