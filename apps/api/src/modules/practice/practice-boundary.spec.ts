@@ -14,13 +14,13 @@ function sources(folder: string): { file: string; text: string }[] {
   return readdirSync(join(ROOT, folder), { withFileTypes: true }).flatMap((one) => {
     const file = join(folder, one.name);
     if (one.isDirectory()) return sources(file);
-    if (!/\.(ts|tsx|mjs|sql)$/.test(one.name)) return [];
+    if (!/\.(ts|tsx|mjs|sql|py)$/.test(one.name)) return [];
     return [{ file, text: readFileSync(join(ROOT, file), 'utf8') }];
   });
 }
 const code = sources(OWN).filter(({ file }) => !file.endsWith('.spec.ts'));
 const withoutComments = (text: string): string =>
-  text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*(\/\/|#).*$/gm, '');
 
 describe('the practice module', () => {
   it('writes to its own run alone, and reads only its tables, a league’s name and its people', () => {
@@ -51,9 +51,20 @@ describe('the practice module', () => {
   });
 
   it('is read by nothing else of the product', () => {
-    const others = ['apps/api/src', 'apps/web/src', 'packages/ingestion/src', 'scripts']
+    // The table itself is made by the model service's own practice package.
+    const maker = join('apps', 'model', 'fmip_model', 'practice');
+    const others = [
+      ...[
+        'apps/api/src',
+        'apps/web/src',
+        'apps/model/fmip_model',
+        'packages/ingestion/src',
+        'scripts',
+      ],
+    ]
       .flatMap(sources)
-      .filter(({ file, text }) => !file.startsWith(OWN + sep) && text.includes('practice_'))
+      .filter(({ file }) => ![OWN, maker].some((folder) => file.startsWith(folder + sep)))
+      .filter(({ text }) => text.includes('practice_'))
       .filter(({ text }) =>
         /\bpractice_(edition|column|run|setting|coming|forecast|verdict)\b/.test(
           withoutComments(text),

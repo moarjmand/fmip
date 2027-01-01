@@ -11,7 +11,7 @@ import { CONSOLE_OPTIONS } from '../agents-console/agents-console.controller';
 import { ConsoleAudit } from '../agents-console/console-audit.service';
 import { ConsoleSessions } from '../agents-console/console-sessions.service';
 import { barAt } from './internal/bar';
-import { type StoredScale, contentSha256 } from './internal/edition-bytes';
+import { type PackedColumn, type StoredScale, contentSha256 } from './internal/edition-bytes';
 import { PracticeStore, REFUSED } from './internal/practice-store';
 import { PracticeModule } from './practice.module';
 
@@ -53,6 +53,15 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
   }
   const ask = (dials: Record<string, unknown>, more: object = {}) =>
     call<PracticeRun & { message: string }>('POST', 'practice/runs', { dials, ...more });
+  /** As if this person had run so many in this hour. */
+  const ran = (times: number) =>
+    withTriggersOff(pool, async (client) => {
+      await client.query(
+        `INSERT INTO console_audit (actor_id, actor_name, action, target_type, target_id, reason)
+         SELECT $1, $2, 'practice.run', 'practice_run', 'spec', 'spec' FROM generate_series(1, $3)`,
+        [PEOPLE[0]!.id, PEOPLE[0]!.username, times],
+      );
+    });
   const count = async (): Promise<number> =>
     (await pool.query<{ n: number }>(`SELECT coalesce(max(number), 0) AS n FROM practice_run`))
       .rows[0]!.n;
@@ -107,7 +116,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
   });
 
   /** One more edition of the made-up table; `sums` stored as they are given. */
-  async function makeEdition(sums: Uint8Array = MADE.sums): Promise<void> {
+  async function makeEdition(
+    sums: Uint8Array = MADE.sums,
+    columns: readonly PackedColumn[] = MADE.columns,
+  ): Promise<void> {
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
@@ -137,11 +149,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
           Buffer.from(sums),
           MATCHES,
           'a'.repeat(64),
-          contentSha256({ ...SHAPE, competitions: leagues }, MADE.columns, fits, MADE.sums),
+          contentSha256({ ...SHAPE, competitions: leagues }, columns, fits, MADE.sums),
         ],
       );
       const id = rows[0]!.id;
-      for (const { name, width, bytes } of MADE.columns)
+      for (const { name, width, bytes } of columns)
         await client.query(
           `INSERT INTO practice_column (edition_id, name, width, bytes) VALUES ($1, $2, $3, $4)`,
           [id, name, width, Buffer.from(bytes)],
@@ -288,9 +300,63 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
     );
     expect([all.status, some.status]).toEqual([201, 201]);
     expect(some.body.matches).toBe(533);
+    // Each of the page's counts stands at its own league and half-year.
+    const { counts } = (await call<PracticeResponse>('GET', 'practice')).body.edition!;
+    expect(counts[1]![1]! + counts[1]![3]!).toBe(533);
+    expect(counts.map((league) => league[0])).toEqual([267, 267, 266]);
+    // The bar is of its own weeks, not the table's.
+    expect(some.body.weeks).toBeLessThan(WEEKS - 40);
+    expect(some.body.bar).toBeCloseTo(barAt(some.body.number, some.body.weeks), 5);
     expect(some.body.by_period.map((part) => part.period)).toEqual(['2025-H1', '2026-H1']);
     // Too few of them for a word, whatever the figure is.
     expect(some.body.comparisons.map((one) => one.answer)).toEqual(['too_few', 'too_few']);
+    const turned = { competitions: [leagues[2], leagues[0]], periods: ['2026-H1', '2024-H2'] };
+    const two = await ask(DIALS, turned);
+    const same = await ask(DIALS, {
+      competitions: [...turned.competitions].reverse(),
+      periods: [...turned.periods].reverse(),
+    });
+    expect([two.status, same.status]).toEqual([201, 200]);
+    expect(same.body.number).toBe(two.body.number);
+  });
+
+  it('takes the machine’s own dials on some leagues, whose figure is nowhere on the page', async () => {
+    const some = { competitions: [leagues[0]] };
+    const machine = await ask({ strength: 100, shots: 100, cards: 100 }, some);
+    expect(machine.status).toBe(201);
+    expect(machine.body.gain).toBeGreaterThan(1);
+    expect(machine.body.comparisons[1]).toMatchObject({ against: 'machine', gain: 0 });
+    const strength = await ask({ strength: 100, shots: 0, cards: 0 }, some);
+    expect(strength.body).toMatchObject({ gain: 0, number: machine.body.number + 1 });
+  });
+
+  it('tells each run’s two words as they were stored, and which one is frozen', async () => {
+    const { body: run } = await ask({ strength: 100, shots: 0, cards: 150 });
+    // Worse than the machine, which has the shots; cards alone say nothing.
+    expect(run.comparisons.map((one) => one.answer)).toEqual(['no_difference', 'worse']);
+    expect(run.frozen).toBe(false);
+    const { rows } = await pool.query<{ id: string }>(
+      `SELECT id FROM practice_setting WHERE ended_at IS NULL AND place = 5`,
+    );
+    await withTriggersOff(pool, async (client) => {
+      await client.query(
+        `UPDATE practice_run SET result = jsonb_set(result, '{machine,answer}', '"too_few"') WHERE id = $1`,
+        [run.id],
+      );
+      if (rows.length === 0)
+        await client.query(
+          `INSERT INTO practice_setting (run_id, place, name, reason, matches_needed, level, frozen_by)
+           VALUES ($1, 5, 'the spec', 'the spec', 1000, 0.01, $2)`,
+          [run.id, PEOPLE[0]!.id],
+        );
+    });
+    const again = (await call<PracticeRun>('GET', `practice/runs/${run.id}`)).body;
+    // Another spec may want all five places.
+    await withTriggersOff(pool, async (client) => {
+      await client.query(`DELETE FROM practice_setting WHERE run_id = $1`, [run.id]);
+    });
+    expect(again.comparisons[1]!.answer).toBe('too_few');
+    expect(again.frozen).toBe(rows.length === 0);
   });
 
   it('refuses the two settings that are always there, and what is no question', async () => {
@@ -319,26 +385,42 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
       [DIALS, { periods: ['2030-H1'] }],
       [DIALS, { note: 'x'.repeat(201) }],
       [DIALS, { note: 'two\nlines' }],
+      [DIALS, { note: 'turned \u202Eround' }],
+      [DIALS, { note: 'ask someone@example.test' }],
       [DIALS, { level: 1 }],
     ] as [Record<string, unknown>, object?][])
       expect((await ask(dials, more)).status, JSON.stringify([dials, more])).toBe(400);
+    const nothing = await app.inject({
+      method: 'POST',
+      url: '/console/practice/runs',
+      headers: { 'content-type': 'application/json' },
+      payload: '[]',
+    });
+    expect([nothing.statusCode, nothing.body]).toEqual([
+      400,
+      expect.stringContaining('a dial for each kind of data'),
+    ]);
     expect(await count()).toBe(counted);
   });
 
   it('takes sixty an hour from a person, then says when, and still shows what was asked', async () => {
-    await withTriggersOff(pool, async (client) => {
-      await client.query(
-        `INSERT INTO console_audit (actor_id, actor_name, action, target_type, target_id, reason)
-         SELECT $1, $2, 'practice.run', 'practice_run', 'spec', 'spec' FROM generate_series(1, 60)`,
-        [PEOPLE[0]!.id, PEOPLE[0]!.username],
-      );
-    });
+    await ran(60);
     const refused = await ask({ strength: 50, shots: 10, cards: 10 });
     expect(refused.status).toBe(429);
     expect(Number(refused.headers['retry-after'])).toBeGreaterThan(0);
     expect((await ask(DIALS)).status).toBe(200);
     person = PEOPLE[1]!;
     expect((await ask({ strength: 50, shots: 10, cards: 10 })).status).toBe(201);
+  });
+
+  it('lets nobody past the hour’s sixty by pressing three times at once', async () => {
+    await ran(59);
+    const counted = await count();
+    const asked = await Promise.all(
+      [15, 20, 25].map((cards) => ask({ strength: 50, shots: 10, cards })),
+    );
+    expect(asked.map((answer) => answer.status).sort()).toEqual([201, 429, 429]);
+    expect(await count()).toBe(counted + 1);
   });
 
   it('takes none from an account closed while the request was on its way', async () => {
@@ -371,6 +453,43 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the practice
     const run = await call<PracticeRun>('GET', `practice/runs/${page.body.runs[0]!.id}`);
     for (const answer of [page.body, run.body])
       expect(JSON.stringify(answer)).not.toMatch(/fixture|odds|bookmaker|b365|api_football/i);
+  });
+
+  it('refuses a choice of one week, before its sums and without counting it', async () => {
+    const counted = await count();
+    // The first half-year's matches all on its first day.
+    const columns = MADE.columns.map((column) => {
+      if (column.name !== 'day') return column;
+      const bytes = new Uint8Array(column.bytes);
+      const days = new DataView(bytes.buffer);
+      for (let i = 1; i < MATCHES / 4; i += 1) days.setInt32(i * 4, days.getInt32(0, true), true);
+      return { ...column, bytes };
+    });
+    await makeEdition(MADE.sums, columns);
+    expect(await ask(DIALS, { periods: ['2024-H2'] })).toMatchObject({
+      status: 409,
+      body: { message: REFUSED.few },
+    });
+    expect(await count()).toBe(counted);
+    // The same question of another table is another run.
+    expect((await ask(DIALS)).status).toBe(201);
+  });
+
+  it('reads the table once, however many ask at the same moment', async () => {
+    await makeEdition();
+    const store = app.get(PracticeStore) as unknown as { load: (id: string) => Promise<unknown> };
+    const load = vi.spyOn(store, 'load');
+    const all = await Promise.all([1, 2, 3].map(() => call<PracticeResponse>('GET', 'practice')));
+    expect(all.map((answer) => answer.status)).toEqual([200, 200, 200]);
+    expect(load).toHaveBeenCalledTimes(1);
+    load.mockRestore();
+    const { rows } = await pool.query<{ name: string }>(
+      `SELECT name FROM competition WHERE id = ANY ($1) ORDER BY id`,
+      [leagues],
+    );
+    expect(all[0]!.body.edition!.competitions.map((one) => one.name)).toEqual(
+      rows.map((row) => row.name),
+    );
   });
 
   it('answers nothing from an edition whose bytes are not the ones that were stored', async () => {

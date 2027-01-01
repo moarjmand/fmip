@@ -14,6 +14,7 @@ import {
   lossesOf,
   outcomeOf,
   refit,
+  weeksIn,
 } from './internal/arithmetic';
 import { barAt, studentAbove } from './internal/bar';
 import {
@@ -330,6 +331,15 @@ describe('a run', () => {
     const sum = part.by_period.reduce((all_, one) => all_ + one.gain * one.matches, 0);
     expect(part.by_period.reduce((n, one) => n + one.matches, 0)).toBe(part.strength.matches);
     expect(sum / part.strength.matches).toBeCloseTo(part.strength.gain, 9);
+  });
+
+  it('counts the weeks of a choice as the gain itself does', () => {
+    for (const choice of [
+      { competitions: null, periods: null },
+      { competitions: new Set([1]), periods: new Set([0, 3]) },
+      { competitions: null, periods: new Set([9]) },
+    ])
+      expect(weeksIn(table, choice)).toBe(run(full, choice).strength.weeks);
   });
 
   it('is set beside the lines on the matches they have, and a few prices are not told', () => {

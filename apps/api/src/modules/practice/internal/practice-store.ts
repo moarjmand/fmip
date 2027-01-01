@@ -24,6 +24,7 @@ import {
   comparisonOf,
   linesOf,
   outcomeOf,
+  weeksIn,
 } from './arithmetic';
 import { barAt } from './bar';
 import {
@@ -94,7 +95,8 @@ interface EditionRow {
 
 /** What is stored beside a run's columns, rounded to six decimals. */
 interface StoredResult {
-  machine: Gain;
+  /** With the word it was given, as the run's own against strength is in its row. */
+  machine: Gain & { answer: PracticeAnswer };
   lines: PracticeLine[];
   families: PracticeRun['families'];
   confidence: number | null;
@@ -143,8 +145,8 @@ const rounded = <T>(value: T): T =>
  */
 @Injectable()
 export class PracticeStore {
-  /** The newest edition; it never changes, so it is read once. */
-  private held: Edition | null = null;
+  /** The newest edition; it never changes, so it is read once, by whoever asks first. */
+  private held: { id: string; edition: Promise<Edition> } | null = null;
 
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
@@ -157,8 +159,27 @@ export class PracticeStore {
     );
     const id = rows[0]?.id;
     if (id === undefined) return null;
-    if (this.held?.id !== id) this.held = await this.load(id);
-    return this.held;
+    if (this.held?.id !== id) {
+      const held = { id, edition: this.load(id) };
+      this.held = held;
+      // One that could not be read is asked for again.
+      held.edition.catch(() => {
+        if (this.held === held) this.held = null;
+      });
+    }
+    return this.held.edition;
+  }
+
+  /** Names may be put right at any time, so they are not held with the edition. */
+  private async named(shown: PracticeEdition): Promise<PracticeEdition> {
+    const { rows } = await this.pool.query<PracticeEdition['competitions'][number]>(
+      `SELECT c.id, c.name, k.name AS country
+         FROM competition c LEFT JOIN country k ON k.id = c.country_id
+        WHERE c.id = ANY ($1::uuid[])`,
+      [shown.competitions.map((one) => one.id)],
+    );
+    const names = new Map(rows.map((one) => [one.id, one]));
+    return { ...shown, competitions: shown.competitions.map((one) => names.get(one.id) ?? one) };
   }
 
   private async load(id: string): Promise<Edition> {
@@ -178,17 +199,6 @@ export class PracticeStore {
     // A damaged edition answers nothing: what was stored is what is read.
     if (contentSha256(row, columns, row.fit.fits, row.sums) !== row.content_sha256)
       throw new Error(`practice edition ${row.number} is not the one that was stored`);
-    const { rows: names } = await this.pool.query<{
-      id: string;
-      name: string;
-      country: string | null;
-    }>(
-      `SELECT c.id, c.name, k.name AS country
-         FROM competition c LEFT JOIN country k ON k.id = c.country_id
-        WHERE c.id = ANY ($1::uuid[])`,
-      [row.competitions],
-    );
-    const named = new Map(names.map((one) => [one.id, one]));
     const families = row.families.map((family) => family.key);
     const table = readEdition(row, columns, row.sums);
     const beside = linesOf(table);
@@ -222,9 +232,7 @@ export class PracticeStore {
           covered,
           warning: null,
         })),
-        competitions: row.competitions.map(
-          (one) => named.get(one) ?? { id: one, name: one, country: null },
-        ),
+        competitions: row.competitions.map((id) => ({ id, name: id, country: null })),
         periods: row.periods,
         counts,
       },
@@ -244,7 +252,7 @@ export class PracticeStore {
       generated_at: now.toISOString(),
       last_updated_at: edition?.shown.built_at ?? null,
       coverage: edition === null ? 'not_supplied' : 'available',
-      edition: edition?.shown ?? null,
+      edition: edition === null ? null : await this.named(edition.shown),
       lines: edition?.lines ?? [],
       count,
       next_bar: edition === null ? null : rounded(barAt(count + 1, edition.weeks)),
@@ -282,8 +290,15 @@ export class PracticeStore {
    */
   async ask(edition: Edition, input: RunInput, by: ConsoleMe): Promise<RunOutcome> {
     const { question, note } = input;
-    const there = alwaysThere(question.dials);
+    const there = alwaysThere(question);
     if (there !== null) return { kind: 'refused', reason: REFUSED[there] };
+    const places = (chosen: string[] | null, all: readonly string[]): Set<number> | null =>
+      chosen === null ? null : new Set(chosen.map((one) => all.indexOf(one)));
+    const choice = {
+      competitions: places(question.competitions, edition.competitions),
+      periods: places(question.periods, edition.periods),
+    };
+    if (weeksIn(edition.table, choice) < 2) return { kind: 'refused', reason: REFUSED.few };
     const hash = questionHash(question);
     const known = await this.asked(edition.id, hash);
     if (known !== null) return { kind: 'known', run: known };
@@ -291,17 +306,10 @@ export class PracticeStore {
     const early = await this.write(async (client) => this.room(client, by));
     if (early !== null) return early;
 
-    const places = (chosen: string[] | null, all: readonly string[]): Set<number> | null =>
-      chosen === null ? null : new Set(chosen.map((one) => all.indexOf(one)));
-    const found = outcomeOf(edition.table, edition.beside, {
-      dials: question.dials,
-      competitions: places(question.competitions, edition.competitions),
-      periods: places(question.periods, edition.periods),
-    });
-    if (found.strength.weeks < 2) return { kind: 'refused', reason: REFUSED.few };
+    const found = outcomeOf(edition.table, edition.beside, { dials: question.dials, ...choice });
     const strength = rounded(found.strength);
-    const result: StoredResult = rounded({
-      machine: found.machine,
+    const machine = rounded(found.machine);
+    const shown: Omit<StoredResult, 'machine'> = rounded({
       lines: found.lines,
       families: found.families,
       confidence: found.confidence,
@@ -340,7 +348,7 @@ export class PracticeStore {
           strength.spread,
           bar,
           answerOf(strength, bar),
-          JSON.stringify(result),
+          JSON.stringify({ machine: { ...machine, answer: answerOf(machine, bar) }, ...shown }),
           note,
           by.id,
         ],
@@ -424,15 +432,15 @@ const rowOf = (row: RunRow): PracticeRunRow => ({
   frozen: row.frozen,
 });
 
-/** A run as it was stored: nothing of it is worked out again but the two ranges. */
+/** A run as it was stored: its words too, and only the two ranges are worked out. */
 function wholeOf(row: RunRow): PracticeRun {
   const { matches, weeks, gain, spread, bar, result } = row;
   return {
     ...rowOf(row),
     bar,
     comparisons: rounded([
-      comparisonOf('strength', { matches, weeks, gain, spread }, bar),
-      comparisonOf('machine', result.machine, bar),
+      { ...comparisonOf('strength', { matches, weeks, gain, spread }, bar), answer: row.answer },
+      { ...comparisonOf('machine', result.machine, bar), answer: result.machine.answer },
     ]),
     lines: result.lines,
     families: result.families,

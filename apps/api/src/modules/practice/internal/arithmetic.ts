@@ -180,6 +180,9 @@ export interface Gain {
   spread: number;
 }
 
+/** Thursday to Wednesday UTC: 1 January 1970 was a Thursday. */
+const weekOf = (day: number): number => Math.floor(day / 7);
+
 /**
  * How much better `own` is than `other` on the chosen matches that both have.
  * Matches of one week share their teams' news and one fit, so the error is
@@ -198,7 +201,7 @@ export function gainOf(
     if (!chosen(i)) continue;
     const points = (other[i]! - own[i]!) * POINTS;
     if (Number.isNaN(points)) continue;
-    const week = Math.floor(day[i]! / 7);
+    const week = weekOf(day[i]!);
     const block = blocks.get(week) ?? { sum: 0, matches: 0 };
     block.sum += points;
     block.matches += 1;
@@ -282,12 +285,24 @@ export function linesOf(table: EditionTable): Lines {
   };
 }
 
-/** Everything a run shows, from the edition alone: the same twice. */
-export function outcomeOf(table: EditionTable, lines: Lines, question: Question): Outcome {
-  const { competitions, periods, dials } = question;
-  const chosen = (i: number): boolean =>
+const chosenBy =
+  (table: EditionTable, { competitions, periods }: Omit<Question, 'dials'>) =>
+  (i: number): boolean =>
     (competitions === null || competitions.has(table.competition[i]!)) &&
     (periods === null || periods.has(table.period[i]!));
+
+/** The weeks a choice has matches in, known before any of its sums. */
+export function weeksIn(table: EditionTable, question: Omit<Question, 'dials'>): number {
+  const chosen = chosenBy(table, question);
+  const weeks = new Set<number>();
+  for (let i = 0; i < table.matches; i += 1) if (chosen(i)) weeks.add(weekOf(table.day[i]!));
+  return weeks.size;
+}
+
+/** Everything a run shows, from the edition alone: the same twice. */
+export function outcomeOf(table: EditionTable, lines: Lines, question: Question): Outcome {
+  const { dials } = question;
+  const chosen = chosenBy(table, question);
   const said = dialled(table, dials);
   const own = lossesOf(table, [said.home, said.away]);
   const strength = gainOf(own, lines.strength, table.day, chosen);
