@@ -8,6 +8,7 @@ import { ConsoleNav, type ConsoleNavGroup } from '@/app/console/console-nav';
 import { LangSwitch } from '@/app/console/lang-switch';
 import { DESK_TITLE, menuBadge } from '@/app/console/desks';
 import { LiveHeartbeat } from '@/app/console/heartbeat-clock';
+import { PRACTICE_PATH, PRACTICE_TITLE } from '../practice-words';
 import { ROBOTS_PATH, ROBOTS_TITLE } from '@/app/console/robot-words';
 import { SITE_PATH, SITE_TITLE } from '@/app/console/site-words';
 import { consoleT } from '@/lib/console-t-server';
@@ -36,6 +37,7 @@ const NAV = [
     links: [
       ['/reports', { fa: 'گزارش‌ها', en: 'Reports' }],
       ['/model', { fa: 'مدل پیش‌بینی', en: 'Forecast model' }],
+      [PRACTICE_PATH, PRACTICE_TITLE],
       ['/competitors', { fa: 'رقیب‌ها', en: 'Competitors' }],
     ],
   },

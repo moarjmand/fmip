@@ -10,7 +10,8 @@ BEGIN
   SELECT string_agg(c.oid::regclass::text, ', ') INTO short
     FROM pg_class c
    WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p')
-     AND c.relname <> 'schema_migration'
+     AND c.relname NOT IN ('schema_migration', 'practice_edition', 'practice_column',
+                           'practice_coming')
      AND NOT (has_table_privilege(c.oid, 'SELECT') AND has_table_privilege(c.oid, 'INSERT')
               AND has_table_privilege(c.oid, 'UPDATE') AND has_table_privilege(c.oid, 'DELETE'));
   IF short IS NOT NULL THEN
@@ -63,6 +64,11 @@ BEGIN
      OR has_database_privilege(current_database(), 'CREATE, TEMPORARY')
      OR has_table_privilege('schema_migration', 'INSERT, UPDATE, DELETE') THEN
     RAISE EXCEPTION 'the role may create here or write the migrations'' record';
+  END IF;
+  IF has_table_privilege('practice_edition', 'INSERT, UPDATE, DELETE')
+     OR has_table_privilege('practice_column', 'INSERT, UPDATE, DELETE')
+     OR has_table_privilege('practice_coming', 'INSERT, UPDATE, DELETE') THEN
+    RAISE EXCEPTION 'the role may write what the practice command alone writes';
   END IF;
 
   -- And by trying it: the guard of an append-only table stays on. USER, not

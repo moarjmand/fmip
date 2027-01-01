@@ -1,0 +1,16 @@
+# Runs fmip-practice.service at 23:40 and 11:40 UTC (T-2506, D-662). By 23:40
+# the day's late matches have ended and the next day is open, so the matches just
+# after midnight are in time; 11:40 adds what the night could not: a club whose
+# last result was still out, a match moved to today, a run skipped for a rollout.
+# Persistent catches up a run missed while the machine was down.
+
+[Unit]
+Description=FMIP practice page, the matches to come (23:40 and 11:40 UTC)
+
+[Timer]
+OnCalendar=*-*-* 11,23:40:00 UTC
+Persistent=true
+RandomizedDelaySec=2m
+
+[Install]
+WantedBy=timers.target

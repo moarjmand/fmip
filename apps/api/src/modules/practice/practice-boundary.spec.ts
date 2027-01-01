@@ -64,6 +64,8 @@ describe('the practice module', () => {
     ]
       .flatMap(sources)
       .filter(({ file }) => ![OWN, maker].some((folder) => file.startsWith(folder + sep)))
+      // A spec is not the product: the one of the database roles names what they may add to.
+      .filter(({ file }) => !file.endsWith('.spec.ts'))
       .filter(({ text }) => text.includes('practice_'))
       .filter(({ text }) =>
         /\bpractice_(edition|column|run|setting|coming|forecast|verdict)\b/.test(

@@ -522,7 +522,8 @@ docker compose exec -T postgres pg_restore -U "$POSTGRES_USER" -d fmip_restore \
   --no-owner --no-privileges --exit-on-error < backups/fmip-<stamp>.dump
 # inspect fmip_restore; when satisfied, stop api/model, then in psql:
 #   ALTER DATABASE fmip RENAME TO fmip_broken; ALTER DATABASE fmip_restore RENAME TO fmip;
-bash deploy/app-role.sh        # the API's role: a restore brings no grants (T-2270)
+docker compose run --rm --no-deps migrate   # a dump from before a migration lacks its tables, which the next line names
+bash deploy/app-role.sh        # the API's role and the practice command's: a restore brings no grants (T-2270, D-665)
 docker compose up -d
 ```
 
@@ -531,8 +532,9 @@ and `rclone.conf` from the password manager, `docker compose up -d postgres`,
 fetch the newest dump and manifest from the remote, run the drill against
 them first (it is the same restore, minus the risk), then restore into the
 real database with the `pg_restore` line above targeting `fmip`, run
-`bash deploy/app-role.sh` (the API's role and its grants are not in a dump,
-T-2270), and bring the stack up. Expect this to take under an hour; the drill is the rehearsal
+`docker compose run --rm --no-deps migrate` (a dump from before a migration
+lacks its tables) and then `bash deploy/app-role.sh` (the API's role and its
+grants are not in a dump, T-2270), and bring the stack up. Expect this to take under an hour; the drill is the rehearsal
 of exactly these steps.
 
 **What was taken away since comes back with either.** A dump holds the accounts
@@ -569,6 +571,8 @@ cp .env.example .env            # or the real one from the password manager
 docker compose up -d postgres
 docker compose exec -T postgres pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
   --no-owner --no-privileges --exit-on-error < <copy>/db/fmip-<stamp>.dump
+# The tables made since the dump, which the grants below name.
+docker compose run --rm --no-deps migrate
 # With an .env that names the API's role: a dump brings neither it nor its grants (T-2270).
 if grep -q '^APP_DB_USER=.' .env; then bash deploy/app-role.sh; fi
 docker compose up -d

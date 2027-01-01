@@ -242,13 +242,14 @@ D-382) and the console calendar (T-1788, D-391).
 
 Everything the site needs runs on the server: ingestion and the watchdog in
 the API, the model service's daily reloads (T-1770), the backup, the restore
-drill, WAL shipping, and since T-2123 the two data jobs that ran only from the
-PC task `fmip-server-followup`:
+drill, WAL shipping, since T-2123 the two data jobs that ran only from the
+PC task `fmip-server-followup`, and the practice page's job (T-2506):
 
 | Server timer | When (UTC) | What | Watchdog |
 |---|---|---|---|
 | `fmip-person-adoption.timer` | daily 05:20 | API-Football people and grounds adopted once the detail backlog is done, at most every 3 days (D-079) | `person_adoption` |
 | `fmip-training-aliases.timer` | Mondays 06:10 | training aliases applied again and checked against our results | `training_aliases` |
+| `fmip-practice.timer` | daily 23:40 and 11:40 | the numbers of the league matches to come, for the console's practice page (D-662), as a database role of its own (D-665) | `practice` from T-2507 |
 
 Install once, after the merge and the deploy that ships migration
 1765901903600 (as the maintainer, on the server):
@@ -259,7 +260,9 @@ sudo -u fmip bash scripts/data-jobs/data-job.sh adoption --dry-run   # what it w
 sudo -u fmip bash scripts/data-jobs/data-job.sh aliases --dry-run
 sudo cp scripts/data-jobs/fmip-*.{service,timer} /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now fmip-person-adoption.timer fmip-training-aliases.timer
+bash deploy/app-role.sh                                              # the practice job's role, and the API's (D-665)
+sudo -u fmip bash scripts/data-jobs/data-job.sh practice             # once by hand, after migration 1765907300000, before its timer
+sudo systemctl enable --now fmip-person-adoption.timer fmip-training-aliases.timer fmip-practice.timer
 systemctl list-timers 'fmip-*'
 # One real run of each now rather than waiting for the timer:
 sudo systemctl start fmip-person-adoption.service fmip-training-aliases.service

@@ -27,6 +27,11 @@ afterAll(() => rmSync(base, { recursive: true, force: true }));
 const STUB = `#!/usr/bin/env bash
 printf '%s\\n' "$*" >> "$STUB_LOG"
 case "$*" in
+  *PRACTICE_PASSWORD*) printf 'ROLE %s\\n' "$(tr '\\n' ' ')" >> "$STUB_LOG"; exit "\${STUB_ROLE_CODE:-0}" ;;
+  *fmip_model.practice*)
+    printf 'AS %s\\n' "$(printf '%s' "$DATABASE_URL" | sed 's/:[0-9a-f]\\{64\\}@/:SECRET@/')" >> "$STUB_LOG"
+    sleep "\${STUB_PRACTICE_SECONDS:-0}"
+    printf '%s\\n' "$STUB_PRACTICE_OUT"; exit "\${STUB_PRACTICE_CODE:-0}" ;;
   *catalog.mjs*--adopt-people*) printf '%s\\n' "\${STUB_PEOPLE_OUT:-12 people adopted.}"; exit "\${STUB_PEOPLE_CODE:-0}" ;;
   *catalog.mjs*--adopt-venues*) printf '%s\\n' "\${STUB_VENUES_OUT:-2 venues adopted.}"; exit 0 ;;
   *catalog.mjs*--alias-training*) printf '%s\\n' "$STUB_ALIASES_OUT"; exit "\${STUB_ALIASES_CODE:-0}" ;;
@@ -47,7 +52,16 @@ interface Run {
 }
 
 let n = 0;
-function run(args: string[], env: Record<string, string>): Run {
+/**
+ * `first` is a line of bash before the job's own, in the same shell. `stopAt`
+ * is a log line on which the job is stopped as systemd stops one: SIGTERM, to
+ * all of its processes at once.
+ */
+function run(
+  args: string[],
+  env: Record<string, string>,
+  { first = '', stopAt }: { first?: string; stopAt?: string } = {},
+): Run {
   n += 1;
   const dir = join(base, `t${String(n)}`);
   for (const sub of ['scripts/data-jobs', 'scripts/backup', 'deploy', 'bin']) {
@@ -55,6 +69,7 @@ function run(args: string[], env: Record<string, string>): Run {
   }
   for (const file of [
     'scripts/data-jobs/data-job.sh',
+    'scripts/data-jobs/practice.sh',
     'scripts/backup/lib.sh',
     'deploy/env-file.sh',
   ]) {
@@ -65,16 +80,27 @@ function run(args: string[], env: Record<string, string>): Run {
   chmodSync(join(dir, 'bin', 'docker'), 0o755);
   const log = join(dir, 'docker.log');
   const posix = (p: string) => p.replace(/\\/g, '/');
+  const job = `bash "${posix(join(dir, 'scripts/data-jobs/data-job.sh'))}" ${args.join(' ')}`;
   const script = [
     `export PATH="$(cd "${posix(join(dir, 'bin'))}" && pwd):$PATH"`,
     `export STUB_LOG="${posix(log)}"`,
     `export DATA_JOBS_LOCK="${posix(join(dir, 'jobs.lock'))}"`,
     `export DATA_JOBS_ROLLOUT_LOCK="${posix(join(dir, 'rollout.lock'))}"`,
-    `bash "${posix(join(dir, 'scripts/data-jobs/data-job.sh'))}" ${args.join(' ')}`,
+    `export PRACTICE_LOCK="${posix(join(dir, 'practice.lock'))}"`,
+    first,
+    ...(stopAt === undefined
+      ? [job]
+      : [
+          `setsid ${job} & pid=$!`,
+          `until grep -qs '^${stopAt}' "$STUB_LOG"; do sleep 0.1; done`,
+          'pkill -TERM -s "$pid"; wait "$pid"',
+        ]),
   ].join('\n');
   const r = spawnSync('bash', ['-c', script], {
     encoding: 'utf8',
     env: { ...process.env, ...env },
+    // A run that waits for what never comes fails its test, and does not hold the suite.
+    timeout: 60_000,
   });
   const lines = existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean) : [];
   const recorded = lines.find((l) => l.startsWith('RECORD '));
@@ -204,6 +230,99 @@ describe('data-job.sh aliases (T-2123)', { timeout: 60_000 }, () => {
     expect(r.status).toBe(1);
     expect(r.record).toMatchObject({ ok: 'false' });
     expect(r.record?.detail).toMatch(/^--alias-training exited 1: 1 name\(s\) the training data/);
+  });
+});
+
+describe('data-job.sh practice (T-2506, D-665)', { timeout: 60_000 }, () => {
+  const line = 'edition 1: 57 matches written, 3 there already, 0 begun or moved';
+
+  it('runs the command as its own role, apart from the model service, and records what it wrote', () => {
+    const r = run(['practice'], {
+      STUB_PRACTICE_OUT: `${line}\n2 matches wait for the last result of one of their clubs`,
+    });
+    expect(r.status).toBe(0);
+    const ran = r.log.find((l) => l.includes('fmip_model.practice'));
+    expect(ran).toContain('run --rm --no-deps -T --name fmip-practice-job -e DATABASE_URL model');
+    expect(ran).toMatch(/python -m fmip_model\.practice coming$/);
+    expect(r.log).toContain('AS postgresql://fmip_practice:SECRET@postgres:5432/fmip');
+    expect(r.record).toMatchObject({
+      kind: 'practice',
+      ok: 'true',
+      detail: `${line}; 2 matches wait for the last result of one of their clubs`,
+    });
+  });
+
+  it('gives the role a password for the run, by name alone, and takes it away at the end', () => {
+    const r = run(['practice'], { STUB_PRACTICE_OUT: line });
+    const roles = r.log.filter((l) => l.startsWith('ROLE '));
+    expect(roles).toHaveLength(2);
+    expect(roles[0]).toContain("interval '45 minutes'");
+    expect(roles[1]).toBe('ROLE ALTER ROLE fmip_practice NOLOGIN PASSWORD NULL; ');
+    expect(r.log.join('\n') + r.stdout + r.stderr).not.toMatch(/[0-9a-f]{64}/);
+    // Its container is taken away before, when a kill left one, and after.
+    expect(r.log.filter((l) => l === 'rm -f fmip-practice-job')).toHaveLength(2);
+  });
+
+  it('records a failure in known words only: an error may name the database’s address', () => {
+    const r = run(['practice'], {
+      STUB_PRACTICE_CODE: '1',
+      STUB_PRACTICE_OUT: [
+        'edition 2 is left out: a secret of 172.18.0.5',
+        line,
+        'edition 3: not written (53300)',
+        'connection to server at "172.18.0.5", port 5432 failed: password authentication failed',
+      ].join('\n'),
+    });
+    expect(r.status).toBe(1);
+    expect(r.record).toMatchObject({
+      ok: 'false',
+      detail: `practice.sh coming exited 1 (journalctl -u fmip-practice.service); edition 2 is left out; ${line}; edition 3: not written (53300)`,
+    });
+    expect(r.log.filter((l) => l.startsWith('ROLE '))).toHaveLength(2);
+  });
+
+  it('fails, recorded, and runs nothing when the role is not there', () => {
+    const r = run(['practice'], { STUB_ROLE_CODE: '3', STUB_PRACTICE_OUT: line });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('bash deploy/app-role.sh makes it');
+    expect(r.log.some((l) => l.includes('fmip_model.practice'))).toBe(false);
+    expect(r.record).toMatchObject({ kind: 'practice', ok: 'false' });
+  });
+
+  // A developer's Windows machine has no flock; the server and the checks do.
+  const locks = spawnSync('bash', ['-c', 'command -v flock']).status === 0;
+  it.runIf(locks)('leaves a run by hand alone: its container and its password are its own', () => {
+    const r = run(
+      ['practice'],
+      { PRACTICE_LOCK_WAIT: '1', STUB_PRACTICE_OUT: line },
+      { first: 'exec 7>> "$PRACTICE_LOCK"; flock 7' },
+    );
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('another run of the practice command is still going');
+    expect(r.log.filter((l) => l.startsWith('ROLE ') || l.startsWith('rm '))).toEqual([]);
+    expect(r.record).toMatchObject({ kind: 'practice', ok: 'false' });
+  });
+
+  it.runIf(locks)('records a run that was stopped, and leaves nothing of it', () => {
+    const r = run(
+      ['practice'],
+      { STUB_PRACTICE_SECONDS: '30', STUB_PRACTICE_OUT: line },
+      { stopAt: 'AS ' },
+    );
+    expect(r.status).toBe(143);
+    expect(r.record).toMatchObject({
+      kind: 'practice',
+      ok: 'false',
+      detail: expect.stringContaining('stopped with exit 143 before it finished'),
+    });
+    expect(r.log.filter((l) => l.startsWith('ROLE ')).at(-1)).toContain('NOLOGIN PASSWORD NULL');
+    expect(r.log.filter((l) => l === 'rm -f fmip-practice-job')).toHaveLength(2);
+  });
+
+  it('a dry run starts nothing', () => {
+    const r = run(['practice', '--dry-run'], {});
+    expect(r.status).toBe(0);
+    expect(r.log).toEqual([]);
   });
 });
 

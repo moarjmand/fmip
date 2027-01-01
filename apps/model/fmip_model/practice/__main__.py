@@ -5,9 +5,10 @@
     python -m fmip_model.practice check --edition <number>
 
 ``edition`` makes one more fixed version of the table of past matches, seldom
-and by hand. ``coming`` writes the numbers of the league matches of the day
-whose eve has closed, for the newest edition and each one a running setting
-was made on; a second run the same day adds only what the first could not.
+and by hand. ``coming`` writes the numbers of the league matches still to begin
+today, and from 23:30 UTC of tomorrow's too, for the newest edition and each one
+a running setting was made on; a second run the same day adds only what the
+first could not.
 ``check`` reads an edition back and says whether it is the one written and
 what its two fixed lines score. None of them reads or writes a forecast of the
 site, and ``edition`` reads no match of the sealed half-year. The database is
@@ -87,9 +88,13 @@ def make_coming(url: str, now: datetime | None = None) -> int:
             log.info("no edition to write for")
             return failed
         leagues = sorted({one for stored in served for one in stored.edition.competitions})
-        coming = store.read_coming(reader, leagues, at)
+        listed = store.read_coming(reader, leagues, at)
+        waiting = store.read_waiting(reader, listed)
+        coming = [m for m in listed if m.id not in waiting]
+        if waiting:
+            log.info("%d matches wait for the last result of one of their clubs", len(waiting))
         if not coming:
-            log.info("no league match is to come")
+            log.info("no league match to write")
             return failed
         matches = store.read_matches(reader, at)
         records = store.read_records(reader, matches, store.open_until(at).date(), coming)
