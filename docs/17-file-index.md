@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3622), grouped by folder, with one line on
+Every file in the repository (3629), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -185,6 +185,7 @@ machine, `docs/18-handover.md`.
 - [`apps/model/fmip_model/model/candidates`](#appsmodelfmip-modelmodelcandidates) — 2
 - [`apps/model/fmip_model/model/published`](#appsmodelfmip-modelmodelpublished) — 1
 - [`apps/model/fmip_model/model/retired`](#appsmodelfmip-modelmodelretired) — 2
+- [`apps/model/fmip_model/practice`](#appsmodelfmip-modelpractice) — 5
 - [`apps/model/fmip_model/season`](#appsmodelfmip-modelseason) — 3
 - [`apps/model/fmip_model/service`](#appsmodelfmip-modelservice) — 6
 - [`apps/model/fmip_model/training`](#appsmodelfmip-modeltraining) — 12
@@ -197,7 +198,7 @@ machine, `docs/18-handover.md`.
 - [`apps/model/reports/dixon-coles-elo-0.9.0`](#appsmodelreportsdixon-coles-elo-090) — 3
 - [`apps/model/reports/season-outlook`](#appsmodelreportsseason-outlook) — 2
 - [`apps/model/scripts`](#appsmodelscripts) — 1
-- [`apps/model/tests`](#appsmodeltests) — 44
+- [`apps/model/tests`](#appsmodeltests) — 46
 - [`apps/model/tests/fixtures`](#appsmodeltestsfixtures) — 1
 - [`apps/renderer`](#appsrenderer) — 5
 - [`apps/renderer/src`](#appsrenderersrc) — 5
@@ -2730,6 +2731,16 @@ machine, `docs/18-handover.md`.
 | `dixon-coles-elo-0.5.0.json` | JSON data or settings. |
 | `dixon-coles-elo-0.6.0.json` | JSON data or settings. |
 
+## apps/model/fmip_model/practice
+
+| File | What it is |
+|---|---|
+| `__init__.py` | The forecast practice table (T-2498 on, D-662): what each match looked like on its eve. |
+| `families.py` | The kinds of data of the practice page and their numbers (T-2498, D-662). |
+| `fit.py` | The fit of the practice page and the sums it refits from (T-2498, D-662). |
+| `judge.py` | How a run is judged (T-2498, D-662): its gain, the error of it, and the rising bar. |
+| `records.py` | What the practice table is made from (T-2498, D-662), as plain records. |
+
 ## apps/model/fmip_model/season
 
 | File | What it is |
@@ -2889,6 +2900,8 @@ machine, `docs/18-handover.md`.
 | `test_neutral_ground.py` | Neutral ground (T-1122, D-145): no home advantage on neither club's usual ground. |
 | `test_own_elo.py` | Our own Elo (T-921, D-111): the rules, the bridge, and a day recomputed from the store. |
 | `test_poisson.py` | Tests for `poisson`. |
+| `test_practice_families.py` | The numbers of the practice table, each worked by hand (T-2498, D-662). |
+| `test_practice_fit.py` | The practice page's fit, its refit from stored sums, and its judgement (T-2498, D-662). |
 | `test_recalibration.py` | D-450 (T-1876): the temperature and draw map, its fitter, and dixon-coles-elo@0.9.0. |
 | `test_records.py` | Our own records as training data (T-512, D-083). |
 | `test_season_rules.py` | A league's own order of clubs level on points (T-2428, D-655). |
